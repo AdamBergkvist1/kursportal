@@ -82,6 +82,7 @@ const LATSAS = `
   kolla(/Tenta 26-01-15/.test(await page.innerText('#opdetalj')), 'fliken Tenta visar tentauppgiften');
   await gaTill('#k-K3');
   await page.click('[data-exalla="K3"]'); await page.waitForTimeout(80);
+  kolla(await page.evaluate(() => [...document.querySelectorAll('#opdetalj .rgrid, #opdetalj .exkedja, #opdetalj .fkb')].every((e) => getComputedStyle(e).overflowY === 'hidden' && e.scrollHeight - e.clientHeight <= 1 || e.scrollHeight <= e.clientHeight)), 'inga lodräta rullister i exemplets räkningar');
   kolla(await page.$('#opdetalj .fk.ingen') !== null && await page.$('#opdetalj .svtab') !== null, 'fallkort och svarstabell i K3');
   await page.click('#opdetalj [data-stj]'); await page.waitForTimeout(60);
   kolla(await page.$('#opdetalj [data-stj][aria-pressed="true"]'), 'stjärnmärk en operation');

@@ -14,7 +14,8 @@
   --serif:'Source Serif 4',Georgia,serif; --sans:'Public Sans',system-ui,sans-serif; --mono:'IBM Plex Mono',ui-monospace,monospace;
   color-scheme:light;
 }
-*{box-sizing:border-box}
+*{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#D2D2CB transparent}
+::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:#D2D2CB;border-radius:4px}::-webkit-scrollbar-thumb:hover{background:#B8B8B0}
 body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:16px;line-height:1.55}
 a{color:var(--accent)}a:hover{color:var(--accent-mork)}
 button{font:inherit;color:inherit}
@@ -163,7 +164,7 @@ details.original .bokbild{margin-top:6px}
 .klar .knapp[aria-pressed="true"].hj{background:var(--hjalp-ljus);border-color:var(--hjalp);color:var(--hjalp)}
 .chatt{display:flex;flex-direction:column;gap:12px}
 .bubblor{display:flex;flex-direction:column;gap:10px;max-height:min(60vh,560px);overflow-y:auto;padding-right:4px}
-.bubbla{padding:10px 14px;border-radius:12px;max-width:92%;overflow-x:auto}
+.bubbla{padding:10px 14px;border-radius:12px;max-width:92%;overflow-x:auto;overflow-y:hidden}
 .bubbla p,.bubbla ul,.bubbla ol{margin:0 0 6px}.bubbla>*:last-child{margin-bottom:0}
 .bubbla.user{align-self:flex-end;background:var(--accent-ljus);color:#132A66}
 .bubbla.assistant{align-self:flex-start;background:var(--yta2)}
@@ -216,10 +217,10 @@ details[open]>summary{margin-bottom:6px}
 .mledd .matris{margin-right:0}
 .radop{display:block;margin-left:2px}
 .exgor{font-weight:600}
-.exkedja{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;padding:8px 10px;background:#FBFAF8;border-radius:10px;overflow-x:auto}
+.exkedja{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;padding:8px 10px;background:#FBFAF8;border-radius:10px;overflow-x:auto;overflow-y:hidden}
 .exetikett,.fketikett{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--svag)}
 .exrakning{display:flex;flex-direction:column;gap:3px;font-size:15px}
-.rgrid{display:grid;grid-template-columns:auto auto auto minmax(0,1fr);align-items:center;column-gap:10px;row-gap:4px;overflow-x:auto}
+.rgrid{padding:3px 0;display:grid;grid-template-columns:auto auto auto minmax(0,1fr);align-items:center;column-gap:10px;row-gap:4px;overflow-x:auto;overflow-y:hidden}
 .rgrid .rl{color:var(--dampad);font-size:13px;white-space:nowrap}
 .rgrid .rtext,.eqg .rtext{grid-column:1/-1}
 .req{color:var(--dampad)}
@@ -229,7 +230,7 @@ details.exvarfor summary{font-size:13px}
 .fk{border:1px solid var(--linje);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;background:var(--yta);min-width:0}
 .fkh{font-weight:700;padding:8px 12px;font-size:15px}
 .fkr{padding:8px 12px 0;display:flex;flex-direction:column;gap:2px}
-.fkb{padding:10px 12px;flex:1;display:flex;flex-direction:column;gap:6px;overflow-x:auto}
+.fkb{padding:10px 12px;flex:1;display:flex;flex-direction:column;gap:6px;overflow-x:auto;overflow-y:hidden}
 .eqg{display:grid;grid-template-columns:auto auto minmax(0,1fr);column-gap:8px;row-gap:8px;align-items:center}
 .eqg .rl{display:none}
 .fktag{align-self:flex-start;margin:0 12px 12px;font-size:12px;font-weight:700;border-radius:999px;padding:2px 10px}
@@ -240,7 +241,7 @@ details.exvarfor summary{font-size:13px}
 .svtab th{text-align:left;font-size:12px;color:var(--dampad);font-weight:600;padding:4px 18px 4px 0}
 .svtab td{padding:6px 18px 6px 0;border-top:1px solid var(--sjalv-kant)}
 .tex{font-family:var(--mono);font-size:.92em}
-.texblock{margin:4px 0;overflow-x:auto}
+.texblock{margin:4px 0;overflow-x:auto;overflow-y:hidden}
 .sidlank{border:0;background:none;padding:0;color:var(--accent);cursor:pointer;text-decoration:underline;text-underline-offset:2px;font:inherit}
 
 @media (max-width:720px){.menyknapp{display:none}main{padding:24px max(16px,env(safe-area-inset-right,0px)) 56px max(16px,env(safe-area-inset-left,0px))}nav.meny{max-width:none;border-right:0;border-bottom:1px solid var(--linje)}.opdetalj,.delad>.h{position:static}.ovhuv{grid-template-columns:minmax(0,1fr) auto}.ovhuv .stapel{display:none}}
