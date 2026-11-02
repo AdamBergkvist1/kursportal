@@ -1,0 +1,23 @@
+{
+  "kapitel": [
+    {"nr": "1", "titel": "Vektorer i planet", "sidor": [1, 6],
+     "avsnitt": [
+       {"nr": "1.1", "titel": "Vektorer och koordinater", "sidor": [1, 3], "extra": false, "har_uppgifter": true},
+       {"nr": "1.2", "titel": "Skalärprodukt", "sidor": [4, 6], "extra": false, "har_uppgifter": true}
+     ]},
+    {"nr": "2", "titel": "Linjära ekvationssystem", "sidor": [7, 12],
+     "avsnitt": [
+       {"nr": "2.1", "titel": "Gausselimination", "sidor": [7, 9], "extra": false, "har_uppgifter": true},
+       {"nr": "2.2", "titel": "System med en parameter", "sidor": [10, 11], "extra": false, "har_uppgifter": true},
+       {"nr": "2.3", "titel": "Extra: Historik", "sidor": [12, 12], "extra": true, "har_uppgifter": false}
+     ]}
+  ],
+  "rutor": [
+    {"typ": "Definition", "nr": "1.1", "namn": "Vektor i planet", "sida": 1, "avsnitt": "1.1"},
+    {"typ": "Definition", "nr": "1.2", "namn": "Skalärprodukt", "sida": 4, "avsnitt": "1.2"},
+    {"typ": "Sats", "nr": "1.3", "namn": "Vinkel mellan vektorer", "sida": 5, "avsnitt": "1.2"},
+    {"typ": "Metod", "nr": "2.1", "namn": "Gausselimination", "sida": 7, "avsnitt": "2.1"},
+    {"typ": "Sats", "nr": "2.2", "namn": "Antal lösningar", "sida": 10, "avsnitt": "2.2"}
+  ],
+  "sidbilder": {"1": "sidor/sida-001.png", "4": "sidor/sida-004.png", "5": "sidor/sida-005.png", "7": "sidor/sida-007.png", "10": "sidor/sida-010.png", "13": "sidor/sida-013.png"}
+}

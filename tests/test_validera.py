@@ -1,0 +1,164 @@
+"""Tester för bygg/validera.py: kontrollen av dataformatet (docs/DATAFORMAT.md).
+
+Fixturen i tests/fixtur/kurs är en påhittad kurs. Varje test ändrar en kopia av den och
+kontrollerar att just det felet hittas.
+"""
+import copy, json, os, shutil, sys, tempfile, unittest
+
+HAR = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HAR, '..', 'bygg'))
+import validera  # noqa: E402
+
+FIXTUR = os.path.join(HAR, 'fixtur', 'kurs')
+
+
+class Validera(unittest.TestCase):
+    def setUp(self):
+        self.mapp = tempfile.mkdtemp()
+        for f in os.listdir(FIXTUR):
+            src = os.path.join(FIXTUR, f)
+            if os.path.isfile(src):
+                shutil.copy(src, self.mapp)
+
+    def tearDown(self):
+        shutil.rmtree(self.mapp)
+
+    def las(self, namn):
+        return json.load(open(os.path.join(self.mapp, namn), encoding='utf-8'))
+
+    def skriv(self, namn, data):
+        json.dump(data, open(os.path.join(self.mapp, namn), 'w', encoding='utf-8'), ensure_ascii=False)
+
+    def fel(self):
+        return validera.validera(self.mapp)
+
+    def har_fel(self, *ord):
+        f = self.fel()
+        traff = [x for x in f if all(o in x for o in ord)]
+        self.assertTrue(traff, 'väntade fel med %r, fick %r' % (ord, f))
+
+    # ---- fixturen är giltig ----
+    def test_fixturen_ar_giltig(self):
+        self.assertEqual(validera.validera(FIXTUR), [])
+
+    # ---- filer ----
+    def test_kurs_json_kravs(self):
+        os.remove(os.path.join(self.mapp, 'kurs.json'))
+        self.har_fel('kurs.json')
+
+    def test_valfria_filer_far_saknas(self):
+        for f in ['begrepp.json', 'karta.json', 'videor.json', 'kurstext.json', 'tentor.json', 'karna.json']:
+            os.remove(os.path.join(self.mapp, f))
+        self.assertEqual(self.fel(), [])
+
+    def test_trasig_json(self):
+        open(os.path.join(self.mapp, 'karna.json'), 'w').write('{inte json')
+        self.har_fel('karna.json')
+
+    # ---- struktur ----
+    def test_kursnamn_kravs(self):
+        k = self.las('kurs.json'); k['namn'] = ''; self.skriv('kurs.json', k)
+        self.har_fel('kurs.json', 'namn')
+
+    def test_dubbla_avsnitt(self):
+        s = self.las('struktur.json'); s['kapitel'][1]['avsnitt'].append(dict(s['kapitel'][0]['avsnitt'][0])); self.skriv('struktur.json', s)
+        self.har_fel('1.1', 'dubbel')
+
+    def test_ruta_med_okant_avsnitt(self):
+        s = self.las('struktur.json'); s['rutor'][0]['avsnitt'] = '9.9'; self.skriv('struktur.json', s)
+        self.har_fel('9.9')
+
+    # ---- uppgifter ----
+    def test_uppgift_med_okant_avsnitt(self):
+        u = self.las('uppgifter.json'); u['1.1']['avsnitt'] = '7.7'; self.skriv('uppgifter.json', u)
+        self.har_fel('1.1', '7.7')
+
+    def test_uppgift_utan_kontroll(self):
+        u = self.las('uppgifter.json'); del u['1.1']['kontroll']; self.skriv('uppgifter.json', u)
+        self.har_fel('1.1', 'kontroll')
+
+    # ---- Tentakärnan ----
+    def test_ova_pekar_pa_okand_uppgift(self):
+        k = self.las('karna.json'); k['operationer'][0]['ova'].append('9.99'); self.skriv('karna.json', k)
+        self.har_fel('K1', '9.99')
+
+    def test_tenta_pekar_fel(self):
+        k = self.las('karna.json'); k['operationer'][0]['tentor'].append({'tenta': '26-01-15', 'nr': '7'}); self.skriv('karna.json', k)
+        self.har_fel('K1', '26-01-15', '7')
+
+    def test_karna_kraver_granskning(self):
+        k = self.las('karna.json'); k['operationer'][1]['kontroll']['granskad'] = None; self.skriv('karna.json', k)
+        self.har_fel('K2', 'gransk')
+
+    def test_varfor_kraver_kalla(self):
+        k = self.las('karna.json'); del k['operationer'][0]['varfor']['kalla']; self.skriv('karna.json', k)
+        self.har_fel('K1', 'källa')
+
+    def test_kalla_med_okand_ruta(self):
+        k = self.las('karna.json'); k['operationer'][0]['varfor']['kalla'] = {'ruta': 'Sats 9.9'}; self.skriv('karna.json', k)
+        self.har_fel('Sats 9.9')
+
+    def test_operation_saknas_i_grupper(self):
+        k = self.las('karna.json'); k['grupper'][1]['operationer'] = ['K2']; self.skriv('karna.json', k)
+        self.har_fel('K3', 'grupp')
+
+    def test_dubbla_operationer(self):
+        k = self.las('karna.json'); k['operationer'].append(copy.deepcopy(k['operationer'][0])); self.skriv('karna.json', k)
+        self.har_fel('K1', 'dubbel')
+
+    def test_provtenta_far_inte_finnas_i_exempel(self):
+        t = self.las('tentor.json'); t['provtentor'] = ['26-01-15']; self.skriv('tentor.json', t)
+        k = self.las('karna.json'); k['operationer'][0]['exempel']['uppgift'] += ' (som 26-01-15)'; self.skriv('karna.json', k)
+        self.har_fel('K1', 'provtenta')
+
+    def test_regel_kraver_kalla(self):
+        k = self.las('karna.json'); del k['regler'][0]['kalla']; self.skriv('karna.json', k)
+        self.har_fel('regel', 'källa')
+
+    # ---- tentor ----
+    def test_tentauppgift_kraver_granskning(self):
+        t = self.las('tentor.json'); t['tentor'][0]['uppgifter'][0]['kontroll']['granskad'] = None; self.skriv('tentor.json', t)
+        self.har_fel('26-01-15', '1', 'gransk')
+
+    def test_tentauppgift_med_okand_operation(self):
+        t = self.las('tentor.json'); t['tentor'][0]['uppgifter'][0]['operationer'] = ['K99']; self.skriv('tentor.json', t)
+        self.har_fel('K99')
+
+    def test_provtenta_maste_finnas(self):
+        t = self.las('tentor.json'); t['provtentor'] = ['99-01-01']; self.skriv('tentor.json', t)
+        self.har_fel('99-01-01')
+
+    # ---- begrepp ----
+    def test_begrepp_bygger_pa_okant(self):
+        b = self.las('begrepp.json'); b['kapitel']['1']['begrepp'][1]['bygger_pa'] = ['b-finns-inte']; self.skriv('begrepp.json', b)
+        self.har_fel('b-skalar', 'b-finns-inte')
+
+    def test_begrepp_bygger_bara_pa_tidigare(self):
+        b = self.las('begrepp.json'); b['kapitel']['1']['begrepp'][0]['bygger_pa'] = ['b-skalar']; self.skriv('begrepp.json', b)
+        self.har_fel('b-vektor', 'b-skalar')
+
+    # ---- karta ----
+    def test_koppling_boken_kraver_kalla(self):
+        k = self.las('karta.json'); k['kopplingar'][0]['kalla'] = {'egen': True}; self.skriv('karta.json', k)
+        self.har_fel('1.1', '1.2', 'boken')
+
+    def test_koppling_okant_avsnitt(self):
+        k = self.las('karta.json'); k['kopplingar'][0]['till'] = '8.8'; self.skriv('karta.json', k)
+        self.har_fel('8.8')
+
+    # ---- videor ----
+    def test_video_okant_avsnitt(self):
+        v = self.las('videor.json'); v['videor'][0]['avsnitt'] = ['5.5']; self.skriv('videor.json', v)
+        self.har_fel('testvid0001', '5.5')
+
+    def test_karna_pekar_pa_okand_video(self):
+        k = self.las('karna.json'); k['operationer'][0]['videor'] = [{'video': 'okand', 'tid': '0:10'}]; self.skriv('karna.json', k)
+        self.har_fel('K1', 'okand')
+
+    def test_karna_video_tid_maste_vara_verifierad(self):
+        k = self.las('karna.json'); k['operationer'][0]['videor'] = [{'video': 'testvid0001', 'tid': '5:00'}]; self.skriv('karna.json', k)
+        self.har_fel('K1', '5:00')
+
+
+if __name__ == '__main__':
+    unittest.main()

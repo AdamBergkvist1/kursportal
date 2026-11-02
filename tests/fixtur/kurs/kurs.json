@@ -1,0 +1,11 @@
+{
+  "om": "Påhittad testkurs för mallens tester. Allt innehåll är skrivet för testerna och kommer inte från någon kursbok.",
+  "namn": "Testkurs i vektorer och system",
+  "kod": "TEST01",
+  "larosate": null,
+  "tentadatum": "2027-01-15",
+  "examination": {"uppgifter": 2, "poang_per_uppgift": 5, "granser": {"3": 4, "4": 6, "5": 8}, "kalla": {"sida": 1}},
+  "underlag": {"tentor": "tillagt", "bok": "tillagt", "videor": "tillagt", "kursplan": "overhoppat", "schema": "tillagt", "info": "overhoppat"},
+  "installningar": {"figur": "platta", "ledtrad": true, "plan": false, "videosok": false, "intuition": false},
+  "varningar": ["Testkursen är påhittad."]
+}

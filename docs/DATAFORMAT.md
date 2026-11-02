@@ -21,6 +21,9 @@ Ingen kursdata får ligga i det här repot.
 
 ## Filerna
 
+`kurs.json`, `struktur.json` och `uppgifter.json` krävs; övriga är valfria och saknas när steget hoppats över.
+`bygg/validera.py <kursmapp>` kontrollerar formen och alla hänvisningar.
+
 ```
 kurs/
   kurs.json        metadata, examination, onboarding-svar, inställningar
@@ -31,7 +34,8 @@ kurs/
   begrepp.json     begrepp per kapitel + "kapitlet på en bild"
   karta.json       avsnittens typ, förklaring och kopplingar
   videor.json      serier, videor, nedslag
-  sidor/NNN.webp   bokens sidor (om kursbok finns)
+  kurstext.json    bokens text per avsnitt, med [s. N]-markeringar (för chatten; aldrig synlig som helhet)
+  sidor/NNN.webp   bokens sidor (om kursbok finns); i portalen uppladdade som filer i fillagret
 ```
 
 ### kurs.json
@@ -52,7 +56,8 @@ kurs/
 {
   "kapitel": [{"nr": "2", "titel": "Rummet R³", "sidor": [55, 98],
     "avsnitt": [{"nr": "2.7", "titel": "Vektorprodukt", "sidor": [76, 84], "extra": false, "har_uppgifter": true}]}],
-  "rutor": [{"typ": "Sats", "nr": "2.11", "namn": "…", "sida": 76, "avsnitt": "2.7"}]
+  "rutor": [{"typ": "Sats", "nr": "2.11", "namn": "…", "sida": 76, "avsnitt": "2.7"}],
+  "sidbilder": {"76": "/_blob/<id>"}
 }
 ```
 Som `kompendium.json` i dag. `extra: true` = kan hoppas över (som 5.6). Avsnitt utan uppgifter

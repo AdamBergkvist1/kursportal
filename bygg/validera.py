@@ -1,0 +1,237 @@
+"""Kontroll av en kurs i mallens dataformat (docs/DATAFORMAT.md).
+
+Körs:  python3 bygg/validera.py <kursmapp>     (exit 0 = inga fel)
+Som modul: validera(mapp) -> lista med feltexter på svenska.
+
+Kontrollerar form och kopplingar: att filerna går att läsa, att id:n är unika, att varje
+hänvisning (avsnitt, uppgift, tenta, operation, begrepp, video, ruta) pekar på något som finns,
+att källor finns där de krävs, och kontrollnivå B (granskad Tentakärnan och tentor).
+Matematiken räknas om av kontrollskripten i kontroll/, inte här.
+"""
+import json, os, re, sys
+
+KRAVS = ['kurs.json', 'struktur.json', 'uppgifter.json']
+VALFRIA = ['tentor.json', 'karna.json', 'begrepp.json', 'karta.json', 'videor.json', 'kurstext.json']
+
+
+def _las(mapp, namn, fel):
+    p = os.path.join(mapp, namn)
+    if not os.path.exists(p):
+        if namn in KRAVS:
+            fel.append('%s saknas' % namn)
+        return None
+    try:
+        with open(p, encoding='utf-8') as f:
+            return json.load(f)
+    except ValueError as e:
+        fel.append('%s går inte att läsa som JSON: %s' % (namn, e))
+        return None
+
+
+def lasa(mapp):
+    """Läser alla filer. Returnerar (data, fel)."""
+    fel = []
+    data = {n[:-5]: _las(mapp, n, fel) for n in KRAVS + VALFRIA}
+    return data, fel
+
+
+def _tid(t):
+    m = re.match(r'^(\d+):(\d{2})(?::(\d{2}))?$', str(t))
+    if not m:
+        return None
+    a, b, c = m.groups()
+    return int(a) * 60 + int(b) if c is None else int(a) * 3600 + int(b) * 60 + int(c)
+
+
+def validera(mapp):
+    d, fel = lasa(mapp)
+    kurs, st, upp = d['kurs'], d['struktur'], d['uppgifter']
+    if fel and (kurs is None or st is None or upp is None):
+        return fel
+
+    # ---- kurs.json ----
+    if not str(kurs.get('namn') or '').strip():
+        fel.append('kurs.json: namn saknas')
+
+    # ---- struktur.json ----
+    avsnitt = {}
+    for k in st.get('kapitel') or []:
+        for a in k.get('avsnitt') or []:
+            nr = a.get('nr')
+            if nr in avsnitt:
+                fel.append('struktur.json: avsnitt %s finns dubbelt' % nr)
+            avsnitt[nr] = a
+            if not a.get('titel'):
+                fel.append('struktur.json: avsnitt %s saknar titel' % nr)
+    rutor = {}
+    for r in st.get('rutor') or []:
+        namn = '%s %s' % (r.get('typ'), r.get('nr'))
+        if namn in rutor:
+            fel.append('struktur.json: %s finns dubbelt' % namn)
+        rutor[namn] = r
+        if r.get('avsnitt') not in avsnitt:
+            fel.append('struktur.json: %s hör till avsnitt %s som inte finns' % (namn, r.get('avsnitt')))
+    sidbilder = {str(k) for k in (st.get('sidbilder') or {})}
+
+    def kalla_ok(k, var):
+        """Kontrollerar ett kalla-fält. Returnerar True om det finns och pekar rätt."""
+        if not isinstance(k, dict) or not k:
+            fel.append('%s saknar källa' % var)
+            return False
+        if 'ruta' in k and k['ruta'] not in rutor:
+            fel.append('%s: källan %s finns inte bland bokens rutor' % (var, k['ruta']))
+        if 'tenta' in k and k['tenta'] not in tentor:
+            fel.append('%s: källan tenta %s finns inte' % (var, k['tenta']))
+        if 'video' in k and k['video'] not in videor:
+            fel.append('%s: källan video %s finns inte' % (var, k['video']))
+        if not any(x in k for x in ('sida', 'ruta', 'tenta', 'video', 'egen')):
+            fel.append('%s saknar källa' % var)
+            return False
+        return True
+
+    # ---- videor.json ----
+    videor = {}
+    vtider = {}
+    if d['videor']:
+        serier = {s.get('id') for s in d['videor'].get('serier') or []}
+        for v in d['videor'].get('videor') or []:
+            vid = v.get('id')
+            videor[vid] = v
+            if v.get('serie') not in serier:
+                fel.append('videor.json: %s hör till serien %s som inte finns' % (vid, v.get('serie')))
+            for a in v.get('avsnitt') or []:
+                if a not in avsnitt:
+                    fel.append('videor.json: %s pekar på avsnitt %s som inte finns' % (vid, a))
+            for n in v.get('nedslag') or []:
+                if n.get('avsnitt') and n['avsnitt'] not in avsnitt:
+                    fel.append('videor.json: %s nedslag %s pekar på avsnitt %s som inte finns' % (vid, n.get('tid'), n['avsnitt']))
+                if _tid(n.get('tid')) is None:
+                    fel.append('videor.json: %s har en tid i fel form: %s' % (vid, n.get('tid')))
+                elif n.get('verifierad'):
+                    vtider.setdefault(vid, set()).add(_tid(n['tid']))
+
+    # ---- tentor.json ----
+    tentor = {}
+    provtentor = []
+    if d['tentor']:
+        for t in d['tentor'].get('tentor') or []:
+            tentor[t.get('id')] = {str(u.get('nr')): u for u in t.get('uppgifter') or []}
+        provtentor = d['tentor'].get('provtentor') or []
+        for p in provtentor:
+            if p not in tentor:
+                fel.append('tentor.json: provtentan %s finns inte bland tentorna' % p)
+
+    # ---- uppgifter.json ----
+    for nr, u in (upp or {}).items():
+        if u.get('avsnitt') not in avsnitt:
+            fel.append('uppgifter.json: uppgift %s hör till avsnitt %s som inte finns' % (nr, u.get('avsnitt')))
+        if not isinstance(u.get('kontroll'), dict):
+            fel.append('uppgifter.json: uppgift %s saknar kontroll' % nr)
+
+    # ---- Tentakärnan ----
+    operationer = {}
+    if d['karna']:
+        ka = d['karna']
+        for o in ka.get('operationer') or []:
+            oid = o.get('id')
+            if oid in operationer:
+                fel.append('karna.json: operation %s finns dubbelt' % oid)
+            operationer[oid] = o
+            var = 'karna.json: %s' % oid
+            for a in o.get('avsnitt') or []:
+                if a not in avsnitt:
+                    fel.append('%s pekar på avsnitt %s som inte finns' % (var, a))
+            for nr in o.get('ova') or []:
+                if nr not in (upp or {}):
+                    fel.append('%s: uppgift %s under Öva finns inte' % (var, nr))
+            for t in o.get('tentor') or []:
+                if str(t.get('nr')) not in tentor.get(t.get('tenta'), {}):
+                    fel.append('%s: tentauppgift %s nr %s finns inte' % (var, t.get('tenta'), t.get('nr')))
+            for v in o.get('videor') or []:
+                if v.get('video') not in videor:
+                    fel.append('%s: video %s finns inte' % (var, v.get('video')))
+                elif v.get('tid') and _tid(v['tid']) not in vtider.get(v['video'], set()):
+                    fel.append('%s: tiden %s i %s är inte ett verifierat nedslag' % (var, v['tid'], v['video']))
+            if not isinstance(o.get('varfor'), dict) or 'kalla' not in o['varfor']:
+                fel.append('%s: varför saknar källa' % var)
+            else:
+                kalla_ok(o['varfor']['kalla'], var + ' (varför)')
+            ex = o.get('exempel')
+            if ex:
+                kalla_ok(ex.get('kalla'), var + ' (exempel)')
+                text = json.dumps(ex, ensure_ascii=False)
+                for p in provtentor:
+                    if p in text:
+                        fel.append('%s: exemplet nämner provtentan %s' % (var, p))
+            k = o.get('kontroll') or {}
+            if not k.get('granskad'):
+                fel.append('%s är inte granskad (kontrollnivå B kräver oberoende granskning)' % var)
+        i_grupper = [x for g in ka.get('grupper') or [] for x in g.get('operationer') or []]
+        for oid in operationer:
+            if oid not in i_grupper:
+                fel.append('karna.json: %s ligger inte i någon grupp' % oid)
+        for oid in i_grupper:
+            if oid not in operationer:
+                fel.append('karna.json: gruppen pekar på %s som inte finns' % oid)
+        for i, r in enumerate(ka.get('regler') or []):
+            if 'kalla' not in r:
+                fel.append('karna.json: regel %d (%s) saknar källa' % (i + 1, r.get('regel', '')[:30]))
+            else:
+                kalla_ok(r['kalla'], 'karna.json: regel %d' % (i + 1))
+
+    # ---- tentauppgifter: koppling och granskning ----
+    for tid_, uppg in tentor.items():
+        for nr, u in uppg.items():
+            var = 'tentor.json: %s uppgift %s' % (tid_, nr)
+            for a in u.get('avsnitt') or []:
+                if a not in avsnitt:
+                    fel.append('%s pekar på avsnitt %s som inte finns' % (var, a))
+            for oid in u.get('operationer') or []:
+                if d['karna'] and oid not in operationer:
+                    fel.append('%s pekar på operation %s som inte finns' % (var, oid))
+            if not (u.get('kontroll') or {}).get('granskad'):
+                fel.append('%s är inte granskad (kontrollnivå B kräver oberoende granskning)' % var)
+
+    # ---- begrepp ----
+    if d['begrepp']:
+        sedda = []
+        alla = [b.get('id') for k in (d['begrepp'].get('kapitel') or {}).values() for b in (k.get('begrepp') or [])]
+        for knr, k in (d['begrepp'].get('kapitel') or {}).items():
+            for b in k.get('begrepp') or []:
+                bid = b.get('id')
+                for x in b.get('bygger_pa') or []:
+                    if x not in alla:
+                        fel.append('begrepp.json: %s bygger på %s som inte finns' % (bid, x))
+                    elif x not in sedda:
+                        fel.append('begrepp.json: %s bygger på %s som kommer senare' % (bid, x))
+                for oid in b.get('operationer') or []:
+                    if d['karna'] and oid not in operationer:
+                        fel.append('begrepp.json: %s pekar på operation %s som inte finns' % (bid, oid))
+                if b.get('exakt'):
+                    kalla_ok(b['exakt'].get('kalla'), 'begrepp.json: %s' % bid)
+                sedda.append(bid)
+
+    # ---- karta ----
+    if d['karta']:
+        for nr in (d['karta'].get('avsnitt') or {}):
+            if nr not in avsnitt:
+                fel.append('karta.json: avsnitt %s finns inte' % nr)
+        for x in d['karta'].get('kopplingar') or []:
+            for a in (x.get('fran'), x.get('till')):
+                if a not in avsnitt:
+                    fel.append('karta.json: koppling %s → %s pekar på avsnitt %s som inte finns' % (x.get('fran'), x.get('till'), a))
+            k = x.get('kalla') or {}
+            if x.get('sort') == 'boken' and not ('sida' in k or 'ruta' in k):
+                fel.append('karta.json: koppling %s → %s är märkt boken men saknar sida eller ruta' % (x.get('fran'), x.get('till')))
+
+    return fel
+
+
+if __name__ == '__main__':
+    if len(sys.argv) != 2:
+        sys.exit('Användning: python3 bygg/validera.py <kursmapp>')
+    f = validera(sys.argv[1])
+    for x in f:
+        print('FEL:', x)
+    print('OK' if not f else '%d fel' % len(f))
+    sys.exit(1 if f else 0)

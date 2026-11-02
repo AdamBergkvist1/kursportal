@@ -1,0 +1,7 @@
+{"serier": [{"id": "testserie", "namn": "Påhittad videoserie", "roll": "kurs", "url": "https://www.youtube.com/"}],
+ "videor": [
+  {"id": "testvid0001", "serie": "testserie", "titel": "Skalärprodukt och vinklar", "langd": "8:00", "avsnitt": ["1.2"],
+   "nedslag": [{"tid": "1:30", "etikett": "Formeln för vinkeln", "avsnitt": "1.2", "verifierad": true}, {"tid": "5:00", "etikett": "Overifierad tid", "avsnitt": "1.2", "verifierad": false}],
+   "utanfor_kursen": false},
+  {"id": "testvid0002", "serie": "testserie", "titel": "Gausselimination", "langd": "10:00", "avsnitt": ["2.1"], "nedslag": [], "utanfor_kursen": false}
+ ]}

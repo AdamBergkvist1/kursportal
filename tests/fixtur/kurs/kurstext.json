@@ -1,0 +1,10 @@
+{
+  "om": "Bokens text per avsnitt, för chatten. Påhittad.",
+  "avsnitt": {
+    "1.1": "[s. 1] Definition 1.1 (Vektor i planet). En vektor i planet skrivs $\\vek{u} = (u_1, u_2)$ där $u_1, u_2$ är reella tal. [s. 2] Vektorer adderas koordinatvis: $(1, 2) + (3, 4) = (4, 6)$.",
+    "1.2": "[s. 4] Definition 1.2 (Skalärprodukt). $\\vek{u} \\bullet \\vek{v} = u_1 v_1 + u_2 v_2$. [s. 5] Sats 1.3 (Vinkel mellan vektorer). Om $\\vek{u}, \\vek{v} \\neq \\vek{0}$ gäller $\\cos \\theta = \\frac{\\vek{u} \\bullet \\vek{v}}{|\\vek{u}||\\vek{v}|}$.",
+    "2.1": "[s. 7] Metod 2.1 (Gausselimination). Skriv totalmatrisen och använd radoperationer tills trappform nås. Läs av lösningen bakifrån.",
+    "2.2": "[s. 10] Sats 2.2 (Antal lösningar). Ett system har ingen, exakt en eller oändligt många lösningar. Med en parameter: faktorisera det sista ledande elementet och undersök när det blir noll.",
+    "2.3": "[s. 12] Historik om metoden."
+  }
+}

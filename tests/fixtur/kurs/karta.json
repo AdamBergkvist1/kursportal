@@ -1,0 +1,12 @@
+{"avsnitt": {
+  "1.1": {"typ": "ny", "forklaring": "Vektorer som talpar.", "viktigt": ["Definition 1.1"]},
+  "1.2": {"typ": "ny", "forklaring": "Skalärprodukten och vinklar.", "viktigt": ["Definition 1.2", "Sats 1.3"]},
+  "2.1": {"typ": "ny", "forklaring": "Lösa system med radoperationer.", "viktigt": ["Metod 2.1"]},
+  "2.2": {"typ": "knyt", "forklaring": "När antalet lösningar beror på en parameter.", "viktigt": ["Sats 2.2"]},
+  "2.3": {"typ": "sam", "forklaring": "Extra, kan hoppas över.", "viktigt": []}
+ },
+ "kopplingar": [
+  {"fran": "1.1", "till": "1.2", "sort": "boken", "kalla": {"sida": 4}},
+  {"fran": "2.1", "till": "2.2", "sort": "boken", "kalla": {"sida": 10}},
+  {"fran": "1.2", "till": "2.1", "sort": "samma_ide", "kalla": {"egen": true}}
+ ]}
