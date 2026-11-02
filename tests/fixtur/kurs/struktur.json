@@ -19,5 +19,5 @@
     {"typ": "Metod", "nr": "2.1", "namn": "Gausselimination", "sida": 7, "avsnitt": "2.1"},
     {"typ": "Sats", "nr": "2.2", "namn": "Antal lösningar", "sida": 10, "avsnitt": "2.2"}
   ],
-  "sidbilder": {"1": "sidor/sida-001.png", "4": "sidor/sida-004.png", "5": "sidor/sida-005.png", "7": "sidor/sida-007.png", "10": "sidor/sida-010.png", "13": "sidor/sida-013.png"}
+  "sidbilder": {"1": "sidor/sida-001.png", "3": "sidor/sida-003.png", "4": "sidor/sida-004.png", "5": "sidor/sida-005.png", "6": "sidor/sida-006.png", "7": "sidor/sida-007.png", "10": "sidor/sida-010.png", "13": "sidor/sida-013.png"}
 }

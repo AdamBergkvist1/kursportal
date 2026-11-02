@@ -12,14 +12,15 @@ const SKAL = (innehall) => '<!doctype html><html><head><meta charset=utf8><meta 
 const LATSAS = `
 (function(){
   var lager = {}, lyss = {};
+  try { lager = JSON.parse(sessionStorage.getItem('__lager') || '{}'); } catch (e) {}
   function snap(p){ var d = lager[p]; return { id: p.split('/').pop(), exists: d !== undefined, data: function(){ return d && JSON.parse(JSON.stringify(d)); }, metadata: { hasPendingWrites: false } }; }
   function doc(p){ return {
     get: function(){ return Promise.resolve(snap(p)); },
-    set: function(d){ lager[p] = JSON.parse(JSON.stringify(d)); window.__skrivningar = (window.__skrivningar||0)+1; (lyss[p]||[]).forEach(function(f){ f(snap(p)); }); return Promise.resolve(); },
+    set: function(d){ lager[p] = JSON.parse(JSON.stringify(d)); try { sessionStorage.setItem('__lager', JSON.stringify(lager)); } catch (e) {} window.__skrivningar = (window.__skrivningar||0)+1; (lyss[p]||[]).forEach(function(f){ f(snap(p)); }); return Promise.resolve(); },
     onSnapshot: function(f){ (lyss[p] = lyss[p]||[]).push(f); setTimeout(function(){ f(snap(p)); }, 0); return function(){}; }
   }; }
   var db = { doc: doc };
-  function sample(turer, o){ window.__fragor = (window.__fragor||[]).concat([turer]); var svar = 'Börja med $\\\\vek{u} \\\\bullet \\\\vek{v}$ och se s. 5.\\n\\n- steg ett\\n- steg två';
+  function sample(turer, o){ window.__fragor = (window.__fragor||[]).concat([turer]); var svar = 'Börja med $\\\\vek{u} \\\\bullet \\\\vek{v}$ och se s. 5 och video V1 1:30.\\n\\n- steg ett\\n- steg två';
     return new Promise(function(res){ var i = 0; var t = setInterval(function(){ i += 12; if (o && o.onText) o.onText({ text: svar.slice(0, i), delta: '' }); if (i >= svar.length) { clearInterval(t); res({ text: svar, truncated: false }); } }, 10); }); }
   window.__lager = lager;
   window.claude = { use: function(n){ return Promise.resolve(n === 'db' ? db : n === 'sample' ? sample : null); } };
@@ -131,6 +132,18 @@ const LATSAS = `
   kolla(/ledtråd/i.test(await page.innerText('#chatt')), 'ledtrådsknappen skickar en fråga');
   const sparat = await page.evaluate(() => window.__lager['samtal/u-1.4']);
   kolla(sparat && sparat.meddelanden.length === 2, 'samtalet sparas');
+  kolla(await page.$('#chatt .kallrad [data-sida="5"]') !== null, 'raden I svaret har sidan');
+  kolla(/Skalärprodukt och vinklar · 1:30/.test(await page.innerText('#chatt .kallrad')), 'raden I svaret har videon med tid');
+  kolla(await page.$('.hjalpnot') !== null && await page.$('.klar .hj.foreslagen') !== null, 'chatten räknas som hjälp och Klar? påminner');
+  await page.click('[data-chattrensa]'); await page.waitForTimeout(100);
+  kolla((await page.$$('#chatt .bubbla')).length === 0, 'Börja om tömmer chatten');
+  kolla((await page.evaluate(() => window.__lager['samtal/u-1.4'].meddelanden.length)) === 0, 'Börja om tömmer det sparade samtalet');
+  await page.click('#chattvaxla'); await page.waitForTimeout(80);
+  kolla(await page.$('#chatt') === null && await page.$('.delad.utanchatt') !== null, 'Dölj chatten');
+  await page.reload(); await page.waitForTimeout(400);
+  kolla(await page.$('#chatt') === null, 'chatten förblir dold efter omladdning');
+  await page.click('#chattvaxla'); await page.waitForTimeout(80);
+  kolla(await page.$('#chatt') !== null, 'Visa chatten');
   await page.click('[data-lost="hjalp"]'); await page.waitForTimeout(80);
   await gaTill('#start');
   kolla(/Fortsätt där du var/.test(await text()), 'fortsätt där du var efter besök');
@@ -142,6 +155,61 @@ const LATSAS = `
   t = await text();
   kolla(/Tentakärnan/.test(t) && /Begrepp/.test(t), 'sök hittar i flera grupper');
 
+  // Funktioner från 1MA350 (docs/FUNKTIONER.md)
+  await page.keyboard.press('Escape');
+  await gaTill('#start');
+  await page.keyboard.press('Control+k'); await page.waitForTimeout(150);
+  kolla(await page.evaluate(() => location.hash) === '#sok', 'Cmd/Ctrl+K öppnar sök');
+  await page.fill('#sokfalt', 'koordinatvis'); await page.waitForTimeout(100);
+  kolla(/Kursbokens text/.test(await text()) && await page.$('.sokbok .utdrag'), 'sök i kursbokens text med utdrag');
+  await gaTill('#start');
+  t = await text();
+  kolla(/Att repetera/.test(t) && /1\.2 Skalärprodukt/.test(t), 'Att repetera visar osäkra avsnitt');
+  await page.click('[data-filter="stjarna"]'); await page.waitForTimeout(80);
+  kolla(await page.$('.stjgrupp a[href="#k-K3"]') !== null, 'stjärnmärkta metoder på Start');
+  await page.click('[data-filter="alla"]'); await page.waitForTimeout(60);
+  kolla(/0\/2/.test(await page.innerText('nav')), 'menyn visar avsnitt du kan per kapitel');
+  kolla((await page.$$('nav .navs')).length === 0, 'inga kapitel utfällda på Start');
+  await page.click('[data-kapvaxla="1"]'); await page.waitForTimeout(60);
+  kolla((await page.$$('nav .navs')).length === 1 && /1\.1/.test(await page.innerText('nav .navs')), 'pilen fäller ut kapitel 1');
+  await page.click('[data-kapvaxla="2"]'); await page.waitForTimeout(60);
+  kolla((await page.$$('nav .navs')).length === 1 && /2\.1/.test(await page.innerText('nav .navs')), 'ett kapitel i taget');
+  await page.click('[data-kapvaxla="2"]'); await page.waitForTimeout(60);
+  kolla((await page.$$('nav .navs')).length === 0, 'pilen fäller ihop');
+  await page.click('#menyknapp'); await page.waitForTimeout(260);
+  kolla(await page.$('.app.menyinfalld') !== null && (await page.evaluate(() => document.getElementById('meny').getBoundingClientRect().width)) < 80, 'menyn fälls in');
+  kolla(await page.$('nav .kapnr a[href="#kap-2"]') !== null, 'infälld meny har kapitlen');
+  await page.reload(); await page.waitForTimeout(400);
+  kolla(await page.$('.app.menyinfalld') !== null, 'menyn förblir infälld efter omladdning');
+  await page.click('#menyknapp'); await page.waitForTimeout(260);
+  kolla(await page.$('.app.menyinfalld') === null && /Kursen/i.test(await page.innerText('nav')), 'menyn fälls ut');
+  // övningslägen
+  await gaTill('#k-K2');
+  await page.click('[data-exlage="K2|1"]'); await page.waitForTimeout(60);
+  kolla(await page.$('#opdetalj .exsteg.dolt') !== null && !/Svar:/.test(await page.innerText('#opdetalj')), 'Öva sista steget döljer steget och svaret');
+  await page.click('[data-exsteg="K2"]'); await page.waitForTimeout(60);
+  kolla(/Svar:/.test(await page.innerText('#opdetalj')), 'Visa steget visar svaret');
+  await page.click('[data-exlage="K2|3"]'); await page.waitForTimeout(60);
+  kolla((await page.$$('#opdetalj .exsteg:not(.dolt)')).length === 0, 'Öva hela döljer alla steg');
+  // uppgiftsvy med bokens sida, facit, grannar
+  await gaTill('#u-1.3');
+  kolla(await page.evaluate(() => { const i = document.querySelector('.bokbild img'); return !!i && i.complete && i.naturalWidth > 0; }), 'bokens sida syns i uppgiftsvyn');
+  kolla(await page.$('.grannar a[href="#u-1.4"]') !== null, 'nästa uppgift i avsnittet');
+  await page.click('[data-facitbild="1"]'); await page.waitForTimeout(80);
+  kolla(/sida-013/.test(await page.getAttribute('.bokbild img', 'src')), 'Facit visar facitsidan');
+  kolla(await page.$('.hjalpnot') !== null, 'facitsidan räknas som hjälp');
+  await gaTill('#u-1.1');
+  await page.click('details[data-hjalp] summary'); await page.waitForTimeout(80);
+  kolla(await page.$('.hjalpnot') !== null && await page.$('details[data-hjalp][open]') !== null, 'Visa facit räknas som hjälp och förblir öppet');
+  // tentabilder
+  await gaTill('#t-26-01-15-1');
+  kolla(await page.$('.grannar a[href="#t-26-01-15-2"]') !== null, 'nästa tentauppgift');
+  await page.click('details.original summary'); await page.waitForTimeout(80);
+  kolla(await page.evaluate(() => { const i = document.querySelector('details.original img'); return !!i && i.complete && i.naturalWidth > 0; }), 'tentauppgiften i originalet');
+  await page.click('details.original .bokbild'); await page.waitForTimeout(100);
+  kolla(/Originalet/.test(await page.innerText('#visare')), 'originalet öppnas stort');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(60);
+
   // Status sparas i db
   await page.waitForTimeout(1700);
   const st = await page.evaluate(() => window.__lager['portal/status']);
@@ -149,6 +217,7 @@ const LATSAS = `
   kolla(st && st.losta && st.losta['t-26-01-15-2'] && st.losta['1.4'] && st.losta['1.4'].hjalp, 'lösta sparade');
   kolla(st && st.logg && st.logg.length >= 5, 'användningsloggen sparas');
   kolla(st && st.stjarnor && st.stjarnor['op:K3'], 'stjärnan sparad');
+  kolla(st && st.hjalp && st.hjalp['1.4'] && st.hjalp['1.3'] && st.hjalp['1.1'], 'hjälpen sparad');
 
   // Rundtur
   await page.click('#turknapp'); await page.waitForTimeout(60);

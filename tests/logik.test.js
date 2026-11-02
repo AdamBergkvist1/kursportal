@@ -19,7 +19,7 @@ test('index: avsnitt, uppgifter i naturlig ordning, tentauppgifter', () => {
   assert.deepStrictEqual(I.uppgifterI('2').map((u) => u.nr), ['2.1', '2.2', '2.3']);
   assert.deepStrictEqual(I.uppgifterIAvsnitt('1.2').map((u) => u.nr), ['1.3', '1.4']);
   assert.deepStrictEqual(I.tentauppgifter.map((x) => x.nyckel), ['t-26-01-15-1', 't-26-01-15-2']);
-  assert.ok(I.harSida(5)); assert.ok(!I.harSida(6));
+  assert.ok(I.harSida(5)); assert.ok(!I.harSida(8));
   assert.deepStrictEqual(I.rutorPaSida(5).map((r) => r.nr), ['1.3']);
 });
 
@@ -140,4 +140,97 @@ test('videor till ett avsnitt, bara verifierade tider', () => {
   assert.strictEqual(v.length, 1);
   assert.deepStrictEqual(v[0].nedslag.map((n) => n.tid), ['1:30']);
   assert.strictEqual(L.ytLank('abc', '1:30'), 'https://www.youtube.com/watch?v=abc&t=90');
+});
+
+/* ---------- Funktioner från 1MA350 som ska med (docs/FUNKTIONER.md) ---------- */
+
+test('hjälp markeras första gången och syns sedan', () => {
+  let st = {};
+  assert.ok(!L.hjalpTagen(st, '1.4'));
+  st = L.markeraHjalp(st, '1.4', '2026-11-02');
+  st = L.markeraHjalp(st, '1.4', '2026-11-05');
+  assert.ok(L.hjalpTagen(st, '1.4'));
+  assert.strictEqual(st.hjalp['1.4'], '2026-11-02', 'första datumet gäller');
+  assert.ok(!L.hjalpTagen(st, '1.3'));
+});
+
+test('övningslägen i exemplet: hur många steg som syns', () => {
+  assert.strictEqual(L.synligaSteg(4, 'visa', 1), 1);
+  assert.strictEqual(L.synligaSteg(4, 'visa', 9), 4);
+  assert.strictEqual(L.synligaSteg(4, 1, 0), 3, 'sista steget dolt');
+  assert.strictEqual(L.synligaSteg(4, 2, 0), 2);
+  assert.strictEqual(L.synligaSteg(4, 2, 1), 3);
+  assert.strictEqual(L.synligaSteg(4, 3, 0), 0, 'hela dolt');
+  assert.strictEqual(L.synligaSteg(2, 2, 0), 0);
+  assert.strictEqual(L.synligaSteg(4, 3, 9), 4);
+});
+
+test('grannar: föregående och nästa uppgift i avsnittet och på tentan', () => {
+  assert.deepStrictEqual(L.grannar(I, '1.3'), { fore: null, efter: '1.4' });
+  assert.deepStrictEqual(L.grannar(I, '1.4'), { fore: '1.3', efter: null });
+  assert.deepStrictEqual(L.grannar(I, '2.3'), { fore: null, efter: null });
+  assert.deepStrictEqual(L.tentaGrannar(I, '26-01-15', '1'), { fore: null, efter: '2' });
+  assert.deepStrictEqual(L.tentaGrannar(I, '26-01-15', '2'), { fore: '1', efter: null });
+});
+
+test('videolistan till chatten och raden "I svaret"', () => {
+  const v = L.videoLista(I, '1.2');
+  assert.deepStrictEqual(v.map((x) => x.etikett), ['V1']);
+  assert.match(L.avsnittsFraga(I, '1.2', [], 'x')[0].content, /V1: Skalärprodukt och vinklar/);
+  const k = L.kallor(I, 'Se Sats 1.3 (s. 5) och s. 5 igen, s. 8 och video V1 1:30. Även video V1 5:00 och video V7.', v);
+  assert.deepStrictEqual(k, [
+    { typ: 'sida', sida: 5 },
+    { typ: 'video', id: 'testvid0001', titel: 'Skalärprodukt och vinklar', etikett: 'V1', tid: '1:30' },
+    { typ: 'video', id: 'testvid0001', titel: 'Skalärprodukt och vinklar', etikett: 'V1', tid: null }
+  ], 's. 8 saknar bild, 5:00 är overifierad, V7 finns inte');
+  assert.deepStrictEqual(L.kallor(I, '', v), []);
+});
+
+test('sök i kursbokens text sida för sida', () => {
+  const ix = L.sokIndex(I);
+  const g = L.sok(ix, 'koordinatvis').filter((x) => x.typ === 'text')[0];
+  assert.ok(g, 'träff i bokens text');
+  assert.strictEqual(g.traffar[0].sida, 2);
+  assert.strictEqual(g.traffar[0].hash, '#a-1.1');
+  assert.match(g.traffar[0].utdrag, /koordinatvis/);
+  assert.ok(g.traffar[0].utdrag.length <= 220);
+  assert.strictEqual(L.SOKRUBRIK.text, 'Kursbokens text');
+});
+
+test('stjärnmärkt av alla slag, för Start', () => {
+  let st = {};
+  st = L.vaxlaStjarna(st, 'op:K1', 'd'); st = L.vaxlaStjarna(st, 'sida:5', 'd'); st = L.vaxlaStjarna(st, 'uppgift:1.3', 'd'); st = L.vaxlaStjarna(st, 'op:FINNS-EJ', 'd');
+  const g = L.stjarnmarkt(I, st);
+  assert.deepStrictEqual(g.map((x) => x.typ), ['op', 'sida']);
+  assert.strictEqual(g[0].poster[0].hash, '#k-K1');
+  assert.strictEqual(g[1].poster[0].sida, 5);
+  assert.deepStrictEqual(L.stjarnmarkt(I, {}), []);
+});
+
+test('att repetera: osäkra avsnitt i kursens ordning', () => {
+  let st = {};
+  st = L.sattStatus(st, '2.1', 'osaker', '2026-11-02');
+  st = L.sattStatus(st, '1.2', 'osaker', '2026-11-01');
+  st = L.sattStatus(st, '1.1', 'kan', '2026-11-01');
+  assert.deepStrictEqual(L.osakra(I, st).map((x) => x.nr), ['1.2', '2.1']);
+});
+
+test('menyn: kapitlens räkning och vilket kapitel som är öppet', () => {
+  let st = L.sattStatus({}, '1.1', 'kan', 'd');
+  assert.deepStrictEqual(L.kapitelRakning(I, st, '1'), { kan: 1, totalt: 2 });
+  assert.deepStrictEqual(L.kapitelRakning(I, st, '2'), { kan: 0, totalt: 2 }, 'extra-avsnitt räknas inte');
+  assert.strictEqual(L.oppetKapitel(null, '2'), '2');
+  assert.strictEqual(L.oppetKapitel('1', '2'), '1');
+  assert.strictEqual(L.vaxlaKapitel('1', '1'), '');
+  assert.strictEqual(L.vaxlaKapitel('', '1'), '1');
+});
+
+test('index tål att valfria filer saknas', () => {
+  const J = L.index({ kurs: { namn: 'X' }, struktur: { kapitel: [{ nr: '1', titel: 'A', avsnitt: [{ nr: '1.1', titel: 'B' }] }] }, uppgifter: {} });
+  assert.deepStrictEqual(J.opOrdning, []); assert.deepStrictEqual(J.tentauppgifter, []); assert.deepStrictEqual(J.sidor, []);
+  assert.ok(L.fortsatt(J, {}));
+  assert.deepStrictEqual(L.overblick(J, {}, 'alla'), []);
+  assert.deepStrictEqual(L.videoLista(J, '1.1'), []);
+  assert.ok(L.sok(L.sokIndex(J), 'B').length);
+  assert.ok(L.avsnittsFraga(J, '1.1', [], 'x')[0].content.length > 0);
 });

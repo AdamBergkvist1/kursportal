@@ -49,8 +49,16 @@ def bygg(kursmapp, utmapp):
     data, _ = validera.lasa(kursmapp)
     D = {k: data[k] for k in FILER if data.get(k) is not None}
     os.makedirs(utmapp, exist_ok=True)
-    # lokala sidbilder kopieras med; uppladdade (/_blob/…) och https lämnas som de är
-    for n, p in ((D['struktur'].get('sidbilder')) or {}).items():
+    # lokala bilder (bokens sidor, tentornas uppgifter och lösningar) kopieras med;
+    # uppladdade (/_blob/…) och https lämnas som de är
+    bilder = list(((D['struktur'].get('sidbilder')) or {}).values())
+    for t in ((D.get('tentor') or {}).get('tentor') or []):
+        for u in t.get('uppgifter') or []:
+            bilder += [b for b in ((u.get('bild') or {}).values()) if b]
+    saknas = [p for p in bilder if not (p.startswith('/') or '://' in p) and not os.path.isfile(os.path.join(kursmapp, p))]
+    if saknas:
+        raise SystemExit('Bilder saknas, inget byggt:\n' + '\n'.join('  ' + x for x in saknas))
+    for p in bilder:
         if p.startswith('/') or '://' in p:
             continue
         mal = os.path.join(utmapp, p)

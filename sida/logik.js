@@ -92,6 +92,17 @@
     if (ny.stjarnor[nyckel]) delete ny.stjarnor[nyckel]; else ny.stjarnor[nyckel] = { d: datum };
     return ny;
   }
+  // Hjälp på en uppgift (chatt, ledtråd, lösningsförslag eller facit). Första datumet gäller.
+  function markeraHjalp(st, nyckel, datum) { var ny = kopia(st); ny.hjalp = ny.hjalp || {}; if (!ny.hjalp[nyckel]) ny.hjalp[nyckel] = datum; return ny; }
+  function hjalpTagen(st, nyckel) { return !!(st && st.hjalp && st.hjalp[nyckel]); }
+  function osakra(I, st) { return I.avsnittOrdning.filter(function (nr) { return statusFor(st, nr) === 'osaker'; }).map(function (nr) { return { nr: nr, titel: I.avsnitt[nr].titel, datum: st.avsnitt[nr].datum }; }); }
+  function kapitelRakning(I, st, knr) {
+    var k = I.kapitel.filter(function (x) { return x.nr === knr; })[0], a = ((k && k.avsnitt) || []).filter(function (x) { return !x.extra; });
+    return { kan: a.filter(function (x) { return statusFor(st, x.nr) === 'kan'; }).length, totalt: a.length };
+  }
+  // Menyn: null = följ kapitlet som visas, '' = alla stängda, annars kapitlets nummer.
+  function oppetKapitel(oppet, aktivt) { return oppet === null ? aktivt : oppet; }
+  function vaxlaKapitel(oppet, nr) { return oppet === nr ? '' : nr; }
   function loggaVy(st, vy, tid) {
     var ny = kopia(st); ny.logg = ny.logg || [];
     var sista = ny.logg[ny.logg.length - 1];
@@ -145,6 +156,25 @@
     return filter === 'alla' || filter === 'tentor' ? ut : ut.filter(function (r) { return r.rutor.length; });
   }
 
+  /* ---------- Grannar och övningslägen ---------- */
+  function grannarI(lista, nr) { var i = lista.indexOf(String(nr)); return { fore: i > 0 ? lista[i - 1] : null, efter: i >= 0 && i < lista.length - 1 ? lista[i + 1] : null }; }
+  function grannar(I, nr) { var u = I.uppgifter[nr]; return u ? grannarI(I.uppgifterIAvsnitt(u.avsnitt).map(function (x) { return x.nr; }), nr) : { fore: null, efter: null }; }
+  function tentaGrannar(I, tenta, nr) { var t = I.tentor.filter(function (x) { return x.id === tenta; })[0]; return grannarI(((t && t.uppgifter) || []).map(function (u) { return String(u.nr); }), nr); }
+  // Hur många steg av exemplet som syns. lage 'visa' = steg för steg; 1–3 = öva med de sista 1, 2 eller alla stegen dolda.
+  function synligaSteg(antal, lage, visade) {
+    if (lage === 'visa') return Math.min(antal, visade);
+    var dolda = lage >= 3 ? antal : Math.min(antal, lage);
+    return Math.min(antal, antal - dolda + visade);
+  }
+  function stjarnmarkt(I, st) {
+    var s = Object.keys((st && st.stjarnor) || {}), ut = [];
+    var op = s.filter(function (k) { return /^op:/.test(k) && I.operationer[k.slice(3)]; }).map(function (k) { var o = I.operationer[k.slice(3)]; return { titel: o.id + ' ' + o.namn, hash: '#k-' + o.id }; });
+    var si = s.filter(function (k) { return /^sida:/.test(k) && I.harSida(k.slice(5)); }).map(function (k) { return Number(k.slice(5)); }).sort(function (a, b) { return a - b; }).map(function (n) { return { titel: 's. ' + n, sida: n }; });
+    if (op.length) ut.push({ typ: 'op', rubrik: 'Tentakärnan', poster: op });
+    if (si.length) ut.push({ typ: 'sida', rubrik: 'Sidor i boken', poster: si });
+    return ut;
+  }
+
   /* ---------- Videor ---------- */
   function sekunder(t) { var p = String(t).split(':').map(Number); return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p[0] * 60 + p[1]; }
   function ytLank(id, tid) { return 'https://www.youtube.com/watch?v=' + encodeURIComponent(id) + (tid ? '&t=' + sekunder(tid) : ''); }
@@ -153,9 +183,30 @@
       .map(function (v) { return { id: v.id, titel: v.titel, langd: v.langd, serie: v.serie, nedslag: (v.nedslag || []).filter(function (n) { return n.verifierad && (!n.avsnitt || n.avsnitt === nr); }) }; });
   }
 
+  // Videorna som chatten får hänvisa till, numrerade V1, V2 … för avsnittet.
+  function videoLista(I, nr) { return videorFor(I, nr).map(function (v, i) { return { etikett: 'V' + (i + 1), id: v.id, titel: v.titel, nedslag: v.nedslag }; }); }
+  // Sidor och videor som ett svar hänvisar till, för raden "I svaret".
+  function kallor(I, text, vlista) {
+    var t = String(text || ''), traffar = [], sedda = {};
+    t.replace(/\bs\. (\d{1,4})/g, function (m, n, pos) { traffar.push({ pos: pos, typ: 'sida', sida: Number(n) }); return m; });
+    t.replace(/\bvideo (V\d+)(?:,? (\d{1,2}:\d{2}(?::\d{2})?))?/gi, function (m, e, tid, pos) { traffar.push({ pos: pos, typ: 'video', etikett: e.toUpperCase(), tid: tid || null }); return m; });
+    return traffar.sort(function (a, b) { return a.pos - b.pos; }).map(function (k) {
+      if (k.typ === 'sida') return I.harSida(k.sida) ? { typ: 'sida', sida: k.sida } : null;
+      var v = (vlista || []).filter(function (x) { return x.etikett === k.etikett; })[0];
+      if (!v) return null;
+      var tid = k.tid && v.nedslag.some(function (n) { return n.tid === k.tid; }) ? k.tid : null;
+      return { typ: 'video', id: v.id, titel: v.titel, etikett: v.etikett, tid: tid };
+    }).filter(function (k) {
+      if (!k) return false;
+      var n = k.typ === 'sida' ? 's' + k.sida : 'v' + k.id + '@' + k.tid;
+      if (sedda[n]) return false;
+      sedda[n] = true; return true;
+    });
+  }
+
   /* ---------- Sök ---------- */
   function sokNorm(s) { return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[$\\{}]/g, ' '); }
-  var SOKRUBRIK = { avsnitt: 'Avsnitt', operation: 'Tentakärnan', begrepp: 'Begrepp', ruta: 'Satser och definitioner', uppgift: 'Bokens uppgifter', tenta: 'Tentauppgifter', video: 'Videor' };
+  var SOKRUBRIK = { avsnitt: 'Avsnitt', operation: 'Tentakärnan', begrepp: 'Begrepp', ruta: 'Satser och definitioner', uppgift: 'Bokens uppgifter', tenta: 'Tentauppgifter', video: 'Videor', text: 'Kursbokens text' };
   function sokIndex(I) {
     var e = [], lagg = function (typ, titel, text, hash) { e.push({ typ: typ, titel: titel, hash: hash, n: sokNorm(titel), t: sokNorm(text) }); };
     I.avsnittOrdning.forEach(function (nr) { lagg('avsnitt', nr + ' ' + I.avsnitt[nr].titel, '', '#a-' + nr); });
@@ -165,7 +216,24 @@
     Object.keys(I.uppgifter).forEach(function (nr) { lagg('uppgift', 'Uppgift ' + nr, I.uppgifter[nr].text, '#u-' + nr); });
     I.tentauppgifter.forEach(function (x) { lagg('tenta', 'Tenta ' + x.tenta + ' · ' + x.nr + (x.u.typ ? ' · ' + x.u.typ : ''), x.u.text, '#' + x.nyckel); });
     Object.keys(I.videor).forEach(function (id) { var v = I.videor[id]; lagg('video', v.titel, (v.nedslag || []).map(function (n) { return n.etikett; }).join(' '), (v.avsnitt && v.avsnitt[0]) ? '#a-' + v.avsnitt[0] : '#start'); });
+    // kursbokens text, en post per sida ([s. N] i texten)
+    var kt = (I.D.kurstext && I.D.kurstext.avsnitt) || {};
+    I.avsnittOrdning.forEach(function (nr) {
+      var delar = String(kt[nr] || '').split(/\[s\. (\d+)\]/);
+      for (var i = 1; i < delar.length; i += 2) {
+        var raw = delar[i + 1].trim(); if (!raw) continue;
+        e.push({ typ: 'text', titel: 's. ' + delar[i] + ' · ' + nr + ' ' + I.avsnitt[nr].titel, hash: '#a-' + nr, sida: Number(delar[i]), n: '', t: sokNorm(raw), raw: raw });
+      }
+    });
     return e;
+  }
+  // Meningen där ordet står, högst ~200 tecken. Klipps den, tas $ bort så att ingen formel går sönder.
+  function utdrag(raw, ord) {
+    var meningar = raw.split(/(?<=[.!?])\s+/), m = meningar.filter(function (x) { return sokNorm(x).indexOf(ord) >= 0; })[0] || meningar[0];
+    var hel = (m.match(/\$/g) || []).length % 2 === 0;
+    if (m.length <= 200 && hel) return m;
+    var ren = m.replace(/\$/g, ''), i = Math.max(0, sokNorm(ren).indexOf(ord) - 80);
+    return (i > 0 ? '…' : '') + ren.slice(i, i + 200).trim() + (i + 200 < ren.length ? '…' : '');
   }
   function sok(ix, q, max) {
     var ord = sokNorm(q).split(/\s+/).filter(Boolean);
@@ -174,7 +242,9 @@
     ix.forEach(function (e) {
       if (!ord.every(function (w) { return e.n.indexOf(w) >= 0 || e.t.indexOf(w) >= 0; })) return;
       var poang = ord.filter(function (w) { return e.n.indexOf(w) >= 0; }).length;
-      (grupper[e.typ] = grupper[e.typ] || []).push({ titel: e.titel, hash: e.hash, poang: poang });
+      var x = { titel: e.titel, hash: e.hash, poang: poang };
+      if (e.typ === 'text') { x.sida = e.sida; x.utdrag = utdrag(e.raw, ord[0]); }
+      (grupper[e.typ] = grupper[e.typ] || []).push(x);
     });
     return Object.keys(SOKRUBRIK).filter(function (t) { return grupper[t]; }).map(function (t) {
       var tr = grupper[t].sort(function (a, b) { return b.poang - a.poang; });
@@ -195,7 +265,8 @@
       '5. Ber studenten om en ledtråd: ge en liten ledtråd i taget, först vilken idé eller sats som behövs (med sida), sedan hur första steget ställs upp, sedan nästa konkreta steg. Aldrig slutsvaret.',
       '6. Följ kursbokens metod, ord och numrering. Hänvisa med ruta och sida, till exempel "Sats 1.3 (s. 5)". Sidnummer tas från markeringar som [s. 5] i texten.',
       '7. Skriv all matematik i LaTeX mellan dollartecken: $\\frac{3}{a+4}$, $\\vek{u}$. En räkning i flera led: ett led per rad som $$ … $$.',
-      '8. Matriser skrivs på en rad som [[1, 2 | 3], [4, 5 | 6]], aldrig inne i $…$. Radoperationer i klammer efter matrisen: [[1, 2 | 3], [2, 1 | 0]]{r2 − 2r1} ∼ [[1, 2 | 3], [0, −3 | −6]].'
+      '8. Matriser skrivs på en rad som [[1, 2 | 3], [4, 5 | 6]], aldrig inne i $…$. Radoperationer i klammer efter matrisen: [[1, 2 | 3], [2, 1 | 0]]{r2 − 2r1} ∼ [[1, 2 | 3], [0, −3 | −6]].',
+      '9. Passar en video, hänvisa som "video V1" eller "video V1 3:20". Använd bara videor och tider ur listan Videor nedan.'
     ].join('\n');
   }
   function avsnittsText(I, nr, max) {
@@ -206,8 +277,9 @@
     var a = I.avsnitt[nr]; if (!a) return '';
     var r = I.rutorI(nr).map(function (x) { return x.typ + ' ' + x.nr + (x.namn ? ' (' + x.namn + ')' : '') + ', s. ' + x.sida; });
     var ops = I.opFor(nr).map(function (o) { return o.id + ' ' + o.namn + ': ' + (o.steg || []).join(' '); });
+    var v = videoLista(I, nr).map(function (x) { return x.etikett + ': ' + x.titel + (x.nedslag.length ? ' (' + x.nedslag.map(function (n) { return n.tid + ' ' + n.etikett; }).join(', ') + ')' : ''); });
     return '=== AVSNITT ' + nr + ' ' + a.titel + (a.sidor ? ' (s. ' + a.sidor[0] + '–' + a.sidor[1] + ')' : '') + ' ===' +
-      (r.length ? '\nRutor: ' + r.join('; ') : '') + (ops.length ? '\nTentakärnans operationer här:\n' + ops.join('\n') : '');
+      (r.length ? '\nRutor: ' + r.join('; ') : '') + (ops.length ? '\nTentakärnans operationer här:\n' + ops.join('\n') : '') + (v.length ? '\nVideor:\n' + v.join('\n') : '');
   }
   var MAX_TECKEN = 48000;
   function turer(forsta, historik, fraga) {
@@ -254,6 +326,8 @@
   }
 
   var Logik = { naturligt: naturligt, index: index, tentaNyckel: tentaNyckel, lasHash: lasHash, STATUS: STATUS, statusFor: statusFor, sattStatus: sattStatus,
+    markeraHjalp: markeraHjalp, hjalpTagen: hjalpTagen, osakra: osakra, kapitelRakning: kapitelRakning, oppetKapitel: oppetKapitel, vaxlaKapitel: vaxlaKapitel,
+    grannar: grannar, tentaGrannar: tentaGrannar, synligaSteg: synligaSteg, stjarnmarkt: stjarnmarkt, videoLista: videoLista, kallor: kallor, utdrag: utdrag,
     lost: lost, sattLost: sattLost, taBortLost: taBortLost, harStjarna: harStjarna, vaxlaStjarna: vaxlaStjarna, loggaVy: loggaVy,
     fortsatt: fortsatt, hashTitel: hashTitel, overblick: overblick, sekunder: sekunder, ytLank: ytLank, videorFor: videorFor,
     sokNorm: sokNorm, sokIndex: sokIndex, sok: sok, SOKRUBRIK: SOKRUBRIK,

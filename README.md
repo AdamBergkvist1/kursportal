@@ -31,10 +31,11 @@ Under uppbyggnad. Se `docs/PLAN.md` för vad som är klart och `docs/BESLUT.md` 
 
     pip install -r requirements.txt
     python3 -m unittest discover -s kontroll -v      # kontrollskripten
-    python3 -m unittest tests.test_validera          # dataformatet
+    python3 -m unittest tests.test_validera tests.test_bygg   # dataformatet och bygget
     node --test tests/*.test.js                      # matte och logik
     python3 bygg/bygg.py tests/fixtur/kurs dist      # bygg testkursen
     node tests/ui/klicktest.js dist                  # klicktest av alla vyer (Playwright)
+    node tests/ui/varianter.js dist-varianter        # alla vyer i 8 varianter av uppstartens val
 
 ## Bygga en kurs
 

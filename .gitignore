@@ -6,3 +6,4 @@ node_modules/
 .github_token
 *.pdf
 dist/
+dist-varianter/
