@@ -17,7 +17,9 @@ Under uppbyggnad. Se `docs/PLAN.md` för vad som är klart och `docs/BESLUT.md` 
 |---|---|
 | `docs/` | Beslut, byggplan och dataformat |
 | `kontroll/` | Kontrollskript för matte: radoperationer, matrisräkning, stegformat (sympy) |
-| `sida/` | Portalens sida. `vendor/katex` är KaTeX 0.16.47 (MIT) |
+| `bygg/` | `validera.py` (kontroll av dataformatet) och `bygg.py` (bygger sidan) |
+| `sida/` | Portalens sida: `mall.html`, `app.js`, `logik.js`, `matte.js`. `vendor/katex` är KaTeX 0.16.47 (MIT) |
+| `tests/` | Tester och en påhittad testkurs i `tests/fixtur/kurs` |
 
 ## Regler
 
@@ -28,4 +30,16 @@ Under uppbyggnad. Se `docs/PLAN.md` för vad som är klart och `docs/BESLUT.md` 
 ## Tester
 
     pip install -r requirements.txt
-    python3 -m unittest discover -s kontroll -v
+    python3 -m unittest discover -s kontroll -v      # kontrollskripten
+    python3 -m unittest tests.test_validera          # dataformatet
+    node --test tests/*.test.js                      # matte och logik
+    python3 bygg/bygg.py tests/fixtur/kurs dist      # bygg testkursen
+    node tests/ui/klicktest.js dist                  # klicktest av alla vyer (Playwright)
+
+## Bygga en kurs
+
+    python3 bygg/validera.py <kursmapp>
+    python3 bygg/bygg.py <kursmapp> <utmapp>
+
+`<utmapp>/index.html` publiceras som artefakt med förmågorna `db` (status, samtal, logg) och
+`sample` (chatten).

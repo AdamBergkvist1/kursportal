@@ -5,3 +5,4 @@ node_modules/
 .canvas_token
 .github_token
 *.pdf
+dist/

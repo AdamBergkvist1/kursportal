@@ -1,61 +1,273 @@
 {
-  "grupper": [{"rubrik": "Vektorer", "operationer": ["K1"]}, {"rubrik": "Ekvationssystem", "operationer": ["K2", "K3"]}],
-  "operationer": [
-    {"id": "K1", "namn": "Räkna vinkeln med skalärprodukten", "avsnitt": ["1.2"],
-     "nar": "När vinkeln mellan två vektorer efterfrågas.",
-     "givet": "Två vektorer $\\vek{u}, \\vek{v} \\neq \\vek{0}$.", "sokt": "Vinkeln $\\theta$ mellan dem.",
-     "steg": ["Räkna $\\vek{u} \\bullet \\vek{v}$ koordinatvis.", "Räkna längderna $|\\vek{u}|$ och $|\\vek{v}|$.", "Sätt in i $\\cos\\theta = \\frac{\\vek{u} \\bullet \\vek{v}}{|\\vek{u}||\\vek{v}|}$ och lös ut $\\theta$."],
-     "varfor": {"text": "Formeln är Sats 1.3.", "kalla": {"ruta": "Sats 1.3"}},
-     "fallgrop": "Att glömma att dela med båda längderna.",
-     "fallor_fran_dig": [],
-     "exempel": {"uppgift": "Bestäm vinkeln mellan $(3, 0)$ och $(1, 1)$.",
-       "steg": [
-         {"gor": "Räkna skalärprodukten", "rakning": [{"etikett": "$\\vek{u} \\bullet \\vek{v}$", "v": "3 \\cdot 1 + 0 \\cdot 1", "h": "3"}]},
-         {"gor": "Räkna längderna", "rakning": [{"etikett": "$|\\vek{u}|$", "v": "\\sqrt{9}", "h": "3"}, {"etikett": "$|\\vek{v}|$", "v": "\\sqrt{2}", "h": "\\sqrt{2}"}]},
-         {"gor": "Sätt in i formeln", "rakning": [{"etikett": "$\\cos\\theta$", "v": "\\frac{3}{3\\sqrt{2}}", "h": "\\frac{1}{\\sqrt{2}}"}], "varfor": "Sats 1.3."}
-       ],
-       "svar": "$\\theta = \\frac{\\pi}{4}$", "kalla": {"egen": true}},
-     "ova": ["1.3", "1.4"], "tentor": [{"tenta": "26-01-15", "nr": "1"}],
-     "videor": [{"video": "testvid0001", "tid": "1:30"}], "figur": null, "figur3d": null,
-     "kontroll": {"auto": true, "granskad": "2026-11-02"}},
-    {"id": "K2", "namn": "Radreducera totalmatrisen och läs av lösningen", "avsnitt": ["2.1"],
-     "nar": "När ett linjärt ekvationssystem ska lösas.",
-     "givet": "Ett linjärt ekvationssystem.", "sokt": "Alla lösningar.",
-     "steg": ["Skriv totalmatrisen.", "Gör radoperationer tills trappform.", "Läs av lösningen bakifrån."],
-     "varfor": {"text": "Radoperationer ändrar inte lösningsmängden, Metod 2.1.", "kalla": {"ruta": "Metod 2.1"}},
-     "fallgrop": "Att ändra en rad med sig själv.",
-     "fallor_fran_dig": [],
-     "exempel": {"uppgift": "Lös $x + 2y = 5$, $3x + y = 5$.",
-       "steg": [
-         {"gor": "Skriv totalmatrisen och nolla under det ledande elementet", "kedja": "[[1, 2 | 5], [3, 1 | 5]]{r2 − 3r1} ∼ [[1, 2 | 5], [0, −5 | −10]]"},
-         {"gor": "Läs av bakifrån", "rakning": [{"etikett": "$y$", "v": "\\frac{-10}{-5}", "h": "2"}, {"etikett": "$x$", "v": "5 - 2 \\cdot 2", "h": "1"}]}
-       ],
-       "svar": "$x = 1, y = 2$", "kalla": {"egen": true}},
-     "ova": ["2.1", "2.2"], "tentor": [{"tenta": "26-01-15", "nr": "2"}],
-     "videor": [], "figur": null, "figur3d": null,
-     "kontroll": {"auto": true, "granskad": "2026-11-02"}},
-    {"id": "K3", "namn": "System med parameter: faktorisera sista ledande elementet", "avsnitt": ["2.2"],
-     "nar": "När antalet lösningar beror på en parameter.",
-     "givet": "Ett system där en koefficient är en parameter $a$.", "sokt": "De $a$ som ger ingen, en eller oändligt många lösningar.",
-     "steg": ["Radreducera som vanligt.", "Faktorisera det sista ledande elementet.", "Undersök varje värde där det blir noll."],
-     "varfor": {"text": "Sats 2.2.", "kalla": {"ruta": "Sats 2.2"}},
-     "fallgrop": "Att dividera med $a - 1$ utan att undersöka $a = 1$.",
-     "fallor_fran_dig": [],
-     "exempel": {"uppgift": "För vilka $a$ har $x + y = 1$, $2x + ay = 3$ exakt en lösning?",
-       "steg": [
-         {"gor": "Nolla under det ledande elementet", "kedja": "[[1, 1 | 1], [2, a | 3]]{r2 − 2r1} ∼ [[1, 1 | 1], [0, a − 2 | 1]]"},
-         {"gor": "Undersök när det ledande elementet är noll", "fall": [
-           {"villkor": "a \\neq 2", "utfall": "en", "text": "Exakt en lösning."},
-           {"villkor": "a = 2", "utfall": "ingen", "rad": "[[0, 0 | 1]]", "text": "Raden blir $0 = 1$."}
-         ]}
-       ],
-       "svar": "$a \\neq 2$", "kalla": {"egen": true}},
-     "ova": ["2.3"], "tentor": [{"tenta": "26-01-15", "nr": "2"}],
-     "videor": [], "figur": null, "figur3d": null,
-     "kontroll": {"auto": true, "granskad": "2026-11-02"}}
-  ],
-  "regler": [
-    {"grupp": "Vektorer", "regel": "$\\vek{u} \\bullet \\vek{v} = \\vek{v} \\bullet \\vek{u}$", "karna": true, "kalla": {"ruta": "Definition 1.2"}},
-    {"grupp": "Vektorer", "regel": "$|\\vek{u}|^2 = \\vek{u} \\bullet \\vek{u}$", "karna": false, "kalla": {"ruta": "Definition 1.2"}}
-  ]
+ "grupper": [
+  {
+   "rubrik": "Vektorer",
+   "operationer": [
+    "K1"
+   ]
+  },
+  {
+   "rubrik": "Ekvationssystem",
+   "operationer": [
+    "K2",
+    "K3"
+   ]
+  }
+ ],
+ "operationer": [
+  {
+   "id": "K1",
+   "namn": "Räkna vinkeln med skalärprodukten",
+   "avsnitt": [
+    "1.2"
+   ],
+   "nar": "När vinkeln mellan två vektorer efterfrågas.",
+   "givet": "Två vektorer $\\vek{u}, \\vek{v} \\neq \\vek{0}$.",
+   "sokt": "Vinkeln $\\theta$ mellan dem.",
+   "steg": [
+    "Räkna $\\vek{u} \\bullet \\vek{v}$ koordinatvis.",
+    "Räkna längderna $|\\vek{u}|$ och $|\\vek{v}|$.",
+    "Sätt in i $\\cos\\theta = \\frac{\\vek{u} \\bullet \\vek{v}}{|\\vek{u}||\\vek{v}|}$ och lös ut $\\theta$."
+   ],
+   "varfor": {
+    "text": "Formeln är Sats 1.3.",
+    "kalla": {
+     "ruta": "Sats 1.3"
+    }
+   },
+   "fallgrop": "Att glömma att dela med båda längderna.",
+   "fallor_fran_dig": [],
+   "exempel": {
+    "uppgift": "Bestäm vinkeln mellan $(3, 0)$ och $(1, 1)$.",
+    "steg": [
+     {
+      "gor": "Räkna skalärprodukten",
+      "rakning": [
+       {
+        "etikett": "$\\vek{u} \\bullet \\vek{v}$",
+        "v": "3 \\cdot 1 + 0 \\cdot 1",
+        "h": "3"
+       }
+      ]
+     },
+     {
+      "gor": "Räkna längderna",
+      "rakning": [
+       {
+        "etikett": "$|\\vek{u}|$",
+        "v": "\\sqrt{9}",
+        "h": "3"
+       },
+       {
+        "etikett": "$|\\vek{v}|$",
+        "v": "\\sqrt{2}",
+        "h": "\\sqrt{2}"
+       }
+      ]
+     },
+     {
+      "gor": "Sätt in i formeln",
+      "rakning": [
+       {
+        "etikett": "$\\cos\\theta$",
+        "v": "\\frac{3}{3\\sqrt{2}}",
+        "h": "\\frac{1}{\\sqrt{2}}"
+       }
+      ],
+      "varfor": "Sats 1.3."
+     }
+    ],
+    "svar": "$\\theta = \\frac{\\pi}{4}$",
+    "kalla": {
+     "egen": true
+    }
+   },
+   "ova": [
+    "1.3",
+    "1.4"
+   ],
+   "tentor": [
+    {
+     "tenta": "26-01-15",
+     "nr": "1"
+    }
+   ],
+   "videor": [
+    {
+     "video": "testvid0001",
+     "tid": "1:30"
+    }
+   ],
+   "figur": null,
+   "figur3d": null,
+   "kontroll": {
+    "auto": true,
+    "granskad": "2026-11-02"
+   }
+  },
+  {
+   "id": "K2",
+   "namn": "Radreducera totalmatrisen och läs av lösningen",
+   "avsnitt": [
+    "2.1"
+   ],
+   "nar": "När ett linjärt ekvationssystem ska lösas.",
+   "givet": "Ett linjärt ekvationssystem.",
+   "sokt": "Alla lösningar.",
+   "steg": [
+    "Skriv totalmatrisen.",
+    "Gör radoperationer tills trappform.",
+    "Läs av lösningen bakifrån."
+   ],
+   "varfor": {
+    "text": "Radoperationer ändrar inte lösningsmängden, Metod 2.1.",
+    "kalla": {
+     "ruta": "Metod 2.1"
+    }
+   },
+   "fallgrop": "Att ändra en rad med sig själv.",
+   "fallor_fran_dig": [],
+   "exempel": {
+    "uppgift": "Lös $x + 2y = 5$, $3x + y = 5$.",
+    "steg": [
+     {
+      "gor": "Skriv totalmatrisen och nolla under det ledande elementet",
+      "kedja": "[[1, 2 | 5], [3, 1 | 5]]{r2 − 3r1} ∼ [[1, 2 | 5], [0, −5 | −10]]"
+     },
+     {
+      "gor": "Läs av bakifrån",
+      "rakning": [
+       {
+        "etikett": "$y$",
+        "v": "\\frac{-10}{-5}",
+        "h": "2"
+       },
+       {
+        "etikett": "$x$",
+        "v": "5 - 2 \\cdot 2",
+        "h": "1"
+       }
+      ]
+     }
+    ],
+    "svar": "$x = 1, y = 2$",
+    "kalla": {
+     "egen": true
+    }
+   },
+   "ova": [
+    "2.1",
+    "2.2"
+   ],
+   "tentor": [
+    {
+     "tenta": "26-01-15",
+     "nr": "2"
+    }
+   ],
+   "videor": [],
+   "figur": null,
+   "figur3d": null,
+   "kontroll": {
+    "auto": true,
+    "granskad": "2026-11-02"
+   }
+  },
+  {
+   "id": "K3",
+   "namn": "System med parameter: faktorisera sista ledande elementet",
+   "avsnitt": [
+    "2.2"
+   ],
+   "nar": "När antalet lösningar beror på en parameter.",
+   "givet": "Ett system där en koefficient är en parameter $a$.",
+   "sokt": "De $a$ som ger ingen, en eller oändligt många lösningar.",
+   "steg": [
+    "Radreducera som vanligt.",
+    "Faktorisera det sista ledande elementet.",
+    "Undersök varje värde där det blir noll."
+   ],
+   "varfor": {
+    "text": "Sats 2.2.",
+    "kalla": {
+     "ruta": "Sats 2.2"
+    }
+   },
+   "fallgrop": "Att dividera med $a - 1$ utan att undersöka $a = 1$.",
+   "fallor_fran_dig": [],
+   "exempel": {
+    "uppgift": "För vilka $a$ har $x + y = 1$, $2x + ay = 3$ exakt en lösning?",
+    "steg": [
+     {
+      "gor": "Nolla under det ledande elementet",
+      "kedja": "[[1, 1 | 1], [2, a | 3]]{r2 − 2r1} ∼ [[1, 1 | 1], [0, a − 2 | 1]]"
+     },
+     {
+      "gor": "Undersök när det ledande elementet är noll",
+      "fall": [
+       {
+        "villkor": "a \\neq 2",
+        "utfall": "en",
+        "text": "Exakt en lösning."
+       },
+       {
+        "villkor": "a = 2",
+        "utfall": "ingen",
+        "rad": "[[0, 0 | 1]]",
+        "text": "Raden blir $0 = 1$."
+       }
+      ]
+     }
+    ],
+    "svar": "$a \\neq 2$",
+    "kalla": {
+     "egen": true
+    },
+    "svar_fall": [
+     {
+      "villkor": "a \\neq 2",
+      "losning": "Exakt en lösning."
+     },
+     {
+      "villkor": "a = 2",
+      "losning": "Ingen lösning."
+     }
+    ]
+   },
+   "ova": [
+    "2.3"
+   ],
+   "tentor": [
+    {
+     "tenta": "26-01-15",
+     "nr": "2"
+    }
+   ],
+   "videor": [],
+   "figur": null,
+   "figur3d": null,
+   "kontroll": {
+    "auto": true,
+    "granskad": "2026-11-02"
+   }
+  }
+ ],
+ "regler": [
+  {
+   "grupp": "Vektorer",
+   "regel": "$\\vek{u} \\bullet \\vek{v} = \\vek{v} \\bullet \\vek{u}$",
+   "karna": true,
+   "kalla": {
+    "ruta": "Definition 1.2"
+   }
+  },
+  {
+   "grupp": "Vektorer",
+   "regel": "$|\\vek{u}|^2 = \\vek{u} \\bullet \\vek{u}$",
+   "karna": false,
+   "kalla": {
+    "ruta": "Definition 1.2"
+   }
+  }
+ ]
 }

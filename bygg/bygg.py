@@ -1,0 +1,80 @@
+"""Bygger kursportalen ur en kursmapp i mallens dataformat.
+
+Körs:  python3 bygg/bygg.py <kursmapp> <utmapp>
+Resultat: <utmapp>/index.html (en sida, publiceras som artefakt) och, om kursens sidbilder
+pekar på lokala filer, en kopia av dem under <utmapp>/ med samma relativa sökväg.
+
+Kursen kontrolleras först med validera.py. Finns fel byggs inget.
+"""
+import base64, json, os, re, shutil, sys
+
+HAR = os.path.dirname(os.path.abspath(__file__))
+ROT = os.path.dirname(HAR)
+SIDA = os.path.join(ROT, 'sida')
+sys.path.insert(0, HAR)
+import validera  # noqa: E402
+
+FILER = ['kurs', 'struktur', 'uppgifter', 'tentor', 'karna', 'begrepp', 'karta', 'videor', 'kurstext']
+
+
+def _las(p):
+    with open(p, encoding='utf-8') as f:
+        return f.read()
+
+
+def katex_css():
+    """KaTeX-css med typsnitten inbakade (bara woff2), så att sidan inte behöver egna filer."""
+    mapp = os.path.join(SIDA, 'vendor', 'katex')
+    css = _las(os.path.join(mapp, 'katex.min.css'))
+
+    def src(m):
+        delar = re.findall(r'url\(fonts/([^)]+\.woff2)\) format\("woff2"\)', m.group(0))
+        if not delar:
+            return m.group(0)
+        with open(os.path.join(mapp, 'fonts', delar[0]), 'rb') as f:
+            b64 = base64.b64encode(f.read()).decode('ascii')
+        return 'src:url(data:font/woff2;base64,%s) format("woff2")' % b64
+    return re.sub(r'src:[^;}]+', src, css)
+
+
+def skript(text):
+    """Text som ska ligga i ett <script>: får aldrig innehålla </script."""
+    return text.replace('</script', '<\\/script').replace('<!--', '<\\!--')
+
+
+def bygg(kursmapp, utmapp):
+    fel = validera.validera(kursmapp)
+    if fel:
+        raise SystemExit('Kursen har fel, inget byggt:\n' + '\n'.join('  ' + x for x in fel))
+    data, _ = validera.lasa(kursmapp)
+    D = {k: data[k] for k in FILER if data.get(k) is not None}
+    os.makedirs(utmapp, exist_ok=True)
+    # lokala sidbilder kopieras med; uppladdade (/_blob/…) och https lämnas som de är
+    for n, p in ((D['struktur'].get('sidbilder')) or {}).items():
+        if p.startswith('/') or '://' in p:
+            continue
+        mal = os.path.join(utmapp, p)
+        os.makedirs(os.path.dirname(mal), exist_ok=True)
+        shutil.copyfile(os.path.join(kursmapp, p), mal)
+    sida = _las(os.path.join(SIDA, 'mall.html'))
+    ersatt = {
+        '{{TITEL}}': D['kurs'].get('namn', 'Kursportal').replace('<', ''),
+        '{{KATEX_CSS}}': katex_css(),
+        '{{DATA}}': json.dumps(D, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/'),
+        '{{KATEX_JS}}': skript(_las(os.path.join(SIDA, 'vendor', 'katex', 'katex.min.js'))),
+        '{{MATTE_JS}}': skript(_las(os.path.join(SIDA, 'matte.js'))),
+        '{{LOGIK_JS}}': skript(_las(os.path.join(SIDA, 'logik.js'))),
+        '{{APP_JS}}': skript(_las(os.path.join(SIDA, 'app.js'))),
+    }
+    sida = re.sub(r'\{\{(TITEL|KATEX_CSS|DATA|KATEX_JS|MATTE_JS|LOGIK_JS|APP_JS)\}\}', lambda m: ersatt[m.group(0)], sida)
+    ut = os.path.join(utmapp, 'index.html')
+    with open(ut, 'w', encoding='utf-8') as f:
+        f.write(sida)
+    return ut
+
+
+if __name__ == '__main__':
+    if len(sys.argv) != 3:
+        sys.exit('Användning: python3 bygg/bygg.py <kursmapp> <utmapp>')
+    p = bygg(sys.argv[1], sys.argv[2])
+    print('Byggt: %s (%.0f kB)' % (p, os.path.getsize(p) / 1024))

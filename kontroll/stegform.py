@@ -145,7 +145,7 @@ def ga(x, var, fel):
 def kontrollera_fil(f, nytt):
     fel = []
     d = json.load(open(f, encoding='utf-8'))
-    for m in d['metoder']:
+    for m in d.get('metoder') or d.get('operationer') or []:   # metodbok (1MA350) eller karna.json (mallen)
         kontrollera_kort(m, fel, nytt)
     ga(d, os.path.basename(f), fel)
     return fel
@@ -155,7 +155,7 @@ if __name__ == '__main__':
     filer = sys.argv[1:] or [os.path.join(dirn, k) for k in NYA_FORMATET]
     allt = []
     for f in filer:
-        allt += kontrollera_fil(f, os.path.basename(f) in NYA_FORMATET)
+        allt += kontrollera_fil(f, os.path.basename(f) in NYA_FORMATET or os.path.basename(f) == 'karna.json')
     for x in allt: print('FEL', x)
     print('%d fel' % len(allt))
     sys.exit(1 if allt else 0)

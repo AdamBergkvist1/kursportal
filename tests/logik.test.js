@@ -1,0 +1,143 @@
+// node --test tests/*.test.js — logik.js mot den påhittade testkursen
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const L = require('../sida/logik.js');
+
+const MAPP = path.join(__dirname, 'fixtur', 'kurs');
+const las = (n) => JSON.parse(fs.readFileSync(path.join(MAPP, n), 'utf8'));
+const D = {
+  kurs: las('kurs.json'), struktur: las('struktur.json'), uppgifter: las('uppgifter.json'), tentor: las('tentor.json'),
+  karna: las('karna.json'), begrepp: las('begrepp.json'), karta: las('karta.json'), videor: las('videor.json'), kurstext: las('kurstext.json')
+};
+const I = L.index(D);
+
+test('index: avsnitt, uppgifter i naturlig ordning, tentauppgifter', () => {
+  assert.deepStrictEqual(I.avsnittOrdning, ['1.1', '1.2', '2.1', '2.2', '2.3']);
+  assert.strictEqual(I.avsnitt['2.2'].kapitel.nr, '2');
+  assert.deepStrictEqual(I.uppgifterI('2').map((u) => u.nr), ['2.1', '2.2', '2.3']);
+  assert.deepStrictEqual(I.uppgifterIAvsnitt('1.2').map((u) => u.nr), ['1.3', '1.4']);
+  assert.deepStrictEqual(I.tentauppgifter.map((x) => x.nyckel), ['t-26-01-15-1', 't-26-01-15-2']);
+  assert.ok(I.harSida(5)); assert.ok(!I.harSida(6));
+  assert.deepStrictEqual(I.rutorPaSida(5).map((r) => r.nr), ['1.3']);
+});
+
+test('naturlig sortering', () => {
+  assert.deepStrictEqual(['2.10', '2.2', '10.1', '2.1'].sort(L.naturligt), ['2.1', '2.2', '2.10', '10.1']);
+});
+
+test('lasHash för alla vyer', () => {
+  assert.deepStrictEqual(L.lasHash(''), { vy: 'start' });
+  assert.deepStrictEqual(L.lasHash('#start'), { vy: 'start' });
+  assert.deepStrictEqual(L.lasHash('#karna'), { vy: 'karna', id: null });
+  assert.deepStrictEqual(L.lasHash('#k-K3'), { vy: 'karna', id: 'K3' });
+  assert.deepStrictEqual(L.lasHash('#tentor'), { vy: 'tentor' });
+  assert.deepStrictEqual(L.lasHash('#t-26-01-15-2'), { vy: 'tenta', tenta: '26-01-15', nr: '2' });
+  assert.deepStrictEqual(L.lasHash('#kap-2'), { vy: 'kapitel', nr: '2' });
+  assert.deepStrictEqual(L.lasHash('#a-2.1'), { vy: 'avsnitt', nr: '2.1' });
+  assert.deepStrictEqual(L.lasHash('#u-1.4'), { vy: 'uppgift', nr: '1.4' });
+  assert.deepStrictEqual(L.lasHash('#sok'), { vy: 'sok' });
+  assert.deepStrictEqual(L.lasHash('#nonsens'), { vy: 'start' });
+});
+
+test('status per avsnitt sätts av användaren', () => {
+  let st = {};
+  assert.strictEqual(L.statusFor(st, '1.1'), 'ej');
+  st = L.sattStatus(st, '1.1', 'osaker', '2026-11-02');
+  assert.strictEqual(L.statusFor(st, '1.1'), 'osaker');
+  st = L.sattStatus(st, '1.1', 'ej', '2026-11-03');
+  assert.strictEqual(L.statusFor(st, '1.1'), 'ej');
+  assert.ok(!st.avsnitt['1.1']);
+  assert.throws(() => L.sattStatus(st, '1.1', 'konstig', 'x'));
+});
+
+test('lösta uppgifter och uppgiftsöverblick med filter', () => {
+  let st = {};
+  st = L.sattLost(st, '1.1', false, '2026-11-02');
+  st = L.sattLost(st, '1.3', true, '2026-11-02');
+  st = L.sattLost(st, 't-26-01-15-1', false, '2026-11-02');
+  st = L.vaxlaStjarna(st, 'uppgift:2.1', '2026-11-02');
+  const alla = L.overblick(I, st, 'alla');
+  assert.deepStrictEqual(alla.map((r) => r.titel), ['Kapitel 1', 'Kapitel 2', 'Gamla tentor']);
+  const k1 = alla[0];
+  assert.strictEqual(k1.sjalv, 1); assert.strictEqual(k1.hjalp, 1); assert.strictEqual(k1.totalt, 4);
+  assert.deepStrictEqual(k1.rutor.map((x) => x.status), ['sjalv', 'ej', 'hjalp', 'ej']);
+  assert.deepStrictEqual(L.overblick(I, st, 'ej')[0].rutor.map((x) => x.nr), ['1.2', '1.4']);
+  assert.deepStrictEqual(L.overblick(I, st, 'hjalp').map((r) => r.rutor.map((x) => x.nr)), [['1.3']]);
+  assert.deepStrictEqual(L.overblick(I, st, 'tentor').map((r) => r.titel), ['Gamla tentor']);
+  assert.deepStrictEqual(L.overblick(I, st, 'stjarna').map((r) => r.rutor.map((x) => x.nr)), [['2.1']]);
+  st = L.taBortLost(st, '1.1');
+  assert.strictEqual(L.lost(st, '1.1'), null);
+});
+
+test('stjärnor växlar', () => {
+  let st = L.vaxlaStjarna({}, 'op:K1', 'd');
+  assert.ok(L.harStjarna(st, 'op:K1'));
+  st = L.vaxlaStjarna(st, 'op:K1', 'd');
+  assert.ok(!L.harStjarna(st, 'op:K1'));
+});
+
+test('fortsätt: senast öppnade, annars första avsnittet som inte kan', () => {
+  assert.deepStrictEqual(L.fortsatt(I, {}), { hash: '#a-1.1', titel: 'Avsnitt 1.1 · Vektorer och koordinater', ny: true });
+  let st = L.sattStatus({}, '1.1', 'kan', 'd');
+  assert.strictEqual(L.fortsatt(I, st).hash, '#a-1.2');
+  st.aktuellt = '#u-2.1';
+  assert.deepStrictEqual(L.fortsatt(I, st), { hash: '#u-2.1', titel: 'Uppgift 2.1 · Gausselimination', ny: false });
+});
+
+test('användningslogg: inga dubbletter i rad, högst 500', () => {
+  let st = L.loggaVy({}, 'start', '2026-11-02T10:00:00Z');
+  st = L.loggaVy(st, 'start', '2026-11-02T10:00:05Z');
+  st = L.loggaVy(st, 'karna', '2026-11-02T10:01:00Z');
+  assert.deepStrictEqual(st.logg.map((x) => x.vy), ['start', 'karna']);
+  for (let i = 0; i < 600; i++) st = L.loggaVy(st, 'v' + i, 't');
+  assert.strictEqual(st.logg.length, 500);
+});
+
+test('sök hittar avsnitt, operationer, begrepp, uppgifter och tentauppgifter', () => {
+  const ix = L.sokIndex(I);
+  const r = L.sok(ix, 'skalärprodukt');
+  const grupper = r.map((g) => g.typ);
+  assert.ok(grupper.includes('avsnitt')); assert.ok(grupper.includes('operation')); assert.ok(grupper.includes('begrepp'));
+  assert.ok(L.sok(ix, 'gauss').some((g) => g.traffar.some((t) => t.hash === '#a-2.1')));
+  assert.deepStrictEqual(L.sok(ix, ''), []);
+  assert.ok(L.sok(ix, 'SKALARPRODUKT').length > 0, 'versaler och å, ä, ö spelar ingen roll');
+});
+
+test('uppgiftschatt: reglerna, uppgiften och facit går med, ledtrådar finns', () => {
+  const turer = L.uppgiftsFraga(I, { typ: 'bok', nr: '1.4' }, [], 'Hur börjar jag?');
+  assert.strictEqual(turer[turer.length - 1].role, 'user');
+  const allt = turer.map((t) => t.content).join('\n');
+  assert.match(allt, /Testkurs i vektorer och system/);
+  assert.match(allt, /Bestäm vinkeln mellan/);
+  assert.match(allt, /FACIT/);
+  assert.match(allt, /Sats 1\.3/);
+  assert.match(allt, /Hur börjar jag\?/);
+  assert.match(L.LEDTRAD, /ledtråd/i);
+  const t2 = L.uppgiftsFraga(I, { typ: 'tenta', tenta: '26-01-15', nr: '2' }, [{ role: 'user', content: 'a' }, { role: 'assistant', content: 'b' }], 'c');
+  assert.strictEqual(t2.length, 3);
+  assert.match(t2[0].content, /System med parameter|För vilka/);
+});
+
+test('frågerutan för ett avsnitt har bokens text och rutor', () => {
+  const turer = L.avsnittsFraga(I, '1.2', [], 'Vad är skalärprodukt?');
+  const allt = turer.map((t) => t.content).join('\n');
+  assert.match(allt, /Definition 1\.2/);
+  assert.match(allt, /\[s\. 4\]/);
+});
+
+test('samtal sparas med högst 40 meddelanden och börjar med användaren', () => {
+  const m = [];
+  for (let i = 0; i < 45; i++) m.push({ role: i % 2 ? 'assistant' : 'user', content: 'x' + i });
+  const d = L.samtalDok(m, 'd');
+  assert.ok(d.meddelanden.length <= 40);
+  assert.strictEqual(d.meddelanden[0].role, 'user');
+});
+
+test('videor till ett avsnitt, bara verifierade tider', () => {
+  const v = L.videorFor(I, '1.2');
+  assert.strictEqual(v.length, 1);
+  assert.deepStrictEqual(v[0].nedslag.map((n) => n.tid), ['1:30']);
+  assert.strictEqual(L.ytLank('abc', '1:30'), 'https://www.youtube.com/watch?v=abc&t=90');
+});
