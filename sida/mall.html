@@ -69,7 +69,10 @@ main{flex:999 1 560px;min-width:0;padding:36px max(16px,env(safe-area-inset-righ
 .rubrikrad{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
 .overrad{font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--svag)}
 .brod{font-size:14px;color:var(--svag);display:flex;gap:6px;flex-wrap:wrap}
-.brod a{color:var(--svag);text-decoration:none}.brod a:hover{color:var(--accent)}
+.brod{align-items:center}
+.brod a{color:var(--svag);text-decoration:none}
+.brod .bakpil{flex:none;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;margin-right:6px;border-radius:50%;border:1px solid #D6D6D0;background:var(--yta);color:var(--dampad);font-size:17px;line-height:1;transition:border-color 150ms ease-out,color 150ms ease-out,transform 120ms ease-out}
+.brod .bakpil:hover{border-color:var(--accent-kant);color:var(--accent-mork)}.brod .bakpil:active{transform:scale(.94)}.brod a:hover{color:var(--accent)}
 .kort{background:var(--yta);border:1px solid var(--linje);border-radius:14px;padding:20px 22px;display:flex;flex-direction:column;gap:12px;min-width:0}
 .tom{padding:28px;text-align:center;color:var(--dampad);border:1px dashed #CFCFC8;border-radius:14px;background:var(--yta)}
 
@@ -139,6 +142,14 @@ main{flex:999 1 560px;min-width:0;padding:36px max(16px,env(safe-area-inset-righ
 .bokdel{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
 .bokbild{display:block;width:100%;max-height:380px;overflow:hidden;padding:0;border:1px solid var(--linje);border-radius:10px;background:#F0F0EB;cursor:zoom-in}
 .bokbild img{display:block;width:100%;height:auto}
+.bbinre{position:relative;display:block;transition:transform 450ms cubic-bezier(.22,.8,.24,1)}
+.markering{position:absolute;left:1.5%;right:1.5%;border-radius:6px;background:rgba(47,91,211,.08);box-shadow:0 0 0 2px rgba(47,91,211,.55);pointer-events:none;animation:markera 1.6s ease-out .35s both}
+@keyframes markera{0%{opacity:0}25%{opacity:1;box-shadow:0 0 0 6px rgba(47,91,211,.35)}100%{opacity:1;box-shadow:0 0 0 2px rgba(47,91,211,.55)}}
+.vsida{position:relative;align-self:flex-start}.vsida img{display:block}
+.samling{margin-top:6px;font-weight:600}
+.f3dram{margin:0;display:flex;flex-direction:column;gap:6px}
+.f3d{border:1px solid var(--linje);border-radius:12px;background:#FBFBF9;overflow:hidden}
+canvas.figur3d{display:block;width:100%;cursor:grab;touch-action:none}canvas.figur3d:active{cursor:grabbing}
 details.original .bokbild{margin-top:6px}
 .hjalpnot{padding:8px 12px;border-radius:9px;background:var(--hjalp-ljus);border:1px solid var(--hjalp-kant);color:#7A3A06}
 .klar .knapp.foreslagen[aria-pressed="false"]{border-color:var(--hjalp);color:var(--hjalp)}
@@ -246,5 +257,6 @@ details.exvarfor summary{font-size:13px}
 <script id="kursdata" type="application/json">{{DATA}}</script>
 <script>{{KATEX_JS}}</script>
 <script>{{MATTE_JS}}</script>
+<script>{{FIGUR3D_JS}}</script>
 <script>{{LOGIK_JS}}</script>
 <script>{{APP_JS}}</script>

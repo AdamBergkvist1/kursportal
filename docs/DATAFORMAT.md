@@ -56,10 +56,12 @@ kurs/
 {
   "kapitel": [{"nr": "2", "titel": "Rummet R³", "sidor": [55, 98],
     "avsnitt": [{"nr": "2.7", "titel": "Vektorprodukt", "sidor": [76, 84], "extra": false, "har_uppgifter": true}]}],
-  "rutor": [{"typ": "Sats", "nr": "2.11", "namn": "…", "sida": 76, "avsnitt": "2.7"}],
+  "rutor": [{"typ": "Sats", "nr": "2.11", "namn": "…", "sida": 76, "avsnitt": "2.7", "pos": {"y": 0.42, "h": 0.12}}],
   "sidbilder": {"76": "/_blob/<id>"}
 }
 ```
+`pos` (valfri) är var på sidan rutan står: `y` = överkant och `h` = höjd, som andel av sidans höjd. Bygget tar
+den ur PDF:ens textkoordinater (`pdftotext -bbox`). Med `pos` går sidvisaren direkt till rutan och markerar den.
 Som `kompendium.json` i dag. `extra: true` = kan hoppas över (som 5.6). Avsnitt utan uppgifter
 pekar vidare till nästa avsnitt med uppgifter.
 
@@ -68,6 +70,20 @@ pekar vidare till nästa avsnitt med uppgifter.
 {"2.13": {"avsnitt": "2.7", "sida": 97, "text": "…", "svar": "…",
   "facit": {"sida": 262, "typ": "svar|ledning|losning", "text": "…"},
   "bokfel": null, "kontroll": {"auto": true, "granskad": null}}}
+```
+Valfritt per uppgift: `pos` (var uppgiften står på sidan, som för rutor; även `facit.pos`), `samling` och `bild`.
+**Lektionsuppgifter** och andra blad som användaren skickar med ligger i samma fil med `samling` (till exempel
+`"Lektion 3"`) och ett eget nummer (`"L3.2"`). Utan boksida används `bild`: `{"uppgift": "lektioner/l3-2.png",
+"losning": "…"}`. De visas som egen grupp under Räkna och har status, chatt och Klar? som bokens uppgifter.
+
+### 3D-figurer (`figur3d` i karna.json)
+Ritas när användaren valt 3D i uppstarten, eller när operationen bara har en 3D-figur. Går att vrida.
+```json
+{"objekt": [{"typ": "plan", "normal": [1, 2, 2], "punkt": [0, 0, 1], "etikett": "π"},
+            {"typ": "vektor", "fran": [0, 0, 1], "till": [1, 2, 3], "etikett": "n"},
+            {"typ": "linje", "punkt": [1, 0, 0], "riktning": [0, 1, 1], "etikett": "L"},
+            {"typ": "punkt", "p": [2, 1, 0], "etikett": "P"}],
+ "axlar": true}
 ```
 
 ### tentor.json
@@ -91,7 +107,7 @@ om tentan kommer från en annan kurs. `provtentor` får aldrig förekomma i exem
    "fallgrop": "…", "fallor_fran_dig": [],
    "exempel": {"uppgift": "…", "steg": [ "<steg, se mattetillägget>" ], "svar": "…", "kalla": {"egen": true}},
    "ova": ["7.5", "7.9"], "tentor": [{"tenta": "24-03-12", "nr": "6"}],
-   "videor": [{"video": "<id>", "tid": "3:20"}], "figur": "<svg>…", "figur3d": null,
+   "videor": [{"video": "<id>", "tid": "3:20"}], "figur": "<svg>…", "figur3d": {"objekt": […]},
    "kontroll": {"auto": true, "granskad": "…"}}],
  "regler": [{"grupp": "Determinanter", "regel": "$\\det(AB) = \\det A \\det B$", "karna": true, "kalla": {"ruta": "Sats 7.10"}}]}
 ```

@@ -20,14 +20,14 @@ const LATSAS = `(function(){ var lager={}, lyss={};
 
 // Vad varje variant ska visa (tomlägen och val).
 const FORVANTAT = {
-  utan_tentor: [['#tentor', /Inga tentor inlästa/], ['#karna', /Tentakärnan byggs när/], ['#start', /Inga tentauppgifter|Kapitel 1/]],
+  utan_tentor: [['#start', (t, nav) => !/Tentakärnan|Gamla tentor/.test(nav) && !/Bara tentor/.test(t)]],
   utan_bok: [['#a-1.1', (t) => !/^Läs$/m.test(t) && !/^Räkna$/m.test(t)], ['#start', /Gamla tentor/], ['#sok', null]],
   utan_videor: [['#a-1.2', (t) => !/^Titta$/m.test(t)], ['#k-K1', /Räkna vinkeln/]],
   utan_sidbilder: [['#u-1.3', /s\. 6/], ['#t-26-01-15-1', (t) => !/i originalet/.test(t)]],
-  bara_bok: [['#kap-1', (t) => !/Begrepp/.test(t)], ['#karna', /Tentakärnan byggs när/]],
+  bara_bok: [['#kap-1', (t) => !/Begrepp/.test(t)], ['#start', (t, nav) => !/Tentakärnan|Gamla tentor/.test(nav)]],
   bara_tentor: [['#start', /Gamla tentor/], ['#tentor', /Uppgift 1/]],
-  minimal: [['#start', /Inga uppgifter inlästa/], ['#tentor', /Inga tentor/], ['#karna', /Tentakärnan byggs/], ['#a-1.1', (t) => !/^(Läs|Titta|Räkna|Tentakärnan)$/m.test(t)]],
-  andra_val: [['#u-1.4', (t) => !/Ledtråd/.test(t)], ['#t-26-01-15-1', (t) => !/Ledtråd/.test(t)]],
+  minimal: [['#start', (t, nav) => /Inga uppgifter inlästa/.test(t) && !/Tentakärnan|Gamla tentor/.test(nav)], ['#a-1.1', (t) => !/^(Läs|Titta|Räkna|Tentakärnan)$/m.test(t)]],
+  andra_val: [['#u-1.4', (t) => !/Ledtråd/.test(t)], ['#t-26-01-15-1', (t) => !/Ledtråd/.test(t)], ['#k-K1', (t, nav, harCanvas) => harCanvas]],
 };
 
 (async () => {
@@ -60,7 +60,7 @@ const FORVANTAT = {
     let trasiga = [], tomma = [];
     for (const h of hashar) {
       await page.evaluate((x) => { location.hash = x; }, h); await page.waitForTimeout(60);
-      if (h === '#start') for (const f of ['ej', 'hjalp', 'tentor', 'stjarna', 'alla']) { await page.click('[data-filter="' + f + '"]'); await page.waitForTimeout(20); }
+      if (h === '#start') for (const f of ['ej', 'hjalp', 'tentor', 'stjarna', 'alla']) { if (await page.$('[data-filter="' + f + '"]')) { await page.click('[data-filter="' + f + '"]'); await page.waitForTimeout(20); } }
       if (/^#k-/.test(h)) for (const f of ['las', 'titta', 'ova', 'tenta', 'steg']) { await page.click('[data-flik="' + f + '"]'); await page.waitForTimeout(20); }
       if (h === '#sok') { await page.fill('#sokfalt', 'vektor'); await page.waitForTimeout(40); }
       const t = await page.innerText('#main');
@@ -71,8 +71,8 @@ const FORVANTAT = {
     kolla(!tomma.length, namn + ': inga tomma vyer (' + tomma.join(', ') + ')');
     for (const [h, f] of FORVANTAT[namn] || []) {
       await page.evaluate((x) => { location.hash = x; }, h); await page.waitForTimeout(60);
-      const t = await page.innerText('#main');
-      kolla(!f || (typeof f === 'function' ? f(t) : f.test(t)), namn + ': ' + h + ' visar rätt (' + String(f) + ')');
+      const t = await page.innerText('#main'), nav = await page.innerText('nav'), harCanvas = !!(await page.$('canvas.figur3d'));
+      kolla(!f || (typeof f === 'function' ? f(t, nav, harCanvas) : f.test(t)), namn + ': ' + h + ' visar rätt (' + String(f) + ')');
     }
     // meny in och ut, chatten utan hjälpknappar
     await page.click('#menyknapp'); await page.waitForTimeout(40); await page.click('#menyknapp'); await page.waitForTimeout(40);

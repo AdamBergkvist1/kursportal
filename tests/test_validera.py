@@ -160,5 +160,35 @@ class Validera(unittest.TestCase):
         self.har_fel('K1', '5:00')
 
 
+    # ---- Adams val 2026-11-02: lektionsuppgifter, position på sidan, 3D-figurer ----
+    def test_lektionsuppgift_med_samling_och_bild(self):
+        u = self.las('uppgifter.json')
+        u['L1.1'] = {'avsnitt': '1.1', 'samling': 'Lektion 1', 'text': 'x', 'svar': 'y', 'bild': {'uppgift': 'lektioner/l1.png'}, 'kontroll': {'auto': True, 'granskad': None}}
+        self.skriv('uppgifter.json', u)
+        self.assertEqual(self.fel(), [])
+
+    def test_samling_maste_vara_text(self):
+        u = self.las('uppgifter.json'); u['1.1']['samling'] = 3; self.skriv('uppgifter.json', u)
+        self.har_fel('1.1', 'samling')
+
+    def test_position_mellan_0_och_1(self):
+        st = self.las('struktur.json'); st['rutor'][0]['pos'] = {'y': 1.4, 'h': 0.1}; self.skriv('struktur.json', st)
+        self.har_fel('Definition 1.1', 'pos')
+        u = self.las('uppgifter.json'); u['1.1']['pos'] = {'y': 'mitten'}; self.skriv('uppgifter.json', u)
+        self.har_fel('uppgift 1.1', 'pos')
+
+    def test_figur3d_giltig(self):
+        k = self.las('karna.json')
+        k['operationer'][0]['figur3d'] = {'objekt': [{'typ': 'plan', 'normal': [0, 0, 1], 'punkt': [0, 0, 0]}, {'typ': 'vektor', 'till': [1, 2, 3], 'etikett': 'u'}]}
+        self.skriv('karna.json', k)
+        self.assertEqual(self.fel(), [])
+
+    def test_figur3d_okand_typ_och_fel_koordinater(self):
+        k = self.las('karna.json')
+        k['operationer'][0]['figur3d'] = {'objekt': [{'typ': 'kub'}, {'typ': 'vektor', 'till': [1, 2]}]}
+        self.skriv('karna.json', k)
+        self.har_fel('K1', 'figur3d', 'kub')
+        self.har_fel('K1', 'figur3d', 'till')
+
 if __name__ == '__main__':
     unittest.main()

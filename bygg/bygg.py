@@ -49,12 +49,14 @@ def bygg(kursmapp, utmapp):
     data, _ = validera.lasa(kursmapp)
     D = {k: data[k] for k in FILER if data.get(k) is not None}
     os.makedirs(utmapp, exist_ok=True)
-    # lokala bilder (bokens sidor, tentornas uppgifter och lösningar) kopieras med;
+    # lokala bilder (bokens sidor, tentornas och lektionernas uppgifter och lösningar) kopieras med;
     # uppladdade (/_blob/…) och https lämnas som de är
     bilder = list(((D['struktur'].get('sidbilder')) or {}).values())
     for t in ((D.get('tentor') or {}).get('tentor') or []):
         for u in t.get('uppgifter') or []:
             bilder += [b for b in ((u.get('bild') or {}).values()) if b]
+    for u in (D.get('uppgifter') or {}).values():
+        bilder += [b for b in ((u.get('bild') or {}).values()) if b]
     saknas = [p for p in bilder if not (p.startswith('/') or '://' in p) and not os.path.isfile(os.path.join(kursmapp, p))]
     if saknas:
         raise SystemExit('Bilder saknas, inget byggt:\n' + '\n'.join('  ' + x for x in saknas))
@@ -71,10 +73,11 @@ def bygg(kursmapp, utmapp):
         '{{DATA}}': json.dumps(D, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/'),
         '{{KATEX_JS}}': skript(_las(os.path.join(SIDA, 'vendor', 'katex', 'katex.min.js'))),
         '{{MATTE_JS}}': skript(_las(os.path.join(SIDA, 'matte.js'))),
+        '{{FIGUR3D_JS}}': skript(_las(os.path.join(SIDA, 'figur3d.js'))),
         '{{LOGIK_JS}}': skript(_las(os.path.join(SIDA, 'logik.js'))),
         '{{APP_JS}}': skript(_las(os.path.join(SIDA, 'app.js'))),
     }
-    sida = re.sub(r'\{\{(TITEL|KATEX_CSS|DATA|KATEX_JS|MATTE_JS|LOGIK_JS|APP_JS)\}\}', lambda m: ersatt[m.group(0)], sida)
+    sida = re.sub(r'\{\{(TITEL|KATEX_CSS|DATA|KATEX_JS|MATTE_JS|FIGUR3D_JS|LOGIK_JS|APP_JS)\}\}', lambda m: ersatt[m.group(0)], sida)
     ut = os.path.join(utmapp, 'index.html')
     with open(ut, 'w', encoding='utf-8') as f:
         f.write(sida)

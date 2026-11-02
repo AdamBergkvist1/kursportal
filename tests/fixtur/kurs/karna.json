@@ -99,7 +99,51 @@
     }
    ],
    "figur": null,
-   "figur3d": null,
+   "figur3d": {
+    "objekt": [
+     {
+      "typ": "plan",
+      "normal": [
+       0,
+       0,
+       1
+      ],
+      "punkt": [
+       0,
+       0,
+       0
+      ],
+      "etikett": "xy-planet"
+     },
+     {
+      "typ": "vektor",
+      "till": [
+       3,
+       0,
+       0
+      ],
+      "etikett": "u"
+     },
+     {
+      "typ": "vektor",
+      "till": [
+       1,
+       1,
+       0
+      ],
+      "etikett": "v"
+     },
+     {
+      "typ": "vektor",
+      "till": [
+       0,
+       0,
+       2
+      ],
+      "etikett": "normal"
+     }
+    ]
+   },
    "kontroll": {
     "auto": true,
     "granskad": "2026-11-02"

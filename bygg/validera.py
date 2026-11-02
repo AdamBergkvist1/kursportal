@@ -43,6 +43,37 @@ def _tid(t):
     return int(a) * 60 + int(b) if c is None else int(a) * 3600 + int(b) * 60 + int(c)
 
 
+def _pos(x, var, fel):
+    """Position på boksidan: y (överkant) och h (höjd) som andel av sidans höjd."""
+    if 'pos' not in x or x['pos'] is None:
+        return
+    p = x['pos']
+    ok = isinstance(p, dict) and isinstance(p.get('y'), (int, float)) and 0 <= p['y'] <= 1 and \
+        (p.get('h') is None or (isinstance(p['h'], (int, float)) and 0 < p['h'] <= 1))
+    if not ok:
+        fel.append('%s: pos ska vara {"y": 0–1, "h": 0–1}' % var)
+
+
+FIGUR3D = {'plan': ['normal', 'punkt'], 'vektor': ['till'], 'linje': ['punkt', 'riktning'], 'punkt': ['p']}
+
+
+def _figur3d(f, var, fel):
+    """3D-figur: objekt av typerna plan, vektor, linje och punkt med koordinater i tre dimensioner."""
+    if not isinstance(f, dict) or not isinstance(f.get('objekt'), list) or not f['objekt']:
+        fel.append('%s: figur3d ska ha en lista objekt' % var)
+        return
+    def tre(v):
+        return isinstance(v, list) and len(v) == 3 and all(isinstance(x, (int, float)) for x in v)
+    for i, o in enumerate(f['objekt']):
+        typ = o.get('typ') if isinstance(o, dict) else None
+        if typ not in FIGUR3D:
+            fel.append('%s: figur3d objekt %d har okänd typ %s' % (var, i + 1, typ))
+            continue
+        for falt in FIGUR3D[typ] + (['fran'] if typ == 'vektor' and 'fran' in o else []):
+            if not tre(o.get(falt)):
+                fel.append('%s: figur3d objekt %d (%s) behöver %s med tre tal' % (var, i + 1, typ, falt))
+
+
 def validera(mapp):
     d, fel = lasa(mapp)
     kurs, st, upp = d['kurs'], d['struktur'], d['uppgifter']
@@ -71,6 +102,7 @@ def validera(mapp):
         rutor[namn] = r
         if r.get('avsnitt') not in avsnitt:
             fel.append('struktur.json: %s hör till avsnitt %s som inte finns' % (namn, r.get('avsnitt')))
+        _pos(r, 'struktur.json: %s' % namn, fel)
     sidbilder = {str(k) for k in (st.get('sidbilder') or {})}
 
     def kalla_ok(k, var):
@@ -127,6 +159,11 @@ def validera(mapp):
             fel.append('uppgifter.json: uppgift %s hör till avsnitt %s som inte finns' % (nr, u.get('avsnitt')))
         if not isinstance(u.get('kontroll'), dict):
             fel.append('uppgifter.json: uppgift %s saknar kontroll' % nr)
+        if 'samling' in u and not (isinstance(u['samling'], str) and u['samling'].strip()):
+            fel.append('uppgifter.json: uppgift %s har en samling som inte är en text' % nr)
+        if u.get('bild') is not None and not (isinstance(u['bild'], dict) and all(isinstance(v, str) for v in u['bild'].values())):
+            fel.append('uppgifter.json: uppgift %s har en bild i fel format' % nr)
+        _pos(u, 'uppgifter.json: uppgift %s' % nr, fel)
 
     # ---- Tentakärnan ----
     operationer = {}
@@ -152,6 +189,8 @@ def validera(mapp):
                     fel.append('%s: video %s finns inte' % (var, v.get('video')))
                 elif v.get('tid') and _tid(v['tid']) not in vtider.get(v['video'], set()):
                     fel.append('%s: tiden %s i %s är inte ett verifierat nedslag' % (var, v['tid'], v['video']))
+            if o.get('figur3d') is not None:
+                _figur3d(o['figur3d'], var, fel)
             if not isinstance(o.get('varfor'), dict) or 'kalla' not in o['varfor']:
                 fel.append('%s: varför saknar källa' % var)
             else:

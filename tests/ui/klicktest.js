@@ -54,7 +54,7 @@ const LATSAS = `
   let t = await text();
   kolla(/Start/.test(t) && /Börja här/.test(t), 'start visar Börja här');
   kolla((await page.$$('.ovrad')).length === 3, 'tre rader i överblicken (2 kapitel + tentor)');
-  kolla((await page.$$('.rutnat .ruta')).length === 4, 'första kapitlet utfällt med 4 rutor');
+  kolla((await page.$$('.rutnat .ruta')).length === 6, 'första kapitlet utfällt med 6 rutor (bokens och lektionens)');
   await page.click('[data-filter="tentor"]'); await page.waitForTimeout(80);
   kolla((await page.$$('.ovrad')).length === 1, 'filtret Bara tentor');
   await page.click('[data-filter="alla"]'); await page.waitForTimeout(80);
@@ -208,6 +208,32 @@ const LATSAS = `
   kolla(await page.evaluate(() => { const i = document.querySelector('details.original img'); return !!i && i.complete && i.naturalWidth > 0; }), 'tentauppgiften i originalet');
   await page.click('details.original .bokbild'); await page.waitForTimeout(100);
   kolla(/Originalet/.test(await page.innerText('#visare')), 'originalet öppnas stort');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(60);
+
+  // Adams val 2026-11-02: tillbaka, lektionsuppgifter, direkt till satsen, 3D
+  await gaTill('#k-K1');
+  await page.click('[data-flik="ova"]'); await page.waitForTimeout(60);
+  await page.click('#opdetalj a.ruta[href="#u-1.4"]'); await page.waitForTimeout(200);
+  kolla(/Tillbaka till K1/.test(await page.getAttribute('#bakpil', 'title') || ''), 'tillbaka-pilen visar vart den leder');
+  await page.click('#bakpil'); await page.waitForTimeout(200);
+  kolla(await page.evaluate(() => location.hash) === '#k-K1', 'tillbaka-pilen går till förra vyn');
+  kolla(await page.$('#opdetalj canvas.figur3d') !== null, '3D-figuren ritas när operationen bara har en 3D-figur');
+  const pix = () => page.evaluate(() => document.querySelector('canvas.figur3d').toDataURL().length);
+  const fore = await pix(); const cb = await (await page.$('canvas.figur3d')).boundingBox();
+  await page.mouse.move(cb.x + 80, cb.y + 80); await page.mouse.down(); await page.mouse.move(cb.x + 200, cb.y + 120, { steps: 4 }); await page.mouse.up();
+  kolla(await pix() !== fore, '3D-figuren går att vrida');
+  await gaTill('#a-1.2');
+  t = await page.innerText('#main');
+  kolla(/Boken/.test(t) && /Lektion 1/.test(t) && await page.$('a.ruta[href="#u-L1.1"]') !== null, 'lektionsuppgifterna som egen grupp under Räkna');
+  await gaTill('#u-L1.1');
+  kolla(/Lektion 1/i.test(await text()) && await page.$('.grannar a[href="#u-L1.2"]') !== null, 'lektionsuppgiften med grannar inom lektionen');
+  kolla(await page.evaluate(() => { const i = document.querySelector('.bokbild img'); return !!i && i.complete && i.naturalWidth > 0; }), 'lektionsuppgiften som bild');
+  await gaTill('#u-1.4'); await page.waitForTimeout(300);
+  kolla(await page.evaluate(() => /translateY\(-\d/.test(document.querySelector('.bbinre').style.transform)), 'bokens sida flyttas så att uppgiften syns');
+  kolla(await page.$('.bokbild .markering') !== null, 'uppgiften markeras på sidan');
+  await gaTill('#a-2.2');
+  await page.click('button.chip[data-sida="10"]'); await page.waitForTimeout(800);
+  kolla(await page.$('#visare .markering') !== null && (await page.evaluate(() => document.querySelector('#visare .vbild').scrollTop)) > 100, 'sidvisaren går direkt till satsen');
   await page.keyboard.press('Escape'); await page.waitForTimeout(60);
 
   // Status sparas i db

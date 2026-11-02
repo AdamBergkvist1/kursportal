@@ -17,7 +17,7 @@ test('index: avsnitt, uppgifter i naturlig ordning, tentauppgifter', () => {
   assert.deepStrictEqual(I.avsnittOrdning, ['1.1', '1.2', '2.1', '2.2', '2.3']);
   assert.strictEqual(I.avsnitt['2.2'].kapitel.nr, '2');
   assert.deepStrictEqual(I.uppgifterI('2').map((u) => u.nr), ['2.1', '2.2', '2.3']);
-  assert.deepStrictEqual(I.uppgifterIAvsnitt('1.2').map((u) => u.nr), ['1.3', '1.4']);
+  assert.deepStrictEqual(I.uppgifterIAvsnitt('1.2').map((u) => u.nr), ['1.3', '1.4', 'L1.1', 'L1.2'], 'lektionsuppgifterna efter bokens');
   assert.deepStrictEqual(I.tentauppgifter.map((x) => x.nyckel), ['t-26-01-15-1', 't-26-01-15-2']);
   assert.ok(I.harSida(5)); assert.ok(!I.harSida(8));
   assert.deepStrictEqual(I.rutorPaSida(5).map((r) => r.nr), ['1.3']);
@@ -61,9 +61,9 @@ test('lösta uppgifter och uppgiftsöverblick med filter', () => {
   const alla = L.overblick(I, st, 'alla');
   assert.deepStrictEqual(alla.map((r) => r.titel), ['Kapitel 1', 'Kapitel 2', 'Gamla tentor']);
   const k1 = alla[0];
-  assert.strictEqual(k1.sjalv, 1); assert.strictEqual(k1.hjalp, 1); assert.strictEqual(k1.totalt, 4);
-  assert.deepStrictEqual(k1.rutor.map((x) => x.status), ['sjalv', 'ej', 'hjalp', 'ej']);
-  assert.deepStrictEqual(L.overblick(I, st, 'ej')[0].rutor.map((x) => x.nr), ['1.2', '1.4']);
+  assert.strictEqual(k1.sjalv, 1); assert.strictEqual(k1.hjalp, 1); assert.strictEqual(k1.totalt, 6);
+  assert.deepStrictEqual(k1.rutor.map((x) => x.status), ['sjalv', 'ej', 'hjalp', 'ej', 'ej', 'ej']);
+  assert.deepStrictEqual(L.overblick(I, st, 'ej')[0].rutor.map((x) => x.nr), ['1.2', '1.4', 'L1.1', 'L1.2']);
   assert.deepStrictEqual(L.overblick(I, st, 'hjalp').map((r) => r.rutor.map((x) => x.nr)), [['1.3']]);
   assert.deepStrictEqual(L.overblick(I, st, 'tentor').map((r) => r.titel), ['Gamla tentor']);
   assert.deepStrictEqual(L.overblick(I, st, 'stjarna').map((r) => r.rutor.map((x) => x.nr)), [['2.1']]);
@@ -233,4 +233,40 @@ test('index tål att valfria filer saknas', () => {
   assert.deepStrictEqual(L.videoLista(J, '1.1'), []);
   assert.ok(L.sok(L.sokIndex(J), 'B').length);
   assert.ok(L.avsnittsFraga(J, '1.1', [], 'x')[0].content.length > 0);
+});
+
+/* ---------- Adams val 2026-11-02 ---------- */
+
+test('flikarna för tentor visas bara när kursen har dem', () => {
+  assert.deepStrictEqual(L.flikar(I), { karna: true, tentor: true });
+  const J = L.index({ kurs: {}, struktur: D.struktur, uppgifter: D.uppgifter });
+  assert.deepStrictEqual(L.flikar(J), { karna: false, tentor: false });
+});
+
+test('lektionsuppgifter: egna grupper under bokens, grannar inom gruppen', () => {
+  const D2 = Object.assign({}, D, { uppgifter: Object.assign({}, D.uppgifter, {
+    'L1.1': { avsnitt: '1.2', samling: 'Lektion 1', text: 'a', kontroll: {} },
+    'L1.2': { avsnitt: '1.2', samling: 'Lektion 1', text: 'b', kontroll: {} } }) });
+  const J = L.index(D2);
+  assert.deepStrictEqual(J.samlingarI('1.2').map((g) => [g.namn, g.uppgifter.map((u) => u.nr)]), [['Boken', ['1.3', '1.4']], ['Lektion 1', ['L1.1', 'L1.2']]]);
+  assert.deepStrictEqual(J.samlingarI('1.1').map((g) => g.namn), ['Boken']);
+  assert.deepStrictEqual(L.grannar(J, '1.4'), { fore: '1.3', efter: null }, 'boken och lektionen är olika grupper');
+  assert.deepStrictEqual(L.grannar(J, 'L1.1'), { fore: null, efter: 'L1.2' });
+  assert.strictEqual(J.uppgifter['L1.1'].samling, 'Lektion 1');
+  assert.strictEqual(J.uppgifter['1.3'].samling, null);
+  assert.strictEqual(L.overblick(J, {}, 'alla')[0].totalt, 6, 'lektionsuppgifterna räknas i kapitlet');
+});
+
+test('tillbaka: föregående vyer, inga dubbletter, högst 50', () => {
+  let s = [];
+  s = L.tillbakaLagg(s, '#start', '#a-1.2');
+  s = L.tillbakaLagg(s, '#a-1.2', '#a-1.2');
+  assert.deepStrictEqual(s, ['#start']);
+  s = L.tillbakaLagg(s, '#a-1.2', '#u-1.3');
+  assert.deepStrictEqual(s, ['#start', '#a-1.2']);
+  for (let i = 0; i < 80; i++) s = L.tillbakaLagg(s, '#u-' + i, '#x');
+  assert.strictEqual(s.length, 50);
+  assert.strictEqual(L.hashTitel(I, '#start'), 'Start');
+  assert.strictEqual(L.hashTitel(I, '#karna'), 'Tentakärnan');
+  assert.strictEqual(L.hashTitel(I, '#sok'), 'Sök');
 });

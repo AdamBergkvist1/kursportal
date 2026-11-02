@@ -28,7 +28,7 @@
     });
     Object.keys(D.uppgifter || {}).sort(naturligt).forEach(function (nr) {
       var u = D.uppgifter[nr];
-      I.uppgifter[nr] = { nr: nr, nyckel: nr, avsnitt: u.avsnitt, sida: u.sida, text: u.text, svar: u.svar, facit: u.facit || null, bokfel: u.bokfel || null, kapitel: (I.avsnitt[u.avsnitt] || {}).kapitel };
+      I.uppgifter[nr] = { nr: nr, nyckel: nr, avsnitt: u.avsnitt, sida: u.sida, pos: u.pos || null, samling: u.samling || null, bild: u.bild || null, text: u.text, svar: u.svar, facit: u.facit || null, bokfel: u.bokfel || null, kapitel: (I.avsnitt[u.avsnitt] || {}).kapitel };
     });
     ((D.tentor && D.tentor.tentor) || []).forEach(function (t) {
       I.tentor.push(t);
@@ -48,6 +48,16 @@
     I.serier = (D.videor && D.videor.serier) || [];
     I.uppgifterI = function (knr) { return Object.keys(I.uppgifter).map(function (n) { return I.uppgifter[n]; }).filter(function (u) { return u.kapitel && u.kapitel.nr === knr; }); };
     I.uppgifterIAvsnitt = function (nr) { return Object.keys(I.uppgifter).map(function (n) { return I.uppgifter[n]; }).filter(function (u) { return u.avsnitt === nr; }); };
+    // Bokens uppgifter först, sedan varje lektionsblad eller annan samling i den ordning de kommer.
+    I.samlingarI = function (nr) {
+      var g = [];
+      I.uppgifterIAvsnitt(nr).forEach(function (u) {
+        var namn = u.samling || 'Boken', x = g.filter(function (y) { return y.namn === namn; })[0];
+        if (!x) { x = { namn: namn, bok: !u.samling, uppgifter: [] }; g.push(x); }
+        x.uppgifter.push(u);
+      });
+      return g.sort(function (a, b) { return (b.bok ? 1 : 0) - (a.bok ? 1 : 0); });
+    };
     I.harSida = function (n) { return Object.prototype.hasOwnProperty.call(I.sidbilder, String(n)); };
     I.sidor = Object.keys(I.sidbilder).map(Number).sort(function (a, b) { return a - b; });
     I.rutorPaSida = function (n) { return I.rutor.filter(function (r) { return Number(r.sida) === Number(n); }); };
@@ -114,6 +124,10 @@
   /* ---------- Start: fortsätt och uppgiftsöverblick ---------- */
   function hashTitel(I, h) {
     var v = lasHash(h);
+    if (v.vy === 'start') return 'Start';
+    if (v.vy === 'karna' && !v.id) return 'Tentakärnan';
+    if (v.vy === 'tentor') return 'Gamla tentor';
+    if (v.vy === 'sok') return 'Sök';
     if (v.vy === 'avsnitt' && I.avsnitt[v.nr]) return 'Avsnitt ' + v.nr + ' · ' + I.avsnitt[v.nr].titel;
     if (v.vy === 'uppgift' && I.uppgifter[v.nr]) return 'Uppgift ' + v.nr + ' · ' + (I.avsnitt[I.uppgifter[v.nr].avsnitt] || {}).titel;
     if (v.vy === 'tenta' && I.tenta[tentaNyckel(v.tenta, v.nr)]) return 'Tenta ' + v.tenta + ' · uppgift ' + v.nr;
@@ -158,7 +172,15 @@
 
   /* ---------- Grannar och övningslägen ---------- */
   function grannarI(lista, nr) { var i = lista.indexOf(String(nr)); return { fore: i > 0 ? lista[i - 1] : null, efter: i >= 0 && i < lista.length - 1 ? lista[i + 1] : null }; }
-  function grannar(I, nr) { var u = I.uppgifter[nr]; return u ? grannarI(I.uppgifterIAvsnitt(u.avsnitt).map(function (x) { return x.nr; }), nr) : { fore: null, efter: null }; }
+  function grannar(I, nr) { var u = I.uppgifter[nr]; return u ? grannarI(I.uppgifterIAvsnitt(u.avsnitt).filter(function (x) { return x.samling === u.samling; }).map(function (x) { return x.nr; }), nr) : { fore: null, efter: null }; }
+  // Flikarna Tentakärnan och Gamla tentor visas bara när kursen har dem (Adam 2026-11-02, val 1 B).
+  function flikar(I) { return { karna: I.opOrdning.length > 0, tentor: I.tentor.length > 0 }; }
+  // Tillbaka-pilen: vyerna man kom ifrån, senaste sist.
+  function tillbakaLagg(stack, fran, till) {
+    if (!fran || fran === till) return stack;
+    var ny = stack.concat([fran]);
+    return ny.length > 50 ? ny.slice(-50) : ny;
+  }
   function tentaGrannar(I, tenta, nr) { var t = I.tentor.filter(function (x) { return x.id === tenta; })[0]; return grannarI(((t && t.uppgifter) || []).map(function (u) { return String(u.nr); }), nr); }
   // Hur många steg av exemplet som syns. lage 'visa' = steg för steg; 1–3 = öva med de sista 1, 2 eller alla stegen dolda.
   function synligaSteg(antal, lage, visade) {
@@ -206,7 +228,7 @@
 
   /* ---------- Sök ---------- */
   function sokNorm(s) { return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[$\\{}]/g, ' '); }
-  var SOKRUBRIK = { avsnitt: 'Avsnitt', operation: 'Tentakärnan', begrepp: 'Begrepp', ruta: 'Satser och definitioner', uppgift: 'Bokens uppgifter', tenta: 'Tentauppgifter', video: 'Videor', text: 'Kursbokens text' };
+  var SOKRUBRIK = { avsnitt: 'Avsnitt', operation: 'Tentakärnan', begrepp: 'Begrepp', ruta: 'Satser och definitioner', uppgift: 'Uppgifter', tenta: 'Tentauppgifter', video: 'Videor', text: 'Kursbokens text' };
   function sokIndex(I) {
     var e = [], lagg = function (typ, titel, text, hash) { e.push({ typ: typ, titel: titel, hash: hash, n: sokNorm(titel), t: sokNorm(text) }); };
     I.avsnittOrdning.forEach(function (nr) { lagg('avsnitt', nr + ' ' + I.avsnitt[nr].titel, '', '#a-' + nr); });
@@ -304,7 +326,7 @@
     } else {
       var u = I.uppgifter[info.nr];
       nr = u.avsnitt;
-      del = '=== UPPGIFT ' + u.nr + (u.sida ? ' (s. ' + u.sida + ')' : '') + ' ===\n' + u.text +
+      del = '=== UPPGIFT ' + u.nr + (u.samling ? ' (' + u.samling + ')' : '') + (u.sida ? ' (s. ' + u.sida + ')' : '') + ' ===\n' + u.text +
         '\n\n=== FACIT (bara för dig' + (u.facit && u.facit.typ ? ', ' + u.facit.typ : '') + ') ===\nSvar: ' + (u.svar || '(saknas: räkna själv)') +
         (u.facit && u.facit.text && u.facit.text !== u.svar ? '\n' + u.facit.text : '') + (u.bokfel ? '\nTryckfel i boken: ' + u.bokfel : '');
     }
@@ -327,7 +349,7 @@
 
   var Logik = { naturligt: naturligt, index: index, tentaNyckel: tentaNyckel, lasHash: lasHash, STATUS: STATUS, statusFor: statusFor, sattStatus: sattStatus,
     markeraHjalp: markeraHjalp, hjalpTagen: hjalpTagen, osakra: osakra, kapitelRakning: kapitelRakning, oppetKapitel: oppetKapitel, vaxlaKapitel: vaxlaKapitel,
-    grannar: grannar, tentaGrannar: tentaGrannar, synligaSteg: synligaSteg, stjarnmarkt: stjarnmarkt, videoLista: videoLista, kallor: kallor, utdrag: utdrag,
+    grannar: grannar, flikar: flikar, tillbakaLagg: tillbakaLagg, tentaGrannar: tentaGrannar, synligaSteg: synligaSteg, stjarnmarkt: stjarnmarkt, videoLista: videoLista, kallor: kallor, utdrag: utdrag,
     lost: lost, sattLost: sattLost, taBortLost: taBortLost, harStjarna: harStjarna, vaxlaStjarna: vaxlaStjarna, loggaVy: loggaVy,
     fortsatt: fortsatt, hashTitel: hashTitel, overblick: overblick, sekunder: sekunder, ytLank: ytLank, videorFor: videorFor,
     sokNorm: sokNorm, sokIndex: sokIndex, sok: sok, SOKRUBRIK: SOKRUBRIK,
