@@ -49,7 +49,7 @@
         .catch(function () { sparEl.textContent = ''; visaFel('Det gick inte att spara. Försök igen om en stund.'); });
     }, direkt ? 0 : 700);
   }
-  function andra(id, f, direkt) { f(kurser[id]); spara(id, direkt); }
+  function andra(id, f, direkt) { var k = JSON.parse(JSON.stringify(kurser[id] || {})); f(k); kurser[id] = k; spara(id, direkt); }
 
   /* ---------- Kurslistan ---------- */
   function kursLage(k) {
@@ -223,17 +223,20 @@
           return upp(new Blob([d.bytes], { type: 'application/pdf' }), fil.name, 's. ' + (d.fran + 1) + '–' + (d.till + 1)).then(function (x) { return acc.concat([x]); }); }); }, Promise.resolve([]));
       }) : upp(fil, fil.name).then(function (x) { return [x]; });
       jobb.then(function (nya) {
-        laddar[grupp] = laddar[grupp].filter(function (x) { return x !== p; });
         andra(id, function (k) { k.filer = k.filer || {}; k.filer[grupp] = (k.filer[grupp] || []).concat(nya); if (k.hoppat) delete k.hoppat[STEG_FOR[grupp]]; }, true);
+        laddar[grupp] = laddar[grupp].filter(function (x) { return x !== p; });
         ljud('fil'); rita();
-      }).catch(function (e) { p.fel = FELTEXT[e && e.code] || (e && e.message === 'pdf-lib' ? 'Delningen av PDF:en kunde inte laddas. Försök igen.' : 'Uppladdningen misslyckades.'); ljud('av'); rita(); });
+      }).catch(function (e) {
+        if (window.console) console.warn('uppladdning', e);
+        if ((laddar[grupp] || []).indexOf(p) < 0) laddar[grupp] = (laddar[grupp] || []).concat([p]); p.fel = FELTEXT[e && e.code] || (e && e.message === 'pdf-lib' ? 'Delningen av PDF:en kunde inte laddas. Försök igen.' : 'Uppladdningen misslyckades.'); ljud('av'); rita(); });
     });
   }
   var STEG_FOR = { tentor: 'tentor', bok: 'bok', lektioner: 'bok', kursplan: 'kursplan', schema: 'schema', info: 'info' };
   function taBort(grupp, i) {
     var id = vy.id, f = ((kurser[id].filer || {})[grupp] || [])[i]; if (!f) return;
     var bort = f.delAv ? kurser[id].filer[grupp].filter(function (x) { return x.delAv === f.delAv; }) : [f];
-    andra(id, function (k) { k.filer[grupp] = k.filer[grupp].filter(function (x) { return bort.indexOf(x) < 0; }); }, true);
+    var bortId = bort.map(function (x) { return x.id; });
+    andra(id, function (k) { k.filer[grupp] = k.filer[grupp].filter(function (x) { return bortId.indexOf(x.id) < 0; }); }, true);
     ljud('av'); render(false);
     if (assets) bort.forEach(function (x) { assets.delete(x.id).catch(function () { /* filen ligger kvar i lagret; städas senare */ }); });
   }
@@ -316,7 +319,8 @@
       db.collection('kurser').onSnapshot(function (snap) {
         clearTimeout(vakt);
         if (snap.metadata && snap.metadata.hasPendingWrites) return;
-        snap.docs.forEach(function (d) { if (!smutsig[d.id]) kurser[d.id] = d.data(); });
+        // databasen lämnar ut skrivskyddade objekt; sidan arbetar på en egen kopia
+        snap.docs.forEach(function (d) { if (!smutsig[d.id]) kurser[d.id] = JSON.parse(JSON.stringify(d.data() || {})); });
         // kurser som tagits bort på en annan enhet
         Object.keys(kurser).forEach(function (id) { if (!snap.docs.some(function (d) { return d.id === id; }) && !smutsig[id]) delete kurser[id]; });
         var forst = lage === 'laddar'; lage = 'ok';

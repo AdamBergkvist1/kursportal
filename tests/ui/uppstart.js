@@ -13,7 +13,8 @@ const LATSAS = `(function(){
   var lager = {}, lyss = {}, klyss = [];
   try { lager = JSON.parse(sessionStorage.getItem('__lager') || '{}'); } catch (e) {}
   function spara(){ try { sessionStorage.setItem('__lager', JSON.stringify(lager)); } catch (e) {} }
-  function snap(p){ var d = lager[p]; return { id: p.split('/').pop(), exists: d !== undefined, data: function(){ return d && JSON.parse(JSON.stringify(d)); }, metadata: { hasPendingWrites: false } }; }
+  function snap(p){ var d = lager[p]; return { id: p.split('/').pop(), exists: d !== undefined, data: function(){ return d && frys(JSON.parse(JSON.stringify(d))); }, metadata: { hasPendingWrites: false } }; }
+  function frys(o){ if (o && typeof o === 'object') { Object.keys(o).forEach(function(k){ frys(o[k]); }); Object.freeze(o); } return o; }
   function ksnap(){ var docs = Object.keys(lager).filter(function(p){ return p.indexOf('kurser/') === 0; }).map(snap); return { docs: docs, size: docs.length, empty: !docs.length, metadata: { hasPendingWrites: false } }; }
   function doc(p){ return { get: function(){ return Promise.resolve(snap(p)); },
     set: function(d){ lager[p] = JSON.parse(JSON.stringify(d)); spara(); window.__skrivningar = (window.__skrivningar||0)+1; setTimeout(function(){ klyss.forEach(function(f){ f(ksnap()); }); }, 5); return Promise.resolve(); },
