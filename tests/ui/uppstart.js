@@ -1,0 +1,158 @@
+// Klicktest av Mina kurser och uppstarten, med låtsad db (i minnet) och fillager.
+// Körs: node tests/ui/uppstart.js [utmapp]   (bygg först med bygg/bygg_uppstart.py)
+const { chromium } = require('playwright');
+const fs = require('fs');
+const path = require('path');
+const http = require('http');
+const { PDFDocument } = require('pdf-lib');
+
+const UT = path.resolve(process.argv[2] || 'dist-uppstart');
+const PDFLIB = require.resolve('pdf-lib/dist/pdf-lib.min.js');
+const SKAL = (x) => '<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>body{margin:0}</style></head><body>' + x + '</body></html>';
+const LATSAS = `(function(){
+  var lager = {}, lyss = {}, klyss = [];
+  try { lager = JSON.parse(sessionStorage.getItem('__lager') || '{}'); } catch (e) {}
+  function spara(){ try { sessionStorage.setItem('__lager', JSON.stringify(lager)); } catch (e) {} }
+  function snap(p){ var d = lager[p]; return { id: p.split('/').pop(), exists: d !== undefined, data: function(){ return d && JSON.parse(JSON.stringify(d)); }, metadata: { hasPendingWrites: false } }; }
+  function ksnap(){ var docs = Object.keys(lager).filter(function(p){ return p.indexOf('kurser/') === 0; }).map(snap); return { docs: docs, size: docs.length, empty: !docs.length, metadata: { hasPendingWrites: false } }; }
+  function doc(p){ return { get: function(){ return Promise.resolve(snap(p)); },
+    set: function(d){ lager[p] = JSON.parse(JSON.stringify(d)); spara(); window.__skrivningar = (window.__skrivningar||0)+1; setTimeout(function(){ klyss.forEach(function(f){ f(ksnap()); }); }, 5); return Promise.resolve(); },
+    delete: function(){ delete lager[p]; spara(); return Promise.resolve(); } }; }
+  var db = { doc: doc, collection: function(c){ return { onSnapshot: function(f){ klyss.push(f); setTimeout(function(){ f(ksnap()); }, 0); return function(){}; } }; } };
+  var nr = 0; window.__uppladdat = []; window.__borttaget = [];
+  var assets = { upload: function(b, o){ var id = ('a' + (++nr)).padEnd(32, '0'); window.__uppladdat.push({ id: id, storlek: b.size, typ: o && o.type }); return Promise.resolve({ id: id, url: '/_blob/' + id, sizeBytes: b.size, contentType: (o && o.type) || b.type }); },
+    delete: function(id){ window.__borttaget.push(id); return Promise.resolve({ deleted: true }); }, list: function(){ return Promise.resolve({ assets: [], usage: {} }); } };
+  window.__lager = lager;
+  window.claude = { use: function(n){ return Promise.resolve(n === 'db' ? db : n === 'assets' ? assets : null); } };
+})();`;
+
+async function storPdf() {
+  // en PDF på drygt 30 MB: åtta sidor med slumpbrus som inte går att komprimera
+  const d = await PDFDocument.create();
+  for (let i = 0; i < 8; i++) {
+    const p = d.addPage([600, 800]);
+    const brus = require('crypto').randomBytes(4 * 1024 * 1024);
+    const s = d.context.stream(brus, {}); const ref = d.context.register(s);
+    p.node.set(require('pdf-lib').PDFName.of('Brus'), ref);
+    p.drawText('Sida ' + (i + 1), { x: 50, y: 700, size: 30 });
+  }
+  return Buffer.from(await d.save());
+}
+
+(async () => {
+  const html = fs.readFileSync(path.join(UT, 'index.html'), 'utf8');
+  const server = http.createServer((req, res) => {
+    if (req.url === '/' || req.url.startsWith('/?')) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(SKAL('<script>' + LATSAS + '</script>' + html)); return; }
+    if (req.url === '/ren') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(SKAL(html)); return; }
+    res.writeHead(404); res.end();
+  }).listen(0);
+  const bas = 'http://localhost:' + server.address().port;
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const sidfel = [];
+  page.on('pageerror', (e) => sidfel.push(String(e)));
+  page.on('console', (m) => { if (m.type() === 'error' && !/fonts\.g|ERR_|Failed to load/.test(m.text())) sidfel.push(m.text()); });
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+  await page.route(/cdnjs\.cloudflare\.com\/ajax\/libs\/pdf-lib\/1\.17\.1\/pdf-lib\.min\.js/, (r) => r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(PDFLIB, 'utf8') }));
+  let ok = 0, fel = 0;
+  const kolla = (v, t) => { if (v) ok++; else { fel++; console.log('FEL:', t); } };
+  const text = () => page.innerText('#main');
+  const vanta = (ms) => page.waitForTimeout(ms);
+
+  await page.goto(bas + '/'); await vanta(400);
+  kolla(/Inga kurser än/.test(await text()), 'tom lista');
+  await page.click('[data-ny]'); await vanta(400);
+  kolla(/Vilken kurs\?/.test(await text()), 'uppstarten börjar med kursen');
+  kolla(await page.isDisabled('[data-nasta="kurs"]'), 'Fortsätt kräver kursnamn');
+  kolla(await page.$('[data-hoppa="kurs"]') === null, 'kursen kan inte hoppas över');
+  await page.fill('#namn', 'Linjär algebra II'); await page.fill('#kod', '1MA351'); await vanta(100);
+  kolla(!(await page.isDisabled('[data-nasta="kurs"]')), 'Fortsätt med namn');
+  await page.click('[data-nasta="kurs"]'); await vanta(500);
+  kolla(/Gamla tentor/.test(await text()) && /Viktigast/i.test(await text()), 'tentorna kommer sedan, märkta viktigast');
+
+  // tentor: en PDF, en Word-fil
+  const liten = Buffer.from(await (await PDFDocument.create()).save());
+  await page.setInputFiles('input[data-fil="tentor"]', [{ name: 'tenta-2024.pdf', mimeType: 'application/pdf', buffer: liten }, { name: 'tenta.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: Buffer.from('x') }]);
+  await vanta(400);
+  kolla(/tenta-2024\.pdf/.test(await text()), 'PDF:en laddas upp');
+  kolla(/Spara som PDF/.test(await page.innerText('.fil.felrad')), 'Word-filen får ett tips om PDF');
+  await page.check('[data-prov="0"]'); await vanta(900);
+  kolla((await page.evaluate(() => Object.values(window.__lager)[0].filer.tentor[0].provtenta)) === true, 'provtentan markeras');
+  kolla(await page.$('.rad.klart[data-ga="tentor"]') !== null, 'steget blir klart i listan');
+  await page.click('[data-nasta="tentor"]'); await vanta(500);
+
+  // bok: en stor PDF som delas
+  const stor = await storPdf();
+  kolla(stor.length > 21 * 1048576, 'testfilen är över gränsen (' + Math.round(stor.length / 1048576) + ' MB)');
+  await page.setInputFiles('input[data-fil="bok"]', [{ name: 'kompendium.pdf', mimeType: 'application/pdf', buffer: stor }]);
+  await page.waitForSelector('.fil:not(.laddar):not(.felrad)', { timeout: 60000 }); await vanta(600);
+  const upp = await page.evaluate(() => window.__uppladdat);
+  const delar = upp.filter((x) => x.typ === 'application/pdf').slice(1);
+  kolla(delar.length >= 2 && delar.every((x) => x.storlek <= 20 * 1048576), 'stor PDF delas i delar under 20 MB (' + delar.map((x) => Math.round(x.storlek / 1048576) + ' MB').join(', ') + ')');
+  kolla(/delad i \d delar/.test(await text()) && /s\. 1–/.test(await text()) && (await page.$$('ul.filer .fil')).length === 1, 'delarna visas som en fil med sidintervall');
+  await page.click('[data-bort="bok|0"]'); await vanta(300);
+  kolla((await page.evaluate(() => window.__borttaget.length)) === delar.length, 'alla delar tas bort ur lagret');
+  await page.click('[data-hoppa="bok"]'); await vanta(500);
+
+  // videor
+  kolla(/Videor/.test(await text()), 'videosteget');
+  await page.fill('#videolankar', 'https://www.youtube.com/playlist?list=PLabc\nhttps://vimeo.com/123'); await vanta(100);
+  kolla(/vimeo/.test(await page.innerText('#videofel')), 'länk som inte är YouTube visas');
+  await page.click('[data-vaxel="videosok"]'); await vanta(100);
+  kolla((await page.getAttribute('[data-vaxel="videosok"]', 'aria-checked')) === 'true', 'videosök slås på');
+  await page.click('[data-nasta="videor"]'); await vanta(500);
+  await page.click('[data-hoppa="kursplan"]'); await vanta(500);
+  // tentadatum
+  await page.fill('#tentadatum', '2027-03-15'); await page.dispatchEvent('#tentadatum', 'change'); await vanta(200);
+  await page.click('[data-nasta="schema"]'); await vanta(500);
+  // kursinfo med Canvas
+  await page.click('[data-vaxel="canvas"]'); await vanta(150);
+  kolla(await page.$('#canvaslank') !== null, 'Canvas-länken visas när Canvas väljs');
+  await page.click('[data-nasta="info"]'); await vanta(500);
+  // val
+  await page.click('[data-figur="3d"]'); await vanta(100);
+  kolla((await page.getAttribute('[data-figur="3d"]', 'aria-checked')) === 'true', '3D väljs');
+  await page.click('[data-vaxel="ledtrad"]'); await vanta(100);
+  await page.click('[data-nasta="val"]'); await vanta(600);
+  const t = await text();
+  kolla(/Sammanfattning/.test(t) && /Överhoppat/.test(t) && /Inga boksidor/.test(t), 'sammanfattningen visar överhoppat och följden');
+  kolla(await page.isDisabled('.byggruta .knapp'), 'Bygg är inaktiv tills byggkörningen finns');
+  await vanta(900);
+  const k = await page.evaluate(() => Object.values(window.__lager)[0]);
+  kolla(k.namn === 'Linjär algebra II' && k.kod === '1MA351' && k.tentadatum === '2027-03-15', 'kursen sparad');
+  kolla(k.installningar.figur === '3d' && k.installningar.ledtrad === false && k.installningar.canvas && k.installningar.videosok, 'valen sparade');
+  kolla(k.hoppat.bok && k.hoppat.kursplan && k.lankar.videor.length === 1, 'överhoppat och länkar sparade');
+
+  // listan
+  await page.click('a.knapp.prim[href="#"]'); await vanta(500);
+  kolla(/Linjär algebra II/.test(await text()) && /1MA351/.test(await text()), 'kursen i listan');
+  kolla((await page.$$('.prickar i.klart')).length >= 5 && (await page.$$('.prickar i.hoppat')).length === 2, 'stegen som prickar');
+  kolla(/Redo att bygga/i.test(await text()), 'läget Redo att bygga');
+  // sparat efter omladdning, och tentor överhoppade i en ny kurs ger varningen
+  await page.reload(); await vanta(500);
+  kolla(/Linjär algebra II/.test(await text()), 'kursen finns kvar efter omladdning');
+  await page.click('[data-ny]'); await vanta(400); await page.fill('#namn', 'Utan tentor'); await page.click('[data-nasta="kurs"]'); await vanta(500);
+  await page.click('[data-hoppa="tentor"]'); await vanta(400);
+  kolla(/Utan tentor/.test(await page.innerText('.varning')), 'varningen när tentor hoppas över');
+  await vanta(2600);
+  kolla(/Kursbok eller kompendium/.test(await text()), 'går vidare efter varningen');
+
+  // telefon
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const h of ['', '/tentor', '/bok', '/videor', '/val', '/klart']) {
+    await page.evaluate((x) => { const id = Object.keys(window.__lager)[0].split('/')[1]; location.hash = x ? '#k-' + id + x : '#'; }, h); await vanta(400);
+    const b = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    kolla(b <= 1, 'ingen sidledes scroll på telefon ' + (h || 'listan') + ' (' + b + ' px)');
+  }
+  kolla(/Steg 2 av 9/.test(await page.evaluate(async () => { location.hash = location.hash.replace(/\/[a-z]+$/, '/tentor'); await new Promise((r) => setTimeout(r, 400)); return document.getElementById('main').innerText; })), 'stegräkning på telefon');
+
+  // utan claude
+  const p2 = await browser.newPage(); p2.on('pageerror', (e) => sidfel.push('utan claude: ' + e)); await p2.route(/fonts/, (r) => r.abort());
+  await p2.goto(bas + '/ren'); await p2.waitForTimeout(500);
+  kolla(/öppen i Claude/.test(await p2.innerText('#main')), 'utan Claude: förklaring i stället för lista');
+
+  kolla(!sidfel.length, 'inga sidfel: ' + sidfel.join(' | '));
+  console.log(ok + ' ok, ' + fel + ' fel');
+  await browser.close(); server.close();
+  process.exit(fel ? 1 : 0);
+})();

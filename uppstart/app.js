@@ -1,0 +1,328 @@
+// Mina kurser och uppstarten. Svaren sparas i artefaktens databas (kurser/<id>), filerna i fillagret (assets).
+// Bygget kopplas på i steg 3 av planen; tills dess är Bygg-knappen inaktiv (BESLUT 2026-11-02).
+(function () {
+  'use strict';
+  var U = window.Uppstart, STEG = U.STEG;
+  var mainEl = document.getElementById('main'), sparEl = document.getElementById('sparlage');
+  var db = null, assets = null, lage = 'laddar', kurser = {}, vy = las(location.hash), forraSteg = null;
+  var laddar = {}, aktuelltSteg = null; // pågående uppladdningar per grupp: [{tmp, namn, storlek, fel?}]
+
+  /* ---------- Hjälpare ---------- */
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function las(h) {
+    var m = /^#k-([a-z0-9-]+)(?:\/([a-z]+))?$/.exec(String(h || ''));
+    return m ? { vy: 'kurs', id: m[1], steg: m[2] && STEG.some(function (s) { return s.id === m[2]; }) ? m[2] : null } : { vy: 'lista' };
+  }
+  function lugn() { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
+  function visaFel(t) { var e = document.createElement('div'); e.className = 'fel'; e.setAttribute('role', 'alert'); e.textContent = t; document.body.appendChild(e); setTimeout(function () { e.remove(); }, 6000); }
+  window.addEventListener('error', function (e) { visaFel('Fel på sidan: ' + (e.message || 'okänt')); });
+  function nu() { return new Date().toISOString(); }
+
+  /* ---------- Ljud: korta, mjuka toner (BESLUT: ljud och rörelse) ---------- */
+  var ac = null;
+  function ljud(typ) {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      if (!ac) ac = new AC(); if (ac.state === 'suspended') ac.resume();
+      var T = { klick: [[620, 0, 0.045, 0.022]], mjuk: [[560, 0, 0.04, 0.018]], klar: [[620, 0, 0.05, 0.024], [830, 0.04, 0.07, 0.02]], fil: [[700, 0, 0.05, 0.02], [930, 0.045, 0.08, 0.018]], av: [[480, 0, 0.05, 0.018]] }[typ] || [];
+      var t0 = ac.currentTime;
+      T.forEach(function (n) {
+        var o = ac.createOscillator(), g = ac.createGain(), s = t0 + n[1];
+        o.type = 'sine'; o.frequency.value = n[0];
+        g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(n[3], s + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, s + n[2]);
+        o.connect(g); g.connect(ac.destination); o.start(s); o.stop(s + n[2] + 0.02);
+      });
+    } catch (e) { /* ljud är inte viktigt */ }
+  }
+
+  /* ---------- Spara: en skrivning i taget per kurs, sammanslagna under en paus ---------- */
+  // smutsig[id]: lokala ändringar som inte är skrivna än; då ersätts kursen inte av databasens version.
+  var kor = {}, timer = {}, smutsig = {};
+  function spara(id, direkt) {
+    clearTimeout(timer[id]); smutsig[id] = (smutsig[id] || 0) + 1;
+    sparEl.textContent = 'Sparar …';
+    var nr = smutsig[id];
+    timer[id] = setTimeout(function () {
+      var data = JSON.parse(JSON.stringify(kurser[id])); data.uppdaterad = nu();
+      kor[id] = (kor[id] || Promise.resolve()).then(function () { return db.doc('kurser/' + id).set(data); })
+        .then(function () { if (smutsig[id] === nr) { smutsig[id] = 0; sparEl.textContent = 'Sparat'; } })
+        .catch(function () { sparEl.textContent = ''; visaFel('Det gick inte att spara. Försök igen om en stund.'); });
+    }, direkt ? 0 : 700);
+  }
+  function andra(id, f, direkt) { f(kurser[id]); spara(id, direkt); }
+
+  /* ---------- Kurslistan ---------- */
+  function kursLage(k) {
+    if (k.portal) return ['byggd', 'Byggd'];
+    var s = U.sammanfattning(k), klara = s.filter(function (x) { return x.lage !== 'tomt'; }).length;
+    return klara === s.length && (k.besokt || {}).klart ? ['redo', 'Redo att bygga'] : ['upp', 'Uppstart'];
+  }
+  function renderLista() {
+    var ids = Object.keys(kurser).sort(function (a, b) { return String(kurser[b].uppdaterad || '').localeCompare(String(kurser[a].uppdaterad || '')); });
+    var h = '<div class="topp"><h1 tabindex="-1">Mina kurser</h1>' + (ids.length ? '<button type="button" class="knapp prim" data-ny>+ Ny kurs</button>' : '') + '</div>';
+    if (lage === 'saknas') return h + '<div class="tom"><b>Sidan behöver vara öppen i Claude.</b><span>Kurserna sparas i sidans databas, som bara finns där.</span></div>';
+    if (lage === 'laddar') return h + '<p class="dampad">Laddar kurserna …</p>';
+    if (!ids.length) return h + '<div class="tom"><b>Inga kurser än.</b><span>Uppstarten tar några minuter: tentor, kursbok, videor och några val. Allt utom kursnamnet går att hoppa över.</span><button type="button" class="knapp prim" data-ny>+ Ny kurs</button></div>';
+    return h + '<div class="kurser">' + ids.map(function (id) {
+      var k = kurser[id], l = kursLage(k), s = U.sammanfattning(k);
+      return '<article class="kurskort"><div class="rad1"><div><h2>' + esc(k.namn || 'Ny kurs') + '</h2><div class="liten svag">' + esc([k.kod, k.larosate].filter(Boolean).join(' · ') || ' ') + '</div></div><span class="lagetagg ' + l[0] + '">' + l[1] + '</span></div>' +
+        '<div class="prickar" aria-label="' + s.filter(function (x) { return x.lage === 'klart'; }).length + ' av ' + s.length + ' steg klara">' + s.map(function (x) { return '<i class="' + x.lage + '" title="' + esc(x.etikett) + '"></i>'; }).join('') + '</div>' +
+        (k.tentadatum ? '<div class="liten dampad">Tenta ' + esc(k.tentadatum) + '</div>' : '') +
+        '<div class="knappar">' + (k.portal ? '<a class="knapp prim liten" href="' + esc(k.portal) + '" target="_blank" rel="noopener">Öppna portalen</a>' : '') +
+        '<a class="knapp ' + (k.portal ? 'sek' : 'prim') + ' liten" href="#k-' + esc(id) + '">' + (l[0] === 'upp' ? 'Fortsätt uppstarten' : 'Visa uppstarten') + '</a></div></article>';
+    }).join('') + '</div>';
+  }
+
+  /* ---------- Uppstarten ---------- */
+  function stegIndex(id) { for (var i = 0; i < STEG.length; i++) if (STEG[i].id === id) return i; return 0; }
+  function forstaOgjorda(k) { for (var i = 0; i < STEG.length; i++) if (U.lage(k, STEG[i].id) === 'tomt') return STEG[i].id; return 'klart'; }
+  function filzon(grupp, rubrik, under, flera) {
+    var k = kurser[vy.id], filer = (k.filer || {})[grupp] || [], pag = laddar[grupp] || [];
+    return '<div class="falt"><span class="etikett">' + esc(rubrik) + '</span>' +
+      '<label class="slapp" data-slapp="' + grupp + '"><input type="file" data-fil="' + grupp + '"' + (flera ? ' multiple' : '') + ' accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.txt,.md,.csv,.json,application/pdf,image/*"' + (assets ? '' : ' disabled') + '>' +
+      '<b>' + (assets ? 'Släpp filer här eller klicka' : 'Uppladdning kräver att sidan är öppen i Claude') + '</b><span>' + esc(under) + '</span></label>' +
+      ((filer.length || pag.length) ? '<ul class="filer">' + filer.map(function (f, i) {
+        if (f.delAv && i > 0 && filer[i - 1].delAv === f.delAv) return '';
+        var delar = f.delAv ? filer.filter(function (x) { return x.delAv === f.delAv; }) : [f], tot = delar.reduce(function (a, x) { return a + (x.storlek || 0); }, 0);
+        return '<li class="fil"><span class="ikon">' + esc((f.namn.split('.').pop() || '').slice(0, 4)) + '</span><span class="namn"><b>' + esc(f.namn) + '</b><span>' + U.storlek(tot) + (delar.length > 1 ? ' · delad i ' + delar.length + ' delar (' + delar.map(function (x) { return esc(x.sidor); }).join(', ') + ')' : '') + '</span></span>' +
+          (grupp === 'tentor' ? '<label class="prov"><input type="checkbox" data-prov="' + i + '"' + (f.provtenta ? ' checked' : '') + '> Provtenta</label>' : '') +
+          '<button type="button" class="bort" data-bort="' + grupp + '|' + i + '" aria-label="Ta bort ' + esc(f.namn) + '">×</button></li>';
+      }).join('') + pag.map(function (p) {
+        return '<li class="fil ' + (p.fel ? 'felrad' : 'laddar') + '"><span class="ikon">' + esc((p.namn.split('.').pop() || '').slice(0, 4)) + '</span><span class="namn"><b>' + esc(p.namn) + '</b><span>' + (p.fel ? esc(p.fel) : '<i class="snurr" aria-hidden="true"></i> ' + esc(p.text || 'Laddar upp …')) + '</span></span>' +
+          (p.fel ? '<button type="button" class="bort" data-avfard="' + grupp + '|' + p.tmp + '" aria-label="Stäng">×</button>' : '') + '</li>';
+      }).join('') + '</ul>' : '') + '</div>';
+  }
+  function vaxel(nyckel, rubrik, text) {
+    var pa = !!((kurser[vy.id].installningar || {})[nyckel]);
+    if (nyckel === 'ledtrad') pa = (kurser[vy.id].installningar || {}).ledtrad !== false;
+    return '<button type="button" class="vaxel" role="switch" aria-checked="' + pa + '" data-vaxel="' + nyckel + '"><span class="t"><b>' + esc(rubrik) + '</b><span>' + esc(text) + '</span></span><span class="spar" aria-hidden="true"></span></button>';
+  }
+  function format(text) { return '<div class="format"><span aria-hidden="true">ⓘ</span><span>' + text + '</span></div>'; }
+  function stegInnehall(s, k) {
+    var L = k.lankar || {}, I = k.installningar || {};
+    if (s.id === 'kurs') return '<div class="falt"><label for="namn">Kursnamn</label><input id="namn" type="text" data-text="namn" autocomplete="off" value="' + esc(k.namn) + '" placeholder="Till exempel Linjär algebra II"></div>' +
+      '<div class="tva"><div class="falt"><label for="kod">Kurskod <span class="svag">(valfri)</span></label><input id="kod" type="text" data-text="kod" autocomplete="off" value="' + esc(k.kod) + '" placeholder="1MA351"></div>' +
+      '<div class="falt"><label for="larosate">Lärosäte <span class="svag">(valfritt)</span></label><input id="larosate" type="text" data-text="larosate" autocomplete="off" value="' + esc(k.larosate) + '" placeholder="Uppsala universitet"></div></div>';
+    if (s.id === 'tentor') return format('<b>Bäst:</b> en PDF per tenta, med lösningar om de finns. Gärna flera år. Bilder (foto eller skärmbild) fungerar också. Word-filer sparas som PDF först.') +
+      filzon('tentor', 'Tentor och lösningar', 'PDF eller bilder, högst 20 MB per fil. Större PDF:er delas automatiskt.', true) +
+      '<p class="liten dampad">Markera provtentor: de sparas till sist och används aldrig i exemplen, så att de går att göra som en riktig tenta.</p>' +
+      (U.lage(k, 'tentor') === 'hoppat' ? '<div class="varning"><b>Utan tentor</b> byggs ingen Tentakärna och inga Gamla tentor. Provtentor, gamla duggor eller examinatorns beskrivning av tentan fungerar också, och kan läggas till här.</div>' : '');
+    if (s.id === 'bok') return format('<b>Bäst:</b> kursboken eller kompendiet som PDF med text (inte inskannad), med facit. Stora filer delas automatiskt. Lektionsblad och övningsblad blir egna uppgifter i portalen, med samma status och chatt som bokens.') +
+      filzon('bok', 'Kursbok eller kompendium', 'PDF, gärna med facit i samma fil', true) + filzon('lektioner', 'Lektionsblad och övningsblad (valfritt)', 'PDF eller bilder', true);
+    if (s.id === 'videor') return format('<b>Bäst:</b> länkar till kursens egna videor eller spellistor på YouTube, en per rad. Saknas sådana går det att låta portalen leta upp videor per avsnitt; förslagen godkänns innan de läggs in.') +
+      '<div class="falt"><label for="videolankar">Länkar till videor eller spellistor</label><textarea id="videolankar" data-videor placeholder="https://www.youtube.com/playlist?list=…">' + esc((L.videor || []).join('\n')) + '</textarea><span class="hj" id="videofel">' + (k.videofel && k.videofel.length ? 'Inte YouTube och sparas inte: ' + esc(k.videofel.join(', ')) : 'YouTube: videor, spellistor eller kanaler.') + '</span></div>' +
+      '<div class="vaxlar">' + vaxel('videosok', 'Sök videor per avsnitt', 'Förslag på korta videor till varje avsnitt, att godkänna eller ta bort.') + vaxel('intuition', 'Intuitionsserie', 'En serie som bygger förståelse, till exempel 3Blue1Brown, kopplad till avsnitten där den passar.') + '</div>';
+    if (s.id === 'kursplan') return format('<b>Bäst:</b> kursplanen som PDF (från lärosätets sida: Skriv ut → Spara som PDF) eller en länk till den.') +
+      filzon('kursplan', 'Kursplan', 'PDF eller bild', false) +
+      '<div class="falt"><label for="kursplanlank">Eller länk</label><input id="kursplanlank" type="url" data-lank="kursplan" value="' + esc(L.kursplan) + '" placeholder="https://"></div>';
+    if (s.id === 'schema') return '<div class="falt"><label for="tentadatum">Tentadatum</label><input id="tentadatum" type="date" data-text="tentadatum" value="' + esc(k.tentadatum) + '" style="max-width:240px"><span class="hj">Ger en nedräkning på Start om den slås på i Inställningar.</span></div>' +
+      filzon('schema', 'Schema (valfritt)', 'PDF eller skärmbild av schemat', false);
+    if (s.id === 'info') return '<div class="vaxlar">' + vaxel('canvas', 'Hämta från Canvas', 'Meddelanden, filer och inlämningar hämtas från kursens Canvas-sida via din dator när den är vaken.') + '</div>' +
+      (I.canvas ? '<div class="falt"><label for="canvaslank">Kursens Canvas-sida</label><input id="canvaslank" type="url" data-lank="canvas" value="' + esc(L.canvas) + '" placeholder="https://uppsala.instructure.com/courses/…"><span class="hj">Hämtningen kopplas på i ett senare steg av mallen.</span></div>' : '') +
+      filzon('info', 'Eller filer', 'Kurs-PM, föreläsningsplan, instruktioner', true) +
+      '<div class="falt"><label for="infolank">Eller länk till kurssidan</label><input id="infolank" type="url" data-lank="info" value="' + esc(L.info) + '" placeholder="https://"></div>';
+    if (s.id === 'val') {
+      var fig = I.figur === '3d' ? '3d' : 'platta';
+      return '<div class="falt"><span class="etikett">Figurer</span><div class="tva" role="radiogroup" aria-label="Figurer">' +
+        '<button type="button" class="val" role="radio" aria-checked="' + (fig === 'platta') + '" data-figur="platta"><b>Platta</b><span>Ritas från en vinkel. Snabbast att bygga.</span></button>' +
+        '<button type="button" class="val" role="radio" aria-checked="' + (fig === '3d') + '" data-figur="3d"><b>3D, går att vrida</b><span>För rummet: plan, linjer, ytor. Lite mer arbete vid bygget.</span></button></div></div>' +
+        '<div class="vaxlar">' + vaxel('ledtrad', 'Ledtrådsknapp i uppgifterna', 'En knapp som ger nästa lilla steg, inte svaret.') +
+        vaxel('plan', 'Nedräkning till tentan', 'Dagar kvar och hur stor del av kursen du kan, på Start.' + (U.giltigtDatum(k.tentadatum) ? '' : ' Kräver tentadatum.')) + '</div>';
+    }
+    // klart
+    var sm = U.sammanfattning(k);
+    return '<ul class="summa">' + sm.map(function (x) {
+      return '<li><span class="m ' + x.lage + '" aria-hidden="true"></span><b>' + esc(x.etikett) + '</b><span class="liten ' + (x.lage === 'klart' ? 'svag' : 'dampad') + '">' + { klart: 'Tillagt', hoppat: 'Överhoppat', tomt: 'Inte gjort' }[x.lage] + '</span>' +
+        (x.foljd ? '<span class="f">' + esc(x.foljd) + '</span>' : '') + '</li>';
+    }).join('') + '</ul>' +
+      '<div class="byggruta"><b>Bygga portalen</b><span class="liten dampad">Grunden byggs först: kapitel, avsnitt, uppgifter och tentor. Sedan Tentakärnan ett kapitel i taget, med uppskattad tid före varje del.</span>' +
+      '<div><button type="button" class="knapp prim" disabled title="Bygget kopplas på i nästa steg av mallen">Bygg grunden</button></div><span class="liten svag">Bygget är inte påkopplat än. Allt som lagts in här sparas och används när det är det.</span></div>';
+  }
+  function renderKurs() {
+    var k = kurser[vy.id];
+    if (!k) return lage === 'laddar' ? '<p class="dampad">Laddar …</p>' : '<div class="tom"><b>Kursen finns inte.</b><a class="knapp sek" href="#">Till Mina kurser</a></div>';
+    var steg = vy.steg || forstaOgjorda(k), i = stegIndex(steg), s = STEG[i];
+    aktuelltSteg = s.id;
+    var nav = '<nav class="stegnav" aria-label="Steg">' + STEG.map(function (x, j) {
+      var l = U.lage(k, x.id), akt = j === i;
+      return '<button type="button" class="rad ' + l + '" data-ga="' + x.id + '"' + (akt ? ' aria-current="step"' : '') + '><span class="cirkel" data-cirkel="' + x.id + '">' + (l === 'klart' ? '✓' : l === 'hoppat' ? '–' : j + 1) + '</span><span class="t"><b>' + esc(x.etikett) + '</b><span>' +
+        (l === 'klart' ? 'Klart' : l === 'hoppat' ? 'Överhoppat' : (x.tagg === 'Viktigast' || x.tagg === 'Mycket viktig') ? x.tagg : '') + '</span></span></button>';
+    }).join('') + '</nav>';
+    var lageNu = U.lage(k, s.id), kanFortsatta = s.id !== 'kurs' || lageNu === 'klart';
+    var knappar = '<div class="knapprad">' + (i > 0 ? '<button type="button" class="knapp sek" data-ga="' + STEG[i - 1].id + '" data-rikt="-1">← Tillbaka</button>' : '<a class="knapp sek" href="#">Avbryt</a>') + '<div class="h">' +
+      (s.skip && lageNu !== 'klart' ? '<button type="button" class="knapp sek" data-hoppa="' + s.id + '">Hoppa över</button>' : '') +
+      (s.id === 'klart' ? '<a class="knapp prim" href="#">Till Mina kurser</a>' : '<button type="button" class="knapp prim" data-nasta="' + s.id + '"' + (kanFortsatta && (lageNu !== 'tomt' || !s.skip) ? '' : ' disabled') + '>Fortsätt →</button>') + '</div></div>';
+    return '<div class="upp">' + nav + '<section class="kortyta"><div class="framsteg"><i style="width:' + Math.round(100 * i / (STEG.length - 1)) + '%"></i></div><div class="kortinre" id="kortinre">' +
+      '<div class="mobilsteg"><span>Steg ' + (i + 1) + ' av ' + STEG.length + '</span><a href="#" class="liten">Mina kurser</a></div>' +
+      '<div class="stegtopp"><div class="rad0"><span class="mono liten svag">' + (i + 1) + ' / ' + STEG.length + '</span><span class="vikt' + (s.tagg === 'Viktigast' || s.tagg === 'Mycket viktig' ? ' hog' : '') + '">' + esc(s.tagg) + '</span></div><h1 tabindex="-1">' + esc(s.titel) + '</h1><p>' + esc(s.varfor) + '</p></div>' +
+      stegInnehall(s, k) + (s.skip ? '<details class="om"><summary>Om steget hoppas över</summary><p>' + esc(s.skip) + '</p></details>' : '') + knappar + '</div></section></div>';
+  }
+
+  /* ---------- Rita ---------- */
+  function render(bytte, rikt) {
+    vy = las(location.hash);
+    var fokus = document.activeElement && document.activeElement.id, pos = fokus && document.activeElement.selectionStart;
+    mainEl.innerHTML = vy.vy === 'kurs' ? renderKurs() : renderLista();
+    document.title = vy.vy === 'kurs' && kurser[vy.id] ? (kurser[vy.id].namn || 'Ny kurs') + ' · Mina kurser' : 'Mina kurser';
+    if (bytte) {
+      var k = document.getElementById('kortinre') || mainEl;
+      if (!lugn() && k) { k.style.setProperty('--rikt', rikt || 1); k.classList.add('in'); }
+      var h1 = mainEl.querySelector('h1'); if (h1) h1.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+      var forsta = mainEl.querySelector('#kortinre input[type=text]'); if (forsta && !forsta.value) forsta.focus();
+    } else if (fokus) { var e = document.getElementById(fokus); if (e) { e.focus(); try { if (pos != null) e.setSelectionRange(pos, pos); } catch (x) { /* datum */ } } }
+  }
+  function gaTill(steg, rikt) {
+    var k = document.getElementById('kortinre');
+    var fortsatt = function () { var ny = '#k-' + vy.id + '/' + steg; if (location.hash === ny) render(true, rikt); else { pendingRikt = rikt; location.hash = ny; } };
+    if (k && !lugn()) { k.style.setProperty('--rikt', rikt || 1); k.classList.add('ut'); setTimeout(fortsatt, 150); } else fortsatt();
+  }
+  var pendingRikt = 1;
+  window.addEventListener('hashchange', function () { render(true, pendingRikt); pendingRikt = 1; });
+
+  /* ---------- Filer ---------- */
+  var pdfLib = null;
+  function laddaPdfLib() {
+    if (pdfLib) return pdfLib;
+    pdfLib = new Promise(function (res, rej) { var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js'; s.onload = function () { res(window.PDFLib); }; s.onerror = function () { pdfLib = null; rej(new Error('pdf-lib')); }; document.head.appendChild(s); });
+    return pdfLib;
+  }
+  // En PDF över gränsen delas i delar; en del som ändå blir för stor delas igen.
+  function delaPdf(fil, uppdatera) {
+    return laddaPdfLib().then(function (P) { return fil.arrayBuffer().then(function (buf) { return P.PDFDocument.load(buf, { ignoreEncryption: true }); }).then(function (doc) {
+      var ut = [];
+      function del(fran, till) {
+        return P.PDFDocument.create().then(function (ny) {
+          var idx = []; for (var i = fran; i <= till; i++) idx.push(i);
+          return ny.copyPages(doc, idx).then(function (sidor) { sidor.forEach(function (s) { ny.addPage(s); }); return ny.save(); });
+        }).then(function (bytes) {
+          if (bytes.length > U.MAX && till > fran) { var mitt = Math.floor((fran + till) / 2); return del(fran, mitt).then(function () { return del(mitt + 1, till); }); }
+          if (bytes.length > U.MAX) throw { code: 'too_large' };
+          ut.push({ bytes: bytes, fran: fran, till: till }); uppdatera('Delar upp … ' + ut.length);
+        });
+      }
+      return U.delaPlan(doc.getPageCount(), fil.size).reduce(function (p, r) { return p.then(function () { return del(r[0], r[1]); }); }, Promise.resolve()).then(function () { return { delar: ut, sidor: doc.getPageCount() }; });
+    }); });
+  }
+  var FELTEXT = { too_large: 'För stor (högst 20 MB per fil).', unsupported_type: 'Filtypen tas inte emot. Spara som PDF eller bild först.', quota_or_state: 'Lagringen är full för den här sidan.', not_granted: 'Uppladdning kräver behörighet att redigera sidan.', invalid_request: 'Filen kunde inte läsas.', store_unavailable: 'Lagringen svarar inte just nu. Försök igen.' };
+  function laggTill(grupp, lista) {
+    var id = vy.id;
+    Array.prototype.forEach.call(lista, function (fil) {
+      var t = U.filtyp(fil.name), p = { tmp: Math.random().toString(36).slice(2), namn: fil.name, text: 'Laddar upp …' };
+      laddar[grupp] = (laddar[grupp] || []).concat([p]);
+      var rita = function () { if (vy.id === id) render(false); };
+      if (!t.ok) { p.fel = 'Tas inte emot. ' + t.tips; rita(); return; }
+      if (fil.size > U.MAX && t.ext !== 'pdf') { p.fel = FELTEXT.too_large; rita(); return; }
+      rita();
+      var upp = function (blob, namn, del) {
+        return assets.upload(blob, { type: t.typ }).then(function (r) { var x = { id: r.id, namn: namn, storlek: r.sizeBytes, typ: r.contentType, tillagd: nu() }; if (del) { x.delAv = p.tmp; x.sidor = del; } return x; });
+      };
+      var jobb = fil.size > U.MAX ? delaPdf(fil, function (x) { p.text = x; rita(); }).then(function (r) {
+        var n = r.delar.length;
+        return r.delar.reduce(function (pr, d, i) { return pr.then(function (acc) { p.text = 'Laddar upp del ' + (i + 1) + ' av ' + n + ' …'; rita();
+          return upp(new Blob([d.bytes], { type: 'application/pdf' }), fil.name, 's. ' + (d.fran + 1) + '–' + (d.till + 1)).then(function (x) { return acc.concat([x]); }); }); }, Promise.resolve([]));
+      }) : upp(fil, fil.name).then(function (x) { return [x]; });
+      jobb.then(function (nya) {
+        laddar[grupp] = laddar[grupp].filter(function (x) { return x !== p; });
+        andra(id, function (k) { k.filer = k.filer || {}; k.filer[grupp] = (k.filer[grupp] || []).concat(nya); if (k.hoppat) delete k.hoppat[STEG_FOR[grupp]]; }, true);
+        ljud('fil'); rita();
+      }).catch(function (e) { p.fel = FELTEXT[e && e.code] || (e && e.message === 'pdf-lib' ? 'Delningen av PDF:en kunde inte laddas. Försök igen.' : 'Uppladdningen misslyckades.'); ljud('av'); rita(); });
+    });
+  }
+  var STEG_FOR = { tentor: 'tentor', bok: 'bok', lektioner: 'bok', kursplan: 'kursplan', schema: 'schema', info: 'info' };
+  function taBort(grupp, i) {
+    var id = vy.id, f = ((kurser[id].filer || {})[grupp] || [])[i]; if (!f) return;
+    var bort = f.delAv ? kurser[id].filer[grupp].filter(function (x) { return x.delAv === f.delAv; }) : [f];
+    andra(id, function (k) { k.filer[grupp] = k.filer[grupp].filter(function (x) { return bort.indexOf(x) < 0; }); }, true);
+    ljud('av'); render(false);
+    if (assets) bort.forEach(function (x) { assets.delete(x.id).catch(function () { /* filen ligger kvar i lagret; städas senare */ }); });
+  }
+
+  /* ---------- Händelser ---------- */
+  function nyKurs() {
+    var id = U.nyttId('kurs');
+    kurser[id] = { namn: '', skapad: nu(), filer: {}, lankar: {}, hoppat: {}, besokt: {}, installningar: { figur: 'platta', ledtrad: true, plan: true } };
+    spara(id, true); ljud('klick'); location.hash = '#k-' + id + '/kurs';
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('button,a'); if (!t) return;
+    if (t.hasAttribute('data-ny')) { if (!db) { visaFel('Sidan behöver vara öppen i Claude.'); return; } nyKurs(); return; }
+    if (t.hasAttribute('data-ga')) { var mal = t.getAttribute('data-ga'), r = Number(t.getAttribute('data-rikt')) || (stegIndex(mal) < stegIndex(aktuelltSteg) ? -1 : 1); ljud('mjuk'); gaTill(mal, r); return; }
+    if (t.hasAttribute('data-nasta')) {
+      var sid = t.getAttribute('data-nasta'), i = stegIndex(sid);
+      andra(vy.id, function (k) { k.besokt = k.besokt || {}; k.besokt[sid] = true; if (sid === 'val') k.besokt.val = true; }, true);
+      ljud('klar'); var c = document.querySelector('[data-cirkel="' + sid + '"]'); if (c) c.classList.add('pop');
+      gaTill(STEG[Math.min(i + 1, STEG.length - 1)].id, 1);
+      if (STEG[i + 1] && STEG[i + 1].id === 'klart') andra(vy.id, function (k) { k.besokt.klart = true; }, true);
+      return;
+    }
+    if (t.hasAttribute('data-hoppa')) {
+      var hid = t.getAttribute('data-hoppa');
+      andra(vy.id, function (k) { k.hoppat = k.hoppat || {}; k.hoppat[hid] = true; }, true);
+      ljud('mjuk');
+      if (hid === 'tentor' && !lugn()) { render(false); var v = document.querySelector('.varning'); if (v) { v.scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(function () { gaTill(STEG[stegIndex(hid) + 1].id, 1); }, 2200); return; } }
+      gaTill(STEG[stegIndex(hid) + 1].id, 1); return;
+    }
+    if (t.hasAttribute('data-vaxel')) {
+      var n = t.getAttribute('data-vaxel');
+      andra(vy.id, function (k) { k.installningar = k.installningar || {}; k.installningar[n] = n === 'ledtrad' ? k.installningar.ledtrad === false : !k.installningar[n]; if (k.hoppat) delete k.hoppat[aktuelltSteg]; }, true);
+      ljud(t.getAttribute('aria-checked') === 'true' ? 'av' : 'klick'); render(false); return;
+    }
+    if (t.hasAttribute('data-figur')) { var fg = t.getAttribute('data-figur'); andra(vy.id, function (k) { k.installningar = k.installningar || {}; k.installningar.figur = fg; }, true); ljud('klick'); render(false); return; }
+    if (t.hasAttribute('data-bort')) { var b = t.getAttribute('data-bort').split('|'); taBort(b[0], Number(b[1])); return; }
+    if (t.hasAttribute('data-avfard')) { var a = t.getAttribute('data-avfard').split('|'); laddar[a[0]] = (laddar[a[0]] || []).filter(function (x) { return x.tmp !== a[1]; }); render(false); return; }
+  });
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.hasAttribute('data-fil')) { laggTill(t.getAttribute('data-fil'), t.files); t.value = ''; return; }
+    if (t.hasAttribute('data-prov')) { var i = Number(t.getAttribute('data-prov')), v = t.checked; andra(vy.id, function (k) { k.filer.tentor[i].provtenta = v; }); ljud('klick'); return; }
+    if (t.id === 'tentadatum') { var d = t.value; andra(vy.id, function (k) { k.tentadatum = d || null; if (d && k.hoppat) delete k.hoppat.schema; }); render(false); }
+  });
+  document.addEventListener('input', function (e) {
+    var t = e.target, id = vy.id; if (!id || !kurser[id]) return;
+    if (t.hasAttribute('data-text') && t.type !== 'date') {
+      var f = t.getAttribute('data-text'), v = t.value;
+      andra(id, function (k) { k[f] = v; });
+      if (f === 'namn') { var knapp = document.querySelector('[data-nasta="kurs"]'); if (knapp) knapp.disabled = !v.trim(); var rad = document.querySelector('.rad[data-ga="kurs"]'); if (rad) rad.className = 'rad ' + (v.trim() ? 'klart' : 'tomt'); }
+      return;
+    }
+    if (t.hasAttribute('data-lank')) { var n = t.getAttribute('data-lank'), lv = t.value.trim(); andra(id, function (k) { k.lankar = k.lankar || {}; k.lankar[n] = lv; if (lv && k.hoppat) delete k.hoppat[n === 'canvas' ? 'info' : n]; }); kollaFortsatt(); return; }
+    if (t.hasAttribute('data-videor')) {
+      var r = U.videolankar(t.value);
+      andra(id, function (k) { k.lankar = k.lankar || {}; k.lankar.videor = r.ok; k.videofel = r.fel; if (r.ok.length && k.hoppat) delete k.hoppat.videor; });
+      var fe = document.getElementById('videofel'); if (fe) fe.textContent = r.fel.length ? 'Inte YouTube och sparas inte: ' + r.fel.join(', ') : 'YouTube: videor, spellistor eller kanaler.';
+      kollaFortsatt();
+    }
+  });
+  function kollaFortsatt() { var b = document.querySelector('[data-nasta]'); if (b && aktuelltSteg) b.disabled = U.lage(kurser[vy.id], aktuelltSteg) === 'tomt' && !!STEG[stegIndex(aktuelltSteg)].skip; }
+  // Dra och släpp på filzonerna
+  ['dragenter', 'dragover'].forEach(function (ev) { document.addEventListener(ev, function (e) { var z = e.target.closest && e.target.closest('[data-slapp]'); if (z) { e.preventDefault(); z.classList.add('over'); } }); });
+  ['dragleave', 'drop'].forEach(function (ev) { document.addEventListener(ev, function (e) { var z = e.target.closest && e.target.closest('[data-slapp]'); if (z) z.classList.remove('over'); }); });
+  document.addEventListener('drop', function (e) {
+    var z = e.target.closest && e.target.closest('[data-slapp]'); if (!z) return;
+    e.preventDefault(); if (!assets) return;
+    laggTill(z.getAttribute('data-slapp'), e.dataTransfer.files);
+  });
+
+  /* ---------- Start: rita direkt, koppla databasen och fillagret när de svarar ---------- */
+  render(true);
+  (async function () {
+    try {
+      if (!window.claude || !window.claude.use) { lage = 'saknas'; render(false); return; }
+      var r = await Promise.all([window.claude.use('db'), window.claude.use('assets')]);
+      db = r[0]; assets = r[1];
+      if (!db) { lage = 'saknas'; render(false); return; }
+      var vakt = setTimeout(function () { if (lage === 'laddar') { lage = 'fel'; visaFel('Kurserna kunde inte läsas. Ladda om sidan.'); } }, 10000);
+      db.collection('kurser').onSnapshot(function (snap) {
+        clearTimeout(vakt);
+        if (snap.metadata && snap.metadata.hasPendingWrites) return;
+        snap.docs.forEach(function (d) { if (!smutsig[d.id]) kurser[d.id] = d.data(); });
+        // kurser som tagits bort på en annan enhet
+        Object.keys(kurser).forEach(function (id) { if (!snap.docs.some(function (d) { return d.id === id; }) && !smutsig[id]) delete kurser[id]; });
+        var forst = lage === 'laddar'; lage = 'ok';
+        var aktiv = document.activeElement;
+        if (forst || !aktiv || !/^(INPUT|TEXTAREA)$/.test(aktiv.tagName)) render(forst);
+      }, function () { clearTimeout(vakt); lage = 'fel'; visaFel('Kurserna kunde inte läsas. Ladda om sidan.'); });
+    } catch (e) { lage = 'saknas'; render(false); }
+  })();
+})();

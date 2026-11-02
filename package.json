@@ -1,0 +1,8 @@
+{
+  "name": "kursportal-mall",
+  "private": true,
+  "description": "Testverktyg för mallen. Playwright används globalt (förinstallerat); pdf-lib för testet av PDF-delningen.",
+  "devDependencies": {
+    "pdf-lib": "1.17.1"
+  }
+}

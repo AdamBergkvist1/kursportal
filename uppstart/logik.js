@@ -1,0 +1,104 @@
+// Uppstartens logik: stegen, deras läge, filtyper, delning av stora PDF:er och kurs.json.
+// Rena funktioner utan DOM, testade i tests/uppstart.test.js. Beslut: docs/BESLUT.md
+// ("Onboarding", "Mina kurser och uppstarten").
+(function (root) {
+  'use strict';
+
+  // Ordning efter vikt (Adam 2026-11-01). skip = vad som händer om steget hoppas över.
+  var STEG = [
+    { id: 'kurs', etikett: 'Kurs', tagg: 'Start', titel: 'Vilken kurs?', varfor: 'Kursnamnet räcker. Kurskod och lärosäte gör det lättare att hitta rätt material.', skip: '' },
+    { id: 'tentor', etikett: 'Gamla tentor', tagg: 'Viktigast', titel: 'Gamla tentor', varfor: 'Tentorna visar vad som faktiskt testas. Tentakärnan, kursens viktigaste metoder, byggs utifrån dem.',
+      skip: 'Utan tentor byggs ingen Tentakärna och inga Gamla tentor, och portalen kan inte prioritera det som testas. Provtentor, gamla duggor eller examinatorns beskrivning av tentan fungerar också.' },
+    { id: 'bok', etikett: 'Kursbok', tagg: 'Mycket viktig', titel: 'Kursbok eller kompendium', varfor: 'Avsnitt, satser, uppgifter, facit och sidnummer hämtas härifrån. Lektionsblad och övningsblad blir egna uppgifter i portalen.',
+      skip: 'Inga boksidor, inga bokens uppgifter och inga sidhänvisningar. Portalen byggs bara på tentor och övrigt material.' },
+    { id: 'videor', etikett: 'Videor', tagg: 'Bra att ha', titel: 'Videor', varfor: 'En andra förklaring när texten inte räcker. Kursens egna videor först, sedan valda serier.', skip: 'Delen Titta visas inte. Videor kan läggas till senare.' },
+    { id: 'kursplan', etikett: 'Kursplan', tagg: 'Bra att ha', titel: 'Kursplan', varfor: 'Avgränsar vad som ingår i kursen, så att bokens övriga kapitel inte tar plats.', skip: 'Avgränsningen görs mot kursbok och tentor. Innehåll utanför kursen kan komma med.' },
+    { id: 'schema', etikett: 'Tentadatum', tagg: 'Bra att ha', titel: 'Tentadatum och schema', varfor: 'Ger en nedräkning till tentan på Start.', skip: 'Ingen nedräkning. Allt annat fungerar.' },
+    { id: 'info', etikett: 'Kursinformation', tagg: 'Valfritt', titel: 'Kursinformation', varfor: 'Meddelanden, inlämningar och föreläsningsplan under terminen.', skip: 'Inga nyheter eller inlämningar under terminen.' },
+    { id: 'val', etikett: 'Inställningar', tagg: 'Sista steget', titel: 'Inställningar', varfor: 'Kan ändras senare.', skip: '' },
+    { id: 'klart', etikett: 'Sammanfattning', tagg: 'Klart', titel: 'Sammanfattning', varfor: 'Luckor kan fyllas i senare. Portalen byggs med det som finns.', skip: '' }
+  ];
+
+  // Format som fillagret tar emot (20 MiB per fil). Övrigt sparas som PDF först.
+  var TYPER = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', heic: null,
+    txt: 'text/plain', md: 'text/markdown', csv: 'text/csv', json: 'application/json' };
+  var MAX = 20 * 1024 * 1024;
+  function filtyp(namn) {
+    var m = /\.([a-z0-9]+)$/i.exec(String(namn || '')), ext = m ? m[1].toLowerCase() : '';
+    var typ = TYPER[ext];
+    if (typ) return { ok: true, typ: typ, ext: ext };
+    var tips = ext === 'heic' ? 'Spara bilden som JPG eller PNG först.' : /^(docx?|pptx?|odt|pages|key|rtf)$/.test(ext) ? 'Spara som PDF först (Arkiv → Exportera som PDF).' :
+      /^(html?|webarchive|mhtml)$/.test(ext) ? 'Spara sidan som PDF först (Skriv ut → Spara som PDF).' : /^(zip|rar|7z)$/.test(ext) ? 'Packa upp och lägg till filerna en och en.' : 'Spara som PDF eller bild först.';
+    return { ok: false, typ: null, ext: ext, tips: tips };
+  }
+  // Hur en stor PDF delas: jämnt fördelade sidintervall så att varje del bör hamna under gränsen.
+  function delaPlan(sidor, bytes, max) {
+    max = max || MAX;
+    if (bytes <= max) return [[0, sidor - 1]];
+    var n = Math.min(sidor, Math.ceil(bytes / (max * 0.85))), ut = [], per = sidor / n;
+    for (var i = 0; i < n; i++) ut.push([Math.round(i * per), Math.round((i + 1) * per) - 1]);
+    return ut.filter(function (r) { return r[1] >= r[0]; });
+  }
+  function storlek(b) { return b >= 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' kB'; }
+
+  // Stegets läge ur svaren: 'klart' | 'hoppat' | 'tomt'.
+  function harFiler(s, grupp) { return ((s.filer || {})[grupp] || []).length > 0; }
+  function lage(s, id) {
+    s = s || {};
+    var lankar = s.lankar || {}, inst = s.installningar || {}, klart;
+    if (id === 'kurs') klart = !!String(s.namn || '').trim();
+    else if (id === 'tentor') klart = harFiler(s, 'tentor');
+    else if (id === 'bok') klart = harFiler(s, 'bok') || harFiler(s, 'lektioner');
+    else if (id === 'videor') klart = (lankar.videor || []).length > 0 || !!inst.videosok || !!inst.intuition;
+    else if (id === 'kursplan') klart = harFiler(s, 'kursplan') || !!lankar.kursplan;
+    else if (id === 'schema') klart = !!s.tentadatum || harFiler(s, 'schema');
+    else if (id === 'info') klart = harFiler(s, 'info') || !!lankar.info || !!inst.canvas;
+    else if (id === 'val' || id === 'klart') klart = !!(s.besokt || {})[id];
+    if (klart) return 'klart';
+    return (s.hoppat || {})[id] ? 'hoppat' : 'tomt';
+  }
+  function sammanfattning(s) {
+    return STEG.filter(function (x) { return x.id !== 'klart' && x.id !== 'val'; }).map(function (x) { var l = lage(s, x.id); return { id: x.id, etikett: x.etikett, lage: l, foljd: l === 'klart' ? '' : x.skip }; });
+  }
+  function kanBygga(s) { return lage(s, 'kurs') === 'klart'; }
+
+  // Videolänkar: en per rad, bara YouTube (videor, spellistor, kanaler). Ger rena länkar och de som inte gick att läsa.
+  function videolankar(text) {
+    var ok = [], fel = [];
+    String(text || '').split(/[\n,\s]+/).map(function (x) { return x.trim(); }).filter(Boolean).forEach(function (x) {
+      var u = /^https?:\/\//.test(x) ? x : 'https://' + x;
+      if (/^https:\/\/(www\.|m\.)?(youtube\.com\/(watch\?v=|playlist\?list=|@|channel\/|c\/)|youtu\.be\/)/i.test(u.replace(/^http:/, 'https:'))) { if (ok.indexOf(u) < 0) ok.push(u.replace(/^http:/, 'https:')); }
+      else fel.push(x);
+    });
+    return { ok: ok, fel: fel };
+  }
+  function giltigtDatum(d) { return /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) && !isNaN(new Date(d + 'T12:00:00').getTime()); }
+
+  // kurs.json enligt docs/DATAFORMAT.md, ur uppstartens svar.
+  function kursJson(s) {
+    var inst = s.installningar || {}, u = function (id) { return lage(s, id) === 'klart' ? 'tillagt' : 'overhoppat'; };
+    var k = {
+      namn: String(s.namn || '').trim(), kod: String(s.kod || '').trim() || null, larosate: String(s.larosate || '').trim() || null,
+      tentadatum: giltigtDatum(s.tentadatum) ? s.tentadatum : null,
+      underlag: { tentor: u('tentor'), bok: u('bok'), videor: u('videor'), kursplan: u('kursplan'), schema: u('schema'), info: u('info') },
+      installningar: { figur: inst.figur === '3d' ? '3d' : 'platta', ledtrad: inst.ledtrad !== false, plan: !!inst.plan, videosok: !!inst.videosok, intuition: !!inst.intuition, canvas: !!inst.canvas },
+      varningar: []
+    };
+    if (k.underlag.tentor === 'overhoppat') k.varningar.push('Inga gamla tentor: Tentakärnan och Gamla tentor saknas.');
+    return k;
+  }
+  function nyttId(namn, slump) {
+    var bas = String(namn || 'kurs').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'kurs';
+    return bas + '-' + (slump || Math.random().toString(36).slice(2, 7));
+  }
+  // Nedräkning till tentan (valet "plan"): hela dagar kvar, räknat från idag.
+  function dagarKvar(tentadatum, idag) {
+    if (!giltigtDatum(tentadatum)) return null;
+    var a = new Date(tentadatum + 'T12:00:00'), b = new Date((idag || new Date().toISOString().slice(0, 10)) + 'T12:00:00');
+    return Math.round((a - b) / 86400000);
+  }
+
+  var Uppstart = { STEG: STEG, MAX: MAX, filtyp: filtyp, delaPlan: delaPlan, storlek: storlek, lage: lage, sammanfattning: sammanfattning, kanBygga: kanBygga,
+    videolankar: videolankar, giltigtDatum: giltigtDatum, kursJson: kursJson, nyttId: nyttId, dagarKvar: dagarKvar };
+  if (typeof module !== 'undefined' && module.exports) module.exports = Uppstart; else root.Uppstart = Uppstart;
+})(this);

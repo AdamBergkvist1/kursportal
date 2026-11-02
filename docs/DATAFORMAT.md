@@ -45,11 +45,24 @@ kurs/
   "tentadatum": "2027-03-15",
   "examination": {"uppgifter": 8, "poang_per_uppgift": 5, "granser": {"3": 18, "4": 25, "5": 32}, "kalla": {"sida": 2}},
   "underlag": {"tentor": "tillagt", "bok": "tillagt", "videor": "tillagt", "kursplan": "overhoppat", "schema": "tillagt", "info": "overhoppat"},
-  "installningar": {"figur": "platta", "ledtrad": true, "plan": false, "videosok": true, "intuition": false},
+  "installningar": {"figur": "platta", "ledtrad": true, "plan": false, "videosok": true, "intuition": false, "canvas": false},
   "varningar": ["Tentorna är från föregångarkursen 1MA025"]
 }
 ```
-`underlag` kommer från onboardingen och styr vad som visas som lucka.
+`underlag` kommer från onboardingen och styr vad som visas som lucka. `installningar.plan` = nedräkning till tentan
+på Start; `installningar.canvas` = hämta kursinformation från Canvas via Macen.
+
+### Uppstartens post (`kurser/<id>` i Mina kurser)
+```json
+{"namn": "…", "kod": "…", "larosate": "…", "tentadatum": "2027-03-15",
+ "filer": {"tentor": [{"id": "<asset-id>", "namn": "tenta-2024.pdf", "storlek": 123, "typ": "application/pdf", "provtenta": false}],
+           "bok": [{"id": "…", "namn": "kompendium.pdf", "delAv": "<tmp>", "sidor": "s. 1–140"}],
+           "lektioner": [], "kursplan": [], "schema": [], "info": []},
+ "lankar": {"videor": ["https://www.youtube.com/playlist?list=…"], "kursplan": "", "info": "", "canvas": ""},
+ "installningar": {"figur": "platta", "ledtrad": true, "plan": true, "videosok": false, "intuition": false, "canvas": false},
+ "hoppat": {"kursplan": true}, "besokt": {"val": true, "klart": true}, "skapad": "…", "uppdaterad": "…"}
+```
+Byggkörningen läser posten och filerna och gör `kurs.json` med `Uppstart.kursJson` (`uppstart/logik.js`).
 
 ### struktur.json
 ```json
