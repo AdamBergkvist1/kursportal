@@ -1,0 +1,142 @@
+# Dataformat för en kurs (utkast 2026-11-01)
+
+Formatet som mallen bygger portalen från. Det är framtaget ur 1MA350-portalens datafiler
+(`portal/data/`), med ändringarna som beslutades 2026-11-01 (BESLUT → "Mallen, spår B").
+Ingen kursdata får ligga i det här repot.
+
+## Grundregler
+
+1. **Allt har en källa.** Varje sakuppgift bär ett fält `kalla`:
+   `{"sida": 76}`, `{"ruta": "Sats 2.11"}`, `{"tenta": "24-03-12", "nr": "3"}`,
+   `{"video": "<id>", "tid": "11:13"}` eller `{"egen": true}` (eget exempel, kontrollräknat).
+   Saknas kursboken används tentor och videor som källa. Det som inte går att ge en källa tas inte med.
+2. **Kontrollstatus på varje post som innehåller räkning:**
+   `"kontroll": {"auto": true, "granskad": "2026-11-20" | null}`.
+   Nivå B: `granskad` krävs för `karna.json` och `tentor.json`, inte för övriga.
+3. **Matte skrivs som LaTeX** mellan `$…$`. Vektorer `\vek{u}`. Matriskedjor och sidoräkningar
+   har egna fält (mattetillägget, nedan). All text normaliseras till NFC.
+4. **Id:n är stabila.** Avsnitt `"2.7"`, uppgift `"2.13"`, tenta `"24-03-12"`, operation `"K7"`,
+   begrepp `"b-span"`. Status och stjärnor pekar på id:n, så de byts aldrig.
+5. **En fil per sort**, inte per kapitel. Delas upp per kapitel först om en fil blir för stor.
+
+## Filerna
+
+```
+kurs/
+  kurs.json        metadata, examination, onboarding-svar, inställningar
+  struktur.json    kapitel, avsnitt, sidor och bokens rutor (satser, definitioner …)
+  uppgifter.json   bokens uppgifter med facit
+  tentor.json      gamla tentor
+  karna.json       Tentakärnan: ~20 operationer + räkneregler
+  begrepp.json     begrepp per kapitel + "kapitlet på en bild"
+  karta.json       avsnittens typ, förklaring och kopplingar
+  videor.json      serier, videor, nedslag
+  sidor/NNN.webp   bokens sidor (om kursbok finns)
+```
+
+### kurs.json
+```json
+{
+  "namn": "Linjär algebra II", "kod": null, "larosate": null,
+  "tentadatum": "2027-03-15",
+  "examination": {"uppgifter": 8, "poang_per_uppgift": 5, "granser": {"3": 18, "4": 25, "5": 32}, "kalla": {"sida": 2}},
+  "underlag": {"tentor": "tillagt", "bok": "tillagt", "videor": "tillagt", "kursplan": "overhoppat", "schema": "tillagt", "info": "overhoppat"},
+  "installningar": {"figur": "platta", "ledtrad": true, "plan": false, "videosok": true, "intuition": false},
+  "varningar": ["Tentorna är från föregångarkursen 1MA025"]
+}
+```
+`underlag` kommer från onboardingen och styr vad som visas som lucka.
+
+### struktur.json
+```json
+{
+  "kapitel": [{"nr": "2", "titel": "Rummet R³", "sidor": [55, 98],
+    "avsnitt": [{"nr": "2.7", "titel": "Vektorprodukt", "sidor": [76, 84], "extra": false, "har_uppgifter": true}]}],
+  "rutor": [{"typ": "Sats", "nr": "2.11", "namn": "…", "sida": 76, "avsnitt": "2.7"}]
+}
+```
+Som `kompendium.json` i dag. `extra: true` = kan hoppas över (som 5.6). Avsnitt utan uppgifter
+pekar vidare till nästa avsnitt med uppgifter.
+
+### uppgifter.json
+```json
+{"2.13": {"avsnitt": "2.7", "sida": 97, "text": "…", "svar": "…",
+  "facit": {"sida": 262, "typ": "svar|ledning|losning", "text": "…"},
+  "bokfel": null, "kontroll": {"auto": true, "granskad": null}}}
+```
+
+### tentor.json
+```json
+{"tentor": [{"id": "24-03-12", "datum": "2024-03-12", "kurs": "1MA025", "i_kursen": true,
+  "uppgifter": [{"nr": "3", "poang": 5, "text": "…", "losning": "…", "svar": "…",
+    "avsnitt": ["3.4"], "operationer": ["K9"], "typ": "System med parameter",
+    "bild": {"uppgift": "tentor/24-03-12-3.webp", "losning": "tentor/24-03-12-3-l.webp"},
+    "kontroll": {"auto": true, "granskad": "…"}}]}],
+ "provtentor": ["25-08-28"]}
+```
+Ändring mot i dag: `metoder` (metodkort) ersätts av `operationer` (Tentakärnan). `kurs` visar
+om tentan kommer från en annan kurs. `provtentor` får aldrig förekomma i exempel.
+
+### karna.json
+```json
+{"grupper": [{"rubrik": "Vektorer, linjer och plan", "operationer": ["K1", "K2"]}],
+ "operationer": [{"id": "K19", "namn": "Determinant: nolla under diagonalen …",
+   "avsnitt": ["7.2", "7.3"], "nar": "…", "givet": "…", "sokt": "…",
+   "steg": ["…"], "varfor": {"text": "…", "kalla": {"ruta": "Sats 7.8"}},
+   "fallgrop": "…", "fallor_fran_dig": [],
+   "exempel": {"uppgift": "…", "steg": [ "<steg, se mattetillägget>" ], "svar": "…", "kalla": {"egen": true}},
+   "ova": ["7.5", "7.9"], "tentor": [{"tenta": "24-03-12", "nr": "6"}],
+   "videor": [{"video": "<id>", "tid": "3:20"}], "figur": "<svg>…", "figur3d": null,
+   "kontroll": {"auto": true, "granskad": "…"}}],
+ "regler": [{"grupp": "Determinanter", "regel": "$\\det(AB) = \\det A \\det B$", "karna": true, "kalla": {"ruta": "Sats 7.10"}}]}
+```
+Ersätter både metodboken och tentakarna.json. `ova` = bokens uppgifter för fliken Öva,
+`tentor` = fliken Tenta, `videor` = fliken Titta, avsnitten = fliken Läs.
+
+### begrepp.json
+```json
+{"kapitel": {"5": {"pa_en_bild": {"rubrik": "…", "rader": []},
+  "begrepp": [{"id": "b-span", "namn": "Span", "med_ord": "…",
+    "exakt": {"text": "…", "kalla": {"ruta": "Definition 5.3"}},
+    "blanda_ihop": ["…"], "testa": {"uppgift": "…", "losning": ["…"]},
+    "bygger_pa": ["b-linjarkomb"], "operationer": ["K13"]}]}}}
+```
+
+### karta.json
+```json
+{"avsnitt": {"5.2": {"typ": "ny|sam|knyt", "forklaring": "…", "viktigt": ["Definition 5.3"]}},
+ "kopplingar": [{"fran": "5.2", "till": "5.3", "sort": "boken|samma_ide", "kalla": {"sida": 166}}]}
+```
+Bara `sort: "boken"` räknas som fakta och kontrolleras mot bokens text.
+
+### videor.json
+```json
+{"serier": [{"id": "mansson", "namn": "Jonas Månsson – Linjär algebra", "roll": "kurs|intuition|delkapitel", "url": "…"}],
+ "videor": [{"id": "<youtube-id>", "serie": "mansson", "titel": "…", "langd": "17:01", "avsnitt": ["2.7"],
+   "nedslag": [{"tid": "11:13", "etikett": "Minnesregel", "avsnitt": "2.7", "verifierad": true}],
+   "utanfor_kursen": false}]}
+```
+`roll: "delkapitel"` är videor som hittats av videosökningen i onboardingen.
+Tidsstämplar visas bara om `verifierad`.
+
+## Mattetillägget
+
+Fält som bara finns i mattekurser och som har egen rendering:
+
+- `steg[].gor` (en mening), `kedja` (matriskedja `[[…]]{r2 − 2r1} ∼ [[…]]`),
+  `rakning` (`[{"etikett", "v", "h"}]`, uppradat vid =), `varning`, `varfor` (hopfällt).
+- `fall` (fallanalys, ett kort per fall) och `svarstabell`.
+- Kontrollskript: `radkedjor.py`, `matrisalgebra.py`, `stegform.py`, omräkning i sympy.
+
+## Status (artefaktens databas, inte filer)
+
+| Nyckel | Innehåll |
+|---|---|
+| `avsnitt` | `{ "2.7": {"s": "osaker"|"kan", "datum"} }`, satt av användaren |
+| `losta` | `{ "2.13" | "t-24-03-12-3": {"hjalp": bool, "datum"} }` |
+| `stjarnor`, `stjarnordning` | som i dag |
+| `aktuellt` | senast öppnade vy |
+| `samtal/<id>` | chatt per uppgift |
+| `logg` | **ny:** `[{"vy", "datum"}]`, vilka vyer som öppnas, för nästa genomgång |
+
+Borttaget mot 1MA350: `kontroller`, `hjalp` (ersatt av `losta.hjalp`), `typer`, `metoder`.
