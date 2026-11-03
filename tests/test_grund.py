@@ -3,7 +3,7 @@ import json, os, shutil, sys, tempfile, unittest
 
 HAR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HAR, '..', 'bygg'))
-import grund, bygg  # noqa: E402
+import grund, bygg, bilder  # noqa: E402
 
 BOK = os.path.join(HAR, 'fixtur', 'bok', 'testbok.pdf')
 
@@ -56,13 +56,23 @@ class Grund(unittest.TestCase):
         self.assertEqual(t['2024-06-01']['losningssidor'], [])
         self.assertTrue(t['2024-06-01']['provtenta'])
         self.assertEqual((u['blad'][0]['samling'], u['blad'][0]['prefix']), ('Arbetsblad 1', 'A1.'))
+        self.assertEqual((t['2025-01-10']['id'], t['2024-06-01']['id']), ('25-01-10', '24-06-01'), 'fasta id:n ur filnamnen')
 
     def test_sammanstall_utan_ai_resultat_ger_giltig_kurs(self):
         km = os.path.join(self.tmp, 'kurs0')
         self.assertEqual(grund.sammanstall(self.arbete, km), [])
         u = json.load(open(os.path.join(km, 'uppgifter.json')))
         self.assertEqual(sorted(u), ['1.1', '1.2', '1.3', '2.1'])
-        self.assertFalse(os.path.exists(os.path.join(km, 'tentor.json')), 'tentor utan AI-resultat tas inte med')
+        self.assertTrue(all(x['inlast'] is False for x in u.values()), 'grundportalen: inga uppgifter inlästa än')
+        t = json.load(open(os.path.join(km, 'tentor.json')))
+        self.assertEqual([x['id'] for x in t['tentor']], ['25-01-10', '24-06-01'], 'olästa tentor finns med, i filordning')
+        self.assertTrue(all(x['inlast'] is False and x['uppgifter'] == [] for x in t['tentor']))
+        org = t['tentor'][0]['original']
+        self.assertEqual((len(org['uppgift']), len(org['losning'])), (1, 1))
+        self.assertTrue(all(os.path.exists(os.path.join(km, p)) and p.endswith('.webp') for p in org['uppgift'] + org['losning']))
+        self.assertEqual(t['provtentor'], ['24-06-01'])
+        ut = bygg.bygg(km, os.path.join(self.tmp, 'dist0'))
+        self.assertTrue(os.path.exists(os.path.join(os.path.dirname(ut), org['uppgift'][0])), 'tentans original följer med portalen')
 
     def test_sammanstall_med_ai_resultat_och_bygg(self):
         arbete = os.path.join(self.tmp, 'arbete-med-ai')
@@ -74,7 +84,7 @@ class Grund(unittest.TestCase):
         r = os.path.join(arbete, 'resultat')
         json.dump({'1.3': {'text': 'Bestäm vinkeln mellan $(1,0)$ och $(1,1)$.', 'svar': '$\\frac{\\pi}{4}$', 'facit_typ': 'svar', 'facit_text': '$\\frac{\\pi}{4}$'}},
                   open(os.path.join(r, 'uppgifter-kap1.json'), 'w'))
-        json.dump({'id': '25-01-10', 'datum': '2025-01-10', 'kurs': 'T1', 'i_kursen': True, 'uppgifter': [
+        json.dump({'id': 'AI-hittade-pa-eget-id', 'datum': '2025-01-10', 'kurs': 'T1', 'i_kursen': True, 'uppgifter': [
             {'nr': '1', 'poang': 5, 'text': 'Beräkna $(1,2)+(3,4)$.', 'losning': '$(4,6)$', 'svar': '$(4,6)$', 'avsnitt': ['1.1', '9.9'], 'typ': 'Vektoraddition', 'bild': None,
              'kontroll': {'auto': True, 'granskad': '2026-11-03'}}]}, open(os.path.join(r, 'tenta-2025-01-10.json'), 'w'))
         json.dump({'samling': 'Arbetsblad 1', 'uppgifter': {'1': {'avsnitt': '1.2', 'text': 'Beräkna en vinkel.', 'svar': '$\\pi/3$', 'losning': 'Använd Sats 1.2.'}}},
@@ -86,11 +96,32 @@ class Grund(unittest.TestCase):
         u = json.load(open(os.path.join(km, 'uppgifter.json')))
         self.assertEqual(u['1.3']['text'], 'Bestäm vinkeln mellan $(1,0)$ och $(1,1)$.')
         self.assertEqual(u['A1.1']['samling'], 'Arbetsblad 1')
+        self.assertTrue(u['1.3']['inlast']); self.assertFalse(u['1.1']['inlast']); self.assertTrue(u['A1.1']['inlast'])
         t = json.load(open(os.path.join(km, 'tentor.json')))
         self.assertEqual(t['tentor'][0]['uppgifter'][0]['avsnitt'], ['1.1'], 'okända avsnitt tas bort')
+        self.assertEqual(t['tentor'][0]['id'], '25-01-10', 'id:t ur filnamnet gäller, inte AI:ns')
+        self.assertTrue(t['tentor'][0]['inlast']); self.assertTrue(t['tentor'][0]['original']['uppgift'])
+        self.assertFalse(t['tentor'][1]['inlast'])
+        # påfyllning: ett dokument per färdig del och ett statusdokument
+        ut = os.path.join(self.tmp, 'innehall')
+        docs = grund.innehall(arbete, km, ut)
+        self.assertEqual(sorted(docs), ['status', 'tenta-25-01-10', 'uppgifter-blad-arbetsblad_1', 'uppgifter-kap1'])
+        d = json.load(open(os.path.join(ut, 'uppgifter-kap1.json')))
+        self.assertEqual((d['typ'], sorted(d['uppgifter'])), ('uppgifter', ['1.3']), 'bara det som är inläst')
+        self.assertEqual(json.load(open(os.path.join(ut, 'tenta-25-01-10.json')))['tenta']['id'], '25-01-10')
+        self.assertEqual(json.load(open(os.path.join(ut, 'status.json'))), {'klar': False, 'kapitel': [1, 2], 'tentor': [1, 2], 'blad': [1, 1]})
+        # bilderna: lokala sökvägar listas, laddas upp och skrivs om till fillagrets adresser
         st = json.load(open(os.path.join(km, 'struktur.json')))
+        lok = bilder.lokala(km)
+        self.assertIn(st['sidbilder']['1'], lok); self.assertIn(t['tentor'][1]['original']['uppgift'][0], lok)
+        karta = {p: '/_blob/%032x' % i for i, p in enumerate(lok)}
+        self.assertEqual(bilder.att_ladda_upp(km, {lok[0]: karta[lok[0]]}), lok[1:])
+        bilder.skriv_om(km, karta)
+        self.assertEqual(bilder.lokala(km), [])
+        self.assertEqual(json.load(open(os.path.join(km, 'tentor.json')))['tentor'][1]['original']['uppgift'][0], karta[t['tentor'][1]['original']['uppgift'][0]])
+        self.assertEqual(grund.validera.validera(km), [])
         self.assertTrue([a for k in st['kapitel'] for a in k['avsnitt'] if a['nr'] == '2.1'][0]['extra'])
-        self.assertTrue(all(os.path.exists(os.path.join(km, p)) for p in st['sidbilder'].values()))
+        self.assertTrue(all(p.startswith('/_blob/') for p in json.load(open(os.path.join(km, 'struktur.json')))['sidbilder'].values()))
         self.assertEqual(json.load(open(os.path.join(km, 'kurs.json')))['examination']['granser']['5'], 32)
         ut = bygg.bygg(km, os.path.join(self.tmp, 'dist'))
         self.assertTrue(os.path.getsize(ut) > 100000)

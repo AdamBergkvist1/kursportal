@@ -10,7 +10,11 @@ Byggkörningen (docs/BYGGKORNING.md) gör så här:
     (AI-stegen skriver <arbete>/resultat/*.json enligt uppdrag.json)
 
     python3 bygg/grund.py sammanstall <arbete> <kursmapp>
-      -> kursmappen i dataformatet (docs/DATAFORMAT.md), kontrollerad med validera.py
+      -> kursmappen i dataformatet (docs/DATAFORMAT.md), kontrollerad med validera.py.
+         Utan AI-resultat blir det grundportalen: uppgifter och tentor med inlast: false.
+
+    python3 bygg/grund.py innehall <arbete> <kursmapp> <utmapp>
+      -> ett dokument per färdig del + status, för portalens databas (påfyllning under bygget)
 
 Allt som går att göra med vanlig kod görs här, så att AI bara läser och skriver det som kräver AI.
 """
@@ -122,7 +126,7 @@ def forbered(in_, arbete):
     for g in F.para(fil.get('tentor') or []):
         nyckel = g['nyckel']
         mapp = os.path.join(arbete, 'ai', 'tentor', re.sub(r'[^\w.-]+', '_', nyckel))
-        t = {'nyckel': nyckel, 'datum': F.datum(nyckel), 'provtenta': nyckel.lower() in provnamn,
+        t = {'nyckel': nyckel, 'id': tenta_id(nyckel), 'datum': F.datum(nyckel), 'provtenta': nyckel.lower() in provnamn,
              'uppgiftssidor': _sidor_som_bilder(_fil(in_, g['uppgifter']), mapp, 'uppgift') if g['uppgifter'] else [],
              'losningssidor': _sidor_som_bilder(_fil(in_, g['losning']), mapp, 'losning') if g['losning'] else [],
              'resultat': os.path.join(arbete, 'resultat', 'tenta-%s.json' % re.sub(r'[^\w.-]+', '_', nyckel))}
@@ -141,6 +145,24 @@ def forbered(in_, arbete):
     os.makedirs(os.path.join(arbete, 'resultat'), exist_ok=True)
     _skriv(os.path.join(arbete, 'uppdrag.json'), uppdrag)
     return uppdrag
+
+
+def tenta_id(nyckel):
+    """Tentans fasta id ur filnamnet: "2025-01-10" -> "25-01-10". Utan datum: namnet utan specialtecken."""
+    d = F.datum(nyckel)
+    return d[2:] if d else (re.sub(r'[^\w-]+', '-', nyckel).strip('-').lower() or 'tenta')
+
+
+def _original(sidor, km, mapp, bokstav):
+    """Tentans sidor som WebP i kursmappen: tentor/<id>/<u|l>-N.webp. Ger sökvägarna i kursmappen."""
+    from PIL import Image
+    ut = []
+    os.makedirs(os.path.join(km, 'tentor', mapp), exist_ok=True)
+    for i, p in enumerate(sidor or []):
+        rel = 'tentor/%s/%s-%d.webp' % (mapp, bokstav, i + 1)
+        Image.open(p).convert('RGB').save(os.path.join(km, rel), 'WEBP', quality=80)
+        ut.append(rel)
+    return ut
 
 
 def prefix(samling):
@@ -196,30 +218,72 @@ def sammanstall(arbete, kursmapp):
             f = x['facit']
             uppg[nr] = {'avsnitt': x['avsnitt'], 'sida': x['sida'], 'pos': x['pos'], 'text': a.get('text') or _ren(x['text']),
                         'svar': a.get('svar'), 'facit': ({'sida': f['sida'], 'pos': f['pos'], 'typ': a.get('facit_typ') or 'svar', 'text': a.get('facit_text') or _ren(f['text'])} if f else None),
-                        'bokfel': a.get('bokfel'), 'kontroll': {'auto': bool(a), 'granskad': None}}
+                        'bokfel': a.get('bokfel'), 'kontroll': {'auto': bool(a), 'granskad': None}, 'inlast': bool(a)}
     for b in upp['blad']:
         r = _las(b['resultat'], {}) or {}
         for nr, x in (r.get('uppgifter') or {}).items():
             uppg[b['prefix'] + str(nr)] = {'avsnitt': x.get('avsnitt'), 'samling': b['samling'], 'text': x.get('text', ''), 'svar': x.get('svar'),
                                           'facit': {'typ': 'losning', 'text': x['losning']} if x.get('losning') else None, 'bokfel': None,
-                                          'kontroll': {'auto': True, 'granskad': None}}
+                                          'kontroll': {'auto': True, 'granskad': None}, 'inlast': True}
     uppg = {nr: u for nr, u in uppg.items() if u['avsnitt'] in avsnitt}
     _skriv(os.path.join(kursmapp, 'uppgifter.json'), uppg)
     # tentor
     tentor, prov = [], []
-    for t in upp['tentor']:
+    # nyaste först, fast ordning från början så att inget flyttar sig när tentorna fylls på
+    for t in sorted(upp['tentor'], key=lambda t: t.get('datum') or '', reverse=True):
+        tid = t.get('id') or tenta_id(t['nyckel'])
+        org = {'uppgift': _original(t['uppgiftssidor'], kursmapp, tid, 'u'), 'losning': _original(t['losningssidor'], kursmapp, tid, 'l')}
         r = _las(t['resultat'])
-        if not r:
-            continue
-        r.setdefault('id', t['datum'] or t['nyckel'])
-        r['uppgifter'] = [dict(x, avsnitt=[a for a in (x.get('avsnitt') or []) if a in avsnitt], operationer=[]) for x in r.get('uppgifter') or []]
+        if r:
+            # id:t ur filnamnet gäller alltid, så att status och stjärnor följer med när tentan fylls på
+            r['id'], r['inlast'], r['original'] = tid, True, org
+            r.setdefault('datum', t['datum'])
+            r['uppgifter'] = [dict(x, avsnitt=[a for a in (x.get('avsnitt') or []) if a in avsnitt], operationer=[]) for x in r.get('uppgifter') or []]
+        else:
+            r = {'id': tid, 'datum': t['datum'], 'inlast': False, 'uppgifter': [], 'original': org}
+        if not org['uppgift']:
+            continue  # en lösning utan tenta har inget att visa
         tentor.append(r)
         if t['provtenta']:
-            prov.append(r['id'])
+            prov.append(tid)
     if tentor:
         _skriv(os.path.join(kursmapp, 'tentor.json'), {'tentor': tentor, 'provtentor': prov})
     fel = validera.validera(kursmapp)
     return fel
+
+
+def innehall(arbete, kursmapp, utmapp):
+    """Dokument för portalens databas (samling innehall) ur en sammanställd kursmapp: ett per färdig
+    del och ett statusdokument. Körs efter bilder.py skriv_om, så att bilderna pekar på fillagret.
+    Ger dokumentens id; filerna heter <id>.json och skickas med ArtifactData set (file_path)."""
+    upp = _las(os.path.join(arbete, 'uppdrag.json'))
+    uppg = _las(os.path.join(kursmapp, 'uppgifter.json'), {}) or {}
+    tentor = (_las(os.path.join(kursmapp, 'tentor.json'), {}) or {}).get('tentor') or []
+    os.makedirs(utmapp, exist_ok=True)
+    docs = {}
+    klara_kap = 0
+    for g in upp['uppgiftsgrupper']:
+        if not os.path.exists(g['resultat']):
+            continue
+        klara_kap += 1
+        nr = {n for n in (_las(g['resultat'], {}) or {})}
+        docs['uppgifter-kap%s' % g['kapitel']] = {'typ': 'uppgifter', 'uppgifter': {n: u for n, u in uppg.items() if n in nr and u.get('inlast')}}
+    klara_blad = 0
+    for b in upp['blad']:
+        if not os.path.exists(b['resultat']):
+            continue
+        klara_blad += 1
+        docs['uppgifter-blad-%s' % re.sub(r'[^\w.-]+', '_', b['nyckel'])] = {'typ': 'uppgifter', 'uppgifter': {n: u for n, u in uppg.items() if n.startswith(b['prefix'])}}
+    for t in tentor:
+        if t.get('inlast'):
+            docs['tenta-%s' % t['id']] = {'typ': 'tenta', 'tenta': t}
+    n_ten = len([t for t in upp['tentor'] if t.get('uppgiftssidor')])
+    st = {'kapitel': [klara_kap, len(upp['uppgiftsgrupper'])], 'tentor': [len([t for t in tentor if t.get('inlast')]), n_ten], 'blad': [klara_blad, len(upp['blad'])]}
+    st = dict({'klar': all(a >= b for a, b in st.values())}, **st)
+    docs['status'] = st
+    for k, d in docs.items():
+        _skriv(os.path.join(utmapp, k + '.json'), d)
+    return sorted(docs)
 
 
 def _ren(t):
@@ -230,6 +294,9 @@ def _ren(t):
 
 
 if __name__ == '__main__':
+    if sys.argv[1:2] == ['innehall'] and len(sys.argv) == 5:
+        print('\n'.join(innehall(sys.argv[2], sys.argv[3], sys.argv[4])))
+        sys.exit(0)
     if len(sys.argv) != 4 or sys.argv[1] not in ('forbered', 'sammanstall'):
         sys.exit(__doc__)
     if sys.argv[1] == 'forbered':

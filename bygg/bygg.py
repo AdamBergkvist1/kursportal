@@ -53,6 +53,8 @@ def bygg(kursmapp, utmapp):
     # uppladdade (/_blob/…) och https lämnas som de är
     bilder = list(((D['struktur'].get('sidbilder')) or {}).values())
     for t in ((D.get('tentor') or {}).get('tentor') or []):
+        for lista in (t.get('original') or {}).values():
+            bilder += [b for b in lista if b]
         for u in t.get('uppgifter') or []:
             bilder += [b for b in ((u.get('bild') or {}).values()) if b]
     for u in (D.get('uppgifter') or {}).values():
