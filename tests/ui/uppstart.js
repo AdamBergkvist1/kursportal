@@ -107,6 +107,13 @@ async function storPdf() {
   await page.fill('#tentadatum', '2027-03-15'); await page.dispatchEvent('#tentadatum', 'change'); await vanta(200);
   await page.click('[data-nasta="schema"]'); await vanta(500);
   // kursinfo med Canvas
+  kolla(await page.$('#text-info') !== null && /Skriv ut → Spara som PDF/.test(await text()), 'kurssidan kan klistras in eller laddas upp som PDF');
+  await page.fill('#text-info', 'Tentan kommer att äga rum den 12:e januari 2027. Högst 40 poäng.'); await vanta(900);
+  kolla(/\d+ tecken/.test(await page.innerText('#textinfo-info')), 'antal tecken visas');
+  await page.setInputFiles('input[data-fil="info"]', [{ name: 'PageRank.pdf', mimeType: 'application/pdf', buffer: liten }]); await vanta(400);
+  await page.selectOption('select[data-flytta="info|0"]', 'ovrigt'); await vanta(900);
+  const flyttad = await page.evaluate(() => Object.values(window.__lager)[0].filer);
+  kolla(flyttad.info.length === 0 && flyttad.ovrigt.length === 1 && flyttad.ovrigt[0].namn === 'PageRank.pdf', 'filen flyttas till Övrigt material');
   await page.click('[data-vaxel="canvas"]'); await vanta(150);
   kolla(await page.$('#canvaslank') !== null, 'Canvas-länken visas när Canvas väljs');
   await page.click('[data-nasta="info"]'); await vanta(500);
@@ -123,6 +130,7 @@ async function storPdf() {
   kolla(k.namn === 'Linjär algebra II' && k.kod === '1MA351' && k.tentadatum === '2027-03-15', 'kursen sparad');
   kolla(k.installningar.figur === '3d' && k.installningar.ledtrad === false && k.installningar.canvas && k.installningar.videosok, 'valen sparade');
   kolla(k.hoppat.bok && k.hoppat.kursplan && k.lankar.videor.length === 1, 'överhoppat och länkar sparade');
+  kolla(/12:e januari 2027/.test(k.text.info), 'inklistrad text sparad');
 
   // listan
   await page.click('a.knapp.prim[href="#"]'); await vanta(500);

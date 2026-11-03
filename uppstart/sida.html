@@ -91,6 +91,9 @@ input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(
 .fil .namn span{font-size:13px;color:var(--svag)}
 .fil.laddar .namn span{color:var(--accent)}
 .fil.felrad{border-color:#EBC3C4;background:var(--rod-ljus)}.fil.felrad .namn span{color:var(--rod)}
+.fil select.flytta{flex:none;max-width:120px;height:32px;padding:0 6px;border:1px solid var(--linje);border-radius:8px;background:var(--yta);font-size:13px;color:var(--dampad);cursor:pointer}
+.fil select.flytta:hover{border-color:#C2C2BA}
+textarea.lang{min-height:150px;font-family:var(--sans);font-size:15px}
 .fil .bort{flex:none;border:0;background:none;color:var(--svag);cursor:pointer;width:32px;height:32px;border-radius:8px;font-size:18px}
 .fil .bort:hover{background:var(--yta2);color:var(--rod)}
 .fil label.prov{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--dampad);white-space:nowrap}
@@ -125,7 +128,7 @@ details.om p{margin-top:6px;font-size:14px;color:var(--dampad)}
 @keyframes in{from{opacity:0;transform:translateX(calc(var(--rikt,1) * 18px))}to{opacity:1;transform:none}}
 @keyframes inglid{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .mobilsteg{display:none}
-@media (max-width:760px){
+@media (max-width:760px){.fil select.flytta{order:4;max-width:none}
   .stegnav{display:none}.mobilsteg{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--dampad)}
   .kortinre{padding:22px 18px 22px}h1{font-size:27px}
   .fil{flex-wrap:wrap}.fil label.prov{order:3;margin-left:46px}

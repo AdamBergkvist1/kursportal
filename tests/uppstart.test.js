@@ -75,3 +75,12 @@ test('id, datum och nedräkning', () => {
   assert.strictEqual(U.dagarKvar('2027-03-15', '2027-03-01'), 14);
   assert.strictEqual(U.dagarKvar(null, '2027-03-01'), null);
 });
+
+test('inklistrad text och övrigt material räknas', () => {
+  assert.strictEqual(U.lage({ text: { kursplan: 'Lärandemål …' } }, 'kursplan'), 'klart');
+  assert.strictEqual(U.lage({ text: { kursplan: '   ' } }, 'kursplan'), 'tomt');
+  assert.strictEqual(U.lage({ text: { info: 'Tentan äger rum …' } }, 'info'), 'klart');
+  assert.strictEqual(U.lage({ filer: { ovrigt: [{ id: 'x' }] } }, 'info'), 'klart');
+  assert.deepStrictEqual(U.GRUPPER.map((g) => g[0]), ['tentor', 'bok', 'lektioner', 'kursplan', 'schema', 'info', 'ovrigt']);
+  assert.match(U.STEG.find((s) => s.id === 'info').titel, /övrigt material/);
+});

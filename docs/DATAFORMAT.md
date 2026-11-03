@@ -57,11 +57,15 @@ på Start; `installningar.canvas` = hämta kursinformation från Canvas via Mace
 {"namn": "…", "kod": "…", "larosate": "…", "tentadatum": "2027-03-15",
  "filer": {"tentor": [{"id": "<asset-id>", "namn": "tenta-2024.pdf", "storlek": 123, "typ": "application/pdf", "provtenta": false}],
            "bok": [{"id": "…", "namn": "kompendium.pdf", "delAv": "<tmp>", "sidor": "s. 1–140"}],
-           "lektioner": [], "kursplan": [], "schema": [], "info": []},
+           "lektioner": [], "kursplan": [], "schema": [], "info": [], "ovrigt": []},
+ "text": {"info": "inklistrad text från kurssidan", "kursplan": "inklistrad text från kursplanen"},
  "lankar": {"videor": ["https://www.youtube.com/playlist?list=…"], "kursplan": "", "info": "", "canvas": ""},
  "installningar": {"figur": "platta", "ledtrad": true, "plan": true, "videosok": false, "intuition": false, "canvas": false},
  "hoppat": {"kursplan": true}, "besokt": {"val": true, "klart": true}, "skapad": "…", "uppdaterad": "…"}
 ```
+`ovrigt` är allt som inte passar ett steg (tillämpningar, ordlistor, föreläsningsanteckningar, formelsamlingar);
+bygget läser varje fil och avgör hur den används. Ur `text.info` och `text.kursplan` plockar bygget tentadatum,
+poäng och betygsgränser (`examination`), bonusregler, upplägget (block, föreläsningar, lektioner) och lärandemålen.
 Byggkörningen läser posten och filerna och gör `kurs.json` med `Uppstart.kursJson` (`uppstart/logik.js`).
 
 ### struktur.json

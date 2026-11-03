@@ -14,7 +14,7 @@
     { id: 'videor', etikett: 'Videor', tagg: 'Bra att ha', titel: 'Videor', varfor: 'En andra förklaring när texten inte räcker. Kursens egna videor först, sedan valda serier.', skip: 'Delen Titta visas inte. Videor kan läggas till senare.' },
     { id: 'kursplan', etikett: 'Kursplan', tagg: 'Bra att ha', titel: 'Kursplan', varfor: 'Avgränsar vad som ingår i kursen, så att bokens övriga kapitel inte tar plats.', skip: 'Avgränsningen görs mot kursbok och tentor. Innehåll utanför kursen kan komma med.' },
     { id: 'schema', etikett: 'Tentadatum', tagg: 'Bra att ha', titel: 'Tentadatum och schema', varfor: 'Ger en nedräkning till tentan på Start.', skip: 'Ingen nedräkning. Allt annat fungerar.' },
-    { id: 'info', etikett: 'Kursinformation', tagg: 'Valfritt', titel: 'Kursinformation', varfor: 'Meddelanden, inlämningar och föreläsningsplan under terminen.', skip: 'Inga nyheter eller inlämningar under terminen.' },
+    { id: 'info', etikett: 'Kursinformation', tagg: 'Valfritt', titel: 'Kursinformation och övrigt material', varfor: 'Upplägg, examination, bonus och föreläsningsplan. Här hamnar också allt som inte passar något annat steg.', skip: 'Inga nyheter eller inlämningar under terminen, och portalen vet inte hur kursen examineras.' },
     { id: 'val', etikett: 'Inställningar', tagg: 'Sista steget', titel: 'Inställningar', varfor: 'Kan ändras senare.', skip: '' },
     { id: 'klart', etikett: 'Sammanfattning', tagg: 'Klart', titel: 'Sammanfattning', varfor: 'Luckor kan fyllas i senare. Portalen byggs med det som finns.', skip: '' }
   ];
@@ -42,6 +42,10 @@
   function storlek(b) { return b >= 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' kB'; }
 
   // Stegets läge ur svaren: 'klart' | 'hoppat' | 'tomt'.
+  function harText(s, n) { return String(((s.text || {})[n]) || '').trim().length > 0; }
+  // Filgrupperna i uppstarten, i den ordning de visas i "Flytta till".
+  var GRUPPER = [['tentor', 'Gamla tentor'], ['bok', 'Kursbok'], ['lektioner', 'Lektionsblad'], ['kursplan', 'Kursplan'], ['schema', 'Schema'], ['info', 'Kursinformation'], ['ovrigt', 'Övrigt material']];
+  var MAXTEXT = 100000;
   function harFiler(s, grupp) { return ((s.filer || {})[grupp] || []).length > 0; }
   function lage(s, id) {
     s = s || {};
@@ -50,9 +54,9 @@
     else if (id === 'tentor') klart = harFiler(s, 'tentor');
     else if (id === 'bok') klart = harFiler(s, 'bok') || harFiler(s, 'lektioner');
     else if (id === 'videor') klart = (lankar.videor || []).length > 0 || !!inst.videosok || !!inst.intuition;
-    else if (id === 'kursplan') klart = harFiler(s, 'kursplan') || !!lankar.kursplan;
+    else if (id === 'kursplan') klart = harFiler(s, 'kursplan') || !!lankar.kursplan || harText(s, 'kursplan');
     else if (id === 'schema') klart = !!s.tentadatum || harFiler(s, 'schema');
-    else if (id === 'info') klart = harFiler(s, 'info') || !!lankar.info || !!inst.canvas;
+    else if (id === 'info') klart = harFiler(s, 'info') || harFiler(s, 'ovrigt') || !!lankar.info || !!inst.canvas || harText(s, 'info');
     else if (id === 'val' || id === 'klart') klart = !!(s.besokt || {})[id];
     if (klart) return 'klart';
     return (s.hoppat || {})[id] ? 'hoppat' : 'tomt';
@@ -98,7 +102,7 @@
     return Math.round((a - b) / 86400000);
   }
 
-  var Uppstart = { STEG: STEG, MAX: MAX, filtyp: filtyp, delaPlan: delaPlan, storlek: storlek, lage: lage, sammanfattning: sammanfattning, kanBygga: kanBygga,
+  var Uppstart = { STEG: STEG, GRUPPER: GRUPPER, MAXTEXT: MAXTEXT, MAX: MAX, filtyp: filtyp, delaPlan: delaPlan, storlek: storlek, lage: lage, sammanfattning: sammanfattning, kanBygga: kanBygga,
     videolankar: videolankar, giltigtDatum: giltigtDatum, kursJson: kursJson, nyttId: nyttId, dagarKvar: dagarKvar };
   if (typeof module !== 'undefined' && module.exports) module.exports = Uppstart; else root.Uppstart = Uppstart;
 })(this);

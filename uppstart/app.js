@@ -86,6 +86,7 @@
         var delar = f.delAv ? filer.filter(function (x) { return x.delAv === f.delAv; }) : [f], tot = delar.reduce(function (a, x) { return a + (x.storlek || 0); }, 0);
         return '<li class="fil"><span class="ikon">' + esc((f.namn.split('.').pop() || '').slice(0, 4)) + '</span><span class="namn"><b>' + esc(f.namn) + '</b><span>' + U.storlek(tot) + (delar.length > 1 ? ' · delad i ' + delar.length + ' delar (' + delar.map(function (x) { return esc(x.sidor); }).join(', ') + ')' : '') + '</span></span>' +
           (grupp === 'tentor' ? '<label class="prov"><input type="checkbox" data-prov="' + i + '"' + (f.provtenta ? ' checked' : '') + '> Provtenta</label>' : '') +
+          '<select class="flytta" data-flytta="' + grupp + '|' + i + '" aria-label="Flytta ' + esc(f.namn) + ' till ett annat steg" title="Flytta till"><option value="">Flytta …</option>' + U.GRUPPER.filter(function (g) { return g[0] !== grupp; }).map(function (g) { return '<option value="' + g[0] + '">' + esc(g[1]) + '</option>'; }).join('') + '</select>' +
           '<button type="button" class="bort" data-bort="' + grupp + '|' + i + '" aria-label="Ta bort ' + esc(f.namn) + '">×</button></li>';
       }).join('') + pag.map(function (p) {
         return '<li class="fil ' + (p.fel ? 'felrad' : 'laddar') + '"><span class="ikon">' + esc((p.namn.split('.').pop() || '').slice(0, 4)) + '</span><span class="namn"><b>' + esc(p.namn) + '</b><span>' + (p.fel ? esc(p.fel) : '<i class="snurr" aria-hidden="true"></i> ' + esc(p.text || 'Laddar upp …')) + '</span></span>' +
@@ -96,6 +97,11 @@
     var pa = !!((kurser[vy.id].installningar || {})[nyckel]);
     if (nyckel === 'ledtrad') pa = (kurser[vy.id].installningar || {}).ledtrad !== false;
     return '<button type="button" class="vaxel" role="switch" aria-checked="' + pa + '" data-vaxel="' + nyckel + '"><span class="t"><b>' + esc(rubrik) + '</b><span>' + esc(text) + '</span></span><span class="spar" aria-hidden="true"></span></button>';
+  }
+  function antalTecken(n) { return n < 1000 ? n + ' tecken' : (n / 1000).toFixed(1).replace('.', ',') + ' tusen tecken'; }
+  function textfalt(n, rubrik, under) {
+    var v = (kurser[vy.id].text || {})[n] || '';
+    return '<div class="falt"><label for="text-' + n + '">' + esc(rubrik) + '</label><textarea id="text-' + n + '" class="lang" data-textfalt="' + n + '" maxlength="' + U.MAXTEXT + '" placeholder="' + esc(under) + '">' + esc(v) + '</textarea><span class="hj" id="textinfo-' + n + '">' + (v ? antalTecken(v.length) : 'Markera allt på sidan (Cmd+A), kopiera och klistra in. Menyer och annat brus gör inget.') + '</span></div>';
   }
   function format(text) { return '<div class="format"><span aria-hidden="true">ⓘ</span><span>' + text + '</span></div>'; }
   function stegInnehall(s, k) {
@@ -112,15 +118,19 @@
     if (s.id === 'videor') return format('<b>Bäst:</b> länkar till kursens egna videor eller spellistor på YouTube, en per rad. Saknas sådana går det att låta portalen leta upp videor per avsnitt; förslagen godkänns innan de läggs in.') +
       '<div class="falt"><label for="videolankar">Länkar till videor eller spellistor</label><textarea id="videolankar" data-videor placeholder="https://www.youtube.com/playlist?list=…">' + esc((L.videor || []).join('\n')) + '</textarea><span class="hj" id="videofel">' + (k.videofel && k.videofel.length ? 'Inte YouTube och sparas inte: ' + esc(k.videofel.join(', ')) : 'YouTube: videor, spellistor eller kanaler.') + '</span></div>' +
       '<div class="vaxlar">' + vaxel('videosok', 'Sök videor per avsnitt', 'Förslag på korta videor till varje avsnitt, att godkänna eller ta bort.') + vaxel('intuition', 'Intuitionsserie', 'En serie som bygger förståelse, till exempel 3Blue1Brown, kopplad till avsnitten där den passar.') + '</div>';
-    if (s.id === 'kursplan') return format('<b>Bäst:</b> kursplanen som PDF (från lärosätets sida: Skriv ut → Spara som PDF) eller en länk till den.') +
-      filzon('kursplan', 'Kursplan', 'PDF eller bild', false) +
+    if (s.id === 'kursplan') return format('<b>Två sätt:</b> kopiera texten från kursplanen och klistra in den nedan, eller spara sidan som PDF (Skriv ut → Spara som PDF) och ladda upp den. Lärandemål och innehåll räcker. Står de på kurssidan går det också att klistra in dem där, i steget Kursinformation.') +
+      textfalt('kursplan', 'Klistra in text från kursplanen', 'Lärandemål, innehåll och kurslitteratur') +
+      filzon('kursplan', 'Eller som fil', 'PDF eller bild', false) +
       '<div class="falt"><label for="kursplanlank">Eller länk</label><input id="kursplanlank" type="url" data-lank="kursplan" value="' + esc(L.kursplan) + '" placeholder="https://"></div>';
     if (s.id === 'schema') return '<div class="falt"><label for="tentadatum">Tentadatum</label><input id="tentadatum" type="date" data-text="tentadatum" value="' + esc(k.tentadatum) + '" style="max-width:240px"><span class="hj">Ger en nedräkning på Start om den slås på i Inställningar.</span></div>' +
       filzon('schema', 'Schema (valfritt)', 'PDF eller skärmbild av schemat', false);
-    if (s.id === 'info') return '<div class="vaxlar">' + vaxel('canvas', 'Hämta från Canvas', 'Meddelanden, filer och inlämningar hämtas från kursens Canvas-sida via din dator när den är vaken.') + '</div>' +
+    if (s.id === 'info') return format('<b>Två sätt:</b> kopiera texten från kurssidan och klistra in den nedan, eller spara sidan som PDF (Skriv ut → Spara som PDF) och ladda upp den. Bygget plockar ut tentadatum, poänggränser, bonusregler, upplägget och lärandemålen.') +
+      textfalt('info', 'Klistra in text från kurssidan', 'Kursinformation, upplägg, examination') +
+      '<div class="vaxlar">' + vaxel('canvas', 'Hämta från Canvas', 'Meddelanden, filer och inlämningar hämtas från kursens Canvas-sida via din dator när den är vaken.') + '</div>' +
       (I.canvas ? '<div class="falt"><label for="canvaslank">Kursens Canvas-sida</label><input id="canvaslank" type="url" data-lank="canvas" value="' + esc(L.canvas) + '" placeholder="https://uppsala.instructure.com/courses/…"><span class="hj">Hämtningen kopplas på i ett senare steg av mallen.</span></div>' : '') +
-      filzon('info', 'Eller filer', 'Kurs-PM, föreläsningsplan, instruktioner', true) +
-      '<div class="falt"><label for="infolank">Eller länk till kurssidan</label><input id="infolank" type="url" data-lank="info" value="' + esc(L.info) + '" placeholder="https://"></div>';
+      filzon('info', 'Kursinformation som filer', 'Kurs-PM, föreläsningsplan, instruktioner', true) +
+      '<div class="falt"><label for="infolank">Länk till kurssidan</label><input id="infolank" type="url" data-lank="info" value="' + esc(L.info) + '" placeholder="https://"></div>' +
+      filzon('ovrigt', 'Övrigt material', 'Allt som inte passar något annat steg: tillämpningar, ordlistor, föreläsningsanteckningar, formelsamlingar. Bygget avgör hur varje fil används.', true);
     if (s.id === 'val') {
       var fig = I.figur === '3d' ? '3d' : 'platta';
       return '<div class="falt"><span class="etikett">Figurer</span><div class="tva" role="radiogroup" aria-label="Figurer">' +
@@ -231,7 +241,19 @@
         if ((laddar[grupp] || []).indexOf(p) < 0) laddar[grupp] = (laddar[grupp] || []).concat([p]); p.fel = FELTEXT[e && e.code] || (e && e.message === 'pdf-lib' ? 'Delningen av PDF:en kunde inte laddas. Försök igen.' : 'Uppladdningen misslyckades.'); ljud('av'); rita(); });
     });
   }
-  var STEG_FOR = { tentor: 'tentor', bok: 'bok', lektioner: 'bok', kursplan: 'kursplan', schema: 'schema', info: 'info' };
+  var STEG_FOR = { tentor: 'tentor', bok: 'bok', lektioner: 'bok', kursplan: 'kursplan', schema: 'schema', info: 'info', ovrigt: 'info' };
+  function flytta(fran, i, till) {
+    var id = vy.id, f = ((kurser[id].filer || {})[fran] || [])[i]; if (!f || !till) return;
+    var ids = (f.delAv ? kurser[id].filer[fran].filter(function (x) { return x.delAv === f.delAv; }) : [f]).map(function (x) { return x.id; });
+    andra(id, function (k) {
+      var med = k.filer[fran].filter(function (x) { return ids.indexOf(x.id) >= 0; });
+      k.filer[fran] = k.filer[fran].filter(function (x) { return ids.indexOf(x.id) < 0; });
+      k.filer[till] = (k.filer[till] || []).concat(med.map(function (x) { delete x.provtenta; return x; }));
+      if (k.hoppat) delete k.hoppat[STEG_FOR[till]];
+    }, true);
+    ljud('klick'); render(false);
+    sparEl.textContent = 'Flyttad till ' + U.GRUPPER.filter(function (g) { return g[0] === till; })[0][1];
+  }
   function taBort(grupp, i) {
     var id = vy.id, f = ((kurser[id].filer || {})[grupp] || [])[i]; if (!f) return;
     var bort = f.delAv ? kurser[id].filer[grupp].filter(function (x) { return x.delAv === f.delAv; }) : [f];
@@ -278,6 +300,7 @@
   document.addEventListener('change', function (e) {
     var t = e.target;
     if (t.hasAttribute('data-fil')) { laggTill(t.getAttribute('data-fil'), t.files); t.value = ''; return; }
+    if (t.hasAttribute('data-flytta')) { var fl = t.getAttribute('data-flytta').split('|'); flytta(fl[0], Number(fl[1]), t.value); return; }
     if (t.hasAttribute('data-prov')) { var i = Number(t.getAttribute('data-prov')), v = t.checked; andra(vy.id, function (k) { k.filer.tentor[i].provtenta = v; }); ljud('klick'); return; }
     if (t.id === 'tentadatum') { var d = t.value; andra(vy.id, function (k) { k.tentadatum = d || null; if (d && k.hoppat) delete k.hoppat.schema; }); render(false); }
   });
@@ -288,6 +311,12 @@
       andra(id, function (k) { k[f] = v; });
       if (f === 'namn') { var knapp = document.querySelector('[data-nasta="kurs"]'); if (knapp) knapp.disabled = !v.trim(); var rad = document.querySelector('.rad[data-ga="kurs"]'); if (rad) rad.className = 'rad ' + (v.trim() ? 'klart' : 'tomt'); }
       return;
+    }
+    if (t.hasAttribute('data-textfalt')) {
+      var tn = t.getAttribute('data-textfalt'), tv = t.value.slice(0, U.MAXTEXT);
+      andra(id, function (k) { k.text = k.text || {}; k.text[tn] = tv; if (tv.trim() && k.hoppat) delete k.hoppat[tn]; });
+      var ti = document.getElementById('textinfo-' + tn); if (ti) ti.textContent = tv ? antalTecken(tv.length) : '';
+      kollaFortsatt(); return;
     }
     if (t.hasAttribute('data-lank')) { var n = t.getAttribute('data-lank'), lv = t.value.trim(); andra(id, function (k) { k.lankar = k.lankar || {}; k.lankar[n] = lv; if (lv && k.hoppat) delete k.hoppat[n === 'canvas' ? 'info' : n]; }); kollaFortsatt(); return; }
     if (t.hasAttribute('data-videor')) {
