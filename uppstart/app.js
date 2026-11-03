@@ -148,16 +148,25 @@
       '<div class="byggruta"><b>Bygga portalen</b><span class="liten dampad">Grunden byggs först: kapitel, avsnitt, uppgifter och tentor. Sedan Tentakärnan ett kapitel i taget, med uppskattad tid före varje del.</span>' +
       '<div><button type="button" class="knapp prim" disabled title="Bygget kopplas på i nästa steg av mallen">Bygg grunden</button></div><span class="liten svag">Bygget är inte påkopplat än. Allt som lagts in här sparas och används när det är det.</span></div>';
   }
+  function navHtml(k, i) {
+    return '<nav class="stegnav" aria-label="Steg">' + STEG.map(function (x, j) {
+      var l = U.lage(k, x.id), akt = j === i;
+      return '<button type="button" class="rad ' + l + '" data-ga="' + x.id + '"' + (akt ? ' aria-current="step"' : '') + '><span class="cirkel" data-cirkel="' + x.id + '">' + (l === 'klart' ? '✓' : l === 'hoppat' ? '–' : j + 1) + '</span><span class="t"><b>' + esc(x.etikett) + '</b><span>' +
+        (l === 'klart' ? 'Klart' : l === 'hoppat' ? 'Överhoppat' : (x.tagg === 'Viktigast' || x.tagg === 'Mycket viktig') ? x.tagg : '') + '</span></span></button>';
+    }).join('') + '</nav>';
+  }
+  // Stegens läge i menyn och Fortsätt-knappen, utan att rita om fälten (fokus och markör ligger kvar).
+  function uppdateraNav() {
+    var n = document.querySelector('.stegnav'), k = kurser[vy.id]; if (!n || !k || !aktuelltSteg) return;
+    var t = document.createElement('div'); t.innerHTML = navHtml(k, stegIndex(aktuelltSteg)); n.replaceWith(t.firstChild);
+    kollaFortsatt();
+  }
   function renderKurs() {
     var k = kurser[vy.id];
     if (!k) return lage === 'laddar' ? '<p class="dampad">Laddar …</p>' : '<div class="tom"><b>Kursen finns inte.</b><a class="knapp sek" href="#">Till Mina kurser</a></div>';
     var steg = vy.steg || forstaOgjorda(k), i = stegIndex(steg), s = STEG[i];
     aktuelltSteg = s.id;
-    var nav = '<nav class="stegnav" aria-label="Steg">' + STEG.map(function (x, j) {
-      var l = U.lage(k, x.id), akt = j === i;
-      return '<button type="button" class="rad ' + l + '" data-ga="' + x.id + '"' + (akt ? ' aria-current="step"' : '') + '><span class="cirkel" data-cirkel="' + x.id + '">' + (l === 'klart' ? '✓' : l === 'hoppat' ? '–' : j + 1) + '</span><span class="t"><b>' + esc(x.etikett) + '</b><span>' +
-        (l === 'klart' ? 'Klart' : l === 'hoppat' ? 'Överhoppat' : (x.tagg === 'Viktigast' || x.tagg === 'Mycket viktig') ? x.tagg : '') + '</span></span></button>';
-    }).join('') + '</nav>';
+    var nav = navHtml(k, i);
     var lageNu = U.lage(k, s.id), kanFortsatta = s.id !== 'kurs' || lageNu === 'klart';
     var knappar = '<div class="knapprad">' + (i > 0 ? '<button type="button" class="knapp sek" data-ga="' + STEG[i - 1].id + '" data-rikt="-1">← Tillbaka</button>' : '<a class="knapp sek" href="#">Avbryt</a>') + '<div class="h">' +
       (s.skip && lageNu !== 'klart' ? '<button type="button" class="knapp sek" data-hoppa="' + s.id + '">Hoppa över</button>' : '') +
@@ -302,31 +311,32 @@
     if (t.hasAttribute('data-fil')) { laggTill(t.getAttribute('data-fil'), t.files); t.value = ''; return; }
     if (t.hasAttribute('data-flytta')) { var fl = t.getAttribute('data-flytta').split('|'); flytta(fl[0], Number(fl[1]), t.value); return; }
     if (t.hasAttribute('data-prov')) { var i = Number(t.getAttribute('data-prov')), v = t.checked; andra(vy.id, function (k) { k.filer.tentor[i].provtenta = v; }); ljud('klick'); return; }
-    if (t.id === 'tentadatum') { var d = t.value; andra(vy.id, function (k) { k.tentadatum = d || null; if (d && k.hoppat) delete k.hoppat.schema; }); render(false); }
+    // datumfältet ritas inte om medan det skrivs i (change kommer för varje del av datumet)
+    if (t.id === 'tentadatum') { var d = t.value; andra(vy.id, function (k) { k.tentadatum = d || null; if (d && k.hoppat) delete k.hoppat.schema; }); uppdateraNav(); }
   });
   document.addEventListener('input', function (e) {
     var t = e.target, id = vy.id; if (!id || !kurser[id]) return;
     if (t.hasAttribute('data-text') && t.type !== 'date') {
       var f = t.getAttribute('data-text'), v = t.value;
       andra(id, function (k) { k[f] = v; });
-      if (f === 'namn') { var knapp = document.querySelector('[data-nasta="kurs"]'); if (knapp) knapp.disabled = !v.trim(); var rad = document.querySelector('.rad[data-ga="kurs"]'); if (rad) rad.className = 'rad ' + (v.trim() ? 'klart' : 'tomt'); }
+      if (f === 'namn') { var knapp = document.querySelector('[data-nasta="kurs"]'); if (knapp) knapp.disabled = !v.trim(); uppdateraNav(); }
       return;
     }
     if (t.hasAttribute('data-textfalt')) {
       var tn = t.getAttribute('data-textfalt'), tv = t.value.slice(0, U.MAXTEXT);
       andra(id, function (k) { k.text = k.text || {}; k.text[tn] = tv; if (tv.trim() && k.hoppat) delete k.hoppat[tn]; });
       var ti = document.getElementById('textinfo-' + tn); if (ti) ti.textContent = tv ? antalTecken(tv.length) : '';
-      kollaFortsatt(); return;
+      uppdateraNav(); return;
     }
-    if (t.hasAttribute('data-lank')) { var n = t.getAttribute('data-lank'), lv = t.value.trim(); andra(id, function (k) { k.lankar = k.lankar || {}; k.lankar[n] = lv; if (lv && k.hoppat) delete k.hoppat[n === 'canvas' ? 'info' : n]; }); kollaFortsatt(); return; }
+    if (t.hasAttribute('data-lank')) { var n = t.getAttribute('data-lank'), lv = t.value.trim(); andra(id, function (k) { k.lankar = k.lankar || {}; k.lankar[n] = lv; if (lv && k.hoppat) delete k.hoppat[n === 'canvas' ? 'info' : n]; }); uppdateraNav(); return; }
     if (t.hasAttribute('data-videor')) {
       var r = U.videolankar(t.value);
       andra(id, function (k) { k.lankar = k.lankar || {}; k.lankar.videor = r.ok; k.videofel = r.fel; if (r.ok.length && k.hoppat) delete k.hoppat.videor; });
       var fe = document.getElementById('videofel'); if (fe) fe.textContent = r.fel.length ? 'Inte YouTube och sparas inte: ' + r.fel.join(', ') : 'YouTube: videor, spellistor eller kanaler.';
-      kollaFortsatt();
+      uppdateraNav();
     }
   });
-  function kollaFortsatt() { var b = document.querySelector('[data-nasta]'); if (b && aktuelltSteg) b.disabled = U.lage(kurser[vy.id], aktuelltSteg) === 'tomt' && !!STEG[stegIndex(aktuelltSteg)].skip; }
+  function kollaFortsatt() { var b = document.querySelector('[data-nasta]'); if (b && aktuelltSteg && aktuelltSteg !== 'kurs') b.disabled = U.lage(kurser[vy.id], aktuelltSteg) === 'tomt' && !!STEG[stegIndex(aktuelltSteg)].skip; }
   // Dra och släpp på filzonerna
   ['dragenter', 'dragover'].forEach(function (ev) { document.addEventListener(ev, function (e) { var z = e.target.closest && e.target.closest('[data-slapp]'); if (z) { e.preventDefault(); z.classList.add('over'); } }); });
   ['dragleave', 'drop'].forEach(function (ev) { document.addEventListener(ev, function (e) { var z = e.target.closest && e.target.closest('[data-slapp]'); if (z) z.classList.remove('over'); }); });

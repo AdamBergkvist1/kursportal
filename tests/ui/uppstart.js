@@ -104,6 +104,12 @@ async function storPdf() {
   await page.click('[data-nasta="videor"]'); await vanta(500);
   await page.click('[data-hoppa="kursplan"]'); await vanta(500);
   // tentadatum
+  // skriva datumet siffra för siffra: fältet får inte ritas om under tiden (Adam 2026-11-03)
+  await page.evaluate(() => { window.__datumfalt = document.getElementById('tentadatum'); });
+  await page.click('#tentadatum'); await page.keyboard.type('03152027', { delay: 60 }); await vanta(300);
+  kolla(await page.evaluate(() => document.getElementById('tentadatum') === window.__datumfalt && document.activeElement === window.__datumfalt), 'datumfältet ritas inte om medan man skriver');
+  kolla((await page.inputValue('#tentadatum')) === '2027-03-15', 'datumet skrivs in siffra för siffra (' + (await page.inputValue('#tentadatum')) + ')');
+  kolla(await page.$('.rad.klart[data-ga="schema"]') !== null, 'steget blir klart i menyn');
   await page.fill('#tentadatum', '2027-03-15'); await page.dispatchEvent('#tentadatum', 'change'); await vanta(200);
   await page.click('[data-nasta="schema"]'); await vanta(500);
   // kursinfo med Canvas
