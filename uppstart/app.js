@@ -142,8 +142,9 @@
     // klart
     var sm = U.sammanfattning(k);
     return '<ul class="summa">' + sm.map(function (x) {
-      return '<li><span class="m ' + x.lage + '" aria-hidden="true"></span><b>' + esc(x.etikett) + '</b><span class="liten ' + (x.lage === 'klart' ? 'svag' : 'dampad') + '">' + { klart: 'Tillagt', hoppat: 'Överhoppat', tomt: 'Inte gjort' }[x.lage] + '</span>' +
-        (x.foljd ? '<span class="f">' + esc(x.foljd) + '</span>' : '') + '</li>';
+      // hela raden är en knapp till steget (Adam 2026-11-03)
+      return '<li><button type="button" class="summarad" data-ga="' + x.id + '" data-rikt="-1" aria-label="Gå till ' + esc(x.etikett) + '"><span class="m ' + x.lage + '" aria-hidden="true"></span><b>' + esc(x.etikett) + '</b><span class="liten ' + (x.lage === 'klart' ? 'svag' : 'dampad') + '">' + { klart: 'Tillagt', hoppat: 'Överhoppat', tomt: 'Inte gjort' }[x.lage] + ' <span class="pil" aria-hidden="true">›</span></span>' +
+        (x.foljd ? '<span class="f">' + esc(x.foljd) + '</span>' : '') + '</button></li>';
     }).join('') + '</ul>' +
       '<div class="byggruta"><b>Bygga portalen</b><span class="liten dampad">Grunden byggs först: kapitel, avsnitt, uppgifter och tentor. Sedan Tentakärnan ett kapitel i taget, med uppskattad tid före varje del.</span>' +
       '<div><button type="button" class="knapp prim" disabled title="Bygget kopplas på i nästa steg av mallen">Bygg grunden</button></div><span class="liten svag">Bygget är inte påkopplat än. Allt som lagts in här sparas och används när det är det.</span></div>';

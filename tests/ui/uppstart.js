@@ -131,6 +131,9 @@ async function storPdf() {
   const t = await text();
   kolla(/Sammanfattning/.test(t) && /Överhoppat/.test(t) && /Inga boksidor/.test(t), 'sammanfattningen visar överhoppat och följden');
   kolla(await page.isDisabled('.byggruta .knapp'), 'Bygg är inaktiv tills byggkörningen finns');
+  await page.click('.summarad[data-ga="videor"]'); await vanta(500);
+  kolla(/Videor/.test(await page.innerText('h1')), 'en rad i sammanfattningen går direkt till steget');
+  await page.click('[data-nasta="videor"]'); await vanta(400); await page.click('[data-ga="klart"]'); await vanta(500);
   await vanta(900);
   const k = await page.evaluate(() => Object.values(window.__lager)[0]);
   kolla(k.namn === 'Linjär algebra II' && k.kod === '1MA351' && k.tentadatum === '2027-03-15', 'kursen sparad');

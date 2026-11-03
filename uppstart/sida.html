@@ -116,7 +116,9 @@ details.om p{margin-top:6px;font-size:14px;color:var(--dampad)}
 .knapprad{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding-top:6px;border-top:1px solid var(--linje2);margin-top:4px}
 .knapprad .h{display:flex;gap:10px;flex-wrap:wrap;margin-left:auto}
 .summa{display:flex;flex-direction:column;margin:0;padding:0;list-style:none}
-.summa li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:baseline;padding:12px 0;border-top:1px solid var(--linje2)}
+.summa li{border-top:1px solid var(--linje2)}
+.summarad{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:baseline;width:100%;padding:12px 10px;margin:0 -10px;width:calc(100% + 20px);border:0;border-radius:10px;background:none;text-align:left;cursor:pointer;transition:background 150ms ease-out}
+.summarad:hover{background:var(--yta2)}.summarad .pil{color:var(--svag);margin-left:4px;transition:transform 150ms ease-out;display:inline-block}.summarad:hover .pil{transform:translateX(3px);color:var(--accent)}
 .summa li:first-child{border-top:0}
 .summa .m{width:10px;height:10px;border-radius:5px;background:#CFCFC8;align-self:center}
 .summa .m.klart{background:var(--gron)}.summa .m.hoppat{background:#E3A35B}
