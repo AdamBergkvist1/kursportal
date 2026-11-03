@@ -84,3 +84,17 @@ test('inklistrad text och övrigt material räknas', () => {
   assert.deepStrictEqual(U.GRUPPER.map((g) => g[0]), ['tentor', 'bok', 'lektioner', 'kursplan', 'schema', 'info', 'ovrigt']);
   assert.match(U.STEG.find((s) => s.id === 'info').titel, /övrigt material/);
 });
+
+test('bygget: uppskattad tid och läge', () => {
+  const u = U.uppskattning({ filer: { bok: [{ namn: 'k.pdf' }], tentor: [{ namn: '2024-01-05.pdf' }, { namn: '2024-01-05losn.pdf' }, { namn: '2024-03-11.pdf' }], lektioner: [{ namn: 'arbetsblad_1.pdf' }, { namn: 'arbetsblad_1_losningar.pdf' }, { namn: 'R3 (2).pdf' }] } });
+  assert.deepStrictEqual(u, { minuter: 8 + 20 + 10 + 4, tentor: 2, blad: 2, bok: true });
+  assert.strictEqual(U.tidText(42), 'ca 40 minuter');
+  assert.strictEqual(U.tidText(95), 'ca 1,5 timmar');
+  const nu = Date.parse('2026-11-03T10:00:00Z');
+  assert.strictEqual(U.byggLage(null, nu), 'ingen');
+  assert.strictEqual(U.byggLage({ status: 'kor', uppdaterad: '2026-11-03T09:50:00Z' }, nu), 'kor');
+  assert.strictEqual(U.byggLage({ status: 'kör', uppdaterad: '2026-11-03T09:20:00Z' }, nu), 'tyst');
+  assert.strictEqual(U.byggLage({ status: 'startar', uppdaterad: '2026-11-03T09:58:00Z' }, nu), 'startar');
+  assert.strictEqual(U.byggLage({ status: 'klar' }, nu), 'klar');
+  assert.strictEqual(U.BYGGORDNING.length, 9);
+});

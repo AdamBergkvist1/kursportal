@@ -15,16 +15,21 @@ const LATSAS = `(function(){
   function spara(){ try { sessionStorage.setItem('__lager', JSON.stringify(lager)); } catch (e) {} }
   function snap(p){ var d = lager[p]; return { id: p.split('/').pop(), exists: d !== undefined, data: function(){ return d && frys(JSON.parse(JSON.stringify(d))); }, metadata: { hasPendingWrites: false } }; }
   function frys(o){ if (o && typeof o === 'object') { Object.keys(o).forEach(function(k){ frys(o[k]); }); Object.freeze(o); } return o; }
-  function ksnap(){ var docs = Object.keys(lager).filter(function(p){ return p.indexOf('kurser/') === 0; }).map(snap); return { docs: docs, size: docs.length, empty: !docs.length, metadata: { hasPendingWrites: false } }; }
+  function ksnap(c){ var docs = Object.keys(lager).filter(function(p){ return p.indexOf(c + '/') === 0 && p.split('/').length === 2; }).map(snap); return { docs: docs, size: docs.length, empty: !docs.length, metadata: { hasPendingWrites: false } }; }
+  var dlyss = {};
   function doc(p){ return { get: function(){ return Promise.resolve(snap(p)); },
-    set: function(d){ lager[p] = JSON.parse(JSON.stringify(d)); spara(); window.__skrivningar = (window.__skrivningar||0)+1; setTimeout(function(){ klyss.forEach(function(f){ f(ksnap()); }); }, 5); return Promise.resolve(); },
+    set: function(d){ lager[p] = JSON.parse(JSON.stringify(d)); spara(); window.__skrivningar = (window.__skrivningar||0)+1; setTimeout(function(){ klyss.forEach(function(x){ x.f(ksnap(x.c)); }); (dlyss[p]||[]).forEach(function(f){ f(snap(p)); }); }, 5); return Promise.resolve(); },
+    onSnapshot: function(f){ (dlyss[p] = dlyss[p]||[]).push(f); setTimeout(function(){ f(snap(p)); }, 0); return function(){}; },
     delete: function(){ delete lager[p]; spara(); return Promise.resolve(); } }; }
-  var db = { doc: doc, collection: function(c){ return { onSnapshot: function(f){ klyss.push(f); setTimeout(function(){ f(ksnap()); }, 0); return function(){}; } }; } };
+  var db = { doc: doc, collection: function(c){ return { onSnapshot: function(f){ klyss.push({ c: c, f: f }); setTimeout(function(){ f(ksnap(c)); }, 0); return function(){}; } }; } };
+  window.__anrop = [];
+  var mcp = { callTool: function(server, tool, input){ window.__anrop.push({ server: server, tool: tool, input: input }); return window.__mcpfel ? Promise.reject({ code: window.__mcpfel }) : Promise.resolve({ payload: { ok: true } }); } };
+  window.__skriv = function(p, d){ return doc(p).set(d); };
   var nr = 0; window.__uppladdat = []; window.__borttaget = [];
   var assets = { upload: function(b, o){ var id = ('a' + (++nr)).padEnd(32, '0'); window.__uppladdat.push({ id: id, storlek: b.size, typ: o && o.type }); return Promise.resolve({ id: id, url: '/_blob/' + id, sizeBytes: b.size, contentType: (o && o.type) || b.type }); },
     delete: function(id){ window.__borttaget.push(id); return Promise.resolve({ deleted: true }); }, list: function(){ return Promise.resolve({ assets: [], usage: {} }); } };
   window.__lager = lager;
-  window.claude = { use: function(n){ return Promise.resolve(n === 'db' ? db : n === 'assets' ? assets : null); } };
+  window.claude = { use: function(n){ return Promise.resolve(n === 'db' ? db : n === 'assets' ? assets : n === 'mcp' ? mcp : null); } };
 })();`;
 
 async function storPdf() {
@@ -154,6 +159,30 @@ async function storPdf() {
   kolla(/Utan tentor/.test(await page.innerText('.varning')), 'varningen när tentor hoppas över');
   await vanta(2600);
   kolla(/Kursbok eller kompendium/.test(await text()), 'går vidare efter varningen');
+
+  // bygget: inte påkopplat, sedan påkopplat, start, framsteg och klart
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const id1 = await page.evaluate(() => Object.keys(window.__lager).filter((p) => p.indexOf('kurser/') === 0)[0].split('/')[1]);
+  await page.evaluate((x) => { location.hash = '#k-' + x + '/klart'; }, id1); await vanta(500);
+  kolla(await page.isDisabled('.byggruta [disabled]') && /inte påkopplat/.test(await page.innerText('.byggruta')), 'utan inställning går bygget inte att starta');
+  await page.evaluate(() => window.__skriv('installning/bygg', { trigger: 'trig_test', sida: 'https://claude.ai/artifact/sida', motor: 'https://claude.ai/artifact/motor' })); await vanta(300);
+  kolla(await page.$('[data-bygg="grund"]:not([disabled])') !== null && /Uppskattad tid: ca/.test(await page.innerText('.byggruta')), 'Bygg grunden med uppskattad tid');
+  await page.click('[data-bygg="grund"]'); await vanta(400);
+  const an = await page.evaluate(() => window.__anrop[0]);
+  kolla(an && an.server === 'Claude Code Remote' && an.tool === 'fire_trigger' && an.input.trigger_id === 'trig_test' && JSON.parse(an.input.text).kurs === id1 && JSON.parse(an.input.text).del === 'grund', 'knappen startar uppgiften med kursens id');
+  kolla((await page.evaluate((x) => window.__lager['bygg/' + x].status, id1)) === 'startar', 'statusen sparas som startar');
+  await page.evaluate((x) => window.__skriv('bygg/' + x, { status: 'kör', del: 'grund', startad: new Date().toISOString(), uppdaterad: new Date().toISOString(), ordning: ['motor', 'hamta', 'forbered'], steg: { motor: { lage: 'klar', text: '43 filer' }, hamta: { lage: 'kor', text: '12 av 37 filer' }, forbered: { lage: 'vantar', text: '' } }, logg: [{ t: '2026-11-03T09:26:40Z', text: 'Motorn hämtad.' }], portal: null }), id1); await vanta(300);
+  let bt = await page.innerText('.byggruta');
+  kolla(/Hämtar filerna/.test(bt) && /12 av 37 filer/.test(bt) && await page.$('.byggsteg li.kor .snurr') !== null, 'framsteget syns live');
+  kolla(await page.$('[data-bygg]') === null, 'ingen startknapp medan bygget pågår');
+  await page.evaluate((x) => window.__skriv('bygg/' + x, { status: 'klar', del: 'grund', startad: new Date().toISOString(), uppdaterad: new Date().toISOString(), ordning: ['motor'], steg: { motor: { lage: 'klar', text: '' } }, logg: [], portal: 'https://claude.ai/artifact/portal', sammanfattning: '5 kapitel, 22 avsnitt.' }), id1); await vanta(300);
+  bt = await page.innerText('.byggruta');
+  kolla(/5 kapitel, 22 avsnitt/.test(bt) && await page.$('.byggruta a[href="https://claude.ai/artifact/portal"]') !== null && /Bygg om grunden/.test(bt), 'klart: sammanfattning, länk till portalen och Bygg om');
+  await page.evaluate(() => { location.hash = '#'; }); await vanta(400);
+  kolla(await page.$('.kurskort a[href="https://claude.ai/artifact/portal"]') !== null && /Byggd/i.test(await text()), 'kurskortet länkar till portalen');
+  await page.evaluate(() => { window.__mcpfel = 'server_not_connected'; }); await page.evaluate((x) => { location.hash = '#k-' + x + '/klart'; }, id1); await vanta(400);
+  await page.click('[data-bygg="grund"]'); await vanta(400);
+  kolla(/Connectorn Claude Code Remote är inte tillagd/.test(await page.innerText('.byggruta')), 'fel från connectorn förklaras');
 
   // telefon
   await page.setViewportSize({ width: 390, height: 844 });

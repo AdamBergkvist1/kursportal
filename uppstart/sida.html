@@ -123,6 +123,19 @@ details.om p{margin-top:6px;font-size:14px;color:var(--dampad)}
 .summa .m{width:10px;height:10px;border-radius:5px;background:#CFCFC8;align-self:center}
 .summa .m.klart{background:var(--gron)}.summa .m.hoppat{background:#E3A35B}
 .summa .f{font-size:14px;color:var(--dampad);grid-column:2/4}
+.byggsteg{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.byggsteg li{display:flex;align-items:baseline;gap:10px;padding:5px 0;color:var(--svag)}
+.byggsteg li b{font-weight:500}
+.byggsteg li.klar,.byggsteg li.kor{color:var(--text)}.byggsteg li.kor b{font-weight:700}
+.byggsteg .bi{flex:none;width:20px;height:20px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;border:1.5px solid #D6D6D0;align-self:center}
+.byggsteg li.klar .bi{background:var(--gron);border-color:var(--gron);color:#fff;animation:pop 280ms ease-out}
+.byggsteg li.fel .bi{background:var(--rod-ljus);border-color:#EBC3C4;color:var(--rod)}
+.byggsteg li.kor .bi{border-color:var(--accent-kant)}.byggsteg li.kor .snurr{width:12px;height:12px}
+.byggsteg li.hoppad .bi{color:var(--svag)}
+.bygglogg{margin:6px 0 0;padding-left:0;list-style:none;display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--dampad)}
+.byggklar{padding:10px 14px;border-radius:10px;background:var(--gron-ljus);border:1px solid var(--gron-kant);color:#14522F;font-weight:600}
+.byggruta .rubrikrad{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.byggruta .rad{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .byggruta{display:flex;flex-direction:column;gap:10px;padding:18px;border-radius:14px;background:var(--yta2);border:1px solid var(--linje)}
 .ut{animation:ut 160ms ease-in forwards}
 @keyframes ut{to{opacity:0;transform:translateX(calc(var(--rikt,1) * -14px))}}

@@ -4,7 +4,7 @@
   'use strict';
   var U = window.Uppstart, STEG = U.STEG;
   var mainEl = document.getElementById('main'), sparEl = document.getElementById('sparlage');
-  var db = null, assets = null, lage = 'laddar', kurser = {}, vy = las(location.hash), forraSteg = null;
+  var db = null, assets = null, mcp = null, byggConf = null, bygg = {}, lage = 'laddar', kurser = {}, vy = las(location.hash), forraSteg = null;
   var laddar = {}, aktuelltSteg = null; // pågående uppladdningar per grupp: [{tmp, namn, storlek, fel?}]
 
   /* ---------- Hjälpare ---------- */
@@ -52,8 +52,11 @@
   function andra(id, f, direkt) { var k = JSON.parse(JSON.stringify(kurser[id] || {})); f(k); kurser[id] = k; spara(id, direkt); }
 
   /* ---------- Kurslistan ---------- */
-  function kursLage(k) {
-    if (k.portal) return ['byggd', 'Byggd'];
+  function kursLage(k, id) {
+    var b = bygg[id], bl = U.byggLage(b);
+    if (bl === 'kor' || bl === 'startar') return ['redo', 'Bygger …'];
+    if (b && b.portal) return ['byggd', bl === 'fel' ? 'Byggd, senaste bygget avbröts' : 'Byggd'];
+    if (bl === 'fel' || bl === 'tyst') return ['upp', 'Bygget avbröts'];
     var s = U.sammanfattning(k), klara = s.filter(function (x) { return x.lage !== 'tomt'; }).length;
     return klara === s.length && (k.besokt || {}).klart ? ['redo', 'Redo att bygga'] : ['upp', 'Uppstart'];
   }
@@ -64,12 +67,12 @@
     if (lage === 'laddar') return h + '<p class="dampad">Laddar kurserna …</p>';
     if (!ids.length) return h + '<div class="tom"><b>Inga kurser än.</b><span>Uppstarten tar några minuter: tentor, kursbok, videor och några val. Allt utom kursnamnet går att hoppa över.</span><button type="button" class="knapp prim" data-ny>+ Ny kurs</button></div>';
     return h + '<div class="kurser">' + ids.map(function (id) {
-      var k = kurser[id], l = kursLage(k), s = U.sammanfattning(k);
+      var k = kurser[id], l = kursLage(k, id), s = U.sammanfattning(k), portal = (bygg[id] || {}).portal;
       return '<article class="kurskort"><div class="rad1"><div><h2>' + esc(k.namn || 'Ny kurs') + '</h2><div class="liten svag">' + esc([k.kod, k.larosate].filter(Boolean).join(' · ') || ' ') + '</div></div><span class="lagetagg ' + l[0] + '">' + l[1] + '</span></div>' +
         '<div class="prickar" aria-label="' + s.filter(function (x) { return x.lage === 'klart'; }).length + ' av ' + s.length + ' steg klara">' + s.map(function (x) { return '<i class="' + x.lage + '" title="' + esc(x.etikett) + '"></i>'; }).join('') + '</div>' +
         (k.tentadatum ? '<div class="liten dampad">Tenta ' + esc(k.tentadatum) + '</div>' : '') +
-        '<div class="knappar">' + (k.portal ? '<a class="knapp prim liten" href="' + esc(k.portal) + '" target="_blank" rel="noopener">Öppna portalen</a>' : '') +
-        '<a class="knapp ' + (k.portal ? 'sek' : 'prim') + ' liten" href="#k-' + esc(id) + '">' + (l[0] === 'upp' ? 'Fortsätt uppstarten' : 'Visa uppstarten') + '</a></div></article>';
+        '<div class="knappar">' + (portal ? '<a class="knapp prim liten" href="' + esc(portal) + '" target="_blank" rel="noopener">Öppna portalen</a>' : '') +
+        '<a class="knapp ' + (portal ? 'sek' : 'prim') + ' liten" href="#k-' + esc(id) + (l[1] === 'Uppstart' ? '' : '/klart') + '">' + (l[1] === 'Uppstart' ? 'Fortsätt uppstarten' : l[0] === 'redo' && l[1] !== 'Bygger …' ? 'Visa uppstarten' : 'Visa bygget') + '</a></div></article>';
     }).join('') + '</div>';
   }
 
@@ -146,8 +149,52 @@
       return '<li><button type="button" class="summarad" data-ga="' + x.id + '" data-rikt="-1" aria-label="Gå till ' + esc(x.etikett) + '"><span class="m ' + x.lage + '" aria-hidden="true"></span><b>' + esc(x.etikett) + '</b><span class="liten ' + (x.lage === 'klart' ? 'svag' : 'dampad') + '">' + { klart: 'Tillagt', hoppat: 'Överhoppat', tomt: 'Inte gjort' }[x.lage] + ' <span class="pil" aria-hidden="true">›</span></span>' +
         (x.foljd ? '<span class="f">' + esc(x.foljd) + '</span>' : '') + '</button></li>';
     }).join('') + '</ul>' +
-      '<div class="byggruta"><b>Bygga portalen</b><span class="liten dampad">Grunden byggs först: kapitel, avsnitt, uppgifter och tentor. Sedan Tentakärnan ett kapitel i taget, med uppskattad tid före varje del.</span>' +
-      '<div><button type="button" class="knapp prim" disabled title="Bygget kopplas på i nästa steg av mallen">Bygg grunden</button></div><span class="liten svag">Bygget är inte påkopplat än. Allt som lagts in här sparas och används när det är det.</span></div>';
+      byggRuta(k);
+  }
+  // Bygget: knapp, uppskattning och framsteg live ur bygg/<kurs> (docs/BYGGKORNING.md)
+  function byggRuta(k) {
+    var id = vy.id, b = bygg[id], bl = U.byggLage(b), u = U.uppskattning(k);
+    var h = '<div class="byggruta" id="byggruta"><div class="rubrikrad"><b>Bygga portalen</b>' + (b && b.portal ? '<a class="knapp sek liten" href="' + esc(b.portal) + '" target="_blank" rel="noopener">Öppna portalen</a>' : '') + '</div>';
+    if (bl === 'kor' || bl === 'startar' || ((bl === 'fel' || bl === 'tyst' || bl === 'klar') && b && b.steg && Object.keys(b.steg).length)) h += byggSteg(b, bl);
+    if (bl === 'klar') h += '<div class="byggklar">✓ ' + esc(b.sammanfattning || 'Grunden är byggd.') + '</div>';
+    if (bl === 'fel') h += '<div class="varning"><b>Bygget avbröts.</b> ' + esc(b.fel || '') + ' Det som redan är gjort sparas; ett nytt försök fortsätter där det slutade.</div>';
+    if (bl === 'tyst') h += '<div class="varning">Inget har hörts från bygget på ett tag. Det kan ha stannat. Ett nytt försök fortsätter där det slutade.</div>';
+    if (bl === 'kor' || bl === 'startar') return h + '<span class="liten svag">Bygget pågår i molnet och fortsätter även om sidan stängs.</span></div>';
+    if (!byggConf) return h + '<span class="liten dampad">Grunden byggs först: kapitel, avsnitt, satser, uppgifter, tentor och blad. Sedan Tentakärnan ett kapitel i taget.</span><div><button type="button" class="knapp prim" disabled>Bygg grunden</button></div><span class="liten svag">Bygget är inte påkopplat för den här sidan.</span></div>';
+    var text = bl === 'klar' ? 'Bygg om grunden' : bl === 'fel' || bl === 'tyst' ? 'Fortsätt bygget' : 'Bygg grunden';
+    return h + (bl === 'ingen' ? '<span class="liten dampad">Grunden: kapitel, avsnitt, satser och definitioner med sida, boksidorna, bokens uppgifter med facit, ' + (u.tentor ? u.tentor + ' tentor med lösningar (granskade), ' : '') + (u.blad ? u.blad + ' blad, ' : '') + 'avgränsning mot kursplanen och examinationen. Tentakärnan byggs sedan ett kapitel i taget.</span>' : '') +
+      '<div class="rad"><button type="button" class="knapp prim" data-bygg="grund"' + (U.kanBygga(k) ? '' : ' disabled') + '>' + text + '</button><span class="liten dampad">Uppskattad tid: ' + U.tidText(u.minuter) + '</span></div>' +
+      '<span class="liten svag">Använder din Claude-användning. Bygget körs i molnet; sidan kan stängas under tiden.</span></div>';
+  }
+  function byggSteg(b, bl) {
+    var ord = (b.ordning && b.ordning.length ? b.ordning : U.BYGGORDNING), st = b.steg || {};
+    var ikon = { klar: '✓', kor: '', fel: '!', hoppad: '–', vantar: '' };
+    var h = '<ol class="byggsteg">' + ord.map(function (id) {
+      var x = st[id] || { lage: 'vantar' }, l = bl === 'tyst' && x.lage === 'kor' ? 'fel' : x.lage;
+      return '<li class="' + esc(l) + '"><span class="bi" aria-hidden="true">' + (l === 'kor' ? '<i class="snurr"></i>' : ikon[l] || '') + '</span><span><b>' + esc(U.BYGGSTEG[id] || id) + '</b>' + (x.text ? '<span class="liten dampad"> · ' + esc(x.text) + '</span>' : '') + '</span></li>';
+    }).join('') + '</ol>';
+    var logg = (b.logg || []).slice(-4).reverse();
+    if (logg.length) h += '<details class="om"><summary>Senaste händelserna</summary><ul class="bygglogg">' + logg.map(function (r) { return '<li><span class="mono liten svag">' + esc(String(r.t || '').slice(11, 16)) + '</span> ' + esc(r.text) + '</li>'; }).join('') + '</ul></details>';
+    if (b.startad && bl !== 'klar') h += '<span class="liten svag">Startade ' + esc(new Date(b.startad).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' })) + '</span>';
+    return h;
+  }
+  var MCPFEL = { server_not_connected: 'Connectorn Claude Code Remote är inte tillagd. Lägg till den under Inställningar → Connectors och försök igen.',
+    needs_reauth: 'Claude Code Remote behöver anslutas igen under Inställningar → Connectors.', not_in_manifest: 'Sidan fick inte tillåtelse att starta bygget.',
+    not_granted: 'Sidan fick inte tillåtelse att använda Claude Code Remote.', consent_required: 'Tillåt sidan att använda Claude Code Remote och försök igen.',
+    rate_limited: 'För många försök just nu. Vänta en stund.', tool_error: 'Bygget kunde inte startas.' };
+  function startaBygg(del) {
+    var id = vy.id, b = bygg[id] || {};
+    if (!mcp || !byggConf) { visaFel('Bygget kan bara startas när sidan är öppen i Claude.'); return; }
+    var start = { status: 'startar', del: del, startad: nu(), uppdaterad: nu(), ordning: b.ordning || [], steg: b.steg || {}, logg: (b.logg || []).concat([{ t: nu(), text: 'Bygget startat från Mina kurser.' }]).slice(-60), portal: b.portal || null, fel: null, sammanfattning: null };
+    bygg[id] = start; ljud('klar'); render(false);
+    db.doc('bygg/' + id).set(start).then(function () {
+      return mcp.callTool('Claude Code Remote', 'fire_trigger', { trigger_id: byggConf.trigger, text: JSON.stringify({ sida: byggConf.sida, kurs: id, del: del, motor: byggConf.motor }) });
+    }).catch(function (e) {
+      var t = MCPFEL[e && e.code] || 'Bygget kunde inte startas (' + ((e && e.code) || 'okänt fel') + ').';
+      var f = Object.assign({}, start, { status: 'fel', fel: t, uppdaterad: nu() });
+      bygg[id] = f; db.doc('bygg/' + id).set(f).catch(function () {});
+      ljud('av'); visaFel(t); render(false);
+    });
   }
   function navHtml(k, i) {
     return '<nav class="stegnav" aria-label="Steg">' + STEG.map(function (x, j) {
@@ -304,6 +351,7 @@
       ljud(t.getAttribute('aria-checked') === 'true' ? 'av' : 'klick'); render(false); return;
     }
     if (t.hasAttribute('data-figur')) { var fg = t.getAttribute('data-figur'); andra(vy.id, function (k) { k.installningar = k.installningar || {}; k.installningar.figur = fg; }, true); ljud('klick'); render(false); return; }
+    if (t.hasAttribute('data-bygg')) { startaBygg(t.getAttribute('data-bygg')); return; }
     if (t.hasAttribute('data-bort')) { var b = t.getAttribute('data-bort').split('|'); taBort(b[0], Number(b[1])); return; }
     if (t.hasAttribute('data-avfard')) { var a = t.getAttribute('data-avfard').split('|'); laddar[a[0]] = (laddar[a[0]] || []).filter(function (x) { return x.tmp !== a[1]; }); render(false); return; }
   });
@@ -352,9 +400,20 @@
   (async function () {
     try {
       if (!window.claude || !window.claude.use) { lage = 'saknas'; render(false); return; }
-      var r = await Promise.all([window.claude.use('db'), window.claude.use('assets')]);
-      db = r[0]; assets = r[1];
+      var r = await Promise.all([window.claude.use('db'), window.claude.use('assets'), window.claude.use('mcp')]);
+      db = r[0]; assets = r[1]; mcp = r[2];
       if (!db) { lage = 'saknas'; render(false); return; }
+      // byggets inställningar (uppgiftens id och motorns länk) skrivs en gång när mallen kopplas på
+      db.doc('installning/bygg').onSnapshot(function (s) { byggConf = (s.exists && s.data()) || null; if (byggConf && !byggConf.trigger) byggConf = null; render(false); }, function () {});
+      db.collection('bygg').onSnapshot(function (snap) {
+        if (snap.metadata && snap.metadata.hasPendingWrites) return;
+        snap.docs.forEach(function (d) { bygg[d.id] = JSON.parse(JSON.stringify(d.data() || {})); });
+        var br = document.getElementById('byggruta'), aktiv = document.activeElement;
+        if (br && vy.vy === 'kurs' && kurser[vy.id]) { var t = document.createElement('div'); t.innerHTML = byggRuta(kurser[vy.id]); var o = document.querySelector('details.om[open]'); br.replaceWith(t.firstChild); if (o) { var n = document.querySelector('#byggruta details.om'); if (n) n.open = true; } }
+        else if (!aktiv || !/^(INPUT|TEXTAREA)$/.test(aktiv.tagName)) render(false);
+      }, function () {});
+      // tiden går: "inget hörts på ett tag" ska synas utan ny data
+      setInterval(function () { var br = document.getElementById('byggruta'); if (br && vy.vy === 'kurs' && kurser[vy.id]) { var t = document.createElement('div'); t.innerHTML = byggRuta(kurser[vy.id]); br.replaceWith(t.firstChild); } }, 60000);
       var vakt = setTimeout(function () { if (lage === 'laddar') { lage = 'fel'; visaFel('Kurserna kunde inte läsas. Ladda om sidan.'); } }, 10000);
       db.collection('kurser').onSnapshot(function (snap) {
         clearTimeout(vakt);

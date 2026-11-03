@@ -224,7 +224,7 @@ def sammanstall(arbete, kursmapp):
 
 def _ren(t):
     """Text ur PDF:en utan styrtecken från klammer och matriser (privata Unicode-tecken)."""
-    t = re.sub(r'[-]', ' ', t or '')
+    t = re.sub('[\\ue000-\\uf8ff]', ' ', t or '')
     t = re.sub(r'\n(Svar|Uppgift)\s*$', '', t.strip())
     return re.sub(r'[ \t]+', ' ', t).strip()
 

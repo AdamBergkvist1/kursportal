@@ -43,6 +43,10 @@ Fält:
  "portal": null, "fel": null, "sammanfattning": null}
 ```
 
+Tider: hämta alltid klockan med `date -u +%Y-%m-%dT%H:%M:%SZ` i stället för att uppskatta den.
+Sidan använder `uppdaterad` för att se om ett bygge har stannat, så en gissad tid ger fel besked.
+Finns dokumentet inte (uppgiften startades på annat sätt): skapa det med `set`.
+
 Uppdatera `steg` när ett steg börjar och slutar, och efter varje kapitel och varje tenta, så att
 framsteget syns. Högst 60 rader i `logg` (ta bort de äldsta). Skriv aldrig i samlingen `kurser`.
 

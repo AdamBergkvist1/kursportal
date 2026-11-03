@@ -102,7 +102,29 @@
     return Math.round((a - b) / 86400000);
   }
 
-  var Uppstart = { STEG: STEG, GRUPPER: GRUPPER, MAXTEXT: MAXTEXT, MAX: MAX, filtyp: filtyp, delaPlan: delaPlan, storlek: storlek, lage: lage, sammanfattning: sammanfattning, kanBygga: kanBygga,
+  /* ---------- Bygget ---------- */
+  var BYGGSTEG = { motor: 'Hämtar mallen', hamta: 'Hämtar filerna', forbered: 'Läser kursboken', avgransning: 'Avgränsning och examination',
+    uppgifter: 'Bokens uppgifter', tentor: 'Tentor och granskning', blad: 'Lektionsblad', sammanstall: 'Sätter ihop och kontrollerar', portal: 'Publicerar portalen' };
+  var BYGGORDNING = ['motor', 'hamta', 'forbered', 'avgransning', 'uppgifter', 'tentor', 'blad', 'sammanstall', 'portal'];
+  var LOSN_RE = /[\s_\-]*(l[oö]sn(ing(ar|sförslag)?)?|losningar|solutions?|sol|facit|svar)$/i;
+  // Grov uppskattning av byggtiden i minuter. Kalibreras mot verkliga byggen (BESLUT 2026-11-01).
+  function uppskattning(s) {
+    var f = (s && s.filer) || {}, utan = function (l) { return (l || []).filter(function (x) { return !LOSN_RE.test(String(x.namn).replace(/\.[a-z0-9]+$/i, '').replace(/\s*\(\d+\)$/, '')); }).length; };
+    var bok = (f.bok || []).length ? 20 : 0, tentor = utan(f.tentor), blad = utan(f.lektioner);
+    return { minuter: 8 + bok + 5 * tentor + 2 * blad, tentor: tentor, blad: blad, bok: !!bok };
+  }
+  function tidText(min) { return min < 60 ? 'ca ' + Math.max(5, Math.round(min / 5) * 5) + ' minuter' : 'ca ' + (Math.round(min / 30) / 2).toString().replace('.', ',') + ' timmar'; }
+  // Byggets läge ur statusdokumentet: ingen | startar | kor | klar | fel | tyst (inget hörts på länge).
+  function byggLage(b, nu) {
+    if (!b || !b.status) return 'ingen';
+    var senast = Date.parse(b.uppdaterad || b.startad || 0), tyst = (nu || Date.now()) - senast;
+    if (b.status === 'klar') return 'klar';
+    if (b.status === 'fel') return 'fel';
+    if (b.status === 'startar') return tyst > 10 * 60000 ? 'tyst' : 'startar';
+    return tyst > 25 * 60000 ? 'tyst' : 'kor';
+  }
+
+  var Uppstart = { STEG: STEG, BYGGSTEG: BYGGSTEG, BYGGORDNING: BYGGORDNING, uppskattning: uppskattning, tidText: tidText, byggLage: byggLage, GRUPPER: GRUPPER, MAXTEXT: MAXTEXT, MAX: MAX, filtyp: filtyp, delaPlan: delaPlan, storlek: storlek, lage: lage, sammanfattning: sammanfattning, kanBygga: kanBygga,
     videolankar: videolankar, giltigtDatum: giltigtDatum, kursJson: kursJson, nyttId: nyttId, dagarKvar: dagarKvar };
   if (typeof module !== 'undefined' && module.exports) module.exports = Uppstart; else root.Uppstart = Uppstart;
 })(this);
