@@ -4,7 +4,7 @@
   'use strict';
   var U = window.Uppstart, STEG = U.STEG;
   var mainEl = document.getElementById('main'), sparEl = document.getElementById('sparlage');
-  var db = null, assets = null, mcp = null, byggConf = null, bygg = {}, lage = 'laddar', kurser = {}, vy = las(location.hash), forraSteg = null;
+  var db = null, assets = null, mcp = null, byggConf = null, bygg = {}, byggSett = {}, lage = 'laddar', kurser = {}, vy = las(location.hash), forraSteg = null;
   var laddar = {}, aktuelltSteg = null; // pågående uppladdningar per grupp: [{tmp, namn, storlek, fel?}]
 
   /* ---------- Hjälpare ---------- */
@@ -53,7 +53,7 @@
 
   /* ---------- Kurslistan ---------- */
   function kursLage(k, id) {
-    var b = bygg[id], bl = U.byggLage(b);
+    var b = bygg[id], bl = U.byggLage(b, Date.now(), byggSett[id]);
     if (bl === 'kor' || bl === 'startar') return ['redo', 'Bygger …'];
     if (b && b.portal) return ['byggd', bl === 'fel' ? 'Byggd, senaste bygget avbröts' : 'Byggd'];
     if (bl === 'fel' || bl === 'tyst') return ['upp', 'Bygget avbröts'];
@@ -153,7 +153,7 @@
   }
   // Bygget: knapp, uppskattning och framsteg live ur bygg/<kurs> (docs/BYGGKORNING.md)
   function byggRuta(k) {
-    var id = vy.id, b = bygg[id], bl = U.byggLage(b), u = U.uppskattning(k);
+    var id = vy.id, b = bygg[id], bl = U.byggLage(b, Date.now(), byggSett[id]), u = U.uppskattning(k);
     var h = '<div class="byggruta" id="byggruta"><div class="rubrikrad"><b>Bygga portalen</b>' + (b && b.portal ? '<a class="knapp sek liten" href="' + esc(b.portal) + '" target="_blank" rel="noopener">Öppna portalen</a>' : '') + '</div>';
     if (bl === 'kor' || bl === 'startar' || ((bl === 'fel' || bl === 'tyst' || bl === 'klar') && b && b.steg && Object.keys(b.steg).length)) h += byggSteg(b, bl);
     if (bl === 'klar') h += '<div class="byggklar">✓ ' + esc(b.sammanfattning || 'Grunden är byggd.') + '</div>';
@@ -407,7 +407,7 @@
       db.doc('installning/bygg').onSnapshot(function (s) { byggConf = (s.exists && s.data()) || null; if (byggConf && !byggConf.trigger) byggConf = null; render(false); }, function () {});
       db.collection('bygg').onSnapshot(function (snap) {
         if (snap.metadata && snap.metadata.hasPendingWrites) return;
-        snap.docs.forEach(function (d) { bygg[d.id] = JSON.parse(JSON.stringify(d.data() || {})); });
+        snap.docs.forEach(function (d) { var ny = JSON.stringify(d.data() || {}); if (bygg[d.id] && JSON.stringify(bygg[d.id]) !== ny) byggSett[d.id] = Date.now(); bygg[d.id] = JSON.parse(ny); });
         var br = document.getElementById('byggruta'), aktiv = document.activeElement;
         if (br && vy.vy === 'kurs' && kurser[vy.id]) { var t = document.createElement('div'); t.innerHTML = byggRuta(kurser[vy.id]); var o = document.querySelector('details.om[open]'); br.replaceWith(t.firstChild); if (o) { var n = document.querySelector('#byggruta details.om'); if (n) n.open = true; } }
         else if (!aktiv || !/^(INPUT|TEXTAREA)$/.test(aktiv.tagName)) render(false);

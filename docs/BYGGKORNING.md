@@ -178,7 +178,8 @@ fel: skriv dem i `fel`, status `fel`, och sluta.
 ### 9. portal
 1. `python3 ~/motor/bygg/bygg.py ~/kurs ~/dist`.
 2. Har kursen redan en portal (`portal` i statusdokumentet): uppdatera den (`url` = portalen).
-   Annars: publicera `~/dist/index.html` som en ny artefakt med `capabilities: {"db": {}, "sample": {}}`,
+   Annars: publicera `~/dist/index.html` som en ny artefakt med `capabilities: {"db": {}, "sample": {}, "assets": {}}`
+   (assets behövs för sidbilderna i steg 3),
    `icon: "book"`, titeln = kursnamnet och beskrivningen "Kursportal för <kursnamn>".
    Spara länken i statusdokumentets `portal` direkt.
 3. Ladda upp sidbilderna till portalens fillager: `Artifact` med `url` = portalen, `asset: true`,
@@ -188,7 +189,8 @@ fel: skriv dem i `fel`, status `fel`, och sluta.
    kör `bygg.py` igen och publicera `~/dist/index.html` till samma portal (bara sidan, inga
    `files`).
 5. Kontrollera portalen: öppna `~/dist/index.html` med Playwright (förinstallerat:
-   `require('playwright')`), gå till `#start`, ett avsnitt och en uppgift, och räkna sidfel.
+   `require('playwright')`; sidan har `<meta charset="utf-8">`, så å, ä och ö ska visas rätt även
+   som lokal fil), gå till `#start`, ett avsnitt och en uppgift, och räkna sidfel.
    Sidfel: skriv dem i loggen.
 
 ### 10. klart

@@ -115,9 +115,10 @@
   }
   function tidText(min) { return min < 60 ? 'ca ' + Math.max(5, Math.round(min / 5) * 5) + ' minuter' : 'ca ' + (Math.round(min / 30) / 2).toString().replace('.', ',') + ' timmar'; }
   // Byggets läge ur statusdokumentet: ingen | startar | kor | klar | fel | tyst (inget hörts på länge).
-  function byggLage(b, nu) {
+  // sett = när sidan själv senast såg dokumentet ändras; körningens egna tider kan vara fel
+  function byggLage(b, nu, sett) {
     if (!b || !b.status) return 'ingen';
-    var senast = Date.parse(b.uppdaterad || b.startad || 0), tyst = (nu || Date.now()) - senast;
+    var senast = Math.max(Date.parse(b.uppdaterad || b.startad || 0) || 0, sett || 0), tyst = (nu || Date.now()) - senast;
     if (b.status === 'klar') return 'klar';
     if (b.status === 'fel') return 'fel';
     if (b.status === 'startar') return tyst > 10 * 60000 ? 'tyst' : 'startar';

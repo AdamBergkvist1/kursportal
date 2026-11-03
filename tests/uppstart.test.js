@@ -96,5 +96,6 @@ test('bygget: uppskattad tid och läge', () => {
   assert.strictEqual(U.byggLage({ status: 'kör', uppdaterad: '2026-11-03T09:20:00Z' }, nu), 'tyst');
   assert.strictEqual(U.byggLage({ status: 'startar', uppdaterad: '2026-11-03T09:58:00Z' }, nu), 'startar');
   assert.strictEqual(U.byggLage({ status: 'klar' }, nu), 'klar');
+  assert.strictEqual(U.byggLage({ status: 'kor', uppdaterad: '2026-11-03T09:20:00Z' }, nu, nu - 60000), 'kor', 'en ändring sidan själv såg nyss räknas, även om körningens klocka ligger efter');
   assert.strictEqual(U.BYGGORDNING.length, 9);
 });

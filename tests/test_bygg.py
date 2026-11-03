@@ -23,6 +23,7 @@ class Bygg(unittest.TestCase):
         html = open(p, encoding='utf-8').read()
         for x in ['TITEL', 'KATEX_CSS', 'DATA', 'KATEX_JS', 'MATTE_JS', 'FIGUR3D_JS', 'LOGIK_JS', 'APP_JS']:
             self.assertNotIn('{{%s}}' % x, html)
+        self.assertTrue(html.startswith('<meta charset="utf-8">'), 'å, ä och ö rätt även som lokal fil')
         self.assertTrue(os.path.isfile(os.path.join(self.ut, 'sidor', 'sida-005.png')))
         self.assertTrue(os.path.isfile(os.path.join(self.ut, 'tentor', '26-01-15-1.png')), 'tentans bild följer med')
         self.assertTrue(os.path.isfile(os.path.join(self.ut, 'tentor', '26-01-15-1-l.png')))
