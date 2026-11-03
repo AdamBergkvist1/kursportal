@@ -207,7 +207,7 @@ def las_bok(pdf):
         k.pop('pdf', None)
         for a in k['avsnitt']:
             a.pop('pdf', None)
-    return {'sidor': len(sn), 'kapitel': st['kapitel'], 'rutor': unika, 'uppgifter': uppg, 'kurstext': text,
+    return {'sidor': len(sn), 'sidnummer': sn, 'kapitel': st['kapitel'], 'rutor': unika, 'uppgifter': uppg, 'kurstext': text,
             'ovningssidor': [sn[i] for i in ovningssidor], 'facitsidor': [sn[i] for i in facitsidor], 'saknas': saknas}
 
 
@@ -224,7 +224,7 @@ def rendera(pdf, utmapp, dpi=110, kvalitet=80, forsta=None, sista=None):
         arg += ['-f', str(forsta)]
     if sista:
         arg += ['-l', str(sista)]
-    subprocess.run(arg + [pdf, os.path.join(tmp, 's')], check=True)
+    subprocess.run(arg + [pdf, os.path.join(tmp, 's')], check=True, stderr=subprocess.DEVNULL)
     ut = {}
     for f in sorted(os.listdir(tmp)):
         m = re.match(r's-0*(\d+)\.png$', f)
@@ -258,8 +258,9 @@ if __name__ == '__main__':
 def utklipp(pdf, sida_index, y, h, utfil, dpi=150, marginal=0.012):
     """En bit av en sida som PNG (för att låta AI läsa en enskild uppgift eller ett facit)."""
     from PIL import Image
+    os.makedirs(os.path.dirname(utfil) or '.', exist_ok=True)
     tmp = utfil + '.tmp'
-    subprocess.run(['pdftoppm', '-r', str(dpi), '-png', '-singlefile', '-f', str(sida_index + 1), '-l', str(sida_index + 1), pdf, tmp], check=True)
+    subprocess.run(['pdftoppm', '-r', str(dpi), '-png', '-singlefile', '-f', str(sida_index + 1), '-l', str(sida_index + 1), pdf, tmp], check=True, stderr=subprocess.DEVNULL)
     im = Image.open(tmp + '.png')
     H = im.height
     topp, botten = max(0, int((y - marginal) * H)), min(H, int((y + h + marginal) * H))

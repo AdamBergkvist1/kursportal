@@ -1,0 +1,241 @@
+"""Grunden för en kursportal: förbereder materialet åt AI-stegen och sätter ihop resultatet.
+
+Byggkörningen (docs/BYGGKORNING.md) gör så här:
+
+    python3 bygg/grund.py forbered <in> <arbete>
+        <in>/kurspost.json   kursens post ur Mina kurser (kurser/<id>)
+        <in>/filer/<id>.pdf  de uppladdade filerna, namngivna efter fillagrets id
+      -> <arbete>/uppdrag.json, sidbilder, utklipp och sidor att läsa för AI-stegen
+
+    (AI-stegen skriver <arbete>/resultat/*.json enligt uppdrag.json)
+
+    python3 bygg/grund.py sammanstall <arbete> <kursmapp>
+      -> kursmappen i dataformatet (docs/DATAFORMAT.md), kontrollerad med validera.py
+
+Allt som går att göra med vanlig kod görs här, så att AI bara läser och skriver det som kräver AI.
+"""
+import json, os, re, shutil, subprocess, sys
+
+HAR = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HAR)
+import bok as B  # noqa: E402
+import filer as F  # noqa: E402
+import validera  # noqa: E402
+
+ROT = os.path.dirname(HAR)
+
+
+def _skriv(p, d):
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p, 'w', encoding='utf-8') as f:
+        json.dump(d, f, ensure_ascii=False, indent=1)
+
+
+def _las(p, standard=None):
+    if not os.path.exists(p):
+        return standard
+    with open(p, encoding='utf-8') as f:
+        return json.load(f)
+
+
+def kurs_json(post):
+    """kurs.json ur kursposten, med samma regler som uppstarten (uppstart/logik.js)."""
+    js = 'const U=require(%s);process.stdout.write(JSON.stringify(U.kursJson(JSON.parse(require("fs").readFileSync(0,"utf8")))))' % json.dumps(os.path.join(ROT, 'uppstart', 'logik.js'))
+    r = subprocess.run(['node', '-e', js], input=json.dumps(post).encode(), capture_output=True, check=True)
+    return json.loads(r.stdout)
+
+
+def _fil(in_, f):
+    p = os.path.join(in_, 'filer', f['id'] + '.' + (f['namn'].rsplit('.', 1)[-1].lower() if '.' in f['namn'] else 'pdf'))
+    if not os.path.exists(p):
+        alt = [x for x in os.listdir(os.path.join(in_, 'filer')) if x.startswith(f['id'])]
+        if not alt:
+            raise SystemExit('Filen %s (%s) saknas i %s/filer' % (f['namn'], f['id'], in_))
+        p = os.path.join(in_, 'filer', alt[0])
+    return p
+
+
+def _slå_ihop(in_, delar, ut):
+    """En bok som laddats upp i delar (delAv) blir en PDF igen, i sidordning."""
+    import pypdf
+    w = pypdf.PdfWriter()
+    for d in delar:
+        w.append(_fil(in_, d))
+    with open(ut, 'wb') as f:
+        w.write(f)
+    return ut
+
+
+def _sidor_som_bilder(pdf, mapp, prefix, dpi=130):
+    """Alla sidor i en PDF eller en bild som PNG för AI-läsning. Ger sökvägarna."""
+    os.makedirs(mapp, exist_ok=True)
+    if not pdf.lower().endswith('.pdf'):
+        ut = os.path.join(mapp, prefix + '-1' + os.path.splitext(pdf)[1].lower())
+        shutil.copyfile(pdf, ut)
+        return [ut]
+    subprocess.run(['pdftoppm', '-r', str(dpi), '-png', pdf, os.path.join(mapp, prefix)], check=True, stderr=subprocess.DEVNULL)
+    return sorted([os.path.join(mapp, x) for x in os.listdir(mapp) if x.startswith(prefix + '-') and x.endswith('.png')],
+                  key=lambda p: int(re.search(r'-(\d+)\.png$', p).group(1)))
+
+
+def forbered(in_, arbete):
+    post = _las(os.path.join(in_, 'kurspost.json'))
+    if not post:
+        raise SystemExit('kurspost.json saknas i ' + in_)
+    os.makedirs(arbete, exist_ok=True)
+    fil = post.get('filer') or {}
+    uppdrag = {'kurs': kurs_json(post), 'text': post.get('text') or {}, 'lankar': post.get('lankar') or {}, 'bok': None,
+               'uppgiftsgrupper': [], 'tentor': [], 'blad': [], 'ovrigt': [], 'kursplan': [], 'schema': [], 'info': [], 'resultat': {}}
+    # kursboken: delar som hör ihop slås ihop, varje bok läses för sig (oftast en)
+    bocker, sedda = [], set()
+    for f in fil.get('bok') or []:
+        if f.get('delAv'):
+            if f['delAv'] in sedda:
+                continue
+            sedda.add(f['delAv'])
+            delar = [x for x in fil['bok'] if x.get('delAv') == f['delAv']]
+            bocker.append(_slå_ihop(in_, delar, os.path.join(arbete, 'bok-%d.pdf' % len(bocker))))
+        elif f['namn'].lower().endswith('.pdf'):
+            dst = os.path.join(arbete, 'bok-%d.pdf' % len(bocker))
+            shutil.copyfile(_fil(in_, f), dst)
+            bocker.append(dst)
+    if bocker:
+        pdf = bocker[0]  # den första boken är kursboken; fler böcker läses som övrigt material
+        u = B.las_bok(pdf)
+        _skriv(os.path.join(arbete, 'utkast_bok.json'), u)
+        bilder = B.rendera(pdf, os.path.join(arbete, 'sidor'))
+        uppdrag['bok'] = {'pdf': pdf, 'sidor': u['sidor'], 'sidbilder': bilder, 'saknas': u['saknas'],
+                          'avsnitt': [{'nr': a['nr'], 'titel': a['titel'], 'kapitel': k['nr'], 'sidor': a['sidor']} for k in u['kapitel'] for a in k['avsnitt']]}
+        # uppgifterna per kapitel, med utklipp av uppgiften och facit att läsa
+        per_kap, index = {}, {n: i for i, n in reversed(list(enumerate(u['sidnummer'])))}  # tryckt sida -> PDF-sida
+        for nr, x in sorted(u['uppgifter'].items(), key=lambda kv: [int(t) for t in kv[0].split('.')]):
+            kap = nr.split('.')[0]
+            ub = B.utklipp(pdf, index[x['sida']], x['pos']['y'], x['pos']['h'], os.path.join(arbete, 'ai', 'uppgifter', nr + '.png'))
+            fb = B.utklipp(pdf, index[x['facit']['sida']], x['facit']['pos']['y'], x['facit']['pos']['h'], os.path.join(arbete, 'ai', 'facit', nr + '.png')) if x['facit'] else None
+            per_kap.setdefault(kap, []).append({'nr': nr, 'avsnitt': x['avsnitt'], 'sida': x['sida'], 'bild': ub, 'facitbild': fb, 'text_ra': x['text'], 'facit_ra': (x['facit'] or {}).get('text')})
+        for kap, lista in per_kap.items():
+            r = os.path.join(arbete, 'resultat', 'uppgifter-kap%s.json' % kap)
+            uppdrag['uppgiftsgrupper'].append({'kapitel': kap, 'uppgifter': lista, 'resultat': r})
+        uppdrag['ovrigt'] += [{'namn': os.path.basename(p), 'pdf': p} for p in bocker[1:]]
+    # tentor: varje par av tenta och lösning blir ett uppdrag
+    provnamn = {F._bas(f['namn'])[0].lower() for f in fil.get('tentor') or [] if f.get('provtenta')}
+    for g in F.para(fil.get('tentor') or []):
+        nyckel = g['nyckel']
+        mapp = os.path.join(arbete, 'ai', 'tentor', re.sub(r'[^\w.-]+', '_', nyckel))
+        t = {'nyckel': nyckel, 'datum': F.datum(nyckel), 'provtenta': nyckel.lower() in provnamn,
+             'uppgiftssidor': _sidor_som_bilder(_fil(in_, g['uppgifter']), mapp, 'uppgift') if g['uppgifter'] else [],
+             'losningssidor': _sidor_som_bilder(_fil(in_, g['losning']), mapp, 'losning') if g['losning'] else [],
+             'resultat': os.path.join(arbete, 'resultat', 'tenta-%s.json' % re.sub(r'[^\w.-]+', '_', nyckel))}
+        uppdrag['tentor'].append(t)
+    # lektionsblad och räkneövningar
+    for g in F.para(fil.get('lektioner') or []):
+        mapp = os.path.join(arbete, 'ai', 'blad', re.sub(r'[^\w.-]+', '_', g['nyckel']))
+        uppdrag['blad'].append({'nyckel': g['nyckel'], 'samling': F.samlingsnamn(g['nyckel']), 'prefix': prefix(F.samlingsnamn(g['nyckel'])),
+                                'sidor': _sidor_som_bilder(_fil(in_, g['uppgifter']), mapp, 'uppgift') if g['uppgifter'] else [],
+                                'losningssidor': _sidor_som_bilder(_fil(in_, g['losning']), mapp, 'losning') if g['losning'] else [],
+                                'resultat': os.path.join(arbete, 'resultat', 'blad-%s.json' % re.sub(r'[^\w.-]+', '_', g['nyckel']))})
+    for grupp in ['ovrigt', 'kursplan', 'schema', 'info']:
+        for f in fil.get(grupp) or []:
+            uppdrag[grupp].append({'namn': f['namn'], 'fil': _fil(in_, f)})
+    uppdrag['resultat']['avgransning'] = os.path.join(arbete, 'resultat', 'avgransning.json')
+    os.makedirs(os.path.join(arbete, 'resultat'), exist_ok=True)
+    _skriv(os.path.join(arbete, 'uppdrag.json'), uppdrag)
+    return uppdrag
+
+
+def prefix(samling):
+    """Uppgiftsnummer för blad: "Arbetsblad 3" -> "A3.", "Räkneövning 1" -> "R1."."""
+    m = re.match(r'^(\w)\w*\s*(\d+)$', samling)
+    return (m.group(1).upper() + m.group(2) + '.') if m else re.sub(r'\W+', '', samling)[:3].upper() + '.'
+
+
+def sammanstall(arbete, kursmapp):
+    """Dataformatets filer ur utkastet och AI-stegens resultat. Saknade resultat ger tomma delar, inte fel."""
+    upp = _las(os.path.join(arbete, 'uppdrag.json'))
+    utk = _las(os.path.join(arbete, 'utkast_bok.json'))
+    avg = _las(upp['resultat']['avgransning'], {}) or {}
+    os.makedirs(kursmapp, exist_ok=True)
+    kurs = dict(upp['kurs'])
+    for k in ['tentadatum', 'examination', 'bonus', 'upplagg', 'varningar']:
+        if avg.get(k):
+            kurs[k] = avg[k] if k != 'varningar' else (kurs.get('varningar') or []) + [v for v in avg[k] if v not in (kurs.get('varningar') or [])]
+    _skriv(os.path.join(kursmapp, 'kurs.json'), kurs)
+    extra = set(avg.get('extra') or [])
+    # struktur och sidbilder
+    st = {'kapitel': [], 'rutor': [], 'sidbilder': {}}
+    if utk:
+        for k in utk['kapitel']:
+            st['kapitel'].append({'nr': k['nr'], 'titel': k['titel'], 'sidor': k['sidor'],
+                                  'avsnitt': [dict(a, extra=a['nr'] in extra) for a in k['avsnitt']]})
+        avs = {a['nr'] for k in st['kapitel'] for a in k['avsnitt']}
+        sedda = set()
+        for r in utk['rutor']:
+            if r['avsnitt'] in avs and (r['typ'], r['nr']) not in sedda:
+                sedda.add((r['typ'], r['nr']))
+                st['rutor'].append({k: r[k] for k in ['typ', 'nr', 'namn', 'sida', 'avsnitt', 'pos']})
+        sidmapp = os.path.join(kursmapp, 'sidor')
+        os.makedirs(sidmapp, exist_ok=True)
+        for n, namn in upp['bok']['sidbilder'].items():
+            shutil.copyfile(os.path.join(arbete, 'sidor', namn), os.path.join(sidmapp, namn))
+            st['sidbilder'][n] = 'sidor/' + namn
+        _skriv(os.path.join(kursmapp, 'kurstext.json'), {'om': 'Kursbokens text per avsnitt, för chatten.', 'avsnitt': utk['kurstext']})
+    else:
+        # utan bok: en kapitelrad per avsnitt som AI-stegen tagit fram ur kursplanen
+        for k in avg.get('kapitel') or []:
+            st['kapitel'].append({'nr': k['nr'], 'titel': k['titel'], 'avsnitt': [dict(a, extra=a['nr'] in extra) for a in k['avsnitt']]})
+    _skriv(os.path.join(kursmapp, 'struktur.json'), st)
+    avsnitt = {a['nr'] for k in st['kapitel'] for a in k['avsnitt']}
+    # uppgifter: bokens (utkastet + AI-text) och bladens
+    uppg = {}
+    if utk:
+        ai = {}
+        for g in upp['uppgiftsgrupper']:
+            ai.update(_las(g['resultat'], {}) or {})
+        for nr, x in utk['uppgifter'].items():
+            a = ai.get(nr) or {}
+            f = x['facit']
+            uppg[nr] = {'avsnitt': x['avsnitt'], 'sida': x['sida'], 'pos': x['pos'], 'text': a.get('text') or _ren(x['text']),
+                        'svar': a.get('svar'), 'facit': ({'sida': f['sida'], 'pos': f['pos'], 'typ': a.get('facit_typ') or 'svar', 'text': a.get('facit_text') or _ren(f['text'])} if f else None),
+                        'bokfel': a.get('bokfel'), 'kontroll': {'auto': bool(a), 'granskad': None}}
+    for b in upp['blad']:
+        r = _las(b['resultat'], {}) or {}
+        for nr, x in (r.get('uppgifter') or {}).items():
+            uppg[b['prefix'] + str(nr)] = {'avsnitt': x.get('avsnitt'), 'samling': b['samling'], 'text': x.get('text', ''), 'svar': x.get('svar'),
+                                          'facit': {'typ': 'losning', 'text': x['losning']} if x.get('losning') else None, 'bokfel': None,
+                                          'kontroll': {'auto': True, 'granskad': None}}
+    uppg = {nr: u for nr, u in uppg.items() if u['avsnitt'] in avsnitt}
+    _skriv(os.path.join(kursmapp, 'uppgifter.json'), uppg)
+    # tentor
+    tentor, prov = [], []
+    for t in upp['tentor']:
+        r = _las(t['resultat'])
+        if not r:
+            continue
+        r.setdefault('id', t['datum'] or t['nyckel'])
+        r['uppgifter'] = [dict(x, avsnitt=[a for a in (x.get('avsnitt') or []) if a in avsnitt], operationer=[]) for x in r.get('uppgifter') or []]
+        tentor.append(r)
+        if t['provtenta']:
+            prov.append(r['id'])
+    if tentor:
+        _skriv(os.path.join(kursmapp, 'tentor.json'), {'tentor': tentor, 'provtentor': prov})
+    fel = validera.validera(kursmapp)
+    return fel
+
+
+def _ren(t):
+    """Text ur PDF:en utan styrtecken från klammer och matriser (privata Unicode-tecken)."""
+    t = re.sub(r'[-]', ' ', t or '')
+    t = re.sub(r'\n(Svar|Uppgift)\s*$', '', t.strip())
+    return re.sub(r'[ \t]+', ' ', t).strip()
+
+
+if __name__ == '__main__':
+    if len(sys.argv) != 4 or sys.argv[1] not in ('forbered', 'sammanstall'):
+        sys.exit(__doc__)
+    if sys.argv[1] == 'forbered':
+        u = forbered(sys.argv[2], sys.argv[3])
+        print('Förberett: bok %s, %d uppgiftsgrupper, %d tentor, %d blad' % ('ja' if u['bok'] else 'nej', len(u['uppgiftsgrupper']), len(u['tentor']), len(u['blad'])))
+    else:
+        fel = sammanstall(sys.argv[2], sys.argv[3])
+        print('\n'.join(fel) if fel else 'Kursmappen är giltig.')
+        sys.exit(1 if fel else 0)
