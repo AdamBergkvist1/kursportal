@@ -1,0 +1,57 @@
+% Påhittad testbok för tests/test_bok.py. Byggs med: pdflatex testbok.tex (två gånger).
+\documentclass[a5paper,11pt]{book}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[hidelinks]{hyperref}
+\begin{document}
+\tableofcontents
+\chapter{Vektorer}
+Inledning till vektorer.
+\section{Vektorer i planet}
+\noindent\textbf{Definition 1.1: Vektor}\\
+En vektor är ett talpar $(u_1, u_2)$.
+
+\noindent\textbf{Exempel 1.1.1}\\
+Vektorn $(1, 2)$ ritas som en pil.
+\newpage
+\section{Skalärprodukt}
+Text om skalärprodukt.
+
+\noindent\textbf{Sats 1.2: Vinkel}\\
+$\cos\theta = u \cdot v / (|u||v|)$.
+\newpage
+\section*{Uppgifter}\addcontentsline{toc}{section}{Uppgifter}
+\noindent Uppgifter till Kapitel 1
+
+\noindent Avsnitt 1.1
+
+\noindent 1.1) Beräkna $(1,2)+(3,4)$.
+
+\noindent 1.2) Rita vektorn $(2,1)$.
+
+\noindent Avsnitt 1.2
+
+\noindent 1.3) Beräkna vinkeln mellan $(1,0)$ och $(1,1)$.
+\chapter{System}
+\section{Gausselimination}
+\noindent\textbf{Metod 2.1: Gausselimination}\\
+Radreducera totalmatrisen.
+\section*{Uppgifter}\addcontentsline{toc}{section}{Uppgifter}
+\noindent Avsnitt 2.1
+
+\noindent 2.1) Lös $x+y=3$, $x-y=1$.
+\chapter{Lösningar och svar}
+\noindent Avsnitt 1.1
+
+\noindent 1.1) $(4,6)$.
+
+\noindent 1.2) Se figur.
+
+\noindent Avsnitt 1.2
+
+\noindent 1.3) $\pi/4$.
+
+\noindent Avsnitt 2.1
+
+\noindent 2.1) $x=2$, $y=1$.
+\end{document}
