@@ -192,3 +192,30 @@ class Validera(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class UnderBygget(Validera):
+    """Grundportalen innan AI-stegen: uppgifter och tentor som inte är inlästa (Adam 2026-11-03)."""
+
+    def test_olast_uppgift_och_tenta_ar_giltiga(self):
+        u = self.las('uppgifter.json'); u['1.1']['inlast'] = False; self.skriv('uppgifter.json', u)
+        t = self.las('tentor.json')
+        t['tentor'].append({'id': '25-08-20', 'datum': '2025-08-20', 'inlast': False, 'uppgifter': [],
+                            'original': {'uppgift': ['tentor/25-08-20/u-1.webp'], 'losning': []}})
+        self.skriv('tentor.json', t)
+        self.assertEqual(self.fel(), [])
+
+    def test_inlast_maste_vara_sant_eller_falskt(self):
+        u = self.las('uppgifter.json'); u['1.1']['inlast'] = 'nej'; self.skriv('uppgifter.json', u)
+        self.har_fel('1.1', 'inlast')
+
+    def test_olast_tenta_har_inga_uppgifter_men_ett_original(self):
+        t = self.las('tentor.json')
+        t['tentor'].append({'id': '25-08-20', 'inlast': False, 'uppgifter': [{'nr': 1}]})
+        self.skriv('tentor.json', t)
+        self.har_fel('25-08-20', 'original')
+        self.har_fel('25-08-20', 'uppgifter')
+
+    def test_original_i_fel_format(self):
+        t = self.las('tentor.json'); t['tentor'][0]['original'] = {'uppgift': 'en.png'}; self.skriv('tentor.json', t)
+        self.har_fel('26-01-15', 'original')

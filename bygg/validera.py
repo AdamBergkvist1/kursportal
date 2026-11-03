@@ -148,6 +148,18 @@ def validera(mapp):
     if d['tentor']:
         for t in d['tentor'].get('tentor') or []:
             tentor[t.get('id')] = {str(u.get('nr')): u for u in t.get('uppgifter') or []}
+            var = 'tentor.json: %s' % t.get('id')
+            if 'inlast' in t and not isinstance(t['inlast'], bool):
+                fel.append('%s: inlast ska vara true eller false' % var)
+            org = t.get('original')
+            if org is not None and not (isinstance(org, dict) and all(isinstance(v, list) and all(isinstance(b, str) for b in v) for v in org.values())):
+                fel.append('%s: original ska vara {"uppgift": [bilder], "losning": [bilder]}' % var)
+            if t.get('inlast') is False:
+                # inte inläst än: originalet visas, uppgifterna kommer när tentan är uppdelad
+                if t.get('uppgifter'):
+                    fel.append('%s är inte inläst men har uppgifter' % var)
+                if not (isinstance(org, dict) and org.get('uppgift')):
+                    fel.append('%s är inte inläst och saknar original att visa' % var)
         provtentor = d['tentor'].get('provtentor') or []
         for p in provtentor:
             if p not in tentor:
@@ -164,6 +176,8 @@ def validera(mapp):
         if u.get('bild') is not None and not (isinstance(u['bild'], dict) and all(isinstance(v, str) for v in u['bild'].values())):
             fel.append('uppgifter.json: uppgift %s har en bild i fel format' % nr)
         _pos(u, 'uppgifter.json: uppgift %s' % nr, fel)
+        if 'inlast' in u and not isinstance(u['inlast'], bool):
+            fel.append('uppgifter.json: uppgift %s: inlast ska vara true eller false' % nr)
 
     # ---- Tentakärnan ----
     operationer = {}

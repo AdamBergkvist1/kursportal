@@ -28,7 +28,7 @@
     });
     Object.keys(D.uppgifter || {}).sort(naturligt).forEach(function (nr) {
       var u = D.uppgifter[nr];
-      I.uppgifter[nr] = { nr: nr, nyckel: nr, avsnitt: u.avsnitt, sida: u.sida, pos: u.pos || null, samling: u.samling || null, bild: u.bild || null, text: u.text, svar: u.svar, facit: u.facit || null, bokfel: u.bokfel || null, kapitel: (I.avsnitt[u.avsnitt] || {}).kapitel };
+      I.uppgifter[nr] = { nr: nr, nyckel: nr, avsnitt: u.avsnitt, sida: u.sida, pos: u.pos || null, samling: u.samling || null, bild: u.bild || null, text: u.text, svar: u.svar, facit: u.facit || null, bokfel: u.bokfel || null, inlast: u.inlast !== false, kapitel: (I.avsnitt[u.avsnitt] || {}).kapitel };
     });
     ((D.tentor && D.tentor.tentor) || []).forEach(function (t) {
       I.tentor.push(t);
@@ -174,7 +174,49 @@
   function grannarI(lista, nr) { var i = lista.indexOf(String(nr)); return { fore: i > 0 ? lista[i - 1] : null, efter: i >= 0 && i < lista.length - 1 ? lista[i + 1] : null }; }
   function grannar(I, nr) { var u = I.uppgifter[nr]; return u ? grannarI(I.uppgifterIAvsnitt(u.avsnitt).filter(function (x) { return x.samling === u.samling; }).map(function (x) { return x.nr; }), nr) : { fore: null, efter: null }; }
   // Flikarna Tentakärnan och Gamla tentor visas bara när kursen har dem (Adam 2026-11-02, val 1 B).
-  function flikar(I) { return { karna: I.opOrdning.length > 0, tentor: I.tentor.length > 0 }; }
+  // karnaByggs: kursen har tentor men Tentakärnan är inte byggd än. Menyn visar den grå, så inget flyttar sig.
+  function flikar(I) { var k = I.opOrdning.length > 0, t = I.tentor.length > 0; return { karna: k, tentor: t, karnaByggs: !k && t }; }
+
+  /* ---------- Bygget pågår ---------- */
+  // Avskrifter som byggkörningen lagt i portalens databas (samling innehall) läggs över den inbyggda
+  // datan. Id:n och ordning ändras aldrig; fält som bara finns i originalet (pos, bild) ligger kvar.
+  function fyllPa(D, docs) {
+    if (!docs || !docs.length) return D;
+    var N = kopia(D);
+    docs.forEach(function (d) {
+      var x = d && d.data;
+      if (!x) return;
+      if (x.typ === 'uppgifter') {
+        N.uppgifter = N.uppgifter || {};
+        Object.keys(x.uppgifter || {}).forEach(function (nr) {
+          var gammal = N.uppgifter[nr] || {}, ny = x.uppgifter[nr], ut = {};
+          Object.keys(gammal).forEach(function (k) { ut[k] = gammal[k]; });
+          Object.keys(ny).forEach(function (k) { if (ny[k] !== undefined) ut[k] = ny[k]; });
+          if (gammal.facit && ny.facit) { ut.facit = {}; [gammal.facit, ny.facit].forEach(function (f) { Object.keys(f).forEach(function (k) { ut.facit[k] = f[k]; }); }); }
+          ut.inlast = true;
+          N.uppgifter[nr] = ut;
+        });
+      } else if (x.typ === 'tenta' && x.tenta && x.tenta.id) {
+        N.tentor = N.tentor || { tentor: [], provtentor: [] };
+        var lista = N.tentor.tentor = N.tentor.tentor || [], t = kopia(x.tenta), i = -1;
+        lista.forEach(function (y, j) { if (y.id === t.id) i = j; });
+        if (i >= 0 && lista[i].original && !t.original) t.original = lista[i].original;
+        t.inlast = true;
+        if (i >= 0) lista[i] = t; else lista.push(t);
+      }
+    });
+    return N;
+  }
+  // Raden överst medan bygget pågår. status = innehall/status: {klar, kapitel:[klara,totalt], tentor:[…], blad:[…]}.
+  function byggrad(st) {
+    if (!st || st.klar) return null;
+    var del = function (k) { return (st[k] && st[k].length === 2) ? st[k] : [0, 0]; }, kap = del('kapitel'), ten = del('tentor'), bl = del('blad'), d = [];
+    if (kap[1]) d.push(kap[0] >= kap[1] ? 'Kapitlen klara' : 'Kapitel ' + (kap[0] + 1) + ' av ' + kap[1]);
+    if (ten[1]) d.push(ten[0] + ' av ' + ten[1] + ' tentor');
+    if (bl[1]) d.push(bl[0] + ' av ' + bl[1] + ' blad');
+    var tot = kap[1] + ten[1] + bl[1];
+    return { rubrik: 'Kursen läses in.', text: 'En del fungerar redan, resten blir tillgängligt så fort det är klart.', detalj: d.join(' · '), andel: tot ? (kap[0] + ten[0] + bl[0]) / tot : 0 };
+  }
   // Tillbaka-pilen: vyerna man kom ifrån, senaste sist.
   function tillbakaLagg(stack, fran, till) {
     if (!fran || fran === till) return stack;
@@ -347,7 +389,7 @@
     return { meddelanden: m, uppdaterad: datum };
   }
 
-  var Logik = { naturligt: naturligt, index: index, tentaNyckel: tentaNyckel, lasHash: lasHash, STATUS: STATUS, statusFor: statusFor, sattStatus: sattStatus,
+  var Logik = { naturligt: naturligt, index: index, fyllPa: fyllPa, byggrad: byggrad, tentaNyckel: tentaNyckel, lasHash: lasHash, STATUS: STATUS, statusFor: statusFor, sattStatus: sattStatus,
     markeraHjalp: markeraHjalp, hjalpTagen: hjalpTagen, osakra: osakra, kapitelRakning: kapitelRakning, oppetKapitel: oppetKapitel, vaxlaKapitel: vaxlaKapitel,
     grannar: grannar, flikar: flikar, tillbakaLagg: tillbakaLagg, tentaGrannar: tentaGrannar, synligaSteg: synligaSteg, stjarnmarkt: stjarnmarkt, videoLista: videoLista, kallor: kallor, utdrag: utdrag,
     lost: lost, sattLost: sattLost, taBortLost: taBortLost, harStjarna: harStjarna, vaxlaStjarna: vaxlaStjarna, loggaVy: loggaVy,

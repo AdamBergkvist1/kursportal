@@ -238,9 +238,11 @@ test('index tål att valfria filer saknas', () => {
 /* ---------- Adams val 2026-11-02 ---------- */
 
 test('flikarna för tentor visas bara när kursen har dem', () => {
-  assert.deepStrictEqual(L.flikar(I), { karna: true, tentor: true });
+  assert.deepStrictEqual(L.flikar(I), { karna: true, tentor: true, karnaByggs: false });
   const J = L.index({ kurs: {}, struktur: D.struktur, uppgifter: D.uppgifter });
-  assert.deepStrictEqual(L.flikar(J), { karna: false, tentor: false });
+  assert.deepStrictEqual(L.flikar(J), { karna: false, tentor: false, karnaByggs: false });
+  const K = L.index({ kurs: {}, struktur: D.struktur, uppgifter: D.uppgifter, tentor: D.tentor });
+  assert.deepStrictEqual(L.flikar(K), { karna: false, tentor: true, karnaByggs: true }, 'tentor finns men kärnan är inte byggd: grå i menyn, inget flyttar sig');
 });
 
 test('lektionsuppgifter: egna grupper under bokens, grannar inom gruppen', () => {
@@ -269,4 +271,53 @@ test('tillbaka: föregående vyer, inga dubbletter, högst 50', () => {
   assert.strictEqual(L.hashTitel(I, '#start'), 'Start');
   assert.strictEqual(L.hashTitel(I, '#karna'), 'Tentakärnan');
   assert.strictEqual(L.hashTitel(I, '#sok'), 'Sök');
+});
+
+/* ---------- Bygget pågår (Adam 2026-11-03) ---------- */
+
+test('uppgift och tenta som inte är inlästa', () => {
+  const E = JSON.parse(JSON.stringify(D));
+  E.uppgifter['1.4'].inlast = false;
+  E.tentor.tentor.push({ id: '25-08-20', datum: '2025-08-20', inlast: false, uppgifter: [], original: { uppgift: ['tentor/25-08-20/u-1.webp'], losning: [] } });
+  const J = L.index(E);
+  assert.strictEqual(J.uppgifter['1.4'].inlast, false);
+  assert.strictEqual(J.uppgifter['1.3'].inlast, true, 'utan fältet räknas uppgiften som inläst');
+  assert.strictEqual(J.tentor.length, 2);
+  assert.deepStrictEqual(J.tentauppgifter.map((x) => x.nyckel), ['t-26-01-15-1', 't-26-01-15-2'], 'oläst tenta har inga uppgifter än');
+});
+
+test('påfyllning ur databasen: samma id:n, inget byter plats', () => {
+  const E = JSON.parse(JSON.stringify(D));
+  E.uppgifter['1.4'].inlast = false; E.uppgifter['1.4'].text = 'trasig';
+  E.tentor.tentor.push({ id: '25-08-20', datum: '2025-08-20', inlast: false, uppgifter: [] });
+  const fore = Object.keys(E.uppgifter);
+  const ny = L.fyllPa(E, [
+    { id: 'uppgifter-kap1', data: { typ: 'uppgifter', uppgifter: { '1.4': { avsnitt: '1.2', sida: 6, text: 'Bestäm vinkeln.', svar: '45°', facit: null } } } },
+    { id: 'tenta-25-08-20', data: { typ: 'tenta', tenta: { id: '25-08-20', datum: '2025-08-20', uppgifter: [{ nr: 1, text: 'x', poang: 5, avsnitt: ['1.2'] }] } } },
+    { id: 'okant', data: { typ: 'något annat' } },
+  ]);
+  assert.strictEqual(E.uppgifter['1.4'].text, 'trasig', 'originalet ändras inte');
+  assert.strictEqual(ny.uppgifter['1.4'].text, 'Bestäm vinkeln.');
+  assert.strictEqual(ny.uppgifter['1.4'].inlast, true);
+  assert.deepStrictEqual(ny.uppgifter['1.4'].pos, E.uppgifter['1.4'].pos, 'positionen på sidan ligger kvar');
+  assert.deepStrictEqual(Object.keys(ny.uppgifter), fore);
+  assert.deepStrictEqual(ny.tentor.tentor.map((t) => t.id), ['26-01-15', '25-08-20'], 'tentan stannar på sin plats');
+  assert.strictEqual(ny.tentor.tentor[1].inlast, true);
+  assert.strictEqual(ny.tentor.tentor[1].uppgifter.length, 1);
+  const J = L.index(ny);
+  assert.ok(J.tenta['t-25-08-20-1']);
+  assert.deepStrictEqual(L.fyllPa(E, []), E, 'inga dokument: oförändrat');
+});
+
+test('raden överst under bygget', () => {
+  assert.strictEqual(L.byggrad(null), null);
+  assert.strictEqual(L.byggrad({ klar: true, kapitel: [5, 5] }), null);
+  const r = L.byggrad({ kapitel: [1, 5], tentor: [3, 13], blad: [0, 8] });
+  assert.strictEqual(r.rubrik, 'Kursen läses in.');
+  assert.strictEqual(r.text, 'En del fungerar redan, resten blir tillgängligt så fort det är klart.');
+  assert.strictEqual(r.detalj, 'Kapitel 2 av 5 · 3 av 13 tentor · 0 av 8 blad');
+  assert.strictEqual(r.andel, (1 + 3 + 0) / (5 + 13 + 8));
+  assert.strictEqual(L.byggrad({ kapitel: [5, 5], tentor: [0, 0] }).detalj, 'Kapitlen klara', 'inga tentor: nämns inte');
+  assert.strictEqual(L.byggrad({ kapitel: [0, 0], tentor: [2, 4] }).detalj, '2 av 4 tentor');
+  assert.ok(!/\b(jag|mig)\b/i.test(JSON.stringify(r)));
 });

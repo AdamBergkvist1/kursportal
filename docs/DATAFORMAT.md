@@ -93,6 +93,14 @@ Valfritt per uppgift: `pos` (var uppgiften står på sidan, som för rutor; äve
 `"Lektion 3"`) och ett eget nummer (`"L3.2"`). Utan boksida används `bild`: `{"uppgift": "lektioner/l3-2.png",
 "losning": "…"}`. De visas som egen grupp under Räkna och har status, chatt och Klar? som bokens uppgifter.
 
+`inlast: false` betyder att uppgiften finns i grundportalen men att AI:n inte har skrivit av den än.
+Då gäller följande:
+- Boksidan, facit-utklippet och Klar? fungerar.
+- Uppgiftens text visas inte, eftersom `text` är PDF:ens råa text, som bara används för sökning.
+- Chatten väntar tills uppgiften är inläst.
+
+Saknas fältet räknas uppgiften som inläst.
+
 ### 3D-figurer (`figur3d` i karna.json)
 Ritas när användaren valt 3D i uppstarten, eller när operationen bara har en 3D-figur. Går att vrida.
 ```json
@@ -112,6 +120,10 @@ Ritas när användaren valt 3D i uppstarten, eller när operationen bara har en 
     "kontroll": {"auto": true, "granskad": "…"}}]}],
  "provtentor": ["25-08-28"]}
 ```
+Varje tenta kan ha `original`: `{"uppgift": [sidbilder], "losning": [sidbilder]}`. Det är hela
+PDF:en sida för sida, och den visas med "Visa originalet". En tenta med `inlast: false` har bara
+`id`, `datum`, `original` och `uppgifter: []`. Uppgifterna kommer när AI:n har delat upp tentan.
+
 Ändring mot i dag: `metoder` (metodkort) ersätts av `operationer` (Tentakärnan). `kurs` visar
 om tentan kommer från en annan kurs. `provtentor` får aldrig förekomma i exempel.
 
@@ -178,3 +190,21 @@ Fält som bara finns i mattekurser och som har egen rendering:
 | `logg` | **ny:** `[{"vy", "datum"}]`, vilka vyer som öppnas, för nästa genomgång |
 
 Borttaget mot 1MA350: `kontroller`, `hjalp` (ersatt av `losta.hjalp`), `typer`, `metoder`.
+
+## Påfyllning under bygget (portalens databas)
+
+Grundportalen publiceras innan AI-stegen. Avskrifterna läggs sedan i portalens egen databas,
+samlingen `innehall`, och portalen lägger dem över den inbyggda datan utan omladdning. Det sker i
+`logik.fyllPa`.
+
+- `innehall/uppgifter-kap<N>` (och `uppgifter-blad-<nyckel>`):
+  `{"typ": "uppgifter", "uppgifter": {"<nr>": {…som i uppgifter.json…}}}`.
+- `innehall/tenta-<id>`: `{"typ": "tenta", "tenta": {…en tenta som i tentor.json…}}`.
+- `innehall/status`: `{"klar": false, "kapitel": [klara, totalt], "tentor": [klara, totalt], "blad": [klara, totalt]}`.
+  Raden överst i portalen byggs ur den (`logik.byggrad`) och försvinner när `klar` är `true`.
+
+Id:n ändras aldrig: uppgifternas nummer kommer ur boken och tentornas id ur filnamnen. Därför
+ligger status, stjärnor och samtal kvar när innehållet fylls på. När allt är klart publiceras
+portalen om med allt inbyggt, och dokumenten i `innehall` får ligga kvar. Att lägga dem över
+igen ändrar ingenting.
+
