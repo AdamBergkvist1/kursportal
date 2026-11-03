@@ -108,6 +108,13 @@ class Grund(unittest.TestCase):
         self.assertEqual(t['tentor'][0]['id'], '25-01-10', 'id:t ur filnamnet gäller, inte AI:ns')
         self.assertTrue(t['tentor'][0]['inlast']); self.assertTrue(t['tentor'][0]['original']['uppgift'])
         self.assertFalse(t['tentor'][1]['inlast'])
+        # en tenta som är skriven men inte granskad än (nivå B) räknas som inte inläst, i stället för att stoppa allt
+        json.dump({'datum': '2024-06-01', 'uppgifter': [{'nr': '1', 'text': 'Rita en vektor.', 'avsnitt': ['1.1'], 'kontroll': {'auto': True, 'granskad': None}}]},
+                  open(os.path.join(r, 'tenta-2024-06-01.json'), 'w'))
+        self.assertEqual(grund.sammanstall(arbete, km), [])
+        t2 = json.load(open(os.path.join(km, 'tentor.json')))['tentor'][1]
+        self.assertEqual((t2['id'], t2['inlast'], t2['uppgifter']), ('24-06-01', False, []))
+        os.remove(os.path.join(r, 'tenta-2024-06-01.json')); grund.sammanstall(arbete, km)
         # påfyllning: ett dokument per färdig del och ett statusdokument
         ut = os.path.join(self.tmp, 'innehall')
         docs = grund.innehall(arbete, km, ut)

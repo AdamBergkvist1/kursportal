@@ -243,6 +243,8 @@ def sammanstall(arbete, kursmapp):
         tid = t.get('id') or tenta_id(t['nyckel'])
         org = {'uppgift': _original(t['uppgiftssidor'], kursmapp, tid, 'u'), 'losning': _original(t['losningssidor'], kursmapp, tid, 'l')}
         r = _las(t['resultat'])
+        if r and not all((x.get('kontroll') or {}).get('granskad') for x in r.get('uppgifter') or []):
+            r = None  # skriven men inte granskad än (nivå B): visas som inte inläst tills granskningen är klar
         if r:
             # id:t ur filnamnet gäller alltid, så att status och stjärnor följer med när tentan fylls på
             r['id'], r['inlast'], r['original'] = tid, True, org

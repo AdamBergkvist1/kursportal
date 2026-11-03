@@ -184,6 +184,7 @@ kapitel är klart och uppdatera steget ("Kapitel 2 av 5 klart").
 - `text_bild`: utgå från `text_ra` och `facit_ra`, som är PDF:ens text, och rätta dem mot
   bilderna. Texten ger säkra ord och siffror. Bilden avgör strukturen: matriser, bråk, index och
   exponenter, där texten ofta faller isär. Vid motsägelse gäller bilden.
+  Ge då underagenten gruppens data **utan** fälten `text_ra` och `facit_ra`, så att mätningen blir ren.
 - `jamfor` (provkörning): gör samma grupp med båda metoderna, i varsin underagent, och mät dem
   enligt Mätningen nedan. Portalen får den med minst fel. Vid lika får den snabbare.
 
