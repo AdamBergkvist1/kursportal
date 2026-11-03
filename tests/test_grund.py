@@ -142,3 +142,37 @@ class Grund(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class DeladBok(unittest.TestCase):
+    """En stor bok delas i webbläsaren och tappar då bokmärken och sidetiketter. Uppstarten läser dem
+    före delningen (uppstart/pdfstruktur.js) och lägger dem på första delen; bygget använder dem."""
+
+    def test_bok_i_delar_far_sin_struktur(self):
+        import pypdf
+        tmp = tempfile.mkdtemp()
+        try:
+            in_ = os.path.join(tmp, 'in'); os.makedirs(os.path.join(in_, 'filer'))
+            r = pypdf.PdfReader(BOK)
+            bm = grund.B._bokmarken(r); sn = grund.B._sidnummer(r)
+            mitt = len(r.pages) // 2
+            for namn, sidor in [('d1', range(0, mitt)), ('d2', range(mitt, len(r.pages)))]:
+                w = pypdf.PdfWriter()
+                for i in sidor:
+                    w.add_page(r.pages[i])
+                with open(os.path.join(in_, 'filer', namn + '.pdf'), 'wb') as f:
+                    w.write(f)
+            post = {'namn': 'Delad', 'filer': {'bok': [
+                {'id': 'd1', 'namn': 'bok.pdf', 'delAv': 'x', 'bokmarken': bm, 'sidnummer': sn},
+                {'id': 'd2', 'namn': 'bok.pdf', 'delAv': 'x'}]}}
+            json.dump(post, open(os.path.join(in_, 'kurspost.json'), 'w'))
+            u = grund.forbered(in_, os.path.join(tmp, 'arbete'))
+            self.assertEqual(u['bok']['saknas'], [])
+            self.assertEqual([g['kapitel'] for g in u['uppgiftsgrupper']], ['1', '2'])
+            self.assertEqual(len(u['bok']['avsnitt']), 3)
+            # utan strukturen: samma delar ger ingen struktur (det är felet som rättas)
+            post['filer']['bok'][0].pop('bokmarken'); post['filer']['bok'][0].pop('sidnummer')
+            json.dump(post, open(os.path.join(in_, 'kurspost.json'), 'w'))
+            self.assertTrue(grund.forbered(in_, os.path.join(tmp, 'arbete2'))['bok']['saknas'])
+        finally:
+            shutil.rmtree(tmp)

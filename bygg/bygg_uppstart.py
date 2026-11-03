@@ -19,8 +19,8 @@ def skript(text):
 
 
 def bygg(utmapp):
-    ersatt = {'{{LOGIK_JS}}': skript(_las('logik.js')), '{{APP_JS}}': skript(_las('app.js'))}
-    sida = re.sub(r'\{\{(LOGIK_JS|APP_JS)\}\}', lambda m: ersatt[m.group(0)], _las('sida.html'))
+    ersatt = {'{{LOGIK_JS}}': skript(_las('logik.js')), '{{PDFSTRUKTUR_JS}}': skript(_las('pdfstruktur.js')), '{{APP_JS}}': skript(_las('app.js'))}
+    sida = re.sub(r'\{\{(LOGIK_JS|PDFSTRUKTUR_JS|APP_JS)\}\}', lambda m: ersatt[m.group(0)], _las('sida.html'))
     os.makedirs(utmapp, exist_ok=True)
     ut = os.path.join(utmapp, 'index.html')
     with open(ut, 'w', encoding='utf-8') as f:

@@ -27,8 +27,11 @@ LIGATURER = str.maketrans({'\x1b': 'ff', '\x1c': 'fi', '\x1d': 'fl', '\x1e': 'ff
 NUMMER_RE = re.compile(r'^(\d+(?:\.\d+)*)\s+(.*)$')
 
 
-def _sidnummer(reader):
-    """Tryckt sidnummer per PDF-sida (sidetiketter om de är siffror, annars sidans ordning)."""
+def _sidnummer(reader, extra=None):
+    """Tryckt sidnummer per PDF-sida (sidetiketter om de är siffror, annars sidans ordning).
+    extra: {"sidnummer": […]} lästa före en delning (uppstart/pdfstruktur.js) gäller före PDF:ens egna."""
+    if extra and len(extra.get('sidnummer') or []) == len(reader.pages):
+        return [int(x) for x in extra['sidnummer']]
     try:
         etiketter = reader.page_labels
     except Exception:
@@ -40,8 +43,11 @@ def _sidnummer(reader):
     return ut
 
 
-def _bokmarken(reader):
-    """Platt lista [(nivå, titel, pdf-index)] ur PDF:ens bokmärken."""
+def _bokmarken(reader, extra=None):
+    """Platt lista [(nivå, titel, pdf-index)] ur PDF:ens bokmärken, eller ur extra["bokmarken"]
+    när boken delats (delarna har inga bokmärken)."""
+    if extra and extra.get('bokmarken'):
+        return [(int(n), str(t).strip(), int(i)) for n, t, i in extra['bokmarken'] if 0 <= int(i) < len(reader.pages)]
     ut = []
 
     def gå(lista, niva):
@@ -60,11 +66,11 @@ def _bokmarken(reader):
     return ut
 
 
-def struktur(reader):
+def struktur(reader, extra=None):
     """Kapitel med avsnitt och sidintervall, var uppgifterna står per kapitel och var facit står."""
-    sn = _sidnummer(reader)
+    sn = _sidnummer(reader, extra)
     antal = len(reader.pages)
-    bm = [b for b in _bokmarken(reader) if b[0] <= 1]
+    bm = [b for b in _bokmarken(reader, extra) if b[0] <= 1]
     kapitel, ovning, facit = [], {}, None
     for j, (niva, titel, idx) in enumerate(bm):
         nasta = next((b[2] for b in bm[j + 1:] if b[0] <= niva), antal)
@@ -154,9 +160,9 @@ def _numrerade(rader_per_sida, sidor, sn):
     return ut
 
 
-def las_bok(pdf):
+def las_bok(pdf, extra=None):
     reader = pypdf.PdfReader(pdf)
-    st = struktur(reader)
+    st = struktur(reader, extra)
     sn = st['sidnummer']
     rader = _rader_alla(pdf)
     ovningssidor = sorted({i for a, b in st['ovning'].values() for i in range(a, b + 1)})
@@ -211,12 +217,12 @@ def las_bok(pdf):
             'ovningssidor': [sn[i] for i in ovningssidor], 'facitsidor': [sn[i] for i in facitsidor], 'saknas': saknas}
 
 
-def rendera(pdf, utmapp, dpi=110, kvalitet=80, forsta=None, sista=None):
+def rendera(pdf, utmapp, dpi=110, kvalitet=80, forsta=None, sista=None, extra=None):
     """Sidbilder som WebP: <utmapp>/sida-001.webp … Ger {tryckt sidnummer: filnamn}."""
     from PIL import Image
     os.makedirs(utmapp, exist_ok=True)
     reader = pypdf.PdfReader(pdf)
-    sn = _sidnummer(reader)
+    sn = _sidnummer(reader, extra)
     tmp = os.path.join(utmapp, '_png')
     os.makedirs(tmp, exist_ok=True)
     arg = ['pdftoppm', '-r', str(dpi), '-png']

@@ -99,13 +99,17 @@ def forbered(in_, arbete):
     uppdrag = {'kurs': kurs_json(post), 'text': post.get('text') or {}, 'lankar': post.get('lankar') or {}, 'bok': None,
                'uppgiftsgrupper': [], 'tentor': [], 'blad': [], 'ovrigt': [], 'kursplan': [], 'schema': [], 'info': [], 'resultat': {}}
     # kursboken: delar som hör ihop slås ihop, varje bok läses för sig (oftast en)
-    bocker, sedda = [], set()
+    bocker, sedda, extra = [], set(), {}
     for f in fil.get('bok') or []:
         if f.get('delAv'):
             if f['delAv'] in sedda:
                 continue
             sedda.add(f['delAv'])
             delar = [x for x in fil['bok'] if x.get('delAv') == f['delAv']]
+            # bokmärken och sidnummer lästes före delningen och ligger på en av delarna
+            s = next((x for x in delar if x.get('bokmarken') or x.get('sidnummer')), None)
+            if s:
+                extra[len(bocker)] = {'bokmarken': s.get('bokmarken') or [], 'sidnummer': s.get('sidnummer') or []}
             bocker.append(_slå_ihop(in_, delar, os.path.join(arbete, 'bok-%d.pdf' % len(bocker))))
         elif f['namn'].lower().endswith('.pdf'):
             dst = os.path.join(arbete, 'bok-%d.pdf' % len(bocker))
@@ -113,9 +117,9 @@ def forbered(in_, arbete):
             bocker.append(dst)
     if bocker:
         pdf = bocker[0]  # den första boken är kursboken; fler böcker läses som övrigt material
-        u = B.las_bok(pdf)
+        u = B.las_bok(pdf, extra.get(0))
         _skriv(os.path.join(arbete, 'utkast_bok.json'), u)
-        bilder = B.rendera(pdf, os.path.join(arbete, 'sidor'))
+        bilder = B.rendera(pdf, os.path.join(arbete, 'sidor'), extra=extra.get(0))
         uppdrag['bok'] = {'pdf': pdf, 'sidor': u['sidor'], 'sidbilder': bilder, 'saknas': u['saknas'],
                           'avsnitt': [{'nr': a['nr'], 'titel': a['titel'], 'kapitel': k['nr'], 'sidor': a['sidor']} for k in u['kapitel'] for a in k['avsnitt']]}
         # uppgifterna per kapitel, med utklipp av uppgiften och facit att läsa

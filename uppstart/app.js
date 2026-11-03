@@ -268,7 +268,10 @@
           ut.push({ bytes: bytes, fran: fran, till: till }); uppdatera('Delar upp … ' + ut.length);
         });
       }
-      return U.delaPlan(doc.getPageCount(), fil.size).reduce(function (p, r) { return p.then(function () { return del(r[0], r[1]); }); }, Promise.resolve()).then(function () { return { delar: ut, sidor: doc.getPageCount() }; });
+      // bokmärken och sidnummer följer inte med delarna: läses här och sparas på första delen
+      var struktur = null;
+      try { struktur = window.PdfStruktur ? window.PdfStruktur.pdfStruktur(P, doc) : null; } catch (e) { struktur = null; }
+      return U.delaPlan(doc.getPageCount(), fil.size).reduce(function (p, r) { return p.then(function () { return del(r[0], r[1]); }); }, Promise.resolve()).then(function () { return { delar: ut, sidor: doc.getPageCount(), struktur: struktur }; });
     }); });
   }
   var FELTEXT = { too_large: 'För stor (högst 20 MB per fil).', unsupported_type: 'Filtypen tas inte emot. Spara som PDF eller bild först.', quota_or_state: 'Lagringen är full för den här sidan.', not_granted: 'Uppladdning kräver behörighet att redigera sidan.', invalid_request: 'Filen kunde inte läsas.', store_unavailable: 'Lagringen svarar inte just nu. Försök igen.' };
@@ -287,7 +290,9 @@
       var jobb = fil.size > U.MAX ? delaPdf(fil, function (x) { p.text = x; rita(); }).then(function (r) {
         var n = r.delar.length;
         return r.delar.reduce(function (pr, d, i) { return pr.then(function (acc) { p.text = 'Laddar upp del ' + (i + 1) + ' av ' + n + ' …'; rita();
-          return upp(new Blob([d.bytes], { type: 'application/pdf' }), fil.name, 's. ' + (d.fran + 1) + '–' + (d.till + 1)).then(function (x) { return acc.concat([x]); }); }); }, Promise.resolve([]));
+          return upp(new Blob([d.bytes], { type: 'application/pdf' }), fil.name, 's. ' + (d.fran + 1) + '–' + (d.till + 1)).then(function (x) {
+            if (i === 0 && r.struktur) { x.bokmarken = r.struktur.bokmarken; x.sidnummer = r.struktur.sidnummer; }
+            return acc.concat([x]); }); }); }, Promise.resolve([]));
       }) : upp(fil, fil.name).then(function (x) { return [x]; });
       jobb.then(function (nya) {
         andra(id, function (k) { k.filer = k.filer || {}; k.filer[grupp] = (k.filer[grupp] || []).concat(nya); if (k.hoppat) delete k.hoppat[STEG_FOR[grupp]]; }, true);

@@ -42,6 +42,13 @@ async function storPdf() {
     p.node.set(require('pdf-lib').PDFName.of('Brus'), ref);
     p.drawText('Sida ' + (i + 1), { x: 50, y: 700, size: 30 });
   }
+  // ett bokmärke "1 Vektorer" till sidan 3, och sidetiketter som börjar på 11
+  const { PDFName, PDFString, PDFNumber } = require('pdf-lib');
+  const ctx = d.context, utRef = ctx.nextRef();
+  const post = ctx.register(ctx.obj({ Title: PDFString.of('1 Vektorer'), Parent: utRef, Dest: ctx.obj([d.getPages()[2].ref, PDFName.of('Fit')]) }));
+  ctx.assign(utRef, ctx.obj({ Type: 'Outlines', First: post, Last: post, Count: PDFNumber.of(1) }));
+  d.catalog.set(PDFName.of('Outlines'), utRef);
+  d.catalog.set(PDFName.of('PageLabels'), ctx.obj({ Nums: ctx.obj([0, ctx.obj({ S: PDFName.of('D'), St: PDFNumber.of(11) })]) }));
   return Buffer.from(await d.save());
 }
 
@@ -95,6 +102,8 @@ async function storPdf() {
   const upp = await page.evaluate(() => window.__uppladdat);
   const delar = upp.filter((x) => x.typ === 'application/pdf').slice(1);
   kolla(delar.length >= 2 && delar.every((x) => x.storlek <= 20 * 1048576), 'stor PDF delas i delar under 20 MB (' + delar.map((x) => Math.round(x.storlek / 1048576) + ' MB').join(', ') + ')');
+  const post0 = await page.evaluate(() => { const k = Object.values(window.__lager).find((x) => x && x.filer && x.filer.bok && x.filer.bok.length); return k && k.filer.bok; });
+  kolla(post0 && JSON.stringify(post0[0].bokmarken) === JSON.stringify([[0, '1 Vektorer', 2]]) && JSON.stringify(post0[0].sidnummer) === JSON.stringify([11, 12, 13, 14, 15, 16, 17, 18]) && !post0[1].bokmarken, 'bokmärken och sidnummer sparas på första delen');
   kolla(/delad i \d delar/.test(await text()) && /s\. 1–/.test(await text()) && (await page.$$('ul.filer .fil')).length === 1, 'delarna visas som en fil med sidintervall');
   await page.click('[data-bort="bok|0"]'); await vanta(300);
   kolla((await page.evaluate(() => window.__borttaget.length)) === delar.length, 'alla delar tas bort ur lagret');
