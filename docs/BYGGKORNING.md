@@ -9,6 +9,11 @@ avsnitt, satser och definitioner med sida och position, boksidor som bilder, bok
 med facit, lektionsblad, tentor med lösningar (granskade, nivå B), avgränsning mot kursplanen och
 examinationen. Tentakärnan, begrepp och kapitelbilder byggs senare, ett kapitel i taget.
 
+**Portalen först, sedan påfyllning (BESLUT 2026-11-03).** Allt som går utan AI publiceras först
+som grundportal, efter några minuter. AI-stegens avskrifter läggs sedan i portalens databas
+(samling `innehall`, docs/DATAFORMAT.md) efter varje kapitel, tenta och blad. Portalen visar dem
+direkt utan omladdning. Till sist publiceras portalen om med allt inbyggt.
+
 ## Regler
 
 - Fråga aldrig användaren något. Gör stegen i ordning. Misslyckas ett steg: skriv felet i
@@ -25,8 +30,27 @@ examinationen. Tentakärnan, begrepp och kapitelbilder byggs senare, ett kapitel
 ## Indata
 
 Körningen startas från Mina kurser med ett `<routine-fire-payload>`-block som innehåller en
-rad JSON: `{"sida": "<Mina kurser-länk>", "kurs": "<kurs-id>", "del": "grund", "motor": "<motorlänk>"}`.
-Använd bara de fyra fälten. Saknas blocket: svara "Väntar på uppgifter från Mina kurser." och sluta.
+rad JSON:
+
+```json
+{"sida": "<Mina kurser-länk>", "kurs": "<kurs-id>", "del": "grund", "motor": "<motorlänk>",
+ "urval": null, "metod": "bild", "stoppa_efter": null}
+```
+
+Använd bara de här fälten. Saknas blocket: svara "Väntar på uppgifter från Mina kurser." och sluta.
+
+Valfria fält, som bara används vid provkörningar (saknas de gäller det som står här):
+
+- `urval`: `{"kapitel": ["1"], "tentor": 2, "blad": 0}`. Bara de kapitel som står med, och så
+  många tentor och blad (de nyaste först). Bland tentorna tas minst en vars lösning saknar
+  textlager (`losning_textlager: false`), om en sådan finns. `null` = allt.
+- `metod`: hur bokens uppgifter skrivs av (steg 6).
+  - `"bild"`: bara bilden. Det är standard.
+  - `"text_bild"`: bilden och PDF:ens text.
+  - `"jamfor"`: båda, med mätning.
+- `stoppa_efter`: id för ett steg. När steget är klart slutar körningen direkt, utan att skriva
+  något mer, som vid ett avbrott. Används för att pröva att en ny körning fortsätter där den förra
+  slutade.
 
 ## Status (det användaren ser live)
 
@@ -37,7 +61,7 @@ Fält:
 
 ```json
 {"status": "kör", "del": "grund", "startad": "<ISO>", "uppdaterad": "<ISO>",
- "ordning": ["motor", "hamta", "forbered", "avgransning", "uppgifter", "tentor", "blad", "sammanstall", "portal"],
+ "ordning": ["motor", "hamta", "forbered", "grundportal", "avgransning", "uppgifter", "tentor", "blad", "portal"],
  "steg": {"<id>": {"lage": "vantar|kor|klar|fel|hoppad", "text": "kort rad, t.ex. 'Kapitel 3 av 5'"}},
  "logg": [{"t": "<ISO>", "text": "…"}],
  "portal": null, "fel": null, "sammanfattning": null}
@@ -50,12 +74,33 @@ Finns dokumentet inte (uppgiften startades på annat sätt): skapa det med `set`
 Uppdatera `steg` när ett steg börjar och slutar, och efter varje kapitel och varje tenta, så att
 framsteget syns. Högst 60 rader i `logg` (ta bort de äldsta). Skriv aldrig i samlingen `kurser`.
 
+**Fortsättning efter avbrott.** Finns `portal` redan i statusdokumentet är det samma portal som
+ska uppdateras, aldrig en ny. Steg som redan är klara görs inte om, utom 1–3, som bara bygger upp
+arbetsmappen igen.
+
 ## Mellanresultat (så att en körning kan fortsätta efter ett avbrott)
 
 Varje AI-resultat sparas också i Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per
 resultatfil (dokument-id = filnamnet utan `.json`, fältet `data` = innehållet). Innan ett
-AI-steg görs: finns dokumentet redan, hämta det i stället för att göra om arbetet. Så blir en
-ny körning billig om den förra avbröts.
+AI-steg görs: finns dokumentet redan, hämta det i stället för att göra om arbetet. Bildkartan
+(`~/arbete/bilder.json`, steg 4) sparas på samma sätt som dokumentet `bilder`, så att inga
+bilder laddas upp två gånger.
+
+## Påfyllning (efter varje kapitel, tenta och blad)
+
+Gör så här efter varje färdigt resultat i steg 6–8:
+
+```sh
+python3 ~/motor/bygg/grund.py sammanstall ~/arbete ~/kurs
+python3 ~/motor/bygg/bilder.py skriv_om ~/kurs ~/arbete/bilder.json
+python3 ~/motor/bygg/grund.py innehall ~/arbete ~/kurs ~/innehall
+```
+
+Skicka sedan det nya dokumentet och `status` till portalens databas: `ArtifactData` `batch`,
+`url` = portalen, samling `innehall`, `set` med `file_path` = `~/innehall/<id>.json`. Läs
+dokumenten först om de redan finns, och använd deras `version` som `if_version`. Ger
+`sammanstall` fel: skriv felet i loggen, hoppa över påfyllningen för den delen och fortsätt.
+Slutsteget rättar det.
 
 ## Stegen
 
@@ -76,9 +121,35 @@ Skriv i steget hur många filer som hämtats ("12 av 37").
 uppgifter, facit, text), gör sidbilder och utklipp, och skriver `~/arbete/uppdrag.json` med allt
 AI-stegen behöver. Läs `uppdrag.json`. Skriv i steget vad som hittades: antal sidor, avsnitt,
 uppgifter, tentor och blad. Står något under `bok.saknas`: skriv det i loggen.
-Hämta sedan redan sparade mellanresultat (se ovan) till `~/arbete/resultat/`.
+Gäller ett `urval`: ta bort det som inte ingår ur `uppgiftsgrupper`, `tentor` och `blad` i
+`uppdrag.json` och skriv urvalet i loggen. Hämta sedan redan sparade mellanresultat till
+`~/arbete/resultat/` och bildkartan till `~/arbete/bilder.json`.
 
-### 4. avgransning (AI, litet)
+### 4. grundportal (utan AI, några minuter)
+1. `python3 ~/motor/bygg/grund.py sammanstall ~/arbete ~/kurs`. Utan AI-resultat blir det
+   grundportalen: alla kapitel, avsnitt, satser, boksidor och uppgifter (med `inlast: false`), och
+   tentorna med sina original.
+2. `python3 ~/motor/bygg/bygg.py ~/kurs ~/dist`.
+3. Har kursen redan en portal (`portal` i statusdokumentet): använd den (`url` = portalen).
+   Annars: publicera `~/dist/index.html` som en ny artefakt med
+   `capabilities: {"db": {}, "sample": {}, "assets": {}}`, `icon: "book"`, titeln = kursnamnet och
+   beskrivningen "Kursportal för <kursnamn>". Spara länken i statusdokumentets `portal` direkt.
+4. Bilderna till portalens fillager:
+   - `python3 ~/motor/bygg/bilder.py lista ~/kurs ~/arbete/bilder.json` ger de bilder som är kvar
+     att ladda upp.
+   - Ladda upp dem med `Artifact`, `url` = portalen, `asset: true` och `file_paths`, högst 25 per
+     anrop.
+   - För in varje bild i `~/arbete/bilder.json` som `{"<sökväg i ~/kurs>": "<url ur resultatet>"}`.
+     Sökvägen är den som `lista` gav, utan `~/kurs/` i början.
+   - Spara kartan som mellanresultat efter varje anrop.
+5. `python3 ~/motor/bygg/bilder.py skriv_om ~/kurs ~/arbete/bilder.json`. Avslutas den med fel
+   har bilder ingen adress, och då görs punkt 4 om för dem. Kör sedan `bygg.py` igen och publicera
+   `~/dist/index.html` till portalen (bara sidan, inga `files`).
+6. `python3 ~/motor/bygg/grund.py innehall ~/arbete ~/kurs ~/innehall` och skicka `status` till
+   portalens databas (se Påfyllning). Raden "Kursen läses in" syns då i portalen.
+7. Kontrollera portalen enligt Kontrollen nedan. Logga "Portalen kan användas medan resten byggs."
+
+### 5. avgransning (AI, litet)
 Underlag: `uppdrag.text.info`, `uppdrag.text.kursplan`, och text ur filerna i
 `uppdrag.kursplan`, `uppdrag.schema` och `uppdrag.info` (`pdftotext`). Avsnitten står i
 `uppdrag.bok.avsnitt`. Skriv `uppdrag.resultat.avgransning`:
@@ -94,14 +165,24 @@ Underlag: `uppdrag.text.info`, `uppdrag.text.kursplan`, och text ur filerna i
 
 `extra` = avsnitt som kursplanen eller kursens läsanvisning inte tar upp, eller som bara är
 repetition. Var försiktig: osäkert = inte extra. Bara uppgifter som står i underlaget; gissa
-aldrig ett datum eller en poänggräns. Saknas något: utelämna fältet.
+aldrig ett datum eller en poänggräns. Saknas något: utelämna fältet. (Avgränsningen kommer in i
+portalen i slutsteget.)
 
-### 5. uppgifter (AI med bilder, störst)
-För varje grupp i `uppdrag.uppgiftsgrupper` (ett kapitel) som saknar resultat: läs bilderna
-`bild` (uppgiften) och `facitbild` (bokens svar) med Read, en uppgift i taget. `text_ra` och
-`facit_ra` är texten ur PDF:en; den kan vara trasig för matriser, så bilden gäller.
-Finns verktyget `Agent`: ge varje kapitel till en egen underagent (de kan köras samtidigt,
-högst tre åt gången) med den här beskrivningen och gruppens data, och be den skriva filen.
+### 6. uppgifter (AI med bilder, störst)
+För varje grupp i `uppdrag.uppgiftsgrupper` (ett kapitel) som saknar resultat. Finns verktyget
+`Agent`: ge varje kapitel till en egen underagent (de kan köras samtidigt, högst tre åt gången)
+med den här beskrivningen och gruppens data, och be den skriva filen. Gör påfyllningen när ett
+kapitel är klart och uppdatera steget ("Kapitel 2 av 5 klart").
+
+**Metod** (`metod` i indata):
+- `bild`: läs `bild` (uppgiften) och `facitbild` (bokens svar) med Read, en uppgift i taget. Skriv
+  av från bilden. `text_ra` och `facit_ra` används inte.
+- `text_bild`: utgå från `text_ra` och `facit_ra`, som är PDF:ens text, och rätta dem mot
+  bilderna. Texten ger säkra ord och siffror. Bilden avgör strukturen: matriser, bråk, index och
+  exponenter, där texten ofta faller isär. Vid motsägelse gäller bilden.
+- `jamfor` (provkörning): gör samma grupp med båda metoderna, i varsin underagent, och mät dem
+  enligt Mätningen nedan. Portalen får den med minst fel. Vid lika får den snabbare.
+
 Skriv `resultat` (gruppens sökväg):
 
 ```json
@@ -118,11 +199,11 @@ Skrivregler (samma som portalen ritar, docs/DATAFORMAT.md):
 - `facit_typ`: `svar` (bara svaret), `ledning` (en ledtråd) eller `losning` (en hel lösning).
   `svar` = bara slutsvaret ur facit. Saknas facitbild: `svar` och `facit_text` = null.
 - `bokfel`: bara om facit uppenbart motsäger uppgiften; annars null.
-Spara resultatet i Mina kurser (mellanresultat) efter varje kapitel och uppdatera steget
-("Kapitel 2 av 5 klart").
+Spara resultatet i Mina kurser (mellanresultat) efter varje kapitel.
 
-### 6. tentor (AI med bilder, nivå B)
-För varje tenta i `uppdrag.tentor` som saknar resultat. En underagent per tenta om `Agent` finns.
+### 7. tentor (AI med bilder, nivå B)
+För varje tenta i `uppdrag.tentor` som saknar resultat. En underagent per tenta om `Agent` finns,
+högst tre åt gången. Gör påfyllningen när en tenta är granskad.
 
 **Skriv:** läs `uppgiftssidor` och `losningssidor` med Read. Är tentan på två språk: använd den
 svenska versionen. Skriv `resultat`:
@@ -135,11 +216,12 @@ svenska versionen. Skriv `resultat`:
                 "kontroll": {"auto": true, "granskad": null}}]}
 ```
 
-- `id` = datumet i formen ÅÅ-MM-DD. `kurs` = kurskoden som står på tentan (en tenta från en
-  föregångarkurs har en annan kod; det är tillåtet).
+- `id` = tentans `id` i uppdraget. Sammanställningen sätter det ändå, så att det aldrig ändras.
+  `kurs` = kurskoden som står på tentan (en tenta från en föregångarkurs har en annan kod; det
+  är tillåtet).
 - `text` och `losning` med samma skrivregler som uppgifterna. `losning` = lösningsförslaget
-  steg för steg, troget det inskannade. Är lösningen handskriven och ett steg oläsligt: skriv
-  `[oläsligt]` där och fortsätt.
+  steg för steg, troget det inskannade. Är lösningen handskriven (`losning_textlager: false`) och
+  ett steg oläsligt: skriv `[oläsligt]` där och fortsätt. Gissa aldrig.
 - Saknas lösningssidor: räkna själv, kontrollräkna med `sympy` (python3), sätt
   `egen_losning: true` och skriv "Egen lösning, inte lärarens." först i `losning`.
 - `avsnitt` = det eller de avsnitt i `uppdrag.bok.avsnitt` (nr och titel) som uppgiften bygger
@@ -151,13 +233,13 @@ resultatfilen men inte skrivarens resonemang. Den kontrollerar varje uppgift: at
 stämmer med bilden (siffror, tecken, index), att lösningen stämmer med bilden och att
 räkningarna håller (räkna om med `sympy` där det går). Den rättar filen och sätter
 `kontroll.granskad` till dagens datum på varje uppgift den gått igenom, och skriver
-avvikelser i loggen. Finns inte `Agent`: gör granskningen själv i ett eget pass efter att alla
-tentor är skrivna, med bilderna öppnade på nytt, och skriv i loggen att granskningen inte var
-oberoende.
+avvikelser i loggen med antal rättelser. Finns inte `Agent`: gör granskningen själv i ett eget
+pass efter att alla tentor är skrivna, med bilderna öppnade på nytt, och skriv i loggen att
+granskningen inte var oberoende.
 
 Spara varje tenta som mellanresultat och uppdatera steget ("Tenta 4 av 13 granskad").
 
-### 7. blad (AI med bilder)
+### 8. blad (AI med bilder)
 För varje blad i `uppdrag.blad` som saknar resultat (arbetsblad, räkneövningar). Läs `sidor`
 och `losningssidor`. Skriv `resultat`:
 
@@ -168,32 +250,44 @@ och `losningssidor`. Skriv `resultat`:
 Samma skrivregler. Uppgiftsnummer som på bladet ("1", "2a" blir "2"; deluppgifter i texten).
 `avsnitt` = ett avsnitt ur `uppdrag.bok.avsnitt`. En räkneövning är ofta handskriven eller
 bilder på en tavla: ta med de uppgifter som går att läsa och hoppa över resten (skriv det i
-loggen). Utan lösningssidor: `losning` = null.
+loggen). Utan lösningssidor: `losning` = null. Gör påfyllningen när ett blad är klart.
 
-### 8. sammanstall
-`python3 ~/motor/bygg/grund.py sammanstall ~/arbete ~/kurs`. Skriver kursmappen och kontrollerar
-den. Ger den fel: rätta resultatfilerna (inte koden) och kör igen, högst tre gånger. Kvarstår
-fel: skriv dem i `fel`, status `fel`, och sluta.
-
-### 9. portal
-1. `python3 ~/motor/bygg/bygg.py ~/kurs ~/dist`.
-2. Har kursen redan en portal (`portal` i statusdokumentet): uppdatera den (`url` = portalen).
-   Annars: publicera `~/dist/index.html` som en ny artefakt med `capabilities: {"db": {}, "sample": {}, "assets": {}}`
-   (assets behövs för sidbilderna i steg 3),
-   `icon: "book"`, titeln = kursnamnet och beskrivningen "Kursportal för <kursnamn>".
-   Spara länken i statusdokumentets `portal` direkt.
-3. Ladda upp sidbilderna till portalens fillager: `Artifact` med `url` = portalen, `asset: true`,
-   `file_paths` med högst 25 bilder per anrop (`~/kurs/sidor/*.webp`). Notera varje bilds
-   `url` (`/_blob/<id>`).
-4. Skriv om `sidbilder` i `~/kurs/struktur.json` så att varje sidnummer pekar på sin `/_blob/<id>`,
-   kör `bygg.py` igen och publicera `~/dist/index.html` till samma portal (bara sidan, inga
-   `files`).
-5. Kontrollera portalen: öppna `~/dist/index.html` med Playwright (förinstallerat:
-   `require('playwright')`; sidan har `<meta charset="utf-8">`, så å, ä och ö ska visas rätt även
-   som lokal fil), gå till `#start`, ett avsnitt och en uppgift, och räkna sidfel.
-   Sidfel: skriv dem i loggen.
+### 9. portal (slutsteget)
+1. `python3 ~/motor/bygg/grund.py sammanstall ~/arbete ~/kurs`. Ger den fel: rätta
+   resultatfilerna (inte koden) och kör igen, högst tre gånger. Kvarstår fel: skriv dem i `fel`,
+   status `fel`, och sluta. Portalen fungerar ändå med det som redan fyllts på.
+2. Bilder som saknar adress: ladda upp dem som i steg 4. Kör sedan `bilder.py skriv_om` och
+   `bygg.py`, och publicera `~/dist/index.html` till portalen (bara sidan).
+3. `grund.py innehall` och skicka alla dokument och `status` till portalens databas. Med allt
+   klart har `status` värdet `klar: true`, och raden överst försvinner.
+4. Kontrollera portalen enligt Kontrollen nedan.
 
 ### 10. klart
 Status `klar`, `sammanfattning` = en mening med det som byggdes ("5 kapitel, 22 avsnitt,
 206 satser och exempel, 111 uppgifter, 13 tentor med 104 uppgifter, 8 blad") och hur lång tid
-körningen tog. Avsluta med samma mening som svar (det blir en avisering).
+körningen tog. Gällde ett urval: skriv det i meningen. Avsluta med samma mening som svar (det
+blir en avisering).
+
+## Kontrollen
+Öppna `~/dist/index.html` med Playwright (förinstallerat: `require('playwright')`). Sidan har
+`<meta charset="utf-8">`, så å, ä och ö ska visas rätt även som lokal fil. Gå till `#start`,
+ett avsnitt, en uppgift, `#tentor` och en tentauppgift, och räkna sidfel. Sidfel: skriv dem i
+loggen.
+
+## Mätningen (BESLUT 2026-11-03, docs/FORBATTRINGAR.md)
+Skriv för varje AI-del en rad i `~/arbete/matning.json`:
+
+```json
+{"del": "uppgifter-kap1", "metod": "bild", "start": "<ISO>", "slut": "<ISO>", "minuter": 6.5,
+ "uppgifter": 24, "tecken_ut": 9100, "fel": null, "kommentar": ""}
+```
+
+`start` och `slut` tas med `date -u`. `tecken_ut` = längden på resultatfilen. Med `metod: "jamfor"`
+läser en tredje underagent båda resultaten för kapitlet mot bilderna, utan att veta vilket som
+kommer från vilken metod (kalla dem A och B). Den räknar fel per uppgift: fel siffra, fel
+tecken, fel index, saknad del, fel struktur i matris eller bråk. Den ger `fel` per metod och en
+lista med exempel. Ange även för handskrivna tentalösningar hur många `[oläsligt]` som skrevs och
+hur många rättelser granskaren gjorde.
+
+Spara mätningen i Mina kurser som `bygg/<kurs>/resultat/matning` och skriv en sammanfattning i
+loggen ("bild 6,5 min 2 fel · text_bild 4,1 min 1 fel").

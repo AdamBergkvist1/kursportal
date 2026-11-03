@@ -82,6 +82,14 @@ def _sidor_som_bilder(pdf, mapp, prefix, dpi=130):
                   key=lambda p: int(re.search(r'-(\d+)\.png$', p).group(1)))
 
 
+def _har_text(fil):
+    """Har filen ett textlager? Nej betyder inskannad eller handskriven (bilden måste läsas)."""
+    if not fil.lower().endswith('.pdf'):
+        return False
+    r = subprocess.run(['pdftotext', '-q', fil, '-'], capture_output=True)
+    return len(re.sub(r'\s+', '', r.stdout.decode('utf-8', 'replace'))) >= 20
+
+
 def forbered(in_, arbete):
     post = _las(os.path.join(in_, 'kurspost.json'))
     if not post:
@@ -129,6 +137,7 @@ def forbered(in_, arbete):
         t = {'nyckel': nyckel, 'id': tenta_id(nyckel), 'datum': F.datum(nyckel), 'provtenta': nyckel.lower() in provnamn,
              'uppgiftssidor': _sidor_som_bilder(_fil(in_, g['uppgifter']), mapp, 'uppgift') if g['uppgifter'] else [],
              'losningssidor': _sidor_som_bilder(_fil(in_, g['losning']), mapp, 'losning') if g['losning'] else [],
+             'losning_textlager': _har_text(_fil(in_, g['losning'])) if g['losning'] else None,
              'resultat': os.path.join(arbete, 'resultat', 'tenta-%s.json' % re.sub(r'[^\w.-]+', '_', nyckel))}
         uppdrag['tentor'].append(t)
     # lektionsblad och räkneövningar

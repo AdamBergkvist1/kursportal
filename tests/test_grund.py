@@ -26,11 +26,15 @@ class Grund(unittest.TestCase):
         pdf(os.path.join(in_, 'filer', 't1.pdf'), ['Tenta 2025-01-10', '1. Berakna (1,2)+(3,4).'])
         pdf(os.path.join(in_, 'filer', 't1l.pdf'), ['Losning 2025-01-10', '1. (4,6)'])
         pdf(os.path.join(in_, 'filer', 't2.pdf'), ['Tenta 2024-06-01', '1. Rita en vektor.'])
+        # en inskannad (handskriven) lösning: bara en bild, inget textlager
+        from PIL import Image, ImageDraw
+        im = Image.new('RGB', (600, 800), 'white'); ImageDraw.Draw(im).line((50, 100, 500, 140), fill='black', width=4)
+        im.save(os.path.join(in_, 'filer', 't2l.pdf'))
         pdf(os.path.join(in_, 'filer', 'a1.pdf'), ['Arbetsblad 1', '1. Berakna en vinkel.'])
         post = {'namn': 'Testkurs', 'kod': 'T1', 'tentadatum': '2027-01-12', 'installningar': {'figur': 'platta', 'ledtrad': True, 'plan': True},
                 'text': {'info': 'Tentan ger 40 poäng.'},
                 'filer': {'bok': [{'id': 'bok1', 'namn': 'testbok.pdf'}],
-                          'tentor': [{'id': 't1', 'namn': '2025-01-10.pdf'}, {'id': 't1l', 'namn': '2025-01-10losn.pdf'}, {'id': 't2', 'namn': '2024-06-01.pdf', 'provtenta': True}],
+                          'tentor': [{'id': 't1', 'namn': '2025-01-10.pdf'}, {'id': 't1l', 'namn': '2025-01-10losn.pdf'}, {'id': 't2', 'namn': '2024-06-01.pdf', 'provtenta': True}, {'id': 't2l', 'namn': '2024-06-01 lösning.pdf'}],
                           'lektioner': [{'id': 'a1', 'namn': 'arbetsblad_1.pdf'}]}}
         with open(os.path.join(in_, 'kurspost.json'), 'w') as f:
             json.dump(post, f)
@@ -53,7 +57,9 @@ class Grund(unittest.TestCase):
         t = {t['nyckel']: t for t in u['tentor']}
         self.assertEqual(len(t['2025-01-10']['uppgiftssidor']), 1)
         self.assertEqual(len(t['2025-01-10']['losningssidor']), 1)
-        self.assertEqual(t['2024-06-01']['losningssidor'], [])
+        self.assertEqual(len(t['2024-06-01']['losningssidor']), 1)
+        self.assertTrue(t['2025-01-10']['losning_textlager'], 'maskinskriven lösning har text')
+        self.assertFalse(t['2024-06-01']['losning_textlager'], 'inskannad lösning: inget textlager (handskriven eller bild)')
         self.assertTrue(t['2024-06-01']['provtenta'])
         self.assertEqual((u['blad'][0]['samling'], u['blad'][0]['prefix']), ('Arbetsblad 1', 'A1.'))
         self.assertEqual((t['2025-01-10']['id'], t['2024-06-01']['id']), ('25-01-10', '24-06-01'), 'fasta id:n ur filnamnen')
