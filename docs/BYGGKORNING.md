@@ -221,9 +221,11 @@ Skrivregler (samma som portalen ritar, docs/DATAFORMAT.md):
 - Matematik i LaTeX mellan `$…$`. Vektorer som `\vek{u}`. Kolumnvektorer och matriser skrivs
   **på en rad** utanför `$…$`: `[[1], [0], [0]]` för en kolumnvektor, `[[1, 2 | 3], [4, 5 | 6]]`
   för en totalmatris (lodstreck före högerledet), `[[1, 2], [3, 4]]` för en vanlig matris.
-- Deluppgifter på egna rader: `a) …`.
+- Deluppgifter på egna rader: `a) …`. Det gäller även svar och facit: `a) …\nb) …`, aldrig `a) …, b) …`.
+- Funktioner och operatorer med bakåtsnedstreck i matematiken: `$\det$`, `$\cos$`, `$\ln$`, aldrig bara "det".
 - `facit_typ`: `svar` (bara svaret), `ledning` (en ledtråd) eller `losning` (en hel lösning).
   `svar` = bara slutsvaret ur facit. Saknas facitbild: `svar` och `facit_text` = null.
+  Är facit bara en ledning: `facit_typ: "ledning"`, ledningen i `facit_text` och `svar` = null.
 - `bokfel`: bara om facit uppenbart motsäger uppgiften; annars null.
 Spara resultatet i Mina kurser (mellanresultat) efter varje kapitel.
 
