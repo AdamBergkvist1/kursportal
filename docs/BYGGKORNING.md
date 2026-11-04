@@ -55,6 +55,11 @@ Valfria fält, som bara används vid provkörningar (saknas de gäller det som s
 - `agenter`: hur arbetet delas på underagenter (provas i PLAN 3.7).
   - `"samlat"` är standard sedan 2026-11-04: färre och större underagenter. Se Samlat nedan.
   - `"per_del"`: en underagent per kapitel, en skrivare och en granskare per tenta, och en per blad.
+- `modell_skriv`: vilken modell som skriver av (provas i PLAN 3.7).
+  - `null` är standard: samma modell som körningen.
+  - `"sonnet"`: underagenter som skriver av, alltså bokgrupper, tentaskrivare och blad, startas med
+    `model: "sonnet"`. Granskarna av tentorna körs alltid med körningens egen modell (Opus), så att
+    nivå B inte försvagas. Skriv modellen i mätningen (`modell`) för varje underagent.
 - `stoppa_efter`: id för ett steg. När steget är klart slutar körningen direkt, utan att skriva
   något mer, som vid ett avbrott. Används för att pröva att en ny körning fortsätter där den förra
   slutade.
