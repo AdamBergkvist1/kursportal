@@ -120,6 +120,11 @@ Ritas när användaren valt 3D i uppstarten, eller när operationen bara har en 
     "kontroll": {"auto": true, "granskad": "…"}}]}],
  "provtentor": ["25-08-28"]}
 ```
+Varje tentauppgift kan ha `orig` och `losning_orig`: `{"sida": 2, "pos": {"y": 0.31, "h": 0.22}}`.
+`sida` är sidan i tentans `original.uppgift` respektive `original.losning`, där 1 är första sidan. `pos`
+anger var uppgiften står på den sidan. Portalen visar sidan med uppgiften markerad, på samma sätt som en
+bokuppgift (DESIGN.md 2). Utan position visas texten.
+
 Varje tenta kan ha `original`: `{"uppgift": [sidbilder], "losning": [sidbilder]}`. Det är hela
 PDF:en sida för sida, och den visas med "Visa originalet". En tenta med `inlast: false` har bara
 `id`, `datum`, `original` och `uppgifter: []`. Uppgifterna kommer när AI:n har delat upp tentan.

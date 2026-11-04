@@ -144,10 +144,12 @@ def validera(mapp):
 
     # ---- tentor.json ----
     tentor = {}
+    tentaorig = {}
     provtentor = []
     if d['tentor']:
         for t in d['tentor'].get('tentor') or []:
             tentor[t.get('id')] = {str(u.get('nr')): u for u in t.get('uppgifter') or []}
+            tentaorig[t.get('id')] = t.get('original') if isinstance(t.get('original'), dict) else {}
             var = 'tentor.json: %s' % t.get('id')
             if 'inlast' in t and not isinstance(t['inlast'], bool):
                 fel.append('%s: inlast ska vara true eller false' % var)
@@ -244,6 +246,15 @@ def validera(mapp):
                     fel.append('%s pekar på operation %s som inte finns' % (var, oid))
             if not (u.get('kontroll') or {}).get('granskad'):
                 fel.append('%s är inte granskad (kontrollnivå B kräver oberoende granskning)' % var)
+            for falt, lista in (('orig', 'uppgift'), ('losning_orig', 'losning')):
+                o = u.get(falt)
+                if o is None:
+                    continue
+                antal = len((tentaorig.get(tid_) or {}).get(lista) or [])
+                if not (isinstance(o, dict) and isinstance(o.get('sida'), int) and 1 <= o['sida'] <= antal):
+                    fel.append('%s: %s.sida ska vara 1–%d (sidan i originalets %s)' % (var, falt, antal, lista))
+                else:
+                    _pos(o, '%s: %s' % (var, falt), fel)
 
     # ---- begrepp ----
     if d['begrepp']:

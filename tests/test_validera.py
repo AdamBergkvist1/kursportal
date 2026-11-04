@@ -219,3 +219,36 @@ class UnderBygget(Validera):
     def test_original_i_fel_format(self):
         t = self.las('tentor.json'); t['tentor'][0]['original'] = {'uppgift': 'en.png'}; self.skriv('tentor.json', t)
         self.har_fel('26-01-15', 'original')
+
+
+class TentaPosition(unittest.TestCase):
+    """Tentauppgiftens plats i originalet (DESIGN.md 2): orig och losning_orig = {sida, pos}."""
+
+    def setUp(self):
+        self.mapp = tempfile.mkdtemp()
+        for f in os.listdir(FIXTUR):
+            if os.path.isfile(os.path.join(FIXTUR, f)):
+                shutil.copy(os.path.join(FIXTUR, f), self.mapp)
+        t = json.load(open(os.path.join(self.mapp, 'tentor.json')))
+        t['tentor'][0]['original'] = {'uppgift': ['tentor/a-1.png', 'tentor/a-2.png'], 'losning': ['tentor/a-l1.png']}
+        self.t = t
+
+    def tearDown(self):
+        shutil.rmtree(self.mapp)
+
+    def fel(self, orig=None, losning_orig=None):
+        u = self.t['tentor'][0]['uppgifter'][0]
+        if orig is not None: u['orig'] = orig
+        if losning_orig is not None: u['losning_orig'] = losning_orig
+        json.dump(self.t, open(os.path.join(self.mapp, 'tentor.json'), 'w'))
+        return validera.validera(self.mapp)
+
+    def test_giltig(self):
+        self.assertEqual(self.fel({'sida': 2, 'pos': {'y': 0.4, 'h': 0.2}}, {'sida': 1, 'pos': {'y': 0.1, 'h': 0.3}}), [])
+
+    def test_sida_utanfor_originalet(self):
+        self.assertTrue([x for x in self.fel({'sida': 3, 'pos': {'y': 0.4, 'h': 0.2}}) if 'orig' in x])
+        self.assertTrue([x for x in self.fel(losning_orig={'sida': 2, 'pos': {'y': 0.1, 'h': 0.1}}) if 'losning_orig' in x])
+
+    def test_pos_i_fel_format(self):
+        self.assertTrue([x for x in self.fel({'sida': 1, 'pos': {'y': 1.7}}) if 'pos' in x])

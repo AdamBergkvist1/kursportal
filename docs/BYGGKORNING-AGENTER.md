@@ -41,6 +41,8 @@ svenska versionen. Skriv `resultat`:
  "uppgifter": [{"nr": "1", "poang": 5, "text": "…", "losning": "…", "svar": "…",
                 "avsnitt": ["5.2"], "typ": "System av differentialekvationer",
                 "egen_losning": false, "bild": null,
+                "orig": {"sida": 1, "pos": {"y": 0.31, "h": 0.22}},
+                "losning_orig": {"sida": 1, "pos": {"y": 0.10, "h": 0.30}},
                 "kontroll": {"auto": true, "granskad": null}}]}
 ```
 
@@ -52,6 +54,11 @@ svenska versionen. Skriv `resultat`:
   ett steg oläsligt: skriv `[oläsligt]` där och fortsätt. Gissa aldrig.
 - Saknas lösningssidor: räkna själv, kontrollräkna med `sympy` (python3), sätt
   `egen_losning: true` och skriv "Egen lösning, inte lärarens." först i `losning`.
+- `orig` = var uppgiften står i originalet. `sida` är numret i `uppgiftssidor` (1 = första), och
+  `pos` = överkant `y` och höjd `h` som andel av sidans höjd, med lite marginal. Uppskatta det ur
+  bilden. `losning_orig` gäller samma sak för lösningen i `losningssidor`, och är `null` utan
+  lösningssidor. Portalen visar sidan med uppgiften markerad, så det behöver inte vara exakt, men
+  rätt uppgift ska synas.
 - `avsnitt` = det eller de avsnitt i uppdragsfilens `avsnitt` (nr och titel) som uppgiften bygger
   på. `typ` = en kort etikett för vad som efterfrågas (3–6 ord), samma ord för samma sorts
   uppgift på olika tentor.
@@ -61,7 +68,8 @@ svenska versionen. Skriv `resultat`:
 Du är en annan underagent än den som skrev. Du får tentans bilder och resultatfilen, men inte
 skrivarens resonemang. Kontrollera varje uppgift: att texten
 stämmer med bilden (siffror, tecken, index), att lösningen stämmer med bilden och att
-räkningarna håller (räkna om med `sympy` där det går). Rätta filen och sätt
+räkningarna håller (räkna om med `sympy` där det går), och att `orig` och `losning_orig`
+pekar på rätt sida och ungefär rätt höjd. Rätta filen och sätt
 `kontroll.granskad` till dagens datum på varje uppgift du gått igenom, och svara med
 antal rättelser och vad de gällde.
 

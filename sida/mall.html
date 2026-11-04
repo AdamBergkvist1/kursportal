@@ -32,7 +32,7 @@ h1[tabindex="-1"]:focus{outline:none}
 nav.meny{flex:1 1 240px;max-width:272px;transition:max-width 200ms ease-out;padding:20px 12px 24px max(12px,env(safe-area-inset-left,0px));background:var(--yta2);border-right:1px solid var(--linje);display:flex;flex-direction:column;gap:2px}
 .mtopp{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:0 0 14px 8px}
 .marke{display:flex;align-items:center;gap:10px;min-width:0}
-.menyknapp{flex:none;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:9px;border:1px solid var(--linje);background:var(--yta);color:var(--dampad);cursor:pointer}
+.menyknapp{position:fixed;z-index:30;top:50%;transform:translateY(-50%);box-shadow:0 2px 8px rgba(0,0,0,.08);transition:left 200ms ease-out;flex:none;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:9px;border:1px solid var(--linje);background:var(--yta);color:var(--dampad);cursor:pointer}
 .menyknapp:hover{color:var(--text);border-color:var(--accent-kant)}
 .app.menyinfalld nav.meny{flex:0 0 68px;max-width:68px;padding:20px 10px;align-items:center;gap:6px}
 .app.menyinfalld .mtopp{padding:0 0 8px}
@@ -63,8 +63,6 @@ nav.meny{flex:1 1 240px;max-width:272px;transition:max-width 200ms ease-out;padd
 .chip .prick{margin-right:2px}
 .prick{flex:none;width:8px;height:8px;border-radius:4px;background:#CFCFC8}
 .prick.osaker{background:var(--hjalp)}.prick.kan{background:var(--sjalv)}
-.mfot{margin-top:auto;padding-top:16px}
-.hjalpknapp{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 12px;border:1px solid var(--linje);border-radius:9px;background:var(--yta);cursor:pointer;font-size:14px;color:var(--dampad)}
 
 main{flex:999 1 560px;min-width:0;padding:36px max(16px,env(safe-area-inset-right,0px)) 72px 40px}
 .inre{max-width:1040px;display:flex;flex-direction:column;gap:22px}
@@ -73,7 +71,7 @@ main{flex:999 1 560px;min-width:0;padding:36px max(16px,env(safe-area-inset-righ
 .brod{font-size:14px;color:var(--svag);display:flex;gap:6px;flex-wrap:wrap}
 .brod{align-items:center}
 .brod a{color:var(--svag);text-decoration:none}
-.brod .bakpil{flex:none;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;margin-right:6px;border-radius:50%;border:1px solid #D6D6D0;background:var(--yta);color:var(--dampad);font-size:17px;line-height:1;transition:border-color 150ms ease-out,color 150ms ease-out,transform 120ms ease-out}
+.bakpil{flex:none;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;margin-right:6px;border-radius:50%;border:1px solid #D6D6D0;background:var(--yta);color:var(--dampad);font-size:17px;line-height:1;transition:border-color 150ms ease-out,color 150ms ease-out,transform 120ms ease-out}
 .brod .bakpil:hover{border-color:var(--accent-kant);color:var(--accent-mork)}.brod .bakpil:active{transform:scale(.94)}.brod a:hover{color:var(--accent)}
 .kort{background:var(--yta);border:1px solid var(--linje);border-radius:14px;padding:20px 22px;display:flex;flex-direction:column;gap:12px;min-width:0}
 .tom{padding:28px;text-align:center;color:var(--dampad);border:1px dashed #CFCFC8;border-radius:14px;background:var(--yta)}
@@ -145,6 +143,7 @@ main{flex:999 1 560px;min-width:0;padding:36px max(16px,env(safe-area-inset-righ
 .bokbild{display:block;width:100%;max-height:380px;overflow:hidden;padding:0;border:1px solid var(--linje);border-radius:10px;background:#F0F0EB;cursor:zoom-in}
 .bokbild img{display:block;width:100%;height:auto}
 .bbinre{position:relative;display:block;transition:transform 450ms cubic-bezier(.22,.8,.24,1)}
+.bokbild.still .bbinre{transition:none}.bokbild.still .markering{animation:none;opacity:1}
 .markering{position:absolute;left:1.5%;right:1.5%;border-radius:6px;background:rgba(47,91,211,.08);box-shadow:0 0 0 2px rgba(47,91,211,.55);pointer-events:none;animation:markera 1.6s ease-out .35s both}
 @keyframes markera{0%{opacity:0}25%{opacity:1;box-shadow:0 0 0 6px rgba(47,91,211,.35)}100%{opacity:1;box-shadow:0 0 0 2px rgba(47,91,211,.55)}}
 .vsida{position:relative;align-self:flex-start}.vsida img{display:block}
@@ -153,6 +152,13 @@ main{flex:999 1 560px;min-width:0;padding:36px max(16px,env(safe-area-inset-righ
 .f3d{border:1px solid var(--linje);border-radius:12px;background:#FBFBF9;overflow:hidden}
 canvas.figur3d{display:block;width:100%;cursor:grab;touch-action:none}canvas.figur3d:active{cursor:grabbing}
 details.original .bokbild{margin-top:6px}
+.uppgkort{position:relative}
+.uhuvud{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.uhuvud h1{font-size:26px;margin:0}.uhuvud .klar{margin-left:auto}
+.bildruta{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.chattflik{position:absolute;top:50%;right:-1px;transform:translate(100%,-50%);writing-mode:vertical-rl;padding:14px 7px;border:1px solid var(--accent-kant);border-left:0;border-radius:0 10px 10px 0;background:var(--accent-ljus);color:var(--accent-mork);font-weight:600;font-size:13px;cursor:pointer;box-shadow:2px 2px 8px rgba(0,0,0,.05)}
+.chattflik:hover{background:#DCE4FA}
+.delad.utanchatt>.v{padding-right:34px}
+@media (max-width:720px){.chattflik{position:static;transform:none;writing-mode:horizontal-tb;border-left:1px solid var(--accent-kant);border-radius:10px;align-self:flex-start}.delad.utanchatt>.v{padding-right:0}.uhuvud .klar{margin-left:0}}
 .hjalpnot{padding:8px 12px;border-radius:9px;background:var(--hjalp-ljus);border:1px solid var(--hjalp-kant);color:#7A3A06}
 .klar .knapp.foreslagen[aria-pressed="false"]{border-color:var(--hjalp);color:var(--hjalp)}
 .kallrad{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid var(--linje)}
@@ -194,7 +200,7 @@ details[open]>summary{margin-bottom:6px}
 .vram{background:var(--yta);border-radius:14px;width:min(860px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden}
 .vhuv{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--linje)}
 .vbild{overflow:auto;padding:14px;background:#F0F0EB;flex:1;display:flex;justify-content:center}
-.vbild img{max-width:100%;height:auto;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+.vbild img{align-self:flex-start;max-width:100%;height:auto;object-fit:contain;box-shadow:0 2px 10px rgba(0,0,0,.12)}
 .sok input{width:100%;height:50px;padding:0 16px;border:1px solid #D6D6D0;border-radius:12px;font:inherit;font-size:18px;background:var(--yta)}
 .sok input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(47,91,211,.15);outline:none}
 .sokgrupp ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
@@ -202,9 +208,18 @@ details[open]>summary{margin-bottom:6px}
 .sokgrupp a:hover{background:var(--yta2)}
 .sokgrupp .sokbok{display:flex;flex-direction:column;gap:2px;width:100%;text-align:left;padding:8px 10px;border:0;border-radius:8px;background:none;cursor:pointer;color:var(--text);text-decoration:none}
 .sokbok:hover{background:var(--yta2)}.sokbok b{font-weight:600;font-size:15px}.sokbok .utdrag{font-size:14px;color:var(--dampad)}
-.tur{position:fixed;z-index:40;left:max(16px,env(safe-area-inset-left,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));width:min(360px,calc(100vw - 32px));background:var(--yta);border:1px solid var(--linje);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.14);padding:18px 20px;display:flex;flex-direction:column;gap:10px}
-.tur[hidden]{display:none}
-.tur dl{margin:0;display:grid;gap:8px}.tur dt{font-weight:600}.tur dd{margin:0;color:var(--dampad);font-size:14px}
+.topprad{display:flex;align-items:center;gap:10px;min-height:40px;margin-bottom:6px}
+.hjalpknapp{margin-left:auto;width:36px;height:36px;border-radius:50%;border:1px solid var(--linje);background:var(--yta);color:var(--dampad);font-weight:700;font-size:16px;cursor:pointer}
+.hjalpknapp:hover{color:var(--accent-mork);border-color:var(--accent-kant)}
+.hjalptips{position:absolute;z-index:45;display:flex;align-items:center;gap:10px;padding:10px 12px 10px 14px;border-radius:10px;background:var(--text);color:#fff;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.hjalptips button{border:0;background:none;color:#fff;cursor:pointer;font-size:14px;opacity:.8}
+.turram{position:fixed;z-index:50;border-radius:14px;box-shadow:0 0 0 4px #9DB6EC,0 0 0 9999px rgba(28,27,31,.48);pointer-events:none;transition:all 200ms ease-out}
+.turkort{position:fixed;z-index:51;width:min(360px,calc(100vw - 32px));background:var(--yta);border-radius:14px;padding:18px 20px;box-shadow:0 14px 40px rgba(28,27,31,.28);display:flex;flex-direction:column;gap:10px}
+.turkort .steg{font-family:var(--mono);font-size:12px;color:var(--dampad)}
+.turkort h3{margin:0;font-family:var(--serif);font-size:19px}
+.turkort p{margin:0;font-size:14px;line-height:1.55;color:var(--dampad)}
+.turkort .knappar{display:flex;gap:8px;align-items:center;margin-top:4px}
+.turkort .hoppa{margin-right:auto;background:none;border:0;color:var(--dampad);font-size:13px;cursor:pointer;padding:0}
 .fel{position:fixed;z-index:60;right:16px;bottom:16px;max-width:420px;padding:10px 14px;border-radius:10px;background:var(--rod-ljus);color:var(--rod);font-size:14px}
 
 /* Matte (porterat från 1MA350) */
@@ -257,15 +272,15 @@ details.exvarfor summary{font-size:13px}
 .nl.spard{opacity:.45;cursor:default}.nl.spard small{font-size:11px}
 .notis{position:fixed;right:24px;bottom:24px;z-index:50;background:var(--sjalv-ljus);border:1px solid var(--sjalv-kant);color:var(--sjalv);border-radius:10px;padding:10px 14px;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.08)}
 @media (max-width:720px){.byggrad{flex-wrap:wrap}.byggrad .stapel2{max-width:none;flex-basis:100%}.notis{left:16px;right:16px}}
-@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.knapp:active,.chip:active,.ruta:active,.nl:active{transform:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.turram{transition:none}.knapp:active,.chip:active,.ruta:active,.nl:active{transform:none}}
 </style>
 
 <div class="app">
-  <nav class="meny" id="meny" aria-label="Meny"></nav>
+  <nav class="meny" id="meny" aria-label="Meny" data-tur="meny"></nav>
   <main id="main"><div class="inre"><p class="dampad">Laddar …</p></div></main>
 </div>
 <div class="visare" id="visare" hidden role="dialog" aria-modal="true" aria-label="Kursboken"></div>
-<div class="tur" id="tur" hidden role="dialog" aria-label="Så används portalen"></div>
+<div id="turlager"></div>
 
 <script id="kursdata" type="application/json">{{DATA}}</script>
 <script>{{KATEX_JS}}</script>

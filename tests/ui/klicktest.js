@@ -92,7 +92,7 @@ const LATSAS = `
   kolla(/Uppgift 1/.test(await text()), 'tentalistan');
   await gaTill('#t-26-01-15-2');
   t = await text();
-  kolla(/Tenta 26-01-15/.test(t) && /Klar\?/.test(t), 'tentauppgiftsvyn');
+  kolla(/Tenta 26-01-15/.test(t) && await page.$('.uhuvud [data-tur="klar"]') !== null, 'tentauppgiftsvyn: Klar? i rubrikraden');
   await page.click('[data-lost="sjalv"]'); await page.waitForTimeout(120);
   kolla(await page.$('[data-lost="sjalv"][aria-pressed="true"]'), 'markera löst själv');
 
@@ -128,7 +128,8 @@ const LATSAS = `
   // Uppgiftsvy med ledtråd
   await gaTill('#u-1.4');
   t = await text();
-  kolla(/Uppgift 1.4/.test(t) && /Visa facit/.test(t), 'uppgiftsvyn');
+  kolla(/Uppgift 1.4/.test(t) && /Facit, s\. 13/.test(t) && await page.$('.uhuvud [data-tur="klar"]') !== null, 'uppgiftsvyn: växel till facit och Klar? i rubrikraden');
+  kolla(await page.$('#uppgtext') === null, 'uppgiftens text visas inte när boksidan finns (DESIGN.md 1)');
   await page.click('[data-chattsnabb="ledtrad"]'); await page.waitForTimeout(700);
   kolla(/ledtråd/i.test(await page.innerText('#chatt')), 'ledtrådsknappen skickar en fråga');
   const sparat = await page.evaluate(() => window.__lager['samtal/u-1.4']);
@@ -143,6 +144,7 @@ const LATSAS = `
   kolla(await page.$('#chatt') === null && await page.$('.delad.utanchatt') !== null, 'Dölj chatten');
   await page.reload(); await page.waitForTimeout(400);
   kolla(await page.$('#chatt') === null, 'chatten förblir dold efter omladdning');
+  kolla(await page.evaluate(() => { const f = document.querySelector('.chattflik'), k = document.querySelector('.uppgkort'); if (!f || !k) return false; const a = f.getBoundingClientRect(), b = k.getBoundingClientRect(); return a.left >= b.right - 2 && /Visa chatten/.test(f.textContent); }), 'Visa chatten är en flik på uppgiftsrutans högra kant');
   await page.click('#chattvaxla'); await page.waitForTimeout(80);
   kolla(await page.$('#chatt') !== null, 'Visa chatten');
   await page.click('[data-lost="hjalp"]'); await page.waitForTimeout(80);
@@ -196,18 +198,25 @@ const LATSAS = `
   await gaTill('#u-1.3');
   kolla(await page.evaluate(() => { const i = document.querySelector('.bokbild img'); return !!i && i.complete && i.naturalWidth > 0; }), 'bokens sida syns i uppgiftsvyn');
   kolla(await page.$('.grannar a[href="#u-1.4"]') !== null, 'nästa uppgift i avsnittet');
-  await page.click('[data-facitbild="1"]'); await page.waitForTimeout(80);
+  await page.waitForTimeout(500);
+  kolla(await page.$('.bokbild.still') === null, 'uppgiften öppnas: bilden rullar och markeringen animeras en gång, inte två');
+  await page.click('[data-uvy="facit"]'); await page.waitForTimeout(80);
   kolla(/sida-013/.test(await page.getAttribute('.bokbild img', 'src')), 'Facit visar facitsidan');
+  await page.click('[data-uvy="uppgift"]'); await page.waitForTimeout(80);
+  kolla(await page.$('.bokbild.still') !== null, 'tillbaka till uppgiften: står redan rätt, ingen ny animation');
+  await page.click('[data-uvy="facit"]'); await page.waitForTimeout(80);
+  kolla(await page.$('.bokbild.still') !== null, 'facit igen: ingen ny animation');
   kolla(await page.$('.hjalpnot') !== null, 'facitsidan räknas som hjälp');
-  await gaTill('#u-1.1');
+  await gaTill('#u-L1.1');
   await page.click('details[data-hjalp] summary'); await page.waitForTimeout(80);
-  kolla(await page.$('.hjalpnot') !== null && await page.$('details[data-hjalp][open]') !== null, 'Visa facit räknas som hjälp och förblir öppet');
+  kolla(await page.$('.hjalpnot') !== null && await page.$('details[data-hjalp][open]') !== null, 'Visa facit (uppgift utan facitsida) räknas som hjälp och förblir öppet');
   // tentabilder
   await gaTill('#t-26-01-15-1');
   kolla(await page.$('.grannar a[href="#t-26-01-15-2"]') !== null, 'nästa tentauppgift');
-  await page.click('details.original summary'); await page.waitForTimeout(80);
-  kolla(await page.evaluate(() => { const i = document.querySelector('details.original img'); return !!i && i.complete && i.naturalWidth > 0; }), 'tentauppgiften i originalet');
-  await page.click('details.original .bokbild'); await page.waitForTimeout(100);
+  kolla(await page.evaluate(() => { const i = document.querySelector('.bildruta img'); return !!i && i.complete && i.naturalWidth > 0; }), 'tentauppgiften i originalet');
+  await page.click('[data-uvy="facit"]'); await page.waitForTimeout(80);
+  kolla(/-l\.png/.test(await page.getAttribute('.bildruta img', 'src')), 'växeln visar lösningen i originalet');
+  await page.click('.bildruta .bokbild'); await page.waitForTimeout(100);
   kolla(/Originalet/.test(await page.innerText('#visare')), 'originalet öppnas stort');
   await page.keyboard.press('Escape'); await page.waitForTimeout(60);
 
@@ -244,12 +253,22 @@ const LATSAS = `
   kolla(st && st.losta && st.losta['t-26-01-15-2'] && st.losta['1.4'] && st.losta['1.4'].hjalp, 'lösta sparade');
   kolla(st && st.logg && st.logg.length >= 5, 'användningsloggen sparas');
   kolla(st && st.stjarnor && st.stjarnor['op:K3'], 'stjärnan sparad');
-  kolla(st && st.hjalp && st.hjalp['1.4'] && st.hjalp['1.3'] && st.hjalp['1.1'], 'hjälpen sparad');
+  kolla(st && st.hjalp && st.hjalp['1.4'] && st.hjalp['1.3'] && st.hjalp['L1.1'], 'hjälpen sparad');
 
   // Rundtur
-  await page.click('#turknapp'); await page.waitForTimeout(60);
-  kolla(await page.isVisible('#tur'), 'rundturen öppnas');
-  await page.keyboard.press('Escape');
+  await gaTill('#u-1.3');
+  await page.click('#hjalp'); await page.waitForTimeout(400);
+  kolla(await page.isVisible('.turkort') && /av/.test(await page.innerText('.turkort .steg')), 'rundturen öppnas med steg');
+  const forstaSteg = await page.innerText('#turrubrik');
+  await page.click('[data-turknapp="fram"]'); await page.waitForTimeout(400);
+  kolla((await page.innerText('#turrubrik')) !== forstaSteg, 'Nästa går till nästa del');
+  kolla(await page.evaluate(() => { const r = document.querySelector('.turram').getBoundingClientRect(); return r.width > 20 && r.height > 20; }), 'ramen pekar på en del av sidan');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(60);
+  kolla(!(await page.$('.turkort')), 'Escape avslutar rundturen');
+  // menyknappen mitt på menyns kant (DESIGN.md 7)
+  kolla(await page.evaluate(() => { const b = document.getElementById('menyknapp').getBoundingClientRect(), m = document.getElementById('meny').getBoundingClientRect(); return Math.abs(b.left + b.width / 2 - m.right) < 3 && Math.abs(b.top + b.height / 2 - innerHeight / 2) < 3; }), 'menyknappen sitter mitt på menyns kant');
+  await page.evaluate(() => window.scrollTo(0, 400)); await page.waitForTimeout(60);
+  kolla(await page.evaluate(() => { const b = document.getElementById('menyknapp').getBoundingClientRect(); return Math.abs(b.top + b.height / 2 - innerHeight / 2) < 3; }), 'menyknappen följer med när man rullar');
 
   // Alla vyer på telefonbredd: ingen sidledes scroll
   await page.setViewportSize({ width: 390, height: 844 });

@@ -82,25 +82,24 @@ const SKAL = (x) => '<!doctype html><html><head><meta charset=utf8><meta name=vi
 
   // Uppgift som inte är inläst
   await gaTill('#u-1.4');
-  kolla(/visas när den är inläst/.test(await page.innerText('#uppgtext')), 'uppgiftens text väntar');
+  kolla(await page.$('#uppgtext') === null && await page.$('.bildruta .bokbild') !== null, 'boksidan är uppgiften, ingen text behövs');
   kolla(/Hjälpen kopplas in när uppgiften är inläst/.test(await page.innerText('#chatt')), 'chatten väntar');
   kolla(await page.$('#chattfalt') === null, 'inget skrivfält i chatten än');
-  kolla(await page.$('[data-facitbild="1"]') !== null, 'facit som boksida fungerar');
+  kolla(await page.$('[data-uvy="facit"]') !== null, 'facit som boksida fungerar');
   kolla(await page.$('#facitdel details') === null, 'ingen trasig facittext');
   kolla(await synlig('#byggrad'), 'raden syns även i uppgiften');
   await page.click('[data-lost="sjalv"]'); await page.waitForTimeout(150);
   kolla((await page.getAttribute('[data-lost="sjalv"]', 'aria-pressed')) === 'true', 'Klar? fungerar innan uppgiften är inläst');
   // Uppgiften blir inläst medan den är öppen: inget ritas om
-  await page.evaluate(() => { document.querySelector('.bokdel').setAttribute('data-markor', '1'); window.scrollTo(0, 120); });
+  await page.evaluate(() => { document.querySelector('.bildruta').setAttribute('data-markor', '1'); window.scrollTo(0, 120); });
+  const yFore = await page.evaluate(() => window.scrollY);
   await satt('innehall/uppgifter-kap1', { typ: 'uppgifter', uppgifter: { '1.4': { avsnitt: '1.2', sida: 6, text: 'Bestäm vinkeln mellan $(1,0)$ och $(2,2)$.', svar: '$\\pi/4$', facit: { sida: 13, typ: 'svar', text: '$\\pi/4$' } } } });
   await page.waitForTimeout(200);
-  kolla(/Bestäm vinkeln mellan/.test(await page.innerText('#uppgtext')), 'texten kommer in');
-  kolla(await page.$('.bokdel[data-markor="1"]') !== null, 'boksidan ritades inte om');
+  kolla(await page.$('.bildruta[data-markor="1"]') !== null, 'boksidan ritades inte om');
   kolla(await page.$('#chattfalt') !== null, 'chatten kopplas in');
-  kolla(await page.$('#facitdel details[data-hjalp]') !== null, 'facit som text kommer in');
   kolla(/Uppgiften är inläst/.test(await page.evaluate(() => (document.querySelector('.notis') || {}).textContent || '')), 'notisen syns');
   kolla((await page.getAttribute('[data-lost="sjalv"]', 'aria-pressed')) === 'true', 'Klar? ligger kvar');
-  kolla((await page.evaluate(() => window.scrollY)) === 120, 'sidan står kvar där den var');
+  kolla((await page.evaluate(() => window.scrollY)) === yFore, 'sidan står kvar där den var');
 
   // Oläst tenta
   await gaTill('#tentor');
