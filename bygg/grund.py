@@ -13,6 +13,12 @@ Byggkörningen (docs/BYGGKORNING.md) gör så här:
       -> kursmappen i dataformatet (docs/DATAFORMAT.md), kontrollerad med validera.py.
          Utan AI-resultat blir det grundportalen: uppgifter och tentor med inlast: false.
 
+    python3 bygg/grund.py fyll <arbete> <kursmapp> <utmapp> <bilder.json> <kurs-id> ['{"innehall/status": 3, …}']
+      -> sammanställ + bilder + påfyllning + mellanresultat i ett steg, med färdiga batchar (en rad ut)
+
+    python3 bygg/grund.py grupper <arbete> [bild|text_bild]
+      -> en uppdragsfil per underagent (samlat), det som redan är klart hoppas över
+
     python3 bygg/grund.py innehall <arbete> <kursmapp> <utmapp>
       -> ett dokument per färdig del + status, för portalens databas (påfyllning under bygget)
 
@@ -23,6 +29,7 @@ import json, os, re, shutil, subprocess, sys
 HAR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HAR)
 import bok as B  # noqa: E402
+import bilder  # noqa: E402
 import filer as F  # noqa: E402
 import validera  # noqa: E402
 
@@ -301,6 +308,91 @@ def innehall(arbete, kursmapp, utmapp):
     return sorted(docs)
 
 
+def grupper(arbete, metod='bild', max_uppgifter=40, max_tentor=4):
+    """Underagenternas uppdrag med agenter "samlat" (BYGGKORNING steg 6–8). Skriver en fil per
+    underagent i <arbete>/ai/grupper/ och ger [{namn, avsnitt, fil, resultat}]. avsnitt = avsnittet i
+    BYGGKORNING-AGENTER.md (A bok, B tentor, D blad). Det som redan har resultat hoppas över."""
+    upp = _las(os.path.join(arbete, 'uppdrag.json'))
+    mapp = os.path.join(arbete, 'ai', 'grupper')
+    os.makedirs(mapp, exist_ok=True)
+    avs = (upp.get('bok') or {}).get('avsnitt') or []
+    ut = []
+
+    def lagg(namn, avsnitt, data, resultat):
+        fil = os.path.join(mapp, re.sub(r'[^\w.-]+', '_', namn) + '.json')
+        _skriv(fil, dict(data, avsnitt=avs, metod=metod))
+        ut.append({'namn': namn, 'avsnitt': avsnitt, 'fil': fil, 'resultat': resultat})
+
+    kvar = [g for g in upp['uppgiftsgrupper'] if not os.path.exists(g['resultat'])]
+    grupp, n = [], 0
+    for g in kvar + [None]:
+        if g is None or (grupp and n + len(g['uppgifter']) > max_uppgifter):
+            if grupp:
+                lagg('bok kap ' + ', '.join(x['kapitel'] for x in grupp), 'A', {'uppgiftsgrupper': grupp}, [x['resultat'] for x in grupp])
+            grupp, n = [], 0
+        if g is not None:
+            if metod != 'text_bild':
+                g = dict(g, uppgifter=[{k: v for k, v in u.items() if k not in ('text_ra', 'facit_ra')} for u in g['uppgifter']])
+            grupp.append(g); n += len(g['uppgifter'])
+    tentor = [t for t in upp['tentor'] if t.get('uppgiftssidor') and not os.path.exists(t['resultat'])]
+    for i in range(0, len(tentor), max_tentor):
+        d = tentor[i:i + max_tentor]
+        lagg('tentor ' + ', '.join(t['id'] for t in d), 'B', {'tentor': d}, [t['resultat'] for t in d])
+    blad = [b for b in upp['blad'] if not os.path.exists(b['resultat'])]
+    if blad:
+        lagg('blad ' + ', '.join(b['nyckel'] for b in blad), 'D', {'blad': blad}, [b['resultat'] for b in blad])
+    return ut
+
+
+def fyll(arbete, kursmapp, utmapp, karta, versioner=None, kurs_id='<kurs>'):
+    """Ett steg efter varje färdig AI-del (BYGGKORNING "Påfyllning"): sammanställ, skriv om bilderna,
+    gör påfyllningsdokumenten och mellanresultaten, och skriv färdiga skrivningar för ArtifactData batch:
+      <utmapp>/portal-batch.json      till portalens samling innehall
+      <utmapp>/minakurser-batch.json  till Mina kurser, samling bygg/<kurs>/resultat (mellanresultat)
+    Bara dokument som är nya eller ändrade sedan förra gången kommer med. versioner = {"innehall/<id>": v,
+    "resultat/<id>": v} för dokument som redan finns (ur resultatet av förra batchen).
+    Ger en kort sammanfattning som skrivs ut på en rad."""
+    import hashlib
+    versioner = versioner or {}
+    fel = sammanstall(arbete, kursmapp)
+    k = _las(karta, {}) or {}
+    bilder.skriv_om(kursmapp, k)
+    kvar = bilder.lokala(kursmapp)
+    docs_mapp = os.path.join(utmapp, 'innehall')
+    ids = innehall(arbete, kursmapp, docs_mapp) if not fel else []
+    skickat_fil = os.path.join(utmapp, 'skickat.json')
+    skickat = _las(skickat_fil, {}) or {}
+
+    def skrivning(nyckel, doc_id, fil, samling):
+        with open(fil, 'rb') as f:
+            h = hashlib.sha1(f.read()).hexdigest()
+        if skickat.get(nyckel) == h:
+            return None
+        skickat[nyckel] = h
+        w = {'op': 'set', 'collection': samling, 'doc_id': doc_id, 'file_path': os.path.abspath(fil)}
+        if nyckel in versioner:
+            w['if_version'] = versioner[nyckel]
+        return w
+
+    portal = [w for w in (skrivning('innehall/' + i, i, os.path.join(docs_mapp, i + '.json'), 'innehall') for i in ids) if w]
+    # mellanresultat: varje resultatfil och bildkartan, inslagna som {"data": …}
+    mr_mapp = os.path.join(utmapp, 'mellanresultat')
+    os.makedirs(mr_mapp, exist_ok=True)
+    filer = [p for p in sorted(os.listdir(os.path.join(arbete, 'resultat'))) if p.endswith('.json')] if os.path.isdir(os.path.join(arbete, 'resultat')) else []
+    mk = []
+    for namn, kalla in [(f[:-5], os.path.join(arbete, 'resultat', f)) for f in filer] + ([('bilder', karta)] if os.path.exists(karta) else []):
+        ut = os.path.join(mr_mapp, namn + '.json')
+        _skriv(ut, {'data': _las(kalla)})
+        w = skrivning('resultat/' + namn, namn, ut, 'bygg/%s/resultat' % kurs_id)
+        if w:
+            mk.append(w)
+    _skriv(os.path.join(utmapp, 'portal-batch.json'), portal)
+    _skriv(os.path.join(utmapp, 'minakurser-batch.json'), mk)
+    _skriv(skickat_fil, skickat)
+    st = _las(os.path.join(docs_mapp, 'status.json'), {}) if ids else {}
+    return {'fel': len(fel), 'felrader': fel[:5], 'utan_adress': len(kvar), 'portal': len(portal), 'minakurser': len(mk), 'status': st}
+
+
 def _ren(t):
     """Text ur PDF:en utan styrtecken från klammer och matriser (privata Unicode-tecken)."""
     t = re.sub('[\\ue000-\\uf8ff]', ' ', t or '')
@@ -309,6 +401,14 @@ def _ren(t):
 
 
 if __name__ == '__main__':
+    if sys.argv[1:2] == ['grupper'] and len(sys.argv) in (3, 4):
+        gr = grupper(sys.argv[2], sys.argv[3] if len(sys.argv) == 4 else 'bild')
+        print(json.dumps([{k: x[k] for k in ('namn', 'avsnitt', 'fil')} for x in gr], ensure_ascii=False))
+        sys.exit(0)
+    if sys.argv[1:2] == ['fyll'] and len(sys.argv) in (7, 8):
+        r = fyll(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], json.loads(sys.argv[7]) if len(sys.argv) == 8 else None, kurs_id=sys.argv[6])
+        print(json.dumps(r, ensure_ascii=False))
+        sys.exit(1 if r['fel'] else 0)
     if sys.argv[1:2] == ['innehall'] and len(sys.argv) == 5:
         print('\n'.join(innehall(sys.argv[2], sys.argv[3], sys.argv[4])))
         sys.exit(0)

@@ -176,3 +176,69 @@ class DeladBok(unittest.TestCase):
             self.assertTrue(grund.forbered(in_, os.path.join(tmp, 'arbete2'))['bok']['saknas'])
         finally:
             shutil.rmtree(tmp)
+
+
+class Fyll(unittest.TestCase):
+    """grund.py fyll: sammanställ + bilder + påfyllning + mellanresultat i ett steg, med färdiga
+    skrivningar för ArtifactData batch (bara det som är nytt eller ändrat)."""
+
+    def test_fyll_ger_batchar_med_bara_det_nya(self):
+        tmp = tempfile.mkdtemp()
+        try:
+            arb = os.path.join(tmp, 'arbete')
+            g = Grund; Grund.setUpClass.__func__(g)  # samma förberedda testkurs
+            shutil.copytree(g.arbete, arb)
+            upp = json.loads(open(os.path.join(arb, 'uppdrag.json')).read().replace(g.arbete, arb))
+            json.dump(upp, open(os.path.join(arb, 'uppdrag.json'), 'w'))
+            km, ut = os.path.join(tmp, 'kurs'), os.path.join(tmp, 'ut')
+            karta = os.path.join(arb, 'bilder.json')
+            r1 = grund.fyll(arb, km, ut, karta)
+            self.assertEqual(r1['fel'], 0)
+            self.assertGreater(r1['utan_adress'], 0, 'inga bilder uppladdade än')
+            p1 = json.load(open(os.path.join(ut, 'portal-batch.json')))
+            self.assertEqual([w['doc_id'] for w in p1], ['status'], 'bara status innan något är skrivet')
+            self.assertTrue(all(w['op'] == 'set' and 'if_version' not in w for w in p1), 'nya dokument skapas utan version')
+            # ett kapitel blir klart, bilderna får adresser
+            json.dump({'1.3': {'text': 'Vinkel.', 'svar': '$\\\\pi/4$', 'facit_typ': 'svar', 'facit_text': '$\\\\pi/4$'}}, open(os.path.join(arb, 'resultat', 'uppgifter-kap1.json'), 'w'))
+            json.dump({p: '/_blob/%032x' % i for i, p in enumerate(grund.bilder.lokala(km))}, open(karta, 'w'))
+            r2 = grund.fyll(arb, km, ut, karta, versioner={'innehall/status': 3})
+            self.assertEqual((r2['fel'], r2['utan_adress']), (0, 0))
+            p2 = {w['doc_id']: w for w in json.load(open(os.path.join(ut, 'portal-batch.json')))}
+            self.assertEqual(sorted(p2), ['status', 'uppgifter-kap1'])
+            self.assertEqual(p2['status']['if_version'], 3)
+            self.assertEqual(json.load(open(p2['uppgifter-kap1']['file_path']))['typ'], 'uppgifter')
+            m2 = {w['doc_id']: w for w in json.load(open(os.path.join(ut, 'minakurser-batch.json')))}
+            self.assertIn('uppgifter-kap1', m2); self.assertIn('bilder', m2)
+            self.assertEqual(m2['bilder']['collection'], 'bygg/<kurs>/resultat')
+            self.assertEqual(json.load(open(m2['uppgifter-kap1']['file_path']))['data']['1.3']['text'], 'Vinkel.')
+            # inget nytt: inget att skicka
+            r3 = grund.fyll(arb, km, ut, karta, versioner={'innehall/status': 4, 'innehall/uppgifter-kap1': 1, 'resultat/uppgifter-kap1': 1, 'resultat/bilder': 1})
+            self.assertEqual((r3['portal'], r3['minakurser']), (0, 0))
+        finally:
+            shutil.rmtree(tmp)
+
+
+class Grupper(unittest.TestCase):
+    """grund.py grupper: underagenternas uppdrag (samlat), färdiga filer så att huvudkörningen inte läser uppdrag.json."""
+
+    def test_grupper_samlat(self):
+        g = Grund; Grund.setUpClass.__func__(g)
+        tmp = tempfile.mkdtemp()
+        try:
+            arb = os.path.join(tmp, 'arbete'); shutil.copytree(g.arbete, arb)
+            upp = json.loads(open(os.path.join(arb, 'uppdrag.json')).read().replace(g.arbete, arb))
+            json.dump(upp, open(os.path.join(arb, 'uppdrag.json'), 'w'))
+            gr = grund.grupper(arb, 'bild')
+            self.assertEqual([x['avsnitt'] for x in gr], ['A', 'B', 'D'], 'en bokgrupp, en tentaskrivare, ett blad-uppdrag')
+            bok = json.load(open(gr[0]['fil']))
+            self.assertEqual([k['kapitel'] for k in bok['uppgiftsgrupper']], ['1', '2'])
+            self.assertNotIn('text_ra', json.dumps(bok), 'metoden bild: PDF:ens text skickas inte med')
+            self.assertIn('avsnitt', bok, 'avsnittslistan följer med för tentor och blad')
+            self.assertIn('text_ra', json.dumps(json.load(open(grund.grupper(arb, 'text_bild')[0]['fil']))))
+            self.assertEqual(len(json.load(open(gr[1]['fil']))['tentor']), 2)
+            # det som redan har resultat hoppas över
+            open(upp['uppgiftsgrupper'][0]['resultat'], 'w').write('{}')
+            open(upp['uppgiftsgrupper'][1]['resultat'], 'w').write('{}')
+            self.assertEqual([x['avsnitt'] for x in grund.grupper(arb, 'bild')], ['B', 'D'])
+        finally:
+            shutil.rmtree(tmp)
