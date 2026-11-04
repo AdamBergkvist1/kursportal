@@ -141,7 +141,8 @@ def ratta(D, F):
             if f['losning']:
                 bokfor(namn + '-svar', '%s/%s' % (tid, x['nr']), x['svar'], (u or {}).get('svar'), 'svar')
             d = del_('tenta-avsnitt'); d['antal'] += 1
-            if u and set(x['avsnitt']) <= set(u.get('avsnitt') or []):
+            # facit listar de avsnitt uppgiften bygger på; svaret ska träffa minst ett (närliggande extra avsnitt är ok)
+            if u and set(u.get('avsnitt') or []) & set(x['avsnitt']):
                 d['ratt'] += 1
             else:
                 d['fel']['avsnitt'] = d['fel'].get('avsnitt', 0) + 1

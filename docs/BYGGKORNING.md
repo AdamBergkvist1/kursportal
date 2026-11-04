@@ -53,8 +53,8 @@ Valfria fält, som bara används vid provkörningar (saknas de gäller det som s
   - `"text_bild"`: bilden och PDF:ens text.
   - `"jamfor"`: båda, med mätning.
 - `agenter`: hur arbetet delas på underagenter (provas i PLAN 3.7).
-  - `"per_del"` är standard: en underagent per kapitel, en skrivare och en granskare per tenta, och en per blad.
-  - `"samlat"`: färre och större underagenter. Se Samlat nedan.
+  - `"samlat"` är standard sedan 2026-11-04: färre och större underagenter. Se Samlat nedan.
+  - `"per_del"`: en underagent per kapitel, en skrivare och en granskare per tenta, och en per blad.
 - `stoppa_efter`: id för ett steg. När steget är klart slutar körningen direkt, utan att skriva
   något mer, som vid ett avbrott. Används för att pröva att en ny körning fortsätter där den förra
   slutade.
@@ -109,7 +109,7 @@ dokumenten först om de redan finns, och använd deras `version` som `if_version
 `sammanstall` fel: skriv felet i loggen, hoppa över påfyllningen för den delen och fortsätt.
 Slutsteget rättar det.
 
-## Samlat (`agenter: "samlat"`)
+## Samlat (`agenter: "samlat"`, standard)
 Varje underagent kostar ungefär 60 000 token innan den har gjort något. Därför samlas arbetet i
 färre underagenter:
 - **Bokens uppgifter:** kapitlen läggs ihop i grupper på högst 40 uppgifter. En underagent per grupp.

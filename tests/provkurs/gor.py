@@ -97,7 +97,7 @@ UPPGIFTER = [
 # ---------------------------------------------------------------- tentor
 TENTOR = [
     {'fil': '2026-01-12', 'id': '26-01-12', 'datum': '2026-01-12', 'kurs': KOD, 'losning': 'maskin', 'sprak': 'sv', 'uppgifter': [
-        ('1', 5, ['1.1'], 'Bestäm längden av $(1, -2, 2)$ och beräkna $(1, -2, 2) \\cdot (2, 1, 0)$.', 'Längden är $\\sqrt{1 + 4 + 4} = 3$. Skalärprodukten är $2 - 2 + 0 = 0$.', '$3$ och $0$'),
+        ('1', 5, ['1.1', '1.2'], 'Bestäm längden av $(1, -2, 2)$ och beräkna $(1, -2, 2) \\cdot (2, 1, 0)$.', 'Längden är $\\sqrt{1 + 4 + 4} = 3$. Skalärprodukten är $2 - 2 + 0 = 0$.', '$3$ och $0$'),
         ('2', 5, ['2.1'], 'Lös systemet med totalmatrisen [[1, 1 | 3], [1, -1 | 1]].', 'Rad 2 minus rad 1 ger [[1, 1 | 3], [0, -2 | -2]], så $y = 1$ och $x = 2$.', '$x = 2$, $y = 1$'),
         ('3', 5, ['3.2'], 'Bestäm inversen till $A =$ [[1, 2], [3, 7]].', '$\\det A = 7 - 6 = 1$, så $A^{-1} =$ [[7, -2], [-3, 1]].', '[[7, -2], [-3, 1]]'),
         ('4', 5, ['3.3'], 'Beräkna $\\det$ [[2, 5], [1, 3]].', '$2 \\cdot 3 - 5 \\cdot 1 = 1$.', '$1$'),
