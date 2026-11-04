@@ -287,7 +287,10 @@ Skriv för varje AI-del en rad i `~/arbete/matning.json`:
  "uppgifter": 24, "tecken_ut": 9100, "fel": null, "kommentar": ""}
 ```
 
-`start` och `slut` tas med `date -u`. `tecken_ut` = längden på resultatfilen. Med `metod: "jamfor"`
+`start` och `slut` tas med `date -u`. `tecken_ut` = längden på resultatfilen. Anger en underagents svar
+hur många token den använde (till exempel `total_tokens`): lägg det i fältet `tokens`. Lägg också till
+en rad `{"del": "totalt", "tokens": <summan för alla underagenter>, "minuter": …}` sist. Gör alltid
+mätningen, även utan `jamfor`, och spara den i Mina kurser som `bygg/<kurs>/resultat/matning`. Med `metod: "jamfor"`
 läser en tredje underagent båda resultaten för kapitlet mot bilderna, utan att veta vilket som
 kommer från vilken metod (kalla dem A och B). Den räknar fel per uppgift: fel siffra, fel
 tecken, fel index, saknad del, fel struktur i matris eller bråk. Den ger `fel` per metod och en
