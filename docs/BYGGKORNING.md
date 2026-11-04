@@ -52,6 +52,9 @@ Valfria fält, som bara används vid provkörningar (saknas de gäller det som s
   - `"bild"`: bara bilden. Det är standard.
   - `"text_bild"`: bilden och PDF:ens text.
   - `"jamfor"`: båda, med mätning.
+- `agenter`: hur arbetet delas på underagenter (provas i PLAN 3.7).
+  - `"per_del"` är standard: en underagent per kapitel, en skrivare och en granskare per tenta, och en per blad.
+  - `"samlat"`: färre och större underagenter. Se Samlat nedan.
 - `stoppa_efter`: id för ett steg. När steget är klart slutar körningen direkt, utan att skriva
   något mer, som vid ett avbrott. Används för att pröva att en ny körning fortsätter där den förra
   slutade.
@@ -105,6 +108,19 @@ Skicka sedan det nya dokumentet och `status` till portalens databas: `ArtifactDa
 dokumenten först om de redan finns, och använd deras `version` som `if_version`. Ger
 `sammanstall` fel: skriv felet i loggen, hoppa över påfyllningen för den delen och fortsätt.
 Slutsteget rättar det.
+
+## Samlat (`agenter: "samlat"`)
+Varje underagent kostar ungefär 60 000 token innan den har gjort något. Därför samlas arbetet i
+färre underagenter:
+- **Bokens uppgifter:** kapitlen läggs ihop i grupper på högst 40 uppgifter. En underagent per grupp.
+  Den skriver ett resultat per kapitel, som vanligt.
+- **Tentor:** en skrivare tar högst 4 tentor. En annan underagent granskar alla tentor som den
+  skrivaren skrev, med bilderna och resultatfilerna men inte skrivarens resonemang (nivå B gäller).
+- **Blad:** alla blad i en underagent.
+Starta bokgrupperna, tentaskrivarna och bladen samtidigt, i samma meddelande med
+`run_in_background: false`, och granskarna när skrivarna är klara. Påfyllning och mellanresultat
+görs per kapitel, tenta och blad, precis som annars. I mätningen får varje underagent en rad med
+`del` = vad den gjorde (till exempel `"tentor 26-01-12, 25-08-20 (skriv)"`) och sina `tokens`.
 
 ## Stegen
 
