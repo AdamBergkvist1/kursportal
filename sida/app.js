@@ -23,6 +23,8 @@
     tentor: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg>',
     infall: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M16 10l-2 2 2 2"/></svg>',
     utfall: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M14 10l2 2-2 2"/></svg>',
+    chattin: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16M10 10l-2 2 2 2"/></svg>',
+    chattut: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16M8 10l2 2-2 2"/><path d="M15 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4z" fill="currentColor" fill-opacity=".18" stroke="none"/></svg>',
     vanster: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>',
     hoger: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>',
     pil: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>'
@@ -405,13 +407,14 @@
     var l = L.lost(ST, nyckel), hjalp = L.hjalpTagen(ST, nyckel);
     // texten visas bara när det inte finns någon bild att räkna från
     var textHtml = ruta_ ? '' : '<div class="uppgtext" id="uppgtext">' + (olast ? OLAST_TEXT : f(text)) + '</div>';
-    var flik = chattDold ? '<button type="button" class="chattflik" id="chattvaxla" data-tur="vaxlachatt" aria-label="Visa chatten"><span>Visa chatten</span></button>' : '';
+    // samma knapp som Klar?, med en panelikon som visar att något öppnas eller stängs (DESIGN 5)
+    var vaxla = function (visad) { return '<button type="button" class="knapp sek liten chattknapp" id="chattvaxla" data-tur="vaxlachatt" aria-expanded="' + visad + '" aria-controls="chatt">' + (visad ? IKON.chattut + 'Dölj chatten' : IKON.chattin + 'Visa chatten') + '</button>'; };
     return '<div class="rubrikrad"><div class="brod">' + tillbaka + '</div>' + grann + '</div>' +
       '<div class="delad' + (chattDold ? ' utanchatt' : '') + '"><div class="v"><section class="kort uppgkort">' +
-      '<div class="uhuvud"><h1>' + rubrik + '</h1>' + stjarna(stjNyckel) + klarHtml(nyckel) + '</div>' +
+      '<div class="uhuvud"><h1>' + rubrik + '</h1>' + stjarna(stjNyckel) + klarHtml(nyckel) + (chattDold ? vaxla(false) : '') + '</div>' +
       (hjalp && !l ? '<p class="liten hjalpnot">Hjälp användes här (chatt eller facit). Räkna den som löst med hjälp, eller gör om den senare utan hjälp.</p>' : '') +
-      textHtml + ruta_ + '<div id="facitdel">' + extra + '</div>' + flik + '</section></div>' +
-      (chattDold ? '' : '<div class="h"><section class="kort chattkort" data-tur="uchatt"><button type="button" class="chattflik dolj" id="chattvaxla" data-tur="vaxlachatt" aria-label="Dölj chatten"><span>Dölj chatten</span></button><h2>Fråga om uppgiften</h2><div id="chatt" class="chatt"></div></section></div>') + '</div>';
+      textHtml + ruta_ + '<div id="facitdel">' + extra + '</div></section></div>' +
+      (chattDold ? '' : '<div class="h"><section class="kort chattkort" data-tur="uchatt"><div class="chatthuvud"><h2>Fråga om uppgiften</h2>' + vaxla(true) + '</div><div id="chatt" class="chatt"></div></section></div>') + '</div>';
   }
   function facitDetaljer(u, ub) {
     return '<details data-hjalp><summary>Visa facit</summary><div style="display:flex;flex-direction:column;gap:6px">' + (u.svar ? '<div><b>Svar:</b> ' + f(u.svar) + '</div>' : '') +
@@ -603,7 +606,7 @@
       { sel: '[data-tur="vaxel"]', rubrik: 'Uppgiften och facit', text: 'Växla till facit när du är klar, eller om du kör fast på riktigt. Facit räknas som hjälp.' },
       { sel: '[data-tur="klar"]', rubrik: 'Klar?', text: 'Markera om du löste uppgiften själv eller med hjälp. Det syns i översikten på Start.' },
       { sel: '[data-tur="uchatt"]', rubrik: 'Chatten', text: 'Fråga om uppgiften eller skriv hur du har räknat. Ledtråd och lösningsförslag räknas som hjälp. Samtalet sparas.' },
-      { sel: '[data-tur="vaxlachatt"]', rubrik: 'Visa och dölj chatten', text: 'Dölj chatten för att bara se uppgiften. Fliken på kanten tar fram den igen. Valet sparas.' },
+      { sel: '[data-tur="vaxlachatt"]', rubrik: 'Visa och dölj chatten', text: 'Dölj chatten för att bara se uppgiften. Samma knapp tar fram den igen. Valet sparas.' },
       { sel: '[data-tur="grannar"]', rubrik: 'Fler uppgifter', text: 'Gå till föregående eller nästa uppgift.' }
     ],
     avsnitt: [

@@ -155,13 +155,12 @@ details.original .bokbild{margin-top:6px}
 .uppgkort{position:relative}
 .uhuvud{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.uhuvud h1{font-size:26px;margin:0}.uhuvud .klar{margin-left:auto}
 .bildruta{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
-.chattflik{position:absolute;top:50%;right:-1px;transform:translate(100%,-50%);writing-mode:vertical-rl;padding:14px 7px;border:1px solid var(--accent-kant);border-left:0;border-radius:0 10px 10px 0;background:var(--accent-ljus);color:var(--accent-mork);font-weight:600;font-size:13px;cursor:pointer;box-shadow:2px 2px 8px rgba(0,0,0,.05)}
-.chattflik:hover{background:#DCE4FA}
 .chattkort{position:relative}
-.chattflik.dolj{right:auto;left:1px;transform:translate(-100%,-50%);border-left:1px solid var(--accent-kant);border-right:0;border-radius:10px 0 0 10px;box-shadow:-2px 2px 8px rgba(0,0,0,.05)}
 .delad:not(.utanchatt){column-gap:40px}
-.delad.utanchatt>.v{padding-right:34px}
-@media (max-width:720px){.chattflik,.chattflik.dolj{position:static;transform:none;writing-mode:horizontal-tb;border:1px solid var(--accent-kant);border-radius:10px;align-self:flex-start}.delad.utanchatt>.v{padding-right:0}.uhuvud .klar{margin-left:0}}
+.chatthuvud{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}.chatthuvud h2{margin:0}.chatthuvud .chattknapp{margin-left:auto}
+.chattknapp{color:var(--accent-mork)}.chattknapp svg{flex:none}
+.uhuvud .chattknapp{padding-left:12px;margin-left:4px;position:relative}.uhuvud .chattknapp::before{content:'';position:absolute;left:-8px;top:8px;bottom:8px;border-left:1px solid var(--linje)}
+@media (max-width:720px){.uhuvud .klar{margin-left:0}}
 .hjalpnot{padding:8px 12px;border-radius:9px;background:var(--hjalp-ljus);border:1px solid var(--hjalp-kant);color:#7A3A06}
 .klar .knapp.foreslagen[aria-pressed="false"]{border-color:var(--hjalp);color:var(--hjalp)}
 .kallrad{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid var(--linje)}

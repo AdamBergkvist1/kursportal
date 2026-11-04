@@ -144,10 +144,10 @@ const LATSAS = `
   kolla(await page.$('#chatt') === null && await page.$('.delad.utanchatt') !== null, 'Dölj chatten');
   await page.reload(); await page.waitForTimeout(400);
   kolla(await page.$('#chatt') === null, 'chatten förblir dold efter omladdning');
-  kolla(await page.evaluate(() => { const f = document.querySelector('.chattflik'), k = document.querySelector('.uppgkort'); if (!f || !k) return false; const a = f.getBoundingClientRect(), b = k.getBoundingClientRect(); return a.left >= b.right - 2 && /Visa chatten/.test(f.textContent); }), 'Visa chatten är en flik på uppgiftsrutans högra kant');
+  kolla(await page.evaluate(() => { const f = document.querySelector('#chattvaxla'), r = document.querySelector('.uhuvud'), k = document.querySelector('.klar .knapp'); if (!f || !r || !k || !r.contains(f)) return false; const a = getComputedStyle(f), b = getComputedStyle(k); return /Visa chatten/.test(f.textContent) && f.getAttribute('aria-expanded') === 'false' && f.querySelector('svg') && a.height === b.height && a.borderRadius === b.borderRadius && a.writingMode === 'horizontal-tb'; }), 'Visa chatten står i rubrikraden, i samma stil som Klar?, med ikon för panelen');
   await page.click('#chattvaxla'); await page.waitForTimeout(80);
   kolla(await page.$('#chatt') !== null, 'Visa chatten');
-  kolla(await page.evaluate(() => { const f = document.querySelector('.chattflik.dolj'), k = document.querySelector('.chattkort'), v = document.querySelector('.chattflik.dolj'); if (!f || !k) return false; const a = f.getBoundingClientRect(), b = k.getBoundingClientRect(); return a.right <= b.left + 2 && /Dölj chatten/.test(f.textContent); }), 'Dölj chatten är samma sorts flik, på chattrutans vänstra kant');
+  kolla(await page.evaluate(() => { const f = document.querySelector('#chattvaxla'), r = document.querySelector('.chattkort .chatthuvud'), k = document.querySelector('.klar .knapp'); if (!f || !r || !k || !r.contains(f)) return false; const a = getComputedStyle(f), b = getComputedStyle(k); return /Dölj chatten/.test(f.textContent) && f.getAttribute('aria-expanded') === 'true' && f.querySelector('svg') && a.height === b.height && a.borderRadius === b.borderRadius; }), 'Dölj chatten står i chattens rubrikrad, i samma stil som Visa chatten');
   await page.click('[data-lost="hjalp"]'); await page.waitForTimeout(80);
   await gaTill('#start');
   kolla(/Fortsätt där du var/.test(await text()), 'fortsätt där du var efter besök');
