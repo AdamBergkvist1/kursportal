@@ -32,8 +32,8 @@ h1[tabindex="-1"]:focus{outline:none}
 nav.meny{flex:1 1 240px;max-width:272px;transition:max-width 200ms ease-out;padding:20px 12px 24px max(12px,env(safe-area-inset-left,0px));background:var(--yta2);border-right:1px solid var(--linje);display:flex;flex-direction:column;gap:2px}
 .mtopp{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:0 0 14px 8px}
 .marke{display:flex;align-items:center;gap:10px;min-width:0}
-.menyknapp{position:fixed;z-index:30;top:50%;transform:translateY(-50%);box-shadow:0 2px 8px rgba(0,0,0,.08);transition:left 200ms ease-out;flex:none;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:9px;border:1px solid var(--linje);background:var(--yta);color:var(--dampad);cursor:pointer}
-.menyknapp:hover{color:var(--text);border-color:var(--accent-kant)}
+.menyknapp{position:fixed;z-index:30;top:50%;transform:translateY(-50%);width:18px;height:72px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--linje);border-left:0;border-radius:0 10px 10px 0;background:var(--yta2);color:var(--dampad);cursor:pointer;box-shadow:2px 2px 8px rgba(0,0,0,.05);transition:left 200ms ease-out,width 150ms ease-out}
+.menyknapp:hover{width:22px;color:var(--accent-mork);background:var(--accent-ljus);border-color:var(--accent-kant)}
 .app.menyinfalld nav.meny{flex:0 0 68px;max-width:68px;padding:20px 10px;align-items:center;gap:6px}
 .app.menyinfalld .mtopp{padding:0 0 8px}
 .app.menyinfalld .inre{max-width:1280px}
@@ -157,8 +157,11 @@ details.original .bokbild{margin-top:6px}
 .bildruta{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
 .chattflik{position:absolute;top:50%;right:-1px;transform:translate(100%,-50%);writing-mode:vertical-rl;padding:14px 7px;border:1px solid var(--accent-kant);border-left:0;border-radius:0 10px 10px 0;background:var(--accent-ljus);color:var(--accent-mork);font-weight:600;font-size:13px;cursor:pointer;box-shadow:2px 2px 8px rgba(0,0,0,.05)}
 .chattflik:hover{background:#DCE4FA}
+.chattkort{position:relative}
+.chattflik.dolj{right:auto;left:1px;transform:translate(-100%,-50%);border-left:1px solid var(--accent-kant);border-right:0;border-radius:10px 0 0 10px;box-shadow:-2px 2px 8px rgba(0,0,0,.05)}
+.delad:not(.utanchatt){column-gap:40px}
 .delad.utanchatt>.v{padding-right:34px}
-@media (max-width:720px){.chattflik{position:static;transform:none;writing-mode:horizontal-tb;border-left:1px solid var(--accent-kant);border-radius:10px;align-self:flex-start}.delad.utanchatt>.v{padding-right:0}.uhuvud .klar{margin-left:0}}
+@media (max-width:720px){.chattflik,.chattflik.dolj{position:static;transform:none;writing-mode:horizontal-tb;border:1px solid var(--accent-kant);border-radius:10px;align-self:flex-start}.delad.utanchatt>.v{padding-right:0}.uhuvud .klar{margin-left:0}}
 .hjalpnot{padding:8px 12px;border-radius:9px;background:var(--hjalp-ljus);border:1px solid var(--hjalp-kant);color:#7A3A06}
 .klar .knapp.foreslagen[aria-pressed="false"]{border-color:var(--hjalp);color:var(--hjalp)}
 .kallrad{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid var(--linje)}

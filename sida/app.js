@@ -23,6 +23,8 @@
     tentor: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg>',
     infall: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M16 10l-2 2 2 2"/></svg>',
     utfall: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M14 10l2 2-2 2"/></svg>',
+    vanster: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>',
+    hoger: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>',
     pil: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>'
   };
 
@@ -75,7 +77,7 @@
   function infalld() { return menyInfalld && !(smalMQ && smalMQ.matches); }
   if (smalMQ && smalMQ.addEventListener) smalMQ.addEventListener('change', function () { renderMeny(); });
   function sattMenyKlass() { var a = document.querySelector('.app'); if (a) a.classList.toggle('menyinfalld', infalld()); }
-  function menyknapp() { return '<button type="button" class="menyknapp" id="menyknapp" data-tur="menyknapp" aria-expanded="' + !menyInfalld + '" aria-label="' + (menyInfalld ? 'Fäll ut menyn' : 'Fäll in menyn') + '" title="' + (menyInfalld ? 'Fäll ut menyn' : 'Fäll in menyn för mer plats') + '">' + (menyInfalld ? IKON.utfall : IKON.infall) + '</button>'; }
+  function menyknapp() { return '<button type="button" class="menyknapp" id="menyknapp" data-tur="menyknapp" aria-expanded="' + !menyInfalld + '" aria-label="' + (menyInfalld ? 'Fäll ut menyn' : 'Fäll in menyn') + '" title="' + (menyInfalld ? 'Fäll ut menyn' : 'Fäll in menyn för mer plats') + '">' + (menyInfalld ? IKON.hoger : IKON.vanster) + '</button>'; }
   function renderMeny() {
     sattMenyKlass();
     var ak = aktivtKapitel(), oppet = L.oppetKapitel(ui.oppetKap, ak);
@@ -112,7 +114,7 @@
   }
   function placeraMenyknapp() {
     var b = document.getElementById('menyknapp'); if (!b) return;
-    b.style.left = Math.round(menyEl.getBoundingClientRect().right - b.offsetWidth / 2) + 'px';
+    b.style.left = Math.round(menyEl.getBoundingClientRect().right - 1) + 'px';
   }
   window.addEventListener('resize', placeraMenyknapp);
   menyEl.addEventListener('transitionend', placeraMenyknapp);
@@ -409,7 +411,7 @@
       '<div class="uhuvud"><h1>' + rubrik + '</h1>' + stjarna(stjNyckel) + klarHtml(nyckel) + '</div>' +
       (hjalp && !l ? '<p class="liten hjalpnot">Hjälp användes här (chatt eller facit). Räkna den som löst med hjälp, eller gör om den senare utan hjälp.</p>' : '') +
       textHtml + ruta_ + '<div id="facitdel">' + extra + '</div>' + flik + '</section></div>' +
-      (chattDold ? '' : '<div class="h"><section class="kort" data-tur="uchatt"><div class="rubrikrad"><h2>Fråga om uppgiften</h2><button type="button" class="kalla" id="chattvaxla" data-tur="vaxlachatt">Dölj chatten</button></div><div id="chatt" class="chatt"></div></section></div>') + '</div>';
+      (chattDold ? '' : '<div class="h"><section class="kort chattkort" data-tur="uchatt"><button type="button" class="chattflik dolj" id="chattvaxla" data-tur="vaxlachatt" aria-label="Dölj chatten"><span>Dölj chatten</span></button><h2>Fråga om uppgiften</h2><div id="chatt" class="chatt"></div></section></div>') + '</div>';
   }
   function facitDetaljer(u, ub) {
     return '<details data-hjalp><summary>Visa facit</summary><div style="display:flex;flex-direction:column;gap:6px">' + (u.svar ? '<div><b>Svar:</b> ' + f(u.svar) + '</div>' : '') +

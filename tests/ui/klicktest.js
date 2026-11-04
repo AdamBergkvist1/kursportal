@@ -147,6 +147,7 @@ const LATSAS = `
   kolla(await page.evaluate(() => { const f = document.querySelector('.chattflik'), k = document.querySelector('.uppgkort'); if (!f || !k) return false; const a = f.getBoundingClientRect(), b = k.getBoundingClientRect(); return a.left >= b.right - 2 && /Visa chatten/.test(f.textContent); }), 'Visa chatten är en flik på uppgiftsrutans högra kant');
   await page.click('#chattvaxla'); await page.waitForTimeout(80);
   kolla(await page.$('#chatt') !== null, 'Visa chatten');
+  kolla(await page.evaluate(() => { const f = document.querySelector('.chattflik.dolj'), k = document.querySelector('.chattkort'), v = document.querySelector('.chattflik.dolj'); if (!f || !k) return false; const a = f.getBoundingClientRect(), b = k.getBoundingClientRect(); return a.right <= b.left + 2 && /Dölj chatten/.test(f.textContent); }), 'Dölj chatten är samma sorts flik, på chattrutans vänstra kant');
   await page.click('[data-lost="hjalp"]'); await page.waitForTimeout(80);
   await gaTill('#start');
   kolla(/Fortsätt där du var/.test(await text()), 'fortsätt där du var efter besök');
@@ -266,7 +267,7 @@ const LATSAS = `
   await page.keyboard.press('Escape'); await page.waitForTimeout(60);
   kolla(!(await page.$('.turkort')), 'Escape avslutar rundturen');
   // menyknappen mitt på menyns kant (DESIGN.md 7)
-  kolla(await page.evaluate(() => { const b = document.getElementById('menyknapp').getBoundingClientRect(), m = document.getElementById('meny').getBoundingClientRect(); return Math.abs(b.left + b.width / 2 - m.right) < 3 && Math.abs(b.top + b.height / 2 - innerHeight / 2) < 3; }), 'menyknappen sitter mitt på menyns kant');
+  kolla(await page.evaluate(() => { const b = document.getElementById('menyknapp').getBoundingClientRect(), m = document.getElementById('meny').getBoundingClientRect(); return Math.abs(b.left - m.right) < 3 && b.height > 2 * b.width && Math.abs(b.top + b.height / 2 - innerHeight / 2) < 3; }), 'menyknappen är ett lodrätt handtag mitt på menyns kant');
   await page.evaluate(() => window.scrollTo(0, 400)); await page.waitForTimeout(60);
   kolla(await page.evaluate(() => { const b = document.getElementById('menyknapp').getBoundingClientRect(); return Math.abs(b.top + b.height / 2 - innerHeight / 2) < 3; }), 'menyknappen följer med när man rullar');
 
