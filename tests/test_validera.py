@@ -55,6 +55,12 @@ class Validera(unittest.TestCase):
         open(os.path.join(self.mapp, 'karna.json'), 'w').write('{inte json')
         self.har_fel('karna.json')
 
+    def test_minakurser_ska_vara_en_artefaktlank(self):
+        k = self.las('kurs.json'); k['minakurser'] = 'javascript:alert(1)'; self.skriv('kurs.json', k)
+        self.har_fel('kurs.json', 'minakurser')
+        k['minakurser'] = 'https://claude.ai/artifact/Exempel14'; self.skriv('kurs.json', k)
+        self.assertEqual(self.fel(), [])
+
     # ---- struktur ----
     def test_kursnamn_kravs(self):
         k = self.las('kurs.json'); k['namn'] = ''; self.skriv('kurs.json', k)

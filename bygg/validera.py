@@ -83,6 +83,8 @@ def validera(mapp):
     # ---- kurs.json ----
     if not str(kurs.get('namn') or '').strip():
         fel.append('kurs.json: namn saknas')
+    if kurs.get('minakurser') is not None and not re.match(r'^https://claude\.ai/(code/)?artifact/[A-Za-z0-9-]+$', str(kurs['minakurser'])):
+        fel.append('kurs.json: minakurser ska vara en länk till en artefakt på claude.ai')
 
     # ---- struktur.json ----
     avsnitt = {}

@@ -97,7 +97,7 @@ def _har_text(fil):
     return len(re.sub(r'\s+', '', r.stdout.decode('utf-8', 'replace'))) >= 20
 
 
-def forbered(in_, arbete):
+def forbered(in_, arbete, minakurser=None):
     post = _las(os.path.join(in_, 'kurspost.json'))
     if not post:
         raise SystemExit('kurspost.json saknas i ' + in_)
@@ -105,6 +105,8 @@ def forbered(in_, arbete):
     fil = post.get('filer') or {}
     uppdrag = {'kurs': kurs_json(post), 'text': post.get('text') or {}, 'lankar': post.get('lankar') or {}, 'bok': None,
                'uppgiftsgrupper': [], 'tentor': [], 'blad': [], 'ovrigt': [], 'kursplan': [], 'schema': [], 'info': [], 'resultat': {}}
+    if minakurser:
+        uppdrag['kurs']['minakurser'] = minakurser  # länken tillbaka från portalens meny
     # kursboken: delar som hör ihop slås ihop, varje bok läses för sig (oftast en)
     bocker, sedda, extra = [], set(), {}
     for f in fil.get('bok') or []:
@@ -412,10 +414,10 @@ if __name__ == '__main__':
     if sys.argv[1:2] == ['innehall'] and len(sys.argv) == 5:
         print('\n'.join(innehall(sys.argv[2], sys.argv[3], sys.argv[4])))
         sys.exit(0)
-    if len(sys.argv) != 4 or sys.argv[1] not in ('forbered', 'sammanstall'):
+    if not (sys.argv[1:2] == ['forbered'] and len(sys.argv) in (4, 5)) and not (sys.argv[1:2] == ['sammanstall'] and len(sys.argv) == 4):
         sys.exit(__doc__)
     if sys.argv[1] == 'forbered':
-        u = forbered(sys.argv[2], sys.argv[3])
+        u = forbered(sys.argv[2], sys.argv[3], sys.argv[4] if len(sys.argv) == 5 else None)
         print('Förberett: bok %s, %d uppgiftsgrupper, %d tentor, %d blad' % ('ja' if u['bok'] else 'nej', len(u['uppgiftsgrupper']), len(u['tentor']), len(u['blad'])))
     else:
         fel = sammanstall(sys.argv[2], sys.argv[3])

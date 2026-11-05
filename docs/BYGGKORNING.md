@@ -101,7 +101,8 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
 - **Status 1:** `status: "kör"`, steg `motor`, `hamta` klara, `startad`.
 
 ### 3. forbered
-- `python3 ~/motor/bygg/grund.py forbered ~/in ~/arbete`. Läs en sammanfattning av
+- `python3 ~/motor/bygg/grund.py forbered ~/in ~/arbete <sida>` (`sida` ur indata, så att portalens meny
+  får raden "Mina kurser"). Läs en sammanfattning av
   `uppdrag.json` med `python3 -c`: antal sidor, avsnitt, uppgifter per kapitel, tentor och blad,
   och `bok.saknas`.
 

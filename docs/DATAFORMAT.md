@@ -42,13 +42,14 @@ kurs/
 ```json
 {
   "namn": "Linjär algebra II", "kod": null, "larosate": null,
-  "tentadatum": "2027-03-15",
+  "tentadatum": "2027-03-15", "minakurser": "https://claude.ai/artifact/<id>",
   "examination": {"uppgifter": 8, "poang_per_uppgift": 5, "granser": {"3": 18, "4": 25, "5": 32}, "kalla": {"sida": 2}},
   "underlag": {"tentor": "tillagt", "bok": "tillagt", "videor": "tillagt", "kursplan": "overhoppat", "schema": "tillagt", "info": "overhoppat"},
   "installningar": {"figur": "platta", "ledtrad": true, "plan": false, "videosok": true, "intuition": false, "canvas": false},
   "varningar": ["Tentorna är från föregångarkursen 1MA025"]
 }
 ```
+`minakurser` (valfri) är länken till Mina kurser. Menyn visar då raden "‹ Mina kurser" ovanför kursnamnet.
 `underlag` kommer från onboardingen och styr vad som visas som lucka. `installningar.plan` = nedräkning till tentan
 på Start; `installningar.canvas` = hämta kursinformation från Canvas via Macen.
 

@@ -39,7 +39,7 @@ class Grund(unittest.TestCase):
         with open(os.path.join(in_, 'kurspost.json'), 'w') as f:
             json.dump(post, f)
         cls.arbete = os.path.join(cls.tmp, 'arbete')
-        cls.u = grund.forbered(in_, cls.arbete)
+        cls.u = grund.forbered(in_, cls.arbete, 'https://claude.ai/artifact/MinaKurserTest1')
 
     @classmethod
     def tearDownClass(cls):
@@ -49,6 +49,7 @@ class Grund(unittest.TestCase):
         u = self.u
         self.assertEqual(u['kurs']['namn'], 'Testkurs')
         self.assertEqual(u['kurs']['tentadatum'], '2027-01-12')
+        self.assertEqual(u['kurs']['minakurser'], 'https://claude.ai/artifact/MinaKurserTest1')
         self.assertEqual(len(u['bok']['sidbilder']), u['bok']['sidor'])
         self.assertEqual([g['kapitel'] for g in u['uppgiftsgrupper']], ['1', '2'])
         x = u['uppgiftsgrupper'][0]['uppgifter'][2]

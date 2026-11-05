@@ -95,6 +95,8 @@ const LATSAS = `
   kolla(/Tenta 26-01-15/.test(t) && await page.$('.uhuvud [data-tur="klar"]') !== null, 'tentauppgiftsvyn: Klar? i rubrikraden');
   await page.click('[data-lost="sjalv"]'); await page.waitForTimeout(120);
   kolla(await page.$('[data-lost="sjalv"][aria-pressed="true"]'), 'markera löst själv');
+  kolla(await page.evaluate(() => { const a = document.querySelector('nav .tillkurser'), m = document.querySelector('nav .marke'); return !!a && !!m && a.getAttribute('href') === 'https://claude.ai/artifact/MinaKurserTest1' && a.target === '_top' && /Mina kurser/.test(a.textContent) && a.getBoundingClientRect().bottom <= m.getBoundingClientRect().top + 1; }), 'raden Mina kurser står ovanför kursnamnet och leder till Mina kurser');
+  kolla(await page.evaluate(() => { const m = document.querySelector('nav a.marke'); return !!m && m.getAttribute('href') === '#start'; }), 'kursnamnet leder till Start');
 
   // Kapitel med begrepp
   await gaTill('#kap-1');
