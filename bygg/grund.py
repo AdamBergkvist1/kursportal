@@ -179,6 +179,14 @@ def tenta_id(nyckel):
     return d[2:] if d else (re.sub(r'[^\w-]+', '-', nyckel).strip('-').lower() or 'tenta')
 
 
+def _avtryck(p):
+    """Kort fingeravtryck av en fil. Det står i bildens namn, så att en ändrad bild får ett nytt namn
+    och laddas upp på nytt i stället för att den gamla adressen i bildkartan återanvänds."""
+    import hashlib
+    with open(p, 'rb') as f:
+        return hashlib.sha256(f.read()).hexdigest()[:8]
+
+
 def _original(sidor, km, mapp, bokstav):
     """Tentans sidor som WebP i kursmappen: tentor/<id>/<u|l>-N.webp. Ger sökvägarna i kursmappen.
     Vita marginaler tas bort i sidled, lika för alla sidor, så att texten blir större (pos gäller som förut)."""
@@ -188,8 +196,10 @@ def _original(sidor, km, mapp, bokstav):
     bilder = [Image.open(p).convert('RGB') for p in sidor or []]
     v, h = B.sidled(bilder) if bilder else (0, 0)
     for i, im in enumerate(bilder):
-        rel = 'tentor/%s/%s-%d.webp' % (mapp, bokstav, i + 1)
-        im.crop((v, 0, min(im.width, h), im.height)).save(os.path.join(km, rel), 'WEBP', quality=80)
+        tmp = os.path.join(km, 'tentor', mapp, '_%s-%d.webp' % (bokstav, i + 1))
+        im.crop((v, 0, min(im.width, h), im.height)).save(tmp, 'WEBP', quality=80)
+        rel = 'tentor/%s/%s-%d-%s.webp' % (mapp, bokstav, i + 1, _avtryck(tmp))
+        os.replace(tmp, os.path.join(km, rel))
         ut.append(rel)
     return ut
 
@@ -260,8 +270,10 @@ def sammanstall(arbete, kursmapp):
         sidmapp = os.path.join(kursmapp, 'sidor')
         os.makedirs(sidmapp, exist_ok=True)
         for n, namn in upp['bok']['sidbilder'].items():
-            shutil.copyfile(os.path.join(arbete, 'sidor', namn), os.path.join(sidmapp, namn))
-            st['sidbilder'][n] = 'sidor/' + namn
+            src = os.path.join(arbete, 'sidor', namn)
+            ny = namn.replace('.webp', '-%s.webp' % _avtryck(src))
+            shutil.copyfile(src, os.path.join(sidmapp, ny))
+            st['sidbilder'][n] = 'sidor/' + ny
         _skriv(os.path.join(kursmapp, 'kurstext.json'), {'om': 'Kursbokens text per avsnitt, för chatten.', 'avsnitt': utk['kurstext']})
     else:
         # utan bok: en kapitelrad per avsnitt som AI-stegen tagit fram ur kursplanen

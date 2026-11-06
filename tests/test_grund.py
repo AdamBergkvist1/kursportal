@@ -148,6 +148,13 @@ class Grund(unittest.TestCase):
         self.assertEqual((d['typ'], sorted(d['uppgifter'])), ('uppgifter', ['1.3']), 'bara det som är inläst')
         self.assertEqual(json.load(open(os.path.join(ut, 'tenta-25-01-10.json')))['tenta']['id'], '25-01-10')
         self.assertEqual(json.load(open(os.path.join(ut, 'status.json'))), {'klar': False, 'kapitel': [1, 2], 'tentor': [1, 2], 'blad': [1, 1]})
+        # bildernas namn bär innehållets fingeravtryck: en ny bild med samma sida får ett nytt namn och
+        # laddas upp på nytt, i stället för att den gamla adressen återanvänds (LA2 2026-11-06)
+        import re as _re
+        st0 = json.load(open(os.path.join(km, 'struktur.json')))
+        self.assertTrue(all(_re.match(r'^sidor/sida-\d{3}-[0-9a-f]{8}\.webp$', v) for v in st0['sidbilder'].values()), st0['sidbilder'])
+        org0 = [p for t_ in json.load(open(os.path.join(km, 'tentor.json')))['tentor'] for p in t_['original']['uppgift']]
+        self.assertTrue(all(_re.match(r'^tentor/[^/]+/u-\d+-[0-9a-f]{8}\.webp$', p) for p in org0), org0)
         # bilderna: lokala sökvägar listas, laddas upp och skrivs om till fillagrets adresser
         st = json.load(open(os.path.join(km, 'struktur.json')))
         lok = bilder.lokala(km)
