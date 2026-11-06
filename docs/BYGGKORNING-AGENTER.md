@@ -59,6 +59,9 @@ svenska versionen. Skriv `resultat`:
   bilden. `losning_orig` gäller samma sak för lösningen i `losningssidor`, och är `null` utan
   lösningssidor. Portalen visar sidan med uppgiften markerad, så det behöver inte vara exakt, men
   rätt uppgift ska synas.
+  **Har tentan `positioner`** (uträknade ur PDF:ens text): finns uppgiftens nummer i
+  `positioner.uppgift` eller `positioner.losning`, kopiera värdet i stället för att uppskatta. Det
+  ersätts ändå av det uträknade värdet vid sammanställningen.
 - `avsnitt` = det eller de avsnitt i uppdragsfilens `avsnitt` (nr och titel) som uppgiften bygger
   på. `typ` = en kort etikett för vad som efterfrågas (3–6 ord), samma ord för samma sorts
   uppgift på olika tentor.
@@ -69,7 +72,8 @@ Du är en annan underagent än den som skrev. Du får tentans bilder och resulta
 skrivarens resonemang. Kontrollera varje uppgift: att texten
 stämmer med bilden (siffror, tecken, index), att lösningen stämmer med bilden och att
 räkningarna håller (räkna om med `sympy` där det går), och att `orig` och `losning_orig`
-pekar på rätt sida och ungefär rätt höjd. Rätta filen och sätt
+pekar på rätt sida och ungefär rätt höjd. Positioner som finns i tentans `positioner` är uträknade
+ur PDF:ens text och behöver inte kontrolleras. Rätta filen och sätt
 `kontroll.granskad` till dagens datum på varje uppgift du gått igenom, och svara med
 antal rättelser och vad de gällde.
 

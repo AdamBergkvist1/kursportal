@@ -32,6 +32,7 @@ import bok as B  # noqa: E402
 import bilder  # noqa: E402
 import filer as F  # noqa: E402
 import validera  # noqa: E402
+import tentapos  # noqa: E402
 
 ROT = os.path.dirname(HAR)
 
@@ -151,6 +152,9 @@ def forbered(in_, arbete, minakurser=None):
              'uppgiftssidor': _sidor_som_bilder(_fil(in_, g['uppgifter']), mapp, 'uppgift') if g['uppgifter'] else [],
              'losningssidor': _sidor_som_bilder(_fil(in_, g['losning']), mapp, 'losning') if g['losning'] else [],
              'losning_textlager': _har_text(_fil(in_, g['losning'])) if g['losning'] else None,
+             # var uppgifterna står, ur textlagret; tomt när det är osäkert (då uppskattar AI:n)
+             'positioner': {'uppgift': tentapos.positioner(_fil(in_, g['uppgifter'])) if g['uppgifter'] else {},
+                            'losning': tentapos.positioner(_fil(in_, g['losning'])) if g['losning'] else {}},
              'resultat': os.path.join(arbete, 'resultat', 'tenta-%s.json' % re.sub(r'[^\w.-]+', '_', nyckel))}
         uppdrag['tentor'].append(t)
     # lektionsblad och räkneövningar
@@ -184,6 +188,22 @@ def _original(sidor, km, mapp, bokstav):
         rel = 'tentor/%s/%s-%d.webp' % (mapp, bokstav, i + 1)
         Image.open(p).convert('RGB').save(os.path.join(km, rel), 'WEBP', quality=80)
         ut.append(rel)
+    return ut
+
+
+def anvand_positioner(uppgifter, t):
+    """Positionerna ur textlagret (tentapos) går före AI:ns uppskattning. "2a" hör till uppgift 2."""
+    pos = (t or {}).get('positioner') or {}
+    ut = []
+    for x in uppgifter:
+        x = dict(x)
+        m = re.match(r'\d+', str(x.get('nr', '')))
+        nr = m.group(0) if m else None
+        for falt, sort in (('orig', 'uppgift'), ('losning_orig', 'losning')):
+            p = (pos.get(sort) or {}).get(nr)
+            if p:
+                x[falt] = p
+        ut.append(x)
     return ut
 
 
@@ -262,7 +282,7 @@ def sammanstall(arbete, kursmapp):
             # id:t ur filnamnet gäller alltid, så att status och stjärnor följer med när tentan fylls på
             r['id'], r['inlast'], r['original'] = tid, True, org
             r.setdefault('datum', t['datum'])
-            r['uppgifter'] = [dict(x, avsnitt=[a for a in (x.get('avsnitt') or []) if a in avsnitt], operationer=[]) for x in r.get('uppgifter') or []]
+            r['uppgifter'] = [dict(x, avsnitt=[a for a in (x.get('avsnitt') or []) if a in avsnitt], operationer=[]) for x in anvand_positioner(r.get('uppgifter') or [], t)]
         else:
             r = {'id': tid, 'datum': t['datum'], 'inlast': False, 'uppgifter': [], 'original': org}
         if not org['uppgift']:

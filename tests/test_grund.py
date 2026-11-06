@@ -45,6 +45,20 @@ class Grund(unittest.TestCase):
     def tearDownClass(cls):
         shutil.rmtree(cls.tmp)
 
+    def test_positioner_ur_textlagret_gar_fore_ai(self):
+        t = {'positioner': {'uppgift': {'1': {'sida': 1, 'pos': {'y': 0.3, 'h': 0.1}}, '2': {'sida': 2, 'pos': {'y': 0.1, 'h': 0.2}}},
+                            'losning': {'1': {'sida': 1, 'pos': {'y': 0.5, 'h': 0.1}}}}}
+        ai = [{'nr': '1', 'orig': {'sida': 1, 'pos': {'y': 0.25, 'h': 0.3}}, 'losning_orig': None},
+              {'nr': '2a', 'orig': None, 'losning_orig': {'sida': 1, 'pos': {'y': 0.7, 'h': 0.1}}},
+              {'nr': 3, 'orig': {'sida': 1, 'pos': {'y': 0.8, 'h': 0.1}}}]
+        ut = grund.anvand_positioner(ai, t)
+        self.assertEqual(ut[0]['orig'], {'sida': 1, 'pos': {'y': 0.3, 'h': 0.1}})
+        self.assertEqual(ut[0]['losning_orig'], {'sida': 1, 'pos': {'y': 0.5, 'h': 0.1}})
+        self.assertEqual(ut[1]['orig'], {'sida': 2, 'pos': {'y': 0.1, 'h': 0.2}}, '"2a" hör till uppgift 2')
+        self.assertEqual(ut[1]['losning_orig'], {'sida': 1, 'pos': {'y': 0.7, 'h': 0.1}}, 'saknas i textlagret: AI:ns gäller')
+        self.assertEqual(ut[2]['orig'], {'sida': 1, 'pos': {'y': 0.8, 'h': 0.1}})
+        self.assertEqual(grund.anvand_positioner(ai, {})[0]['orig'], ai[0]['orig'], 'utan positioner: oförändrat')
+
     def test_forbered_ger_uppdrag_och_bilder(self):
         u = self.u
         self.assertEqual(u['kurs']['namn'], 'Testkurs')
@@ -61,6 +75,9 @@ class Grund(unittest.TestCase):
         self.assertEqual(len(t['2024-06-01']['losningssidor']), 1)
         self.assertTrue(t['2025-01-10']['losning_textlager'], 'maskinskriven lösning har text')
         self.assertFalse(t['2024-06-01']['losning_textlager'], 'inskannad lösning: inget textlager (handskriven eller bild)')
+        # positioner ur textlagret: tentan har bara en uppgift, så de är osäkra och lämnas tomma
+        self.assertEqual(t['2025-01-10']['positioner'], {'uppgift': {}, 'losning': {}})
+        self.assertEqual(t['2024-06-01']['positioner']['losning'], {}, 'inskannad lösning har inga positioner')
         self.assertTrue(t['2024-06-01']['provtenta'])
         self.assertEqual((u['blad'][0]['samling'], u['blad'][0]['prefix']), ('Arbetsblad 1', 'A1.'))
         self.assertEqual((t['2025-01-10']['id'], t['2024-06-01']['id']), ('25-01-10', '24-06-01'), 'fasta id:n ur filnamnen')
