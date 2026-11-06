@@ -31,54 +31,43 @@ Skrivregler (samma som portalen ritar, docs/DATAFORMAT.md):
   Är facit bara en ledning: `facit_typ: "ledning"`, ledningen i `facit_text` och `svar` = null.
 - `bokfel`: bara om facit uppenbart motsäger uppgiften; annars null.
 
-## B. Tentor: skriva
+## B. Tentor: uppgifterna (alla tentor, första omgången)
 
-Läs `uppgiftssidor` och `losningssidor` med Read. Är tentan på två språk: använd den
-svenska versionen. Skriv `resultat`:
+Bara **uppgifterna**, inte lösningarna (BESLUT 2026-11-06). Läs `uppgiftssidor` med Read. Är tentan
+på två språk: använd den svenska versionen. Skriv `resultat`:
 
 ```json
 {"id": "25-10-23", "datum": "2025-10-23", "kurs": "1MA024", "i_kursen": true,
- "uppgifter": [{"nr": "1", "poang": 5, "text": "…", "losning": "…", "svar": "…",
-                "avsnitt": ["5.2"], "typ": "System av differentialekvationer",
-                "egen_losning": false, "bild": null,
+ "uppgifter": [{"nr": "1", "poang": 5, "text": "…", "avsnitt": ["5.2"], "typ": "System av differentialekvationer",
                 "orig": {"sida": 1, "pos": {"y": 0.31, "h": 0.22}},
-                "losning_orig": {"sida": 1, "pos": {"y": 0.10, "h": 0.30}},
                 "kontroll": {"auto": true, "granskad": null}}]}
 ```
 
-- `id` = tentans `id` i uppdraget. Sammanställningen sätter det ändå, så att det aldrig ändras.
-  `kurs` = kurskoden som står på tentan (en tenta från en föregångarkurs har en annan kod; det
-  är tillåtet).
+- `id` = tentans `id` i uppdraget. `kurs` = kurskoden som står på tentan (saknas den: null).
 - **Skriv av exakt det som står, även uppenbara tryckfel.** Rätta aldrig originalet. Ser du ett
   tryckfel: nämn det i ditt svar till huvudkörningen (uppgift och vad), inte i texten.
-- `text` och `losning` med samma skrivregler som uppgifterna. `losning` = lösningsförslaget
-  steg för steg, troget det inskannade. Är lösningen handskriven (`losning_textlager: false`) och
-  ett steg oläsligt: skriv `[oläsligt]` där och fortsätt. Gissa aldrig.
-- Saknas lösningssidor: räkna själv, kontrollräkna med `sympy` (python3), sätt
-  `egen_losning: true` och skriv "Egen lösning, inte lärarens." först i `losning`.
-- `orig` = var uppgiften står i originalet. `sida` är numret i `uppgiftssidor` (1 = första), och
-  `pos` = överkant `y` och höjd `h` som andel av sidans höjd, med lite marginal. Uppskatta det ur
-  bilden. `losning_orig` gäller samma sak för lösningen i `losningssidor`, och är `null` utan
-  lösningssidor. Portalen visar sidan med uppgiften markerad, så det behöver inte vara exakt, men
-  rätt uppgift ska synas.
-  **Har tentan `positioner`** (uträknade ur PDF:ens text): finns uppgiftens nummer i
-  `positioner.uppgift` eller `positioner.losning`, kopiera värdet i stället för att uppskatta. Det
-  ersätts ändå av det uträknade värdet vid sammanställningen.
+- `text` med samma skrivregler som bokens uppgifter. Ingen `losning` och inget `svar` här.
 - `avsnitt` = det eller de avsnitt i uppdragsfilens `avsnitt` som uppgiften bygger på, som en
-  lista med **nummer**: `["3.5", "5.2"]`, aldrig objekt med titel. `typ` = en kort etikett för vad som efterfrågas (3–6 ord), samma ord för samma sorts
-  uppgift på olika tentor.
+  lista med **nummer**: `["3.5", "5.2"]`, aldrig objekt med titel. Det styr vilket kapitel
+  uppgiftens lösning hör till, så var noggrann.
+- `typ` = en kort etikett för vad som efterfrågas (3–6 ord), samma ord för samma sorts uppgift på
+  olika tentor. Tentakärnan bygger på den.
+- `orig` = var uppgiften står. `sida` är numret i `uppgiftssidor` (1 = första), `pos` = överkant
+  `y` och höjd `h` som andel av sidans höjd. Finns uppgiftens nummer i tentans
+  `positioner.uppgift` (uträknat ur PDF:ens text): kopiera det i stället för att uppskatta.
 
 ## C. Tentor: granska (nivå B)
 
 Du är en annan underagent än den som skrev. Du får tentans bilder och resultatfilen, men inte
-skrivarens resonemang. Kontrollera varje uppgift: att texten
-stämmer med bilden (siffror, tecken, index), att lösningen stämmer med bilden och att
-räkningarna håller (räkna om med `sympy` där det går), och att `orig` och `losning_orig`
-pekar på rätt sida och ungefär rätt höjd. Positioner som finns i tentans `positioner` är uträknade
-ur PDF:ens text och behöver inte kontrolleras. Rätta filen och sätt
-`kontroll.granskad` till dagens datum på varje uppgift du gått igenom, och svara med
-antal rättelser och vad de gällde. Rätta bara avskriften mot bilden, aldrig originalets innehåll:
-står det fel i tentan ska det stå fel i avskriften också.
+skrivarens resonemang.
+- **Uppgifterna (efter B):** kontrollera att texten stämmer med bilden (siffror, tecken, index),
+  att `avsnitt` är rimliga och att `orig` pekar på rätt sida. Positioner som finns i tentans
+  `positioner` är uträknade och behöver inte kontrolleras.
+- **Svar och lösningar (efter E):** kontrollera `svar` mot lösningssidorna och, där `losning` är
+  avskriven, att den stämmer med bilden och att räkningarna håller (räkna om med `sympy` där det går).
+Rätta filen och sätt `kontroll.granskad` till dagens datum på varje uppgift du gått igenom, och
+svara med antal rättelser och vad de gällde. Rätta bara avskriften mot bilden, aldrig originalets
+innehåll: står det fel i tentan ska det stå fel i avskriften också.
 
 ## D. Blad
 
@@ -92,3 +81,25 @@ Samma skrivregler. Uppgiftsnummer som på bladet ("1", "2a" blir "2"; deluppgift
 `avsnitt` = ett avsnitt ur uppdragsfilens `avsnitt`. En räkneövning är ofta handskriven eller
 bilder på en tavla: ta med de uppgifter som går att läsa och hoppa över resten (säg det i
 svaret). Utan lösningssidor: `losning` = null.
+
+## E. Tentor: svar och lösningar för ett kapitel
+
+Uppdragsfilen har tentor med `kapitel`, `uppgifter` (de uppgiftsnummer som hör till kapitlet),
+`losningssidor`, `losning_textlager` och `resultat`. Läs lösningssidorna med Read och skriv
+`resultat`, ett objekt per uppgiftsnummer:
+
+```json
+{"3": {"svar": "$\\lambda = 2$", "losning": "…" ,
+       "losning_orig": {"sida": 2, "pos": {"y": 0.10, "h": 0.30}},
+       "kontroll": {"auto": true, "granskad": null}}}
+```
+
+- `svar` = slutsvaret, ordagrant som i lösningen.
+- **Handskriven lösning** (`losning_textlager: false`): skriv **inte** av lösningen. `losning` = null.
+  Bara `svar` och `losning_orig`. Portalen visar originalet som bild, och chatten tar fram ett
+  lösningsförslag när studenten ber om det. Är svaret oläsligt: `svar` = null.
+- **Maskinskriven lösning:** `losning` = lösningen steg för steg, ordagrant, med samma skrivregler.
+- `losning_orig` = var lösningen står i `losningssidor`. Finns numret i
+  `positioner.losning`: kopiera det.
+- Rätta aldrig originalet.
+

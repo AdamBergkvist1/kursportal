@@ -364,7 +364,9 @@
       var x = I.tenta[tentaNyckel(info.tenta, info.nr)];
       nr = (x.u.avsnitt || [])[0];
       del = '=== TENTAUPPGIFT ' + info.tenta + ' nr ' + info.nr + (x.u.poang ? ' (' + x.u.poang + ' p)' : '') + ' ===\n' + x.u.text +
-        '\n\n=== FACIT (lösningsförslag, bara för dig) ===\n' + (x.u.losning || '') + '\nSvar: ' + (x.u.svar || '');
+        '\n\n=== FACIT (lösningsförslag, bara för dig) ===\n' + (x.u.losning ||
+          '(Lärarens lösning finns bara som bild i portalen. Behövs ett lösningsförslag: räkna själv steg för steg med kursens metod och kontrollera mot svaret.)') +
+        '\nSvar: ' + (x.u.svar || '(saknas: räkna själv och säg tydligt att svaret inte är kontrollerat mot facit)');
     } else {
       var u = I.uppgifter[info.nr];
       nr = u.avsnitt;

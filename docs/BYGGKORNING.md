@@ -40,6 +40,9 @@ Ett `<routine-fire-payload>`-block med en rad JSON:
 `{"sida": "<Mina kurser>", "kurs": "<kurs-id>", "del": "grund", "motor": "<motorlänk>"}`, och ibland
 valfria fält. Saknas blocket: svara "Väntar på uppgifter från Mina kurser." och sluta.
 
+- `kapitel`: lista med kapitel att bygga, till exempel `["2"]`. Utelämnat = nästa kapitel som inte
+  är byggt. Ett bygge gör alltid ett kapitel (BESLUT 2026-11-06), aldrig hela kursen på en gång.
+
 Valfria fält som alltid gäller:
 - `modell_skriv`: `"sonnet"` betyder att underagenterna som skriver av (bok, tentaskrivare, blad)
   startas med `model: "sonnet"`. Granskarna körs alltid med körningens egen modell. `null` = samma
@@ -137,22 +140,27 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
 - Gissa aldrig ett datum eller en gräns. Saknas något: utelämna fältet.
 - Det skickas med nästa påfyllning.
 
-### 6–8. AI-delarna (underagenter, samtidigt)
-- Ett anrop: `python3 ~/motor/bygg/grund.py grupper ~/arbete <metod>`. Det skriver en uppdragsfil per
-  underagent och skriver ut `[{namn, avsnitt, fil}]`:
-  - bokens uppgifter i grupper på högst 40, hela kapitel
-  - tentorna i grupper på högst 4
-  - alla blad i en grupp
+### 6–8. AI-delarna (ett kapitel i taget, BESLUT 2026-11-06)
+- Ett anrop: `python3 ~/motor/bygg/grund.py grupper ~/arbete <metod> '<kapitel>'`, där `<kapitel>` är
+  indatats `kapitel` som JSON (`'["2"]'`). Utan `kapitel` i indata: utelämna argumentet, så väljs
+  nästa kapitel som inte är byggt. Skriptet skriver ut `{"kapitel", "grupper": [{namn, avsnitt, fil}]}`:
+  - `A`: bokens uppgifter i kapitlet
+  - `B`: uppgifterna i alla tentor som inte är gjorda (inte lösningarna), i grupper på högst 4
+  - `E`: svar och lösningar för de tentauppgifter som hör till kapitlet (kommer först när B är granskat)
+  - `D`: bladen som hör till kapitlet
   - det som redan har resultat hoppas över
+- Logga vilket kapitel som byggs ("Bygger kapitel 2").
 - **Varje underagent får:**
-  - sökvägen `~/motor/docs/BYGGKORNING-AGENTER.md` och sitt avsnitt (`A`, `B` eller `D`)
+  - sökvägen `~/motor/docs/BYGGKORNING-AGENTER.md` och sitt avsnitt (`A`, `B`, `D` eller `E`)
   - sin uppdragsfil (`fil`), med resultatfilernas sökvägar
   - modellen enligt `modell_skriv`
-- **Starta alla i samma meddelande.** När en tentaskrivare är klar: starta en granskare för samma
-  uppdragsfil (avsnitt C, körningens egen modell).
+- **Starta alla i samma meddelande.** När en tentaskrivare (`B` eller `E`) är klar: starta en
+  granskare för samma uppdragsfil (avsnitt C, körningens egen modell).
+- **När alla B är granskade:** kör `grupper` igen med samma kapitel. Nu kommer `E` med. Starta dem
+  och deras granskare på samma sätt.
 - Efter varje underagent som blir klar: **Påfyllning** (ett `fyll`-anrop och två batchar). Statusen
-  visar till exempel "Kapitel 1–3 klara" eller "Tenta 4 av 13 granskad".
-- Tentor syns i portalen först när de är granskade. `fyll` sköter det.
+  visar till exempel "Kapitel 2 klart" eller "Tentornas uppgifter: 13 av 13 granskade".
+- Tentor syns i portalen först när deras uppgifter är granskade. `fyll` sköter det.
 
 ### 9. portal (slutsteget)
 1. Kör `fyll`. Ger den `fel`: rätta resultatfilerna, inte koden, och kör igen, högst tre gånger.

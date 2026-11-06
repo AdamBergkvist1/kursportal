@@ -160,7 +160,9 @@ def forbered(in_, arbete, minakurser=None):
     # lektionsblad och räkneövningar
     for g in F.para(fil.get('lektioner') or []):
         mapp = os.path.join(arbete, 'ai', 'blad', re.sub(r'[^\w.-]+', '_', g['nyckel']))
+        bladtext = ' '.join(_pdftext(_fil(in_, x)) for x in (g['uppgifter'], g['losning']) if x)
         uppdrag['blad'].append({'nyckel': g['nyckel'], 'samling': F.samlingsnamn(g['nyckel']), 'prefix': prefix(F.samlingsnamn(g['nyckel'])),
+                                'kapitel': bladkapitel(bladtext, (uppdrag.get('bok') or {}).get('avsnitt') or []),
                                 'sidor': _sidor_som_bilder(_fil(in_, g['uppgifter']), mapp, 'uppgift') if g['uppgifter'] else [],
                                 'losningssidor': _sidor_som_bilder(_fil(in_, g['losning']), mapp, 'losning') if g['losning'] else [],
                                 'resultat': os.path.join(arbete, 'resultat', 'blad-%s.json' % re.sub(r'[^\w.-]+', '_', g['nyckel']))})
@@ -171,6 +173,32 @@ def forbered(in_, arbete, minakurser=None):
     os.makedirs(os.path.join(arbete, 'resultat'), exist_ok=True)
     _skriv(os.path.join(arbete, 'uppdrag.json'), uppdrag)
     return uppdrag
+
+
+def _pdftext(p):
+    if not str(p).lower().endswith('.pdf'):
+        return ''
+    r = subprocess.run(['pdftotext', '-q', p, '-'], capture_output=True)
+    return r.stdout.decode('utf-8', 'replace') if r.returncode == 0 else ''
+
+
+def bladkapitel(text, avsnitt):
+    """Vilket kapitel ett blad hör till, ur dess text: avsnittsnummer ("2.1") och avsnittens titlar räknas
+    per kapitel. Ger kapitlet med flest träffar, eller None om inget går att säga (inskannat eller utan
+    koppling). Ett blad utan kapitel byggs med det första kapitlet, så att det inte blir liggande."""
+    if not text.strip():
+        return None
+    poang = {}
+    lag = text.lower()
+    for a in avsnitt:
+        nr, titel = str(a.get('nr', '')), str(a.get('titel', '')).lower()
+        kap = nr.split('.')[0]
+        n = len(re.findall(r'(?<![\d.])' + re.escape(nr) + r'(?![\d])', text))
+        if len(titel) >= 6:
+            n += 2 * lag.count(titel)
+        if n:
+            poang[kap] = poang.get(kap, 0) + n
+    return max(poang, key=lambda k: (poang[k], -int(k) if k.isdigit() else 0)) if poang else None
 
 
 def tenta_id(nyckel):
@@ -308,8 +336,23 @@ def sammanstall(arbete, kursmapp):
         tid = t.get('id') or tenta_id(t['nyckel'])
         org = {'uppgift': _original(t['uppgiftssidor'], kursmapp, tid, 'u'), 'losning': _original(t['losningssidor'], kursmapp, tid, 'l')}
         r = _las(t['resultat'])
-        if r and not all((x.get('kontroll') or {}).get('granskad') for x in r.get('uppgifter') or []):
+        if r and not _granskad(r):
             r = None  # skriven men inte granskad än (nivå B): visas som inte inläst tills granskningen är klar
+        if r:
+            # svar och lösningar per kapitel (E), bara de granskade
+            mapp_r = os.path.dirname(t['resultat']); bas = os.path.basename(t['resultat'])[:-5] + '-los-kap'
+            for f in sorted(os.listdir(mapp_r)):
+                if f.startswith(bas) and f.endswith('.json'):
+                    for nr, l in (_las(os.path.join(mapp_r, f), {}) or {}).items():
+                        if not (l.get('kontroll') or {}).get('granskad'):
+                            continue
+                        for x in r.get('uppgifter') or []:
+                            if str(x.get('nr')) == str(nr):
+                                x['svar'], x['losning'] = l.get('svar'), l.get('losning')
+                                if l.get('losning_orig'):
+                                    x['losning_orig'] = l['losning_orig']
+                                if l.get('egen_losning'):
+                                    x['egen_losning'] = True
         if r:
             # id:t ur filnamnet gäller alltid, så att status och stjärnor följer med när tentan fylls på
             r['id'], r['inlast'], r['original'] = tid, True, org
@@ -362,22 +405,49 @@ def innehall(arbete, kursmapp, utmapp):
     return sorted(docs)
 
 
-def grupper(arbete, metod='bild', max_uppgifter=40, max_tentor=4):
-    """Underagenternas uppdrag med agenter "samlat" (BYGGKORNING steg 6–8). Skriver en fil per
-    underagent i <arbete>/ai/grupper/ och ger [{namn, avsnitt, fil, resultat}]. avsnitt = avsnittet i
-    BYGGKORNING-AGENTER.md (A bok, B tentor, D blad). Det som redan har resultat hoppas över."""
+def nasta_kapitel(upp):
+    """Det första kapitlet vars uppgifter inte är byggda, eller None när alla är klara."""
+    for g in upp['uppgiftsgrupper']:
+        if not os.path.exists(g['resultat']):
+            return g['kapitel']
+    return None
+
+
+def los_resultat(t, kap):
+    return re.sub(r'\.json$', '-los-kap%s.json' % kap, t['resultat'])
+
+
+def _granskad(r):
+    return bool(r) and all((x.get('kontroll') or {}).get('granskad') for x in r.get('uppgifter') or [])
+
+
+def grupper(arbete, metod='bild', max_uppgifter=40, max_tentor=4, kapitel=None):
+    """Underagenternas uppdrag (BYGGKORNING steg 6–8), ett kapitel i taget (BESLUT 2026-11-06).
+    kapitel = lista med kapitel att bygga; None = nästa kapitel som inte är byggt.
+    - A: bokens uppgifter i kapitlen
+    - B: alla tentors uppgifter (inte lösningarna), för överblicken och Tentakärnan
+    - E: tentornas svar och lösningar för de tentauppgifter som hör till kapitlen; kräver granskat B.
+      Handskrivna lösningar skrivs inte av: bara svaret plockas ut, originalet visas som bild.
+    - D: bladen som hör till kapitlen (blad utan känt kapitel följer med det första kapitlet)
+    Skriver en fil per underagent i <arbete>/ai/grupper/ och ger [{namn, avsnitt, fil, resultat}].
+    Det som redan har resultat hoppas över. Kör igen när B är granskat, så kommer E med."""
     upp = _las(os.path.join(arbete, 'uppdrag.json'))
     mapp = os.path.join(arbete, 'ai', 'grupper')
     os.makedirs(mapp, exist_ok=True)
     avs = (upp.get('bok') or {}).get('avsnitt') or []
+    if kapitel is None:
+        n = nasta_kapitel(upp)
+        kapitel = [n] if n else []
+    kapitel = [str(k) for k in kapitel]
+    forsta = upp['uppgiftsgrupper'][0]['kapitel'] if upp['uppgiftsgrupper'] else None
     ut = []
 
     def lagg(namn, avsnitt, data, resultat):
         fil = os.path.join(mapp, re.sub(r'[^\w.-]+', '_', namn) + '.json')
-        _skriv(fil, dict(data, avsnitt=avs, metod=metod))
+        _skriv(fil, dict(data, avsnitt=avs, metod=metod, kapitel=kapitel))
         ut.append({'namn': namn, 'avsnitt': avsnitt, 'fil': fil, 'resultat': resultat})
 
-    kvar = [g for g in upp['uppgiftsgrupper'] if not os.path.exists(g['resultat'])]
+    kvar = [g for g in upp['uppgiftsgrupper'] if g['kapitel'] in kapitel and not os.path.exists(g['resultat'])]
     grupp, n = [], 0
     for g in kvar + [None]:
         if g is None or (grupp and n + len(g['uppgifter']) > max_uppgifter):
@@ -388,11 +458,29 @@ def grupper(arbete, metod='bild', max_uppgifter=40, max_tentor=4):
             if metod != 'text_bild':
                 g = dict(g, uppgifter=[{k: v for k, v in u.items() if k not in ('text_ra', 'facit_ra')} for u in g['uppgifter']])
             grupp.append(g); n += len(g['uppgifter'])
-    tentor = [t for t in upp['tentor'] if t.get('uppgiftssidor') and not os.path.exists(t['resultat'])]
+    # B: tentornas uppgifter, utan lösningssidorna
+    tentor = [{k: v for k, v in t.items() if k not in ('losningssidor',)} for t in upp['tentor'] if t.get('uppgiftssidor') and not os.path.exists(t['resultat'])]
     for i in range(0, len(tentor), max_tentor):
         d = tentor[i:i + max_tentor]
         lagg('tentor ' + ', '.join(t['id'] for t in d), 'B', {'tentor': d}, [t['resultat'] for t in d])
-    blad = [b for b in upp['blad'] if not os.path.exists(b['resultat'])]
+    # E: svar och lösningar för kapitlens tentauppgifter
+    los = []
+    for t in upp['tentor']:
+        r = _las(t['resultat']) if os.path.exists(t['resultat']) else None
+        if not t.get('losningssidor') or not _granskad(r):
+            continue
+        for kap in kapitel:
+            nr = [str(x.get('nr')) for x in r.get('uppgifter') or []
+                  if any(a.split('.')[0] == kap for a in avsnittsnummer(x.get('avsnitt')))]
+            if nr and not os.path.exists(los_resultat(t, kap)):
+                los.append({'id': t['id'], 'kapitel': kap, 'uppgifter': nr, 'losningssidor': t['losningssidor'],
+                            'losning_textlager': t.get('losning_textlager'), 'positioner': {'losning': (t.get('positioner') or {}).get('losning') or {}},
+                            'resultat': los_resultat(t, kap)})
+    for i in range(0, len(los), max_tentor):
+        d = los[i:i + max_tentor]
+        lagg('losningar ' + ', '.join('%s kap %s' % (t['id'], t['kapitel']) for t in d), 'E', {'tentor': d}, [t['resultat'] for t in d])
+    blad = [b for b in upp['blad'] if not os.path.exists(b['resultat'])
+            and (b.get('kapitel') in kapitel or (b.get('kapitel') is None and forsta in kapitel))]
     if blad:
         lagg('blad ' + ', '.join(b['nyckel'] for b in blad), 'D', {'blad': blad}, [b['resultat'] for b in blad])
     return ut
@@ -455,9 +543,12 @@ def _ren(t):
 
 
 if __name__ == '__main__':
-    if sys.argv[1:2] == ['grupper'] and len(sys.argv) in (3, 4):
-        gr = grupper(sys.argv[2], sys.argv[3] if len(sys.argv) == 4 else 'bild')
-        print(json.dumps([{k: x[k] for k in ('namn', 'avsnitt', 'fil')} for x in gr], ensure_ascii=False))
+    if sys.argv[1:2] == ['grupper'] and len(sys.argv) in (3, 4, 5):
+        # grupper <arbete> [metod] [kapitel som JSON-lista, t.ex. '["1"]'; utelämnat = nästa kapitel]
+        kap = json.loads(sys.argv[4]) if len(sys.argv) == 5 else None
+        gr = grupper(sys.argv[2], sys.argv[3] if len(sys.argv) >= 4 else 'bild', kapitel=kap)
+        kapitel = json.load(open(gr[0]['fil']))['kapitel'] if gr else (kap or [])
+        print(json.dumps({'kapitel': kapitel, 'grupper': [{k: x[k] for k in ('namn', 'avsnitt', 'fil')} for x in gr]}, ensure_ascii=False))
         sys.exit(0)
     if sys.argv[1:2] == ['fyll'] and len(sys.argv) in (7, 8):
         r = fyll(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], json.loads(sys.argv[7]) if len(sys.argv) == 8 else None, kurs_id=sys.argv[6])

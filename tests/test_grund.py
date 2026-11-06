@@ -253,24 +253,78 @@ class Fyll(unittest.TestCase):
 class Grupper(unittest.TestCase):
     """grund.py grupper: underagenternas uppdrag (samlat), färdiga filer så att huvudkörningen inte läser uppdrag.json."""
 
-    def test_grupper_samlat(self):
+    def arbete(self):
         g = Grund; Grund.setUpClass.__func__(g)
-        tmp = tempfile.mkdtemp()
-        try:
-            arb = os.path.join(tmp, 'arbete'); shutil.copytree(g.arbete, arb)
-            upp = json.loads(open(os.path.join(arb, 'uppdrag.json')).read().replace(g.arbete, arb))
-            json.dump(upp, open(os.path.join(arb, 'uppdrag.json'), 'w'))
-            gr = grund.grupper(arb, 'bild')
-            self.assertEqual([x['avsnitt'] for x in gr], ['A', 'B', 'D'], 'en bokgrupp, en tentaskrivare, ett blad-uppdrag')
-            bok = json.load(open(gr[0]['fil']))
-            self.assertEqual([k['kapitel'] for k in bok['uppgiftsgrupper']], ['1', '2'])
-            self.assertNotIn('text_ra', json.dumps(bok), 'metoden bild: PDF:ens text skickas inte med')
-            self.assertIn('avsnitt', bok, 'avsnittslistan följer med för tentor och blad')
-            self.assertIn('text_ra', json.dumps(json.load(open(grund.grupper(arb, 'text_bild')[0]['fil']))))
-            self.assertEqual(len(json.load(open(gr[1]['fil']))['tentor']), 2)
-            # det som redan har resultat hoppas över
-            open(upp['uppgiftsgrupper'][0]['resultat'], 'w').write('{}')
-            open(upp['uppgiftsgrupper'][1]['resultat'], 'w').write('{}')
-            self.assertEqual([x['avsnitt'] for x in grund.grupper(arb, 'bild')], ['B', 'D'])
-        finally:
-            shutil.rmtree(tmp)
+        tmp = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, tmp)
+        arb = os.path.join(tmp, 'arbete'); shutil.copytree(g.arbete, arb)
+        upp = json.loads(open(os.path.join(arb, 'uppdrag.json')).read().replace(g.arbete, arb))
+        json.dump(upp, open(os.path.join(arb, 'uppdrag.json'), 'w'))
+        return arb, upp
+
+    def test_grupper_samlat(self):
+        arb, upp = self.arbete()
+        gr = grund.grupper(arb, 'bild', kapitel=['1', '2'])
+        self.assertEqual([x['avsnitt'] for x in gr], ['A', 'B', 'D'], 'en bokgrupp, en tentaskrivare, ett blad-uppdrag')
+        bok = json.load(open(gr[0]['fil']))
+        self.assertEqual([k['kapitel'] for k in bok['uppgiftsgrupper']], ['1', '2'])
+        self.assertNotIn('text_ra', json.dumps(bok), 'metoden bild: PDF:ens text skickas inte med')
+        self.assertIn('avsnitt', bok, 'avsnittslistan följer med för tentor och blad')
+        self.assertIn('text_ra', json.dumps(json.load(open(grund.grupper(arb, 'text_bild', kapitel=['1'])[0]['fil']))))
+        tentor = json.load(open(gr[1]['fil']))['tentor']
+        self.assertEqual(len(tentor), 2)
+        self.assertTrue(all('losningssidor' not in t for t in tentor), 'första omgången: bara uppgifterna, inga lösningar')
+        # det som redan har resultat hoppas över
+        open(upp['uppgiftsgrupper'][0]['resultat'], 'w').write('{}')
+        open(upp['uppgiftsgrupper'][1]['resultat'], 'w').write('{}')
+        self.assertEqual([x['avsnitt'] for x in grund.grupper(arb, 'bild', kapitel=['1', '2'])], ['B', 'D'])
+
+    def test_ett_kapitel_i_taget(self):
+        # BESLUT 2026-11-06: utan angivet kapitel byggs nästa kapitel som inte är byggt
+        arb, upp = self.arbete()
+        gr = grund.grupper(arb, 'bild')
+        self.assertEqual(json.load(open(gr[0]['fil']))['kapitel'], ['1'])
+        self.assertEqual([k['kapitel'] for k in json.load(open(gr[0]['fil']))['uppgiftsgrupper']], ['1'])
+        self.assertIn('B', [x['avsnitt'] for x in gr], 'tentornas uppgifter görs direkt, för överblicken')
+        open(upp['uppgiftsgrupper'][0]['resultat'], 'w').write('{}')
+        gr2 = grund.grupper(arb, 'bild')
+        self.assertEqual([k['kapitel'] for k in json.load(open(gr2[0]['fil']))['uppgiftsgrupper']], ['2'])
+
+    def test_tentornas_losningar_per_kapitel(self):
+        arb, upp = self.arbete()
+        # första omgången klar och granskad: uppgift 1 på båda tentorna hör till kapitel 1
+        for t in upp['tentor']:
+            json.dump({'id': t['id'], 'datum': t['datum'], 'uppgifter': [{'nr': '1', 'poang': 5, 'text': 'Beräkna.', 'avsnitt': ['1.2'], 'typ': 'Skalärprodukt',
+                       'kontroll': {'auto': True, 'granskad': '2026-11-06'}}]}, open(t['resultat'], 'w'))
+        self.assertNotIn('E', [x['avsnitt'] for x in grund.grupper(arb, 'bild', kapitel=['2'])], 'inga tentauppgifter i kapitel 2')
+        gr = grund.grupper(arb, 'bild', kapitel=['1'])
+        e = [x for x in gr if x['avsnitt'] == 'E']
+        self.assertEqual(len(e), 1)
+        d = {t['id']: t for t in json.load(open(e[0]['fil']))['tentor']}
+        self.assertEqual(sorted(d), sorted(t['id'] for t in upp['tentor']))
+        for t in d.values():
+            self.assertEqual(t['uppgifter'], ['1'])
+            self.assertTrue(t['resultat'].endswith('-los-kap1.json'))
+        hand = [t for t in d.values() if t['losning_textlager'] is False]
+        self.assertEqual(len(hand), 1, 'den inskannade lösningen: bara svaret ska plockas ut')
+        # lösningarna sätts ihop när de är granskade
+        for t in d.values():
+            json.dump({'1': {'svar': '$11$', 'losning': None if t['losning_textlager'] is False else 'Räkna $1\\cdot 3 + 2\\cdot 4$.',
+                             'kontroll': {'auto': True, 'granskad': None}}}, open(t['resultat'], 'w'))
+        km = os.path.join(os.path.dirname(arb), 'kurs')
+        grund.sammanstall(arb, km)
+        u = {x['id']: x['uppgifter'][0] for x in json.load(open(os.path.join(km, 'tentor.json')))['tentor']}
+        self.assertTrue(all(x.get('svar') is None for x in u.values()), 'ogranskat svar visas inte')
+        for t in d.values():
+            r = json.load(open(t['resultat'])); r['1']['kontroll']['granskad'] = '2026-11-06'; json.dump(r, open(t['resultat'], 'w'))
+        self.assertEqual(grund.sammanstall(arb, km), [])
+        u = {x['id']: x['uppgifter'][0] for x in json.load(open(os.path.join(km, 'tentor.json')))['tentor']}
+        self.assertTrue(all(x['svar'] == '$11$' for x in u.values()))
+        self.assertEqual(sorted(x['losning'] is None for x in u.values()), [False, True], 'handskrivet: inget avskrivet, bara bilden')
+        self.assertEqual([x['avsnitt'] for x in grund.grupper(arb, 'bild', kapitel=['1']) if x['avsnitt'] == 'E'], [], 'klart: görs inte om')
+
+    def test_bladens_kapitel(self):
+        avs = [{'nr': '1.1', 'titel': 'Vektorer i planet'}, {'nr': '1.2', 'titel': 'Skalärprodukt'}, {'nr': '2.1', 'titel': 'Gausselimination'}, {'nr': '2.2', 'titel': 'Lösningsmängder'}]
+        self.assertEqual(grund.bladkapitel('Arbetsblad. Avsnitt 2.1 och 2.2: Gausselimination av systemet.', avs), '2')
+        self.assertEqual(grund.bladkapitel('Beräkna skalärprodukten. Se 1.2.', avs), '1')
+        self.assertIsNone(grund.bladkapitel('', avs))
+        self.assertIsNone(grund.bladkapitel('Allmänna frågor utan koppling.', avs))

@@ -118,6 +118,16 @@ test('uppgiftschatt: reglerna, uppgiften och facit går med, ledtrådar finns', 
   const t2 = L.uppgiftsFraga(I, { typ: 'tenta', tenta: '26-01-15', nr: '2' }, [{ role: 'user', content: 'a' }, { role: 'assistant', content: 'b' }], 'c');
   assert.strictEqual(t2.length, 3);
   assert.match(t2[0].content, /System med parameter|För vilka/);
+  // handskriven lösning skrivs inte av (BESLUT 2026-11-06): chatten räknar själv och kontrollerar mot svaret
+  const x = I.tenta[Object.keys(I.tenta).find((k) => k.indexOf('26-01-15') >= 0 && I.tenta[k].u.nr === '2')];
+  const spar = [x.u.losning, x.u.svar];
+  x.u.losning = null;
+  let t3 = L.uppgiftsFraga(I, { typ: 'tenta', tenta: '26-01-15', nr: '2' }, [], 'c')[0].content;
+  assert.match(t3, /bara som bild/); assert.match(t3, /kontrollera mot svaret/i);
+  x.u.svar = null;
+  t3 = L.uppgiftsFraga(I, { typ: 'tenta', tenta: '26-01-15', nr: '2' }, [], 'c')[0].content;
+  assert.match(t3, /inte är kontrollerat/);
+  x.u.losning = spar[0]; x.u.svar = spar[1];
 });
 
 test('frågerutan för ett avsnitt har bokens text och rutor', () => {
