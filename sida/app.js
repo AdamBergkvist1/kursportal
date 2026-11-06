@@ -85,7 +85,7 @@
     var ak = aktivtKapitel(), oppet = L.oppetKapitel(ui.oppetKap, ak);
     var nl = function (href, ikon, text, aktiv) { return '<a class="nl' + (aktiv ? ' aktiv' : '') + '" href="' + href + '"' + (aktiv ? ' aria-current="page"' : '') + ' title="' + esc(text) + '">' + ikon + '<span class="nltext">' + esc(text) + '</span></a>'; };
     var fl = L.flikar(I);
-    var lankar = nl('#start', IKON.start, 'Start', vy.vy === 'start') + (fl.karna ? nl('#karna', IKON.karna, 'Tentakärnan', vy.vy === 'karna') : fl.karnaByggs ? '<span class="nl spard" aria-disabled="true" title="Tentakärnan byggs">' + IKON.karna + '<span class="nltext">Tentakärnan<small> · byggs</small></span></span>' : '') + (fl.tentor ? nl('#tentor', IKON.tentor, 'Gamla tentor', vy.vy === 'tentor' || vy.vy === 'tenta') : '');
+    var lankar = nl('#start', IKON.start, 'Start', vy.vy === 'start') + (fl.karna ? nl('#karna', IKON.karna, 'Tentakärnan', vy.vy === 'karna') : fl.karnaByggs ? (function () { var pagar = !!(BYGG && !BYGG.klar); return '<span class="nl spard" aria-disabled="true" title="' + (pagar ? 'Tentakärnan byggs' : 'Tentakärnan byggs i ett senare steg') + '">' + IKON.karna + '<span class="nltext">Tentakärnan<small> · ' + (pagar ? 'byggs' : 'kommer senare') + '</small></span></span>'; })() : '') + (fl.tentor ? nl('#tentor', IKON.tentor, 'Gamla tentor', vy.vy === 'tentor' || vy.vy === 'tenta') : '');
     if (infalld()) {
       menyEl.innerHTML = '<a class="soknapp" data-tur="sok" href="#sok" title="Sök (/)" aria-label="Sök">' + IKON.sok + '</a>' + lankar +
         '<div class="kapnr">' + I.kapitel.map(function (k) { return '<a href="#kap-' + esc(k.nr) + '" class="' + (ak === k.nr ? 'aktiv' : '') + '" title="Kapitel ' + esc(k.nr) + ' · ' + esc(k.titel) + '">' + esc(k.nr) + '</a>'; }).join('') + '</div>';
@@ -113,11 +113,20 @@
     var b = document.getElementById('menyknapp');
     if (!b) { var d = document.createElement('div'); d.innerHTML = menyknapp(); b = d.firstChild; document.body.appendChild(b); }
     else { var d2 = document.createElement('div'); d2.innerHTML = menyknapp(); b.replaceWith(d2.firstChild); b = d2.firstChild; }
-    placeraMenyknapp();
+    foljMeny();
   }
   function placeraMenyknapp() {
     var b = document.getElementById('menyknapp'); if (!b) return;
     b.style.left = Math.round(menyEl.getBoundingClientRect().right - 1) + 'px';
+  }
+  // Under menyns animation följer handtaget kanten bildruta för bildruta, så att de rör sig i takt
+  // (Adam 2026-11-06: handtaget hamnade en stund mitt i den utfällda menyn).
+  var foljTill = 0;
+  function foljMeny() {
+    var start = !foljTill; foljTill = Date.now() + 400;
+    placeraMenyknapp();  // direkt, även när en animation redan pågår: knappen kan vara nyritad
+    if (!start) return;
+    (function steg() { placeraMenyknapp(); if (Date.now() < foljTill) requestAnimationFrame(steg); else foljTill = 0; })();
   }
   window.addEventListener('resize', placeraMenyknapp);
   menyEl.addEventListener('transitionend', placeraMenyknapp);

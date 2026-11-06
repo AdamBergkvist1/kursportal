@@ -33,7 +33,7 @@ nav.meny{flex:1 1 240px;max-width:272px;transition:max-width 200ms ease-out;padd
 .mtopp{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:0 0 14px 8px}
 .marke{display:flex;align-items:center;gap:10px;min-width:0;color:inherit;text-decoration:none}
 .tillkurser{display:inline-flex;align-items:center;gap:4px;margin:0 0 6px 2px;font-size:13px;font-weight:600;color:var(--dampad);text-decoration:none;border-radius:6px;padding:2px 6px 2px 2px}.tillkurser:hover{color:var(--accent-mork);background:var(--accent-ljus)}
-.menyknapp{position:fixed;z-index:30;top:50%;transform:translateY(-50%);width:18px;height:72px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--linje);border-left:0;border-radius:0 10px 10px 0;background:var(--yta2);color:var(--dampad);cursor:pointer;box-shadow:2px 2px 8px rgba(0,0,0,.05);transition:left 200ms ease-out,width 150ms ease-out}
+.menyknapp{position:fixed;z-index:30;top:50%;transform:translateY(-50%);width:18px;height:72px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--linje);border-left:0;border-radius:0 10px 10px 0;background:var(--yta2);color:var(--dampad);cursor:pointer;box-shadow:2px 2px 8px rgba(0,0,0,.05);transition:width 150ms ease-out}
 .menyknapp:hover{width:22px;color:var(--accent-mork);background:var(--accent-ljus);border-color:var(--accent-kant)}
 .app.menyinfalld nav.meny{flex:0 0 68px;max-width:68px;padding:20px 10px;align-items:center;gap:6px}
 .app.menyinfalld .mtopp{padding:0 0 8px}
@@ -135,13 +135,13 @@ main{flex:999 1 560px;min-width:0;padding:36px max(16px,env(safe-area-inset-righ
 
 /* Uppgiftsvy och chatt */
 .delad{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
-.delad>.v{flex:1 1 380px;min-width:0}
-.delad>.h{flex:1 1 380px;min-width:0;position:sticky;top:16px}
+.delad>.v{flex:3 1 380px;min-width:0}
+.delad>.h{flex:2 1 320px;min-width:0;position:sticky;top:16px}
 .uppgtext{font-size:17px}
 .grannar{display:flex;gap:8px}
 .delad.utanchatt>.v{flex-basis:100%}
 .bokdel{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
-.bokbild{display:block;width:100%;max-height:380px;overflow:hidden;padding:0;border:1px solid var(--linje);border-radius:10px;background:#F0F0EB;cursor:zoom-in}
+.bokbild{display:block;width:100%;max-height:max(380px,calc(100vh - 300px));overflow:hidden;padding:0;border:1px solid var(--linje);border-radius:10px;background:#F0F0EB;cursor:zoom-in}
 .bokbild img{display:block;width:100%;height:auto}
 .bbinre{position:relative;display:block;transition:transform 450ms cubic-bezier(.22,.8,.24,1)}
 .bokbild.still .bbinre{transition:none}.bokbild.still .markering{animation:none;opacity:1}

@@ -112,8 +112,13 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
 2. Finns `portal`: använd den. Annars: publicera `~/dist/index.html` som en ny artefakt med
    `capabilities: {"db": {}, "sample": {}, "assets": {}}`, `icon: "book"`, titeln = kursnamnet och
    beskrivningen "Kursportal för <kursnamn>".
-3. Bilderna: `python3 ~/motor/bygg/bilder.py lista ~/kurs ~/arbete/bilder.json`. Ladda upp dem med
-   `Artifact` `asset: true` `file_paths`, högst 25 per anrop. För in adresserna i
+3. Bilderna: `python3 ~/motor/bygg/bilder.py lista ~/kurs ~/arbete/bilder.json`.
+   - **Före uppladdningen:** en statusrad, till exempel "Laddar upp 294 bilder". En stor bok tar
+     flera minuter, och utan raden ser det ut som att bygget står still.
+   - Ladda upp dem med `Artifact` `asset: true` `file_paths`, högst 25 per anrop. Filerna måste
+     ligga under arbetskatalogen (`pwd`) eller scratchpad-mappen. Ligger `~/kurs` inte där:
+     kopiera bilderna dit först och ladda upp därifrån (nyckeln i bildkartan är ändå sökvägen
+     utan `~/kurs/`). För in adresserna i
    `~/arbete/bilder.json` med ett skript (nyckel = sökvägen utan `~/kurs/`).
 4. Kör `fyll` igen. `utan_adress` ska vara 0. Kör sedan `bygg.py` och publicera `~/dist/index.html`
    till portalen (bara sidan).

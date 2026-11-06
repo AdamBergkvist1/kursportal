@@ -149,12 +149,23 @@ def _numrerade(rader_per_sida, sidor, sn):
                 continue
             if senaste is not None and senaste['pdf'] == idx:
                 senaste['text'] += '\n' + r['text']
-    # höjden: fram till nästa på samma sida, annars till sidans slut (högst en tredjedel av sidan)
+    # höjden: fram till nästa på samma sida, annars till sidans slut. Den sista på en sida kan
+    # fortsätta på nästa sida (LA2 2026-11-06: 1.4 och 1.10 kapades vid en tredjedel av sidan).
     lista = sorted(ut.values(), key=lambda x: (x['pdf'], x['pos']['y']))
     for i, x in enumerate(lista):
         nasta = lista[i + 1] if i + 1 < len(lista) and lista[i + 1]['pdf'] == x['pdf'] else None
-        slut = nasta['pos']['y'] if nasta else 0.95
-        x['pos']['h'] = round(max(0.03, min(0.34, slut - x['pos']['y'])), 4)
+        if nasta:
+            slut = nasta['pos']['y']
+        else:  # till sidans sista textrad (sidnumret längst ner räknas inte)
+            efter = [r['nedre'] for r in rader_per_sida[x['pdf']] if r['y'] >= x['pos']['y'] and r['y'] < 0.93]
+            slut = min(0.95, (max(efter) if efter else 0.95) + 0.01)
+        x['pos']['h'] = round(max(0.03, slut - x['pos']['y']), 4)
+        x['fortsatter'] = None
+        if not nasta and x['pdf'] + 1 in sidor and rader_per_sida[x['pdf'] + 1]:
+            nr = rader_per_sida[x['pdf'] + 1]
+            if not (UPPG_RE.match(nr[0]['text']) or AVSNITT_RE.match(nr[0]['text'])):
+                ny = [r['y'] for r in nr if UPPG_RE.match(r['text']) or AVSNITT_RE.match(r['text'])]
+                x['fortsatter'] = round(max(0.03, (min(ny) if ny else 0.96) - 0.01), 4)
     for x in ut.values():
         del x['pdf']
     return ut
@@ -193,7 +204,7 @@ def las_bok(pdf, extra=None):
     facit = _numrerade(rader, facitsidor, sn)
     for nr, u in uppg.items():
         f = facit.get(nr)
-        u['facit'] = {'sida': f['sida'], 'pos': f['pos'], 'text': f['text']} if f else None
+        u['facit'] = {'sida': f['sida'], 'pos': f['pos'], 'text': f['text'], 'fortsatter': f.get('fortsatter')} if f else None
     # bokens text per avsnitt med [s. N], för chatten
     text = {}
     for k in st['kapitel']:
@@ -217,8 +228,26 @@ def las_bok(pdf, extra=None):
             'ovningssidor': [sn[i] for i in ovningssidor], 'facitsidor': [sn[i] for i in facitsidor], 'saknas': saknas}
 
 
-def rendera(pdf, utmapp, dpi=110, kvalitet=80, forsta=None, sista=None, extra=None):
-    """Sidbilder som WebP: <utmapp>/sida-001.webp … Ger {tryckt sidnummer: filnamn}."""
+def sidled(bilder, marginal=0.04):
+    """Gemensam beskärning i sidled för sidorna: (vänster, höger) i bildpunkter. Innehållet på alla
+    sidor ryms, med lite luft. Bara i sidled, så att höjden och därmed pos (y, h) är oförändrade."""
+    from PIL import ImageOps
+    v, h, b = None, None, bilder[0].width if bilder else 0
+    for im in bilder:
+        bb = ImageOps.invert(im.convert('L')).point(lambda x: 255 if x > 24 else 0).getbbox()
+        if bb:
+            v = bb[0] if v is None else min(v, bb[0])
+            h = bb[2] if h is None else max(h, bb[2])
+    if v is None:
+        return 0, b
+    luft = int(marginal * b)
+    return max(0, v - luft), min(b, h + luft)
+
+
+def rendera(pdf, utmapp, dpi=200, kvalitet=78, forsta=None, sista=None, extra=None):
+    """Sidbilder som WebP: <utmapp>/sida-001.webp … Ger {tryckt sidnummer: filnamn}.
+    200 dpi och vita marginaler borttagna i sidled (lika för alla sidor), så att boken är skarp och
+    stor även i den smala uppgiftsvyn (Adam 2026-11-06; LA1 körde 220 dpi beskuret)."""
     from PIL import Image
     os.makedirs(utmapp, exist_ok=True)
     reader = pypdf.PdfReader(pdf)
@@ -231,14 +260,19 @@ def rendera(pdf, utmapp, dpi=110, kvalitet=80, forsta=None, sista=None, extra=No
     if sista:
         arg += ['-l', str(sista)]
     subprocess.run(arg + [pdf, os.path.join(tmp, 's')], check=True, stderr=subprocess.DEVNULL)
+    filer = sorted((int(m.group(1)) - 1, f) for f in os.listdir(tmp) for m in [re.match(r's-0*(\d+)\.png$', f)] if m)
+    # beskärningen räknas på en nedskalad kopia av varje sida, så att alla 250 sidor inte behöver ligga i minnet
+    sma = []
+    for _, f in filer:
+        im = Image.open(os.path.join(tmp, f))
+        sma.append(im.convert('L').resize((max(1, im.width // 4), max(1, im.height // 4))))
+    v, h = sidled(sma)
+    v, h = v * 4, h * 4
     ut = {}
-    for f in sorted(os.listdir(tmp)):
-        m = re.match(r's-0*(\d+)\.png$', f)
-        if not m:
-            continue
-        idx = int(m.group(1)) - 1
+    for idx, f in filer:
         namn = 'sida-%03d.webp' % sn[idx]
-        Image.open(os.path.join(tmp, f)).convert('RGB').save(os.path.join(utmapp, namn), 'WEBP', quality=kvalitet)
+        im = Image.open(os.path.join(tmp, f)).convert('RGB')
+        im.crop((v, 0, min(im.width, h), im.height)).save(os.path.join(utmapp, namn), 'WEBP', quality=kvalitet)
         os.remove(os.path.join(tmp, f))
         ut[str(sn[idx])] = namn
     os.rmdir(tmp)
@@ -261,15 +295,29 @@ if __name__ == '__main__':
         print('%d sidbilder' % len(b))
 
 
-def utklipp(pdf, sida_index, y, h, utfil, dpi=150, marginal=0.012):
-    """En bit av en sida som PNG (för att låta AI läsa en enskild uppgift eller ett facit)."""
+def utklipp(pdf, sida_index, y, h, utfil, dpi=150, marginal=0.012, fortsattning=None):
+    """En bit av en sida som PNG (för att låta AI läsa en enskild uppgift eller ett facit).
+    fortsattning = hur långt ner på nästa sida uppgiften fortsätter (andel av sidan); den biten
+    läggs under, så att en uppgift som går över sidbrytningen blir hel."""
     from PIL import Image
     os.makedirs(os.path.dirname(utfil) or '.', exist_ok=True)
-    tmp = utfil + '.tmp'
-    subprocess.run(['pdftoppm', '-r', str(dpi), '-png', '-singlefile', '-f', str(sida_index + 1), '-l', str(sida_index + 1), pdf, tmp], check=True, stderr=subprocess.DEVNULL)
-    im = Image.open(tmp + '.png')
+
+    def sida(i):
+        tmp = utfil + '.tmp%d' % i
+        subprocess.run(['pdftoppm', '-r', str(dpi), '-png', '-singlefile', '-f', str(i + 1), '-l', str(i + 1), pdf, tmp], check=True, stderr=subprocess.DEVNULL)
+        im = Image.open(tmp + '.png'); im.load()
+        os.remove(tmp + '.png')
+        return im
+    im = sida(sida_index)
     H = im.height
     topp, botten = max(0, int((y - marginal) * H)), min(H, int((y + h + marginal) * H))
-    im.crop((0, topp, im.width, max(topp + 10, botten))).save(utfil)
-    os.remove(tmp + '.png')
+    del_ = [im.crop((0, topp, im.width, max(topp + 10, botten)))]
+    if fortsattning:
+        n = sida(sida_index + 1)
+        del_.append(n.crop((0, 0, n.width, max(10, min(n.height, int((fortsattning + marginal) * n.height))))))
+    ut = Image.new('RGB', (max(d.width for d in del_), sum(d.height for d in del_)), 'white')
+    yy = 0
+    for d in del_:
+        ut.paste(d, (0, yy)); yy += d.height
+    ut.save(utfil)
     return utfil

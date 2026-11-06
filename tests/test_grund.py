@@ -45,6 +45,13 @@ class Grund(unittest.TestCase):
     def tearDownClass(cls):
         shutil.rmtree(cls.tmp)
 
+    def test_avsnitt_som_objekt_blir_nummer(self):
+        # LA2 2026-11-06: tentaskrivaren skrev avsnitten som objekt, vilket stoppade sammanställningen
+        self.assertEqual(grund.avsnittsnummer([{'nr': '3.5', 'titel': 'Egenvärden'}, '1.2', {'avsnitt': '2.1'}, 4.1, None, {'titel': 'x'}]),
+                         ['3.5', '1.2', '2.1', '4.1'])
+        self.assertEqual(grund.avsnittsnummer('3.5'), ['3.5'])
+        self.assertEqual(grund.avsnittsnummer(None), [])
+
     def test_positioner_ur_textlagret_gar_fore_ai(self):
         t = {'positioner': {'uppgift': {'1': {'sida': 1, 'pos': {'y': 0.3, 'h': 0.1}}, '2': {'sida': 2, 'pos': {'y': 0.1, 'h': 0.2}}},
                             'losning': {'1': {'sida': 1, 'pos': {'y': 0.5, 'h': 0.1}}}}}

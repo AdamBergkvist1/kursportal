@@ -57,9 +57,66 @@ class Bok(unittest.TestCase):
         finally:
             shutil.rmtree(d)
 
+    def test_sidbilder_skarpa_och_beskurna_i_sidled(self):
+        # skarpt på en högupplöst skärm (LA1 körde 220 dpi beskuret); marginalerna i sidled tas bort,
+        # lika för alla sidor, så att texten blir större. Höjden är kvar, så pos (y, h) gäller som förut.
+        from PIL import Image
+        d = tempfile.mkdtemp()
+        try:
+            b = bok.rendera(PDF, d, forsta=3, sista=4)
+            ims = [Image.open(os.path.join(d, n)) for n in b.values()]
+            import pypdf
+            mb = pypdf.PdfReader(PDF).pages[2].mediabox
+            hel_b, hel_h = float(mb.width) / 72 * 200, float(mb.height) / 72 * 200  # sidan i 200 dpi
+            for im in ims:
+                self.assertAlmostEqual(im.height, hel_h, delta=hel_h * 0.02)
+                self.assertLess(im.width, hel_b * 0.9, 'marginalerna i sidled är borta')
+            self.assertEqual(len({im.width for im in ims}), 1, 'samma beskärning på alla sidor')
+        finally:
+            shutil.rmtree(d)
+
+    def test_beskarning_sparar_innehallet(self):
+        from PIL import Image, ImageDraw
+        a = Image.new('RGB', (1000, 1400), 'white'); ImageDraw.Draw(a).rectangle((200, 300, 700, 320), fill='black')
+        c = Image.new('RGB', (1000, 1400), 'white'); ImageDraw.Draw(c).rectangle((150, 900, 760, 920), fill='black')
+        v, h = bok.sidled([a, c])
+        self.assertLessEqual(v, 150); self.assertGreaterEqual(h, 760)
+        self.assertGreater(v, 100); self.assertLess(h, 820)
+        tom = Image.new('RGB', (1000, 1400), 'white')
+        self.assertEqual(bok.sidled([tom]), (0, 1000), 'tom sida: ingen beskärning')
+
+
+class Numrerade(unittest.TestCase):
+    def rad(self, y, t):
+        return {'text': t, 'y': y, 'nedre': y + 0.015}
+
+    def test_sista_uppgiften_gar_till_sidans_slut_och_fortsatter(self):
+        # LA2 1.4: en lång uppgift kapades vid en tredjedel av sidan; 1.10: facit fortsatte på nästa sida
+        sidor = [[self.rad(0.05, 'Avsnitt 1.1'), self.rad(0.1, '1.1) Kort.'), self.rad(0.2, '1.2) Lång uppgift'),
+                  self.rad(0.6, 'D ='), self.rad(0.85, 'E =')],
+                 [self.rad(0.05, 'och fortsättningen'), self.rad(0.12, 'slut.'), self.rad(0.2, '1.3) Nästa.')],
+                 [self.rad(0.1, '1.4) Sist.')]]
+        u = bok._numrerade(sidor, [0, 1, 2], {0: 1, 1: 2, 2: 3})
+        self.assertGreater(u['1.2']['pos']['y'] + u['1.2']['pos']['h'], 0.86, 'ingen gräns vid en tredjedel av sidan')
+        self.assertAlmostEqual(u['1.2']['fortsatter'], 0.2 - 0.01, places=3)
+        self.assertIsNone(u['1.1']['fortsatter'])
+        self.assertIsNone(u['1.3']['fortsatter'], 'nästa sida börjar med en ny uppgift')
+        self.assertIsNone(u['1.4']['fortsatter'], 'sista sidan')
 
 
 class Utklipp(unittest.TestCase):
+    def test_utklipp_fortsatter_pa_nasta_sida(self):
+        from PIL import Image
+        d = tempfile.mkdtemp()
+        try:
+            en = bok.utklipp(PDF, 2, 0.8, 0.15, os.path.join(d, 'a.png'), dpi=60)
+            tva = bok.utklipp(PDF, 2, 0.8, 0.15, os.path.join(d, 'b.png'), dpi=60, fortsattning=0.3)
+            import pypdf
+            sidh = float(pypdf.PdfReader(PDF).pages[3].mediabox.height) / 72 * 60
+            self.assertGreater(Image.open(tva).height, Image.open(en).height + 0.28 * sidh)
+        finally:
+            shutil.rmtree(d)
+
     def test_utklipp_av_en_uppgift(self):
         from PIL import Image
         u = bok.las_bok(PDF)['uppgifter']['1.3']

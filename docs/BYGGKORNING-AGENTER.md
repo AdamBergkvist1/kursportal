@@ -49,6 +49,8 @@ svenska versionen. Skriv `resultat`:
 - `id` = tentans `id` i uppdraget. Sammanställningen sätter det ändå, så att det aldrig ändras.
   `kurs` = kurskoden som står på tentan (en tenta från en föregångarkurs har en annan kod; det
   är tillåtet).
+- **Skriv av exakt det som står, även uppenbara tryckfel.** Rätta aldrig originalet. Ser du ett
+  tryckfel: nämn det i ditt svar till huvudkörningen (uppgift och vad), inte i texten.
 - `text` och `losning` med samma skrivregler som uppgifterna. `losning` = lösningsförslaget
   steg för steg, troget det inskannade. Är lösningen handskriven (`losning_textlager: false`) och
   ett steg oläsligt: skriv `[oläsligt]` där och fortsätt. Gissa aldrig.
@@ -62,8 +64,8 @@ svenska versionen. Skriv `resultat`:
   **Har tentan `positioner`** (uträknade ur PDF:ens text): finns uppgiftens nummer i
   `positioner.uppgift` eller `positioner.losning`, kopiera värdet i stället för att uppskatta. Det
   ersätts ändå av det uträknade värdet vid sammanställningen.
-- `avsnitt` = det eller de avsnitt i uppdragsfilens `avsnitt` (nr och titel) som uppgiften bygger
-  på. `typ` = en kort etikett för vad som efterfrågas (3–6 ord), samma ord för samma sorts
+- `avsnitt` = det eller de avsnitt i uppdragsfilens `avsnitt` som uppgiften bygger på, som en
+  lista med **nummer**: `["3.5", "5.2"]`, aldrig objekt med titel. `typ` = en kort etikett för vad som efterfrågas (3–6 ord), samma ord för samma sorts
   uppgift på olika tentor.
 
 ## C. Tentor: granska (nivå B)
@@ -75,7 +77,8 @@ räkningarna håller (räkna om med `sympy` där det går), och att `orig` och `
 pekar på rätt sida och ungefär rätt höjd. Positioner som finns i tentans `positioner` är uträknade
 ur PDF:ens text och behöver inte kontrolleras. Rätta filen och sätt
 `kontroll.granskad` till dagens datum på varje uppgift du gått igenom, och svara med
-antal rättelser och vad de gällde.
+antal rättelser och vad de gällde. Rätta bara avskriften mot bilden, aldrig originalets innehåll:
+står det fel i tentan ska det stå fel i avskriften också.
 
 ## D. Blad
 

@@ -113,6 +113,7 @@ const SKAL = (x) => '<!doctype html><html><head><meta charset=utf8><meta name=vi
   await page.waitForTimeout(200);
   t = await page.innerText('#main');
   kolla(/Uppgift 1 · Skalärprodukt/.test(t), 'tentans uppgifter kommer in');
+  kolla(/byggs/.test(await page.innerText('nav .nl.spard')), 'Tentakärnan står som "byggs" medan bygget pågår');
   kolla(JSON.stringify(await page.$$eval('.kort h2', (h) => h.map((x) => x.textContent))) === JSON.stringify(ordning), 'tentorna står kvar i samma ordning');
   kolla(await page.$('details.original[open]') !== null, 'öppet original förblir öppet');
   await gaTill('#t-25-08-20-1');
@@ -122,6 +123,7 @@ const SKAL = (x) => '<!doctype html><html><head><meta charset=utf8><meta name=vi
   await satt('innehall/status', { klar: true, kapitel: [2, 2], tentor: [2, 2], blad: [0, 0] });
   await page.waitForTimeout(150);
   kolla(!(await synlig('#byggrad')), 'raden försvinner när bygget är klart');
+  kolla(/kommer senare/.test(await page.innerText('nav .nl.spard')), 'Tentakärnan står som "kommer senare" när grunden är klar');
 
   // Mobil bredd: raden radbryts utan sidledsscroll
   await satt('innehall/status', { klar: false, kapitel: [1, 2], tentor: [1, 2], blad: [0, 0] });

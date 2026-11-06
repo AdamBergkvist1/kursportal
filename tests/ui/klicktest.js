@@ -268,6 +268,18 @@ const LATSAS = `
   kolla(await page.evaluate(() => { const r = document.querySelector('.turram').getBoundingClientRect(); return r.width > 20 && r.height > 20; }), 'ramen pekar på en del av sidan');
   await page.keyboard.press('Escape'); await page.waitForTimeout(60);
   kolla(!(await page.$('.turkort')), 'Escape avslutar rundturen');
+  // handtaget följer menykanten under hela animationen, åt båda hållen (Adam 2026-11-06)
+  const mat = () => page.evaluate(() => new Promise((klar) => {
+    let max = 0; const t0 = performance.now();
+    document.getElementById('menyknapp').click();
+    (function m() {
+      const b = document.getElementById('menyknapp').getBoundingClientRect(), k = document.getElementById('meny').getBoundingClientRect();
+      max = Math.max(max, Math.abs(b.left - (k.right - 1)));
+      if (performance.now() - t0 < 500) requestAnimationFrame(m); else klar(max);
+    })();
+  }));
+  const in_ = await mat(), ut = await mat();
+  kolla(in_ < 4 && ut < 4, 'handtaget följer menykanten under animationen (avvek ' + Math.round(in_) + ' och ' + Math.round(ut) + ' px)');
   // menyknappen mitt på menyns kant (DESIGN.md 7)
   kolla(await page.evaluate(() => { const b = document.getElementById('menyknapp').getBoundingClientRect(), m = document.getElementById('meny').getBoundingClientRect(); return Math.abs(b.left - m.right) < 3 && b.height > 2 * b.width && Math.abs(b.top + b.height / 2 - innerHeight / 2) < 3; }), 'menyknappen är ett lodrätt handtag mitt på menyns kant');
   await page.evaluate(() => window.scrollTo(0, 400)); await page.waitForTimeout(60);

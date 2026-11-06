@@ -78,7 +78,7 @@ def _slå_ihop(in_, delar, ut):
     return ut
 
 
-def _sidor_som_bilder(pdf, mapp, prefix, dpi=130):
+def _sidor_som_bilder(pdf, mapp, prefix, dpi=170):
     """Alla sidor i en PDF eller en bild som PNG för AI-läsning. Ger sökvägarna."""
     os.makedirs(mapp, exist_ok=True)
     if not pdf.lower().endswith('.pdf'):
@@ -136,8 +136,8 @@ def forbered(in_, arbete, minakurser=None):
         per_kap, index = {}, {n: i for i, n in reversed(list(enumerate(u['sidnummer'])))}  # tryckt sida -> PDF-sida
         for nr, x in sorted(u['uppgifter'].items(), key=lambda kv: [int(t) for t in kv[0].split('.')]):
             kap = nr.split('.')[0]
-            ub = B.utklipp(pdf, index[x['sida']], x['pos']['y'], x['pos']['h'], os.path.join(arbete, 'ai', 'uppgifter', nr + '.png'))
-            fb = B.utklipp(pdf, index[x['facit']['sida']], x['facit']['pos']['y'], x['facit']['pos']['h'], os.path.join(arbete, 'ai', 'facit', nr + '.png')) if x['facit'] else None
+            ub = B.utklipp(pdf, index[x['sida']], x['pos']['y'], x['pos']['h'], os.path.join(arbete, 'ai', 'uppgifter', nr + '.png'), fortsattning=x.get('fortsatter'))
+            fb = B.utklipp(pdf, index[x['facit']['sida']], x['facit']['pos']['y'], x['facit']['pos']['h'], os.path.join(arbete, 'ai', 'facit', nr + '.png'), fortsattning=x['facit'].get('fortsatter')) if x['facit'] else None
             per_kap.setdefault(kap, []).append({'nr': nr, 'avsnitt': x['avsnitt'], 'sida': x['sida'], 'bild': ub, 'facitbild': fb, 'text_ra': x['text'], 'facit_ra': (x['facit'] or {}).get('text')})
         for kap, lista in per_kap.items():
             r = os.path.join(arbete, 'resultat', 'uppgifter-kap%s.json' % kap)
@@ -180,14 +180,34 @@ def tenta_id(nyckel):
 
 
 def _original(sidor, km, mapp, bokstav):
-    """Tentans sidor som WebP i kursmappen: tentor/<id>/<u|l>-N.webp. Ger sökvägarna i kursmappen."""
+    """Tentans sidor som WebP i kursmappen: tentor/<id>/<u|l>-N.webp. Ger sökvägarna i kursmappen.
+    Vita marginaler tas bort i sidled, lika för alla sidor, så att texten blir större (pos gäller som förut)."""
     from PIL import Image
     ut = []
     os.makedirs(os.path.join(km, 'tentor', mapp), exist_ok=True)
-    for i, p in enumerate(sidor or []):
+    bilder = [Image.open(p).convert('RGB') for p in sidor or []]
+    v, h = B.sidled(bilder) if bilder else (0, 0)
+    for i, im in enumerate(bilder):
         rel = 'tentor/%s/%s-%d.webp' % (mapp, bokstav, i + 1)
-        Image.open(p).convert('RGB').save(os.path.join(km, rel), 'WEBP', quality=80)
+        im.crop((v, 0, min(im.width, h), im.height)).save(os.path.join(km, rel), 'WEBP', quality=80)
         ut.append(rel)
+    return ut
+
+
+def avsnittsnummer(a):
+    """Avsnitt som nummer ("3.5"), även när AI:n skrev dem som objekt ({"nr": "3.5", "titel": …}) eller tal."""
+    if a is None:
+        return []
+    if not isinstance(a, list):
+        a = [a]
+    ut = []
+    for x in a:
+        if isinstance(x, dict):
+            x = x.get('nr') or x.get('avsnitt')
+        if isinstance(x, (int, float)):
+            x = str(x)
+        if isinstance(x, str) and x.strip():
+            ut.append(x.strip())
     return ut
 
 
@@ -264,7 +284,7 @@ def sammanstall(arbete, kursmapp):
     for b in upp['blad']:
         r = _las(b['resultat'], {}) or {}
         for nr, x in (r.get('uppgifter') or {}).items():
-            uppg[b['prefix'] + str(nr)] = {'avsnitt': x.get('avsnitt'), 'samling': b['samling'], 'text': x.get('text', ''), 'svar': x.get('svar'),
+            uppg[b['prefix'] + str(nr)] = {'avsnitt': (avsnittsnummer(x.get('avsnitt')) or [None])[0], 'samling': b['samling'], 'text': x.get('text', ''), 'svar': x.get('svar'),
                                           'facit': {'typ': 'losning', 'text': x['losning']} if x.get('losning') else None, 'bokfel': None,
                                           'kontroll': {'auto': True, 'granskad': None}, 'inlast': True}
     uppg = {nr: u for nr, u in uppg.items() if u['avsnitt'] in avsnitt}
@@ -282,7 +302,7 @@ def sammanstall(arbete, kursmapp):
             # id:t ur filnamnet gäller alltid, så att status och stjärnor följer med när tentan fylls på
             r['id'], r['inlast'], r['original'] = tid, True, org
             r.setdefault('datum', t['datum'])
-            r['uppgifter'] = [dict(x, avsnitt=[a for a in (x.get('avsnitt') or []) if a in avsnitt], operationer=[]) for x in anvand_positioner(r.get('uppgifter') or [], t)]
+            r['uppgifter'] = [dict(x, avsnitt=[a for a in avsnittsnummer(x.get('avsnitt')) if a in avsnitt], operationer=[]) for x in anvand_positioner(r.get('uppgifter') or [], t)]
         else:
             r = {'id': tid, 'datum': t['datum'], 'inlast': False, 'uppgifter': [], 'original': org}
         if not org['uppgift']:
