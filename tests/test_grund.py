@@ -52,6 +52,14 @@ class Grund(unittest.TestCase):
         self.assertEqual(grund.avsnittsnummer('3.5'), ['3.5'])
         self.assertEqual(grund.avsnittsnummer(None), [])
 
+    def test_kurskod_bara_om_den_star_i_texten(self):
+        # LA2 2026-11-07: tentaskrivaren satte 1MA024 på tentor där ingen kod står (kopierat ur exemplet)
+        self.assertEqual(grund.kurskod('1MA024', 'TENTAMEN1MA024LINJÄRALGEBRAII'), '1MA024')
+        self.assertEqual(grund.kurskod('1ma 024', 'TENTAMEN1MA024'), '1ma 024', 'mellanslag och gemener spelar ingen roll')
+        self.assertIsNone(grund.kurskod('1MA024', 'TENTAMENLINJÄRALGEBRAII'), 'koden står inte på tentan')
+        self.assertEqual(grund.kurskod('1MA024', None), '1MA024', 'utan textlager går det inte att kontrollera: AI:ns läsning står kvar')
+        self.assertIsNone(grund.kurskod(None, 'TENTAMEN1MA024'))
+
     def test_positioner_ur_textlagret_gar_fore_ai(self):
         t = {'positioner': {'uppgift': {'1': {'sida': 1, 'pos': {'y': 0.3, 'h': 0.1}}, '2': {'sida': 2, 'pos': {'y': 0.1, 'h': 0.2}}},
                             'losning': {'1': {'sida': 1, 'pos': {'y': 0.5, 'h': 0.1}}}}}
@@ -131,6 +139,8 @@ class Grund(unittest.TestCase):
         t = json.load(open(os.path.join(km, 'tentor.json')))
         self.assertEqual(t['tentor'][0]['uppgifter'][0]['avsnitt'], ['1.1'], 'okända avsnitt tas bort')
         self.assertEqual(t['tentor'][0]['id'], '25-01-10', 'id:t ur filnamnet gäller, inte AI:ns')
+        self.assertIsNone(t['tentor'][0]['kurs'], 'en kurskod som inte står på tentan tas bort')
+        self.assertIsNone(t['tentor'][0]['i_kursen'], 'i_kursen vilar inte på en gissad kod')
         self.assertTrue(t['tentor'][0]['inlast']); self.assertTrue(t['tentor'][0]['original']['uppgift'])
         self.assertFalse(t['tentor'][1]['inlast'])
         # en skriven tenta räknas som inläst utan granskning (BESLUT 2026-11-07; före: inte inläst förrän granskad)

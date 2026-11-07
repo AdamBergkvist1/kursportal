@@ -98,6 +98,23 @@ def _har_text(fil):
     return len(re.sub(r'\s+', '', r.stdout.decode('utf-8', 'replace'))) >= 20
 
 
+def _kodtext(fil):
+    """Tentans text utan mellanrum och med versaler, för att se om en kurskod står där. None utan textlager."""
+    if not fil or not _har_text(fil):
+        return None
+    r = subprocess.run(['pdftotext', '-q', fil, '-'], capture_output=True)
+    return re.sub(r'\s+', '', r.stdout.decode('utf-8', 'replace')).upper()
+
+
+def kurskod(kod, kodtext):
+    """Tentaskrivarens kurskod, bara om den står i tentans text (LA2 2026-11-07: 1MA024 sattes på tentor
+    utan kod, troligen kopierat ur instruktionens exempel). Utan textlager går det inte att kontrollera,
+    och då står AI:ns läsning kvar (säkert reservläge: koden tas bort bara när texten visar att den saknas)."""
+    if not kod or kodtext is None:
+        return kod or None
+    return kod if re.sub(r'\s+', '', str(kod)).upper() in kodtext else None
+
+
 def forbered(in_, arbete, minakurser=None):
     post = _las(os.path.join(in_, 'kurspost.json'))
     if not post:
@@ -152,6 +169,8 @@ def forbered(in_, arbete, minakurser=None):
              'uppgiftssidor': _sidor_som_bilder(_fil(in_, g['uppgifter']), mapp, 'uppgift') if g['uppgifter'] else [],
              'losningssidor': _sidor_som_bilder(_fil(in_, g['losning']), mapp, 'losning') if g['losning'] else [],
              'losning_textlager': _har_text(_fil(in_, g['losning'])) if g['losning'] else None,
+             # tentans text, för kontrollen av kurskoden i sammanställningen
+             'kodtext': _kodtext(_fil(in_, g['uppgifter'])) if g['uppgifter'] else None,
              # var uppgifterna står, ur textlagret; tomt när det är osäkert (då uppskattar AI:n)
              'positioner': {'uppgift': tentapos.positioner(_fil(in_, g['uppgifter'])) if g['uppgifter'] else {},
                             'losning': tentapos.positioner(_fil(in_, g['losning']), 'losning') if g['losning'] else {}},
@@ -353,6 +372,8 @@ def sammanstall(arbete, kursmapp):
             # id:t ur filnamnet gäller alltid, så att status och stjärnor följer med när tentan fylls på
             r['id'], r['inlast'], r['original'] = tid, True, org
             r.setdefault('datum', t['datum'])
+            if r.get('kurs') and not kurskod(r['kurs'], t.get('kodtext')):
+                r['kurs'], r['i_kursen'] = None, None  # i_kursen vilade på koden
             r['uppgifter'] = [dict(x, avsnitt=[a for a in avsnittsnummer(x.get('avsnitt')) if a in avsnitt], operationer=[]) for x in anvand_positioner(r.get('uppgifter') or [], t)]
         else:
             r = {'id': tid, 'datum': t['datum'], 'inlast': False, 'uppgifter': [], 'original': org}

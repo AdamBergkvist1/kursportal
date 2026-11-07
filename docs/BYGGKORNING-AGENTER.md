@@ -37,13 +37,19 @@ Bara **uppgifterna**, inte lösningarna (BESLUT 2026-11-06). Läs `uppgiftssidor
 på två språk: använd den svenska versionen. Skriv `resultat`:
 
 ```json
-{"id": "25-10-23", "datum": "2025-10-23", "kurs": "1MA024", "i_kursen": true,
+{"id": "25-10-23", "datum": "2025-10-23", "kurs": null, "i_kursen": null,
  "uppgifter": [{"nr": "1", "poang": 5, "text": "…", "avsnitt": ["5.2"], "typ": "System av differentialekvationer",
                 "orig": {"sida": 1, "pos": {"y": 0.31, "h": 0.22}},
                 "kontroll": {"auto": true, "granskad": null}}]}
 ```
 
-- `id` = tentans `id` i uppdraget. `kurs` = kurskoden som står på tentan (saknas den: null).
+- `id` = tentans `id` i uppdraget.
+- `kurs` = kurskoden **exakt som den står tryckt på tentans sidor**. Står ingen kod: `null`. Skriv aldrig
+  en kod som inte står på tentan, inte heller kursens egen kod eller en gissning ur ämnet. Exemplet ovan
+  har `null` med avsikt: när exemplet hade en riktig kod skrevs den på tentor där ingen kod stod
+  (LA2 2026-11-07). Sammanställningen tar dessutom bort en kod som inte finns i tentans textlager.
+- `i_kursen` = `true` bara när en kod står på tentan och är kursens egen, `false` när en annan kod står där,
+  annars `null`.
 - **Skriv av exakt det som står, även uppenbara tryckfel.** Rätta aldrig originalet. Ser du ett
   tryckfel: nämn det i ditt svar till huvudkörningen (uppgift och vad), inte i texten.
 - `text` med samma skrivregler som bokens uppgifter. Ingen `losning` och inget `svar` här.

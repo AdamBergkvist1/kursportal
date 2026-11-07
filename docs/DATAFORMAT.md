@@ -132,7 +132,8 @@ PDF:en sida för sida, och den visas med "Visa originalet". En tenta med `inlast
 `id`, `datum`, `original` och `uppgifter: []`. Uppgifterna kommer när AI:n har delat upp tentan.
 
 Ändring mot i dag: `metoder` (metodkort) ersätts av `operationer` (Tentakärnan). `kurs` visar
-om tentan kommer från en annan kurs. `provtentor` får aldrig förekomma i exempel.
+om tentan kommer från en annan kurs. `kurs` är bara koden som står tryckt på tentan, annars `null`
+(sammanställningen tar bort en kod som saknas i tentans textlager, BESLUT 2026-11-07). `provtentor` får aldrig förekomma i exempel.
 
 ### karna.json
 ```json
