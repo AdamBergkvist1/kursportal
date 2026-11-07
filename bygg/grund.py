@@ -360,6 +360,11 @@ def sammanstall(arbete, kursmapp):
             r['uppgifter'] = [dict(x, avsnitt=[a for a in avsnittsnummer(x.get('avsnitt')) if a in avsnitt], operationer=[]) for x in anvand_positioner(r.get('uppgifter') or [], t)]
         else:
             r = {'id': tid, 'datum': t['datum'], 'inlast': False, 'uppgifter': [], 'original': org}
+        if r and t.get('losning_textlager') is False:
+            # lösning utan textlager (handskriven eller inskannad) visas bara som bild (BESLUT 2026-11-06)
+            for x in r.get('uppgifter') or []:
+                if not x.get('egen_losning'):
+                    x['losning'] = None
         if not org['uppgift']:
             continue  # en lösning utan tenta har inget att visa
         tentor.append(r)
@@ -463,6 +468,11 @@ def grupper(arbete, metod='bild', max_uppgifter=40, max_tentor=4, kapitel=None):
     for i in range(0, len(tentor), max_tentor):
         d = tentor[i:i + max_tentor]
         lagg('tentor ' + ', '.join(t['id'] for t in d), 'B', {'tentor': d}, [t['resultat'] for t in d])
+    # C: tentor som är skrivna men inte granskade (till exempel efter ett avbrott) granskas, inte skrivs om
+    ogr = [t for t in upp['tentor'] if t.get('uppgiftssidor') and os.path.exists(t['resultat']) and not _granskad(_las(t['resultat']))]
+    for i in range(0, len(ogr), max_tentor):
+        d = ogr[i:i + max_tentor]
+        lagg('granska ' + ', '.join(t['id'] for t in d), 'C', {'tentor': d}, [t['resultat'] for t in d])
     # E: svar och lösningar för kapitlens tentauppgifter
     los = []
     for t in upp['tentor']:
@@ -471,7 +481,8 @@ def grupper(arbete, metod='bild', max_uppgifter=40, max_tentor=4, kapitel=None):
             continue
         for kap in kapitel:
             nr = [str(x.get('nr')) for x in r.get('uppgifter') or []
-                  if any(a.split('.')[0] == kap for a in avsnittsnummer(x.get('avsnitt')))]
+                  if any(a.split('.')[0] == kap for a in avsnittsnummer(x.get('avsnitt')))
+                  and not x.get('svar')]  # svaret finns redan (äldre bygge som skrev av allt på en gång)
             if nr and not os.path.exists(los_resultat(t, kap)):
                 los.append({'id': t['id'], 'kapitel': kap, 'uppgifter': nr, 'losningssidor': t['losningssidor'],
                             'losning_textlager': t.get('losning_textlager'), 'positioner': {'losning': (t.get('positioner') or {}).get('losning') or {}},

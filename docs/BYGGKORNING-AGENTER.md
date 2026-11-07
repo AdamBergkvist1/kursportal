@@ -63,8 +63,10 @@ skrivarens resonemang.
 - **Uppgifterna (efter B):** kontrollera att texten stämmer med bilden (siffror, tecken, index),
   att `avsnitt` är rimliga och att `orig` pekar på rätt sida. Positioner som finns i tentans
   `positioner` är uträknade och behöver inte kontrolleras.
-- **Svar och lösningar (efter E):** kontrollera `svar` mot lösningssidorna och, där `losning` är
-  avskriven, att den stämmer med bilden och att räkningarna håller (räkna om med `sympy` där det går).
+- **Svar och lösningar (efter E, eller när B skrev av allt):** kontrollera `svar` mot lösningssidorna.
+  Har tentan `losning_textlager: false` (handskriven eller inskannad) granskas bara svaret: lösningen
+  visas som bild och dess avskrift används inte. Annars: att `losning` stämmer med bilden och att
+  räkningarna håller (räkna om med `sympy` där det går).
 Rätta filen och sätt `kontroll.granskad` till dagens datum på varje uppgift du gått igenom, och
 svara med antal rättelser och vad de gällde. Rätta bara avskriften mot bilden, aldrig originalets
 innehåll: står det fel i tentan ska det stå fel i avskriften också.

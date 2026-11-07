@@ -148,6 +148,8 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
   - `B`: uppgifterna i alla tentor som inte är gjorda (inte lösningarna), i grupper på högst 4
   - `E`: svar och lösningar för de tentauppgifter som hör till kapitlet (kommer först när B är granskat)
   - `D`: bladen som hör till kapitlet
+  - `C`: tentor som är skrivna men inte granskade, till exempel efter ett avbrott. Starta granskare
+    (avsnitt C, körningens egen modell) direkt; de skrivs inte om
   - det som redan har resultat hoppas över
 - Logga vilket kapitel som byggs ("Bygger kapitel 2").
 - **Varje underagent får:**

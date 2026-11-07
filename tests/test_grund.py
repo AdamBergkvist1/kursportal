@@ -322,6 +322,32 @@ class Grupper(unittest.TestCase):
         self.assertEqual(sorted(x['losning'] is None for x in u.values()), [False, True], 'handskrivet: inget avskrivet, bara bilden')
         self.assertEqual([x['avsnitt'] for x in grund.grupper(arb, 'bild', kapitel=['1']) if x['avsnitt'] == 'E'], [], 'klart: görs inte om')
 
+    def test_skrivna_men_ogranskade_tentor_granskas(self):
+        # LA2 2026-11-07: ett avbrutet bygge lämnade 13 skrivna men ogranskade tentor; de ska granskas, inte skrivas om
+        arb, upp = self.arbete()
+        for t in upp['tentor']:
+            json.dump({'id': t['id'], 'uppgifter': [{'nr': '1', 'text': 'Beräkna.', 'avsnitt': ['1.2'], 'svar': '$11$', 'losning': 'Räkna.',
+                       'kontroll': {'auto': True, 'granskad': None}}]}, open(t['resultat'], 'w'))
+        gr = grund.grupper(arb, 'bild', kapitel=['1'])
+        self.assertNotIn('B', [x['avsnitt'] for x in gr], 'skrivs inte om')
+        c = [x for x in gr if x['avsnitt'] == 'C']
+        self.assertEqual(len(c), 1)
+        d = json.load(open(c[0]['fil']))['tentor']
+        self.assertEqual(sorted(t['id'] for t in d), sorted(t['id'] for t in upp['tentor']))
+        self.assertTrue(all(t.get('losningssidor') for t in d), 'granskaren ser lösningssidorna')
+        # granskat: ingen C längre, och E behövs inte där svaret redan finns
+        for t in upp['tentor']:
+            r = json.load(open(t['resultat'])); r['uppgifter'][0]['kontroll']['granskad'] = '2026-11-07'; json.dump(r, open(t['resultat'], 'w'))
+        self.assertEqual([x['avsnitt'] for x in grund.grupper(arb, 'bild', kapitel=['1']) if x['avsnitt'] in 'CE'], [])
+        # en avskriven lösning utan textlager (handskriven eller inskannad) visas inte som text, bara som bild
+        km = os.path.join(os.path.dirname(arb), 'kurs')
+        self.assertEqual(grund.sammanstall(arb, km), [])
+        u = {x['id']: x['uppgifter'][0] for x in json.load(open(os.path.join(km, 'tentor.json')))['tentor']}
+        lag = {t['id']: t['losning_textlager'] for t in upp['tentor']}
+        for tid, x in u.items():
+            self.assertEqual(x['svar'], '$11$')
+            self.assertEqual(x['losning'] is None, lag[tid] is False)
+
     def test_bladens_kapitel(self):
         avs = [{'nr': '1.1', 'titel': 'Vektorer i planet'}, {'nr': '1.2', 'titel': 'Skalärprodukt'}, {'nr': '2.1', 'titel': 'Gausselimination'}, {'nr': '2.2', 'titel': 'Lösningsmängder'}]
         self.assertEqual(grund.bladkapitel('Arbetsblad. Avsnitt 2.1 och 2.2: Gausselimination av systemet.', avs), '2')
