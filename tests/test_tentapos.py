@@ -89,6 +89,30 @@ class Tentapos(unittest.TestCase):
         self.assertLessEqual(p['2']['pos']['y'], 330 / 842 - 0.005, 'matrisens översta rad ska fortfarande med')
         self.assertGreaterEqual(p['1']['pos']['y'] + p['1']['pos']['h'], svar['nedre'] - 0.0001, 'Svar-raden hör till uppgift 1')
 
+    def test_losningsfil_med_kopia_av_tentan(self):
+        # LA2 23-08-15: lösningsfilen börjar med tentan (1., 2., …) och lösningarna kommer sedan
+        # under "Lösning till problem N." Lösningarnas positioner ska ha lösningarna, inte kopian.
+        f = self.p('l.pdf', [[(60, 200, '1. Lat V vara vektorrummet.'), (60, 300, '2. Lat U vara delrummet.')],
+                             [(60, 100, 'Losningar till provet'), (60, 160, 'Lösning till problem 1.'), (60, 180, 'Delrum: bevis.'),
+                              (60, 400, 'Lösning till problem 2. Vi anvander koordinater.'), (60, 430, 'och sa vidare.')]])
+        p = tentapos.positioner(f, 'losning')
+        self.assertEqual([p['1']['sida'], p['2']['sida']], [2, 2])
+        self.nara(p['1']['pos']['y'], 160 / 842, 0.03)
+        self.nara(p['2']['pos']['y'], 400 / 842, 0.03)
+        # för uppgifterna i samma fil gäller kopian (rubrikerna är inte uppgifter)
+        self.assertEqual(tentapos.positioner(f)['1']['sida'], 1)
+
+    def test_losningsrubrik_med_isarplockat_o(self):
+        import unicodedata
+        self.assertEqual(tentapos._nummer(unicodedata.normalize('NFC', unicodedata.normalize('NFD', 'Lösning till problem 3.')), 'losning'), 3)
+        self.assertTrue(tentapos._ar_losningsrubrik('Lösning till uppgift 12'))
+
+    def test_losningsfil_utan_rubriker_tar_den_sista_foljden(self):
+        f = self.p('l.pdf', [[(60, 200, '1. Lat V vara.'), (60, 300, '2. Lat U vara.')],
+                             [(60, 160, '1. Vi visar att V.'), (60, 400, '2. Koordinater ger.')]])
+        p = tentapos.positioner(f, 'losning')
+        self.assertEqual([p['1']['sida'], p['2']['sida']], [2, 2])
+
     def test_uppgift_med_ord(self):
         f = self.p('t.pdf', [[(60, 200, 'Uppgift 1 (5p) Bestam a.'), (60, 400, 'Uppgift 2 (5p) Bestam b.')]])
         self.assertEqual(sorted(tentapos.positioner(f)), ['1', '2'])

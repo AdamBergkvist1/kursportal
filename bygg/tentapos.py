@@ -11,9 +11,10 @@ var varje uppgift börjar och slutar, i stället för att AI:n uppskattar det ur
 - färre än två uppgifter hittas, eller numreringen börjar inte på 1
 En tvåspråkig tenta har två följder 1, 2, 3 …; den på svenska väljs.
 """
-import html, json, re, subprocess, sys
+import html, json, re, subprocess, sys, unicodedata
 
 ORDET = re.compile(r'^(?:uppgift|problem|question|exercise|fråga|task)\s+(\d{1,2})(?=[\s.):]|$)', re.I)
+LOSNING = re.compile(r'^(?:lösning|losning|svar)\s+(?:till\s+)?(?:problem|uppgift|fråga)\s+(\d{1,2})(?=[\s.):]|$)', re.I)
 BARA = re.compile(r'^(\d{1,2})[.)](?=\s|$)')
 SIDNUMMER = re.compile(r'^(?:\d{1,3}|(?:sida|page)\s+\d+(?:\s*(?:av|of)\s*\d+)?|\d+\s*\(\s*\d+\s*\))$', re.I)
 SVENSKA = {'bestäm', 'bestam', 'beräkna', 'berakna', 'lös', 'los', 'visa', 'och', 'att', 'är', 'ar', 'för', 'for',
@@ -36,6 +37,7 @@ def _rader(pdf):
         rader = []
         for lm in re.finditer(r'<line xMin="([\d.]+)" yMin="([\d.]+)" xMax="[\d.]+" yMax="([\d.]+)">(.*?)</line>', sm.group(3), re.S):
             t = ' '.join(html.unescape(x) for x in re.findall(r'<word [^>]*>(.*?)</word>', lm.group(4), re.S)).strip()
+            t = unicodedata.normalize('NFC', t)  # "ö" kan komma som o + trema
             if t:
                 rader.append({'x': float(lm.group(1)) / w, 'y': float(lm.group(2)) / h, 'nedre': float(lm.group(3)) / h, 'text': t})
         rader.sort(key=lambda r: (r['y'], r['x']))
@@ -43,9 +45,17 @@ def _rader(pdf):
     return sidor
 
 
-def _nummer(text):
+def _nummer(text, sort='uppgift'):
+    if sort == 'losning':
+        m = LOSNING.match(text)
+        if m:
+            return int(m.group(1))
     m = ORDET.match(text) or BARA.match(text)
     return int(m.group(1)) if m else None
+
+
+def _ar_losningsrubrik(text):
+    return bool(LOSNING.match(text))
 
 
 def _sprak(text):
@@ -54,12 +64,14 @@ def _sprak(text):
     return sum(o in SVENSKA for o in ord_) - sum(o in ENGELSKA for o in ord_) + 2 * len(re.findall(r'[åäö]', text.lower()))
 
 
-def positioner(pdf):
+def positioner(pdf, sort='uppgift'):
+    """sort = 'uppgift' eller 'losning'. En lösningsfil börjar ofta med en kopia av tentan; då gäller
+    följden med rubriker som "Lösning till problem 1", annars den sista följden (LA2 2026-11-07)."""
     sidor = _rader(pdf)
     if not sum(len(r) for r in sidor):
         return {}
     # kandidater: ett nummer först på raden
-    kand = [(s, i, r, _nummer(r['text'])) for s, rader in enumerate(sidor) for i, r in enumerate(rader)]
+    kand = [(s, i, r, _nummer(r['text'], sort)) for s, rader in enumerate(sidor) for i, r in enumerate(rader)]
     kand = [k for k in kand if k[3] is not None]
     if not kand:
         return {}
@@ -121,7 +133,11 @@ def positioner(pdf):
     def text(f):
         return ' '.join(r['text'] for k in f for r in sidor[k[0]] if k[2]['y'] <= r['y'] < slut(k))
 
-    basta = max(foljder, key=lambda f: (_sprak(text(f)), -foljder.index(f)))
+    if sort == 'losning' and len(foljder) > 1:
+        rubriker = [f for f in foljder if sum(_ar_losningsrubrik(k[2]['text']) for k in f) * 2 >= len(f)]
+        basta = rubriker[-1] if rubriker else foljder[-1]
+    else:
+        basta = max(foljder, key=lambda f: (_sprak(text(f)), -foljder.index(f)))
     ut = {}
     for k in basta:
         y = ovre(k)
@@ -131,6 +147,6 @@ def positioner(pdf):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 2:
+    if len(sys.argv) not in (2, 3):
         sys.exit(__doc__)
-    print(json.dumps(positioner(sys.argv[1]), ensure_ascii=False))
+    print(json.dumps(positioner(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else 'uppgift'), ensure_ascii=False))

@@ -154,7 +154,7 @@ def forbered(in_, arbete, minakurser=None):
              'losning_textlager': _har_text(_fil(in_, g['losning'])) if g['losning'] else None,
              # var uppgifterna står, ur textlagret; tomt när det är osäkert (då uppskattar AI:n)
              'positioner': {'uppgift': tentapos.positioner(_fil(in_, g['uppgifter'])) if g['uppgifter'] else {},
-                            'losning': tentapos.positioner(_fil(in_, g['losning'])) if g['losning'] else {}},
+                            'losning': tentapos.positioner(_fil(in_, g['losning']), 'losning') if g['losning'] else {}},
              'resultat': os.path.join(arbete, 'resultat', 'tenta-%s.json' % re.sub(r'[^\w.-]+', '_', nyckel))}
         uppdrag['tentor'].append(t)
     # lektionsblad och räkneövningar
