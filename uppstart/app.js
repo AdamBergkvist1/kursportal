@@ -162,7 +162,7 @@
     if (bl === 'kor' || bl === 'startar') return h + '<span class="liten svag">Bygget pågår i molnet och fortsätter även om sidan stängs.</span></div>';
     if (!byggConf) return h + '<span class="liten dampad">Grunden byggs först: kapitel, avsnitt, satser, uppgifter, tentor och blad. Sedan Tentakärnan ett kapitel i taget.</span><div><button type="button" class="knapp prim" disabled>Bygg grunden</button></div><span class="liten svag">Bygget är inte påkopplat för den här sidan.</span></div>';
     var text = bl === 'klar' ? 'Bygg om grunden' : bl === 'fel' || bl === 'tyst' ? 'Fortsätt bygget' : 'Bygg grunden';
-    return h + (bl === 'ingen' ? '<span class="liten dampad">Grunden: kapitel, avsnitt, satser och definitioner med sida, boksidorna, bokens uppgifter med facit, ' + (u.tentor ? u.tentor + ' tentor med lösningar (granskade), ' : '') + (u.blad ? u.blad + ' blad, ' : '') + 'avgränsning mot kursplanen och examinationen. Tentakärnan byggs sedan ett kapitel i taget.</span>' : '') +
+    return h + (bl === 'ingen' ? '<span class="liten dampad">Grunden: kapitel, avsnitt, satser och definitioner med sida, boksidorna, bokens uppgifter med facit, ' + (u.tentor ? u.tentor + (u.tentor === 1 ? ' tenta' : ' tentor') + ' med lösningar, ' : '') + (u.blad ? u.blad + ' blad, ' : '') + 'avgränsning mot kursplanen och examinationen. Tentakärnan byggs sedan ett kapitel i taget.</span>' : '') +
       '<div class="rad"><button type="button" class="knapp prim" data-bygg="grund"' + (U.kanBygga(k) ? '' : ' disabled') + '>' + text + '</button><span class="liten dampad">Uppskattad tid: ' + U.tidText(u.minuter) + '</span></div>' +
       '<span class="liten svag">Använder din Claude-användning. Bygget körs i molnet; sidan kan stängas under tiden.</span></div>';
   }

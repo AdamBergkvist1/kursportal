@@ -105,7 +105,7 @@
   /* ---------- Bygget ---------- */
   // Portalen publiceras direkt efter kursboken (grundportal) och fylls sedan på medan den används (BESLUT 2026-11-03).
   var BYGGSTEG = { motor: 'Hämtar mallen', hamta: 'Hämtar filerna', forbered: 'Läser kursboken', grundportal: 'Portalen öppnas', avgransning: 'Avgränsning och examination',
-    uppgifter: 'Bokens uppgifter', tentor: 'Tentor och granskning', blad: 'Lektionsblad', portal: 'Sätter ihop och kontrollerar' };
+    uppgifter: 'Bokens uppgifter', tentor: 'Tentor', blad: 'Lektionsblad', portal: 'Sätter ihop och kontrollerar' };
   var BYGGORDNING = ['motor', 'hamta', 'forbered', 'grundportal', 'avgransning', 'uppgifter', 'tentor', 'blad', 'portal'];
   var LOSN_RE = /[\s_\-]*(l[oö]sn(ing(ar|sförslag)?)?|losningar|solutions?|sol|facit|svar)$/i;
   // Grov uppskattning av byggtiden i minuter. Kalibreras mot verkliga byggen (BESLUT 2026-11-01).
