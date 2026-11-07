@@ -5,7 +5,8 @@ Som modul: validera(mapp) -> lista med feltexter på svenska.
 
 Kontrollerar form och kopplingar: att filerna går att läsa, att id:n är unika, att varje
 hänvisning (avsnitt, uppgift, tenta, operation, begrepp, video, ruta) pekar på något som finns,
-att källor finns där de krävs, och kontrollnivå B (granskad Tentakärnan och tentor).
+att källor finns där de krävs, och att Tentakärnan är granskad. Tentorna granskas inte
+(BESLUT 2026-11-07; före: kontrollnivå B krävde granskade tentor också).
 Matematiken räknas om av kontrollskripten i kontroll/, inte här.
 """
 import json, os, re, sys
@@ -222,7 +223,7 @@ def validera(mapp):
                         fel.append('%s: exemplet nämner provtentan %s' % (var, p))
             k = o.get('kontroll') or {}
             if not k.get('granskad'):
-                fel.append('%s är inte granskad (kontrollnivå B kräver oberoende granskning)' % var)
+                fel.append('%s är inte granskad (Tentakärnan kräver oberoende granskning)' % var)
         i_grupper = [x for g in ka.get('grupper') or [] for x in g.get('operationer') or []]
         for oid in operationer:
             if oid not in i_grupper:
@@ -236,7 +237,7 @@ def validera(mapp):
             else:
                 kalla_ok(r['kalla'], 'karna.json: regel %d' % (i + 1))
 
-    # ---- tentauppgifter: koppling och granskning ----
+    # ---- tentauppgifter: koppling ----
     for tid_, uppg in tentor.items():
         for nr, u in uppg.items():
             var = 'tentor.json: %s uppgift %s' % (tid_, nr)
@@ -246,8 +247,6 @@ def validera(mapp):
             for oid in u.get('operationer') or []:
                 if d['karna'] and oid not in operationer:
                     fel.append('%s pekar på operation %s som inte finns' % (var, oid))
-            if not (u.get('kontroll') or {}).get('granskad'):
-                fel.append('%s är inte granskad (kontrollnivå B kräver oberoende granskning)' % var)
             for falt, lista in (('orig', 'uppgift'), ('losning_orig', 'losning')):
                 o = u.get(falt)
                 if o is None:

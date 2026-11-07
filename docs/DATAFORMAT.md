@@ -12,7 +12,8 @@ Ingen kursdata får ligga i det här repot.
    Saknas kursboken används tentor och videor som källa. Det som inte går att ge en källa tas inte med.
 2. **Kontrollstatus på varje post som innehåller räkning:**
    `"kontroll": {"auto": true, "granskad": "2026-11-20" | null}`.
-   Nivå B: `granskad` krävs för `karna.json` och `tentor.json`, inte för övriga.
+   `granskad` krävs bara för `karna.json` (Tentakärnan, oberoende granskning). Tentorna granskas inte
+   (BESLUT 2026-11-07; före: nivå B, `granskad` krävdes även för `tentor.json`).
 3. **Matte skrivs som LaTeX** mellan `$…$`. Vektorer `\vek{u}`. Matriskedjor och sidoräkningar
    har egna fält (mattetillägget, nedan). All text normaliseras till NFC.
 4. **Id:n är stabila.** Avsnitt `"2.7"`, uppgift `"2.13"`, tenta `"24-03-12"`, operation `"K7"`,

@@ -11,7 +11,7 @@ Läs den här filen bara om indata har något av fälten `urval`, `metod` (annat
   - `"bild"`: bara bilden. Det är standard.
   - `"text_bild"`: bilden och PDF:ens text.
   - `"jamfor"`: båda, med mätning.
-- `agenter: "per_del"`: en underagent per kapitel, en skrivare och en granskare per tenta, och en per blad
+- `agenter: "per_del"`: en underagent per kapitel, en skrivare per tenta (före 2026-11-07 också en granskare), och en per blad
   (det äldre sättet, som provkursen jämför med).
 - `stoppa_efter`: id för ett steg. När steget är klart slutar körningen direkt, utan att skriva
   något mer, som vid ett avbrott. Används för att pröva att en ny körning fortsätter där den förra

@@ -133,12 +133,12 @@ class Grund(unittest.TestCase):
         self.assertEqual(t['tentor'][0]['id'], '25-01-10', 'id:t ur filnamnet gäller, inte AI:ns')
         self.assertTrue(t['tentor'][0]['inlast']); self.assertTrue(t['tentor'][0]['original']['uppgift'])
         self.assertFalse(t['tentor'][1]['inlast'])
-        # en tenta som är skriven men inte granskad än (nivå B) räknas som inte inläst, i stället för att stoppa allt
+        # en skriven tenta räknas som inläst utan granskning (BESLUT 2026-11-07; före: inte inläst förrän granskad)
         json.dump({'datum': '2024-06-01', 'uppgifter': [{'nr': '1', 'text': 'Rita en vektor.', 'avsnitt': ['1.1'], 'kontroll': {'auto': True, 'granskad': None}}]},
                   open(os.path.join(r, 'tenta-2024-06-01.json'), 'w'))
         self.assertEqual(grund.sammanstall(arbete, km), [])
         t2 = json.load(open(os.path.join(km, 'tentor.json')))['tentor'][1]
-        self.assertEqual((t2['id'], t2['inlast'], t2['uppgifter']), ('24-06-01', False, []))
+        self.assertEqual((t2['id'], t2['inlast'], [x['text'] for x in t2['uppgifter']]), ('24-06-01', True, ['Rita en vektor.']))
         os.remove(os.path.join(r, 'tenta-2024-06-01.json')); grund.sammanstall(arbete, km)
         # påfyllning: ett dokument per färdig del och ett statusdokument
         ut = os.path.join(self.tmp, 'innehall')
@@ -291,10 +291,10 @@ class Grupper(unittest.TestCase):
 
     def test_tentornas_losningar_per_kapitel(self):
         arb, upp = self.arbete()
-        # första omgången klar och granskad: uppgift 1 på båda tentorna hör till kapitel 1
+        # första omgången klar (ogranskad räcker, BESLUT 2026-11-07): uppgift 1 på båda tentorna hör till kapitel 1
         for t in upp['tentor']:
             json.dump({'id': t['id'], 'datum': t['datum'], 'uppgifter': [{'nr': '1', 'poang': 5, 'text': 'Beräkna.', 'avsnitt': ['1.2'], 'typ': 'Skalärprodukt',
-                       'kontroll': {'auto': True, 'granskad': '2026-11-06'}}]}, open(t['resultat'], 'w'))
+                       'kontroll': {'auto': True, 'granskad': None}}]}, open(t['resultat'], 'w'))
         self.assertNotIn('E', [x['avsnitt'] for x in grund.grupper(arb, 'bild', kapitel=['2'])], 'inga tentauppgifter i kapitel 2')
         gr = grund.grupper(arb, 'bild', kapitel=['1'])
         e = [x for x in gr if x['avsnitt'] == 'E']
@@ -306,39 +306,25 @@ class Grupper(unittest.TestCase):
             self.assertTrue(t['resultat'].endswith('-los-kap1.json'))
         hand = [t for t in d.values() if t['losning_textlager'] is False]
         self.assertEqual(len(hand), 1, 'den inskannade lösningen: bara svaret ska plockas ut')
-        # lösningarna sätts ihop när de är granskade
+        # lösningarna sätts ihop direkt, utan granskning (BESLUT 2026-11-07)
         for t in d.values():
             json.dump({'1': {'svar': '$11$', 'losning': None if t['losning_textlager'] is False else 'Räkna $1\\cdot 3 + 2\\cdot 4$.',
                              'kontroll': {'auto': True, 'granskad': None}}}, open(t['resultat'], 'w'))
         km = os.path.join(os.path.dirname(arb), 'kurs')
-        grund.sammanstall(arb, km)
-        u = {x['id']: x['uppgifter'][0] for x in json.load(open(os.path.join(km, 'tentor.json')))['tentor']}
-        self.assertTrue(all(x.get('svar') is None for x in u.values()), 'ogranskat svar visas inte')
-        for t in d.values():
-            r = json.load(open(t['resultat'])); r['1']['kontroll']['granskad'] = '2026-11-06'; json.dump(r, open(t['resultat'], 'w'))
         self.assertEqual(grund.sammanstall(arb, km), [])
         u = {x['id']: x['uppgifter'][0] for x in json.load(open(os.path.join(km, 'tentor.json')))['tentor']}
         self.assertTrue(all(x['svar'] == '$11$' for x in u.values()))
         self.assertEqual(sorted(x['losning'] is None for x in u.values()), [False, True], 'handskrivet: inget avskrivet, bara bilden')
         self.assertEqual([x['avsnitt'] for x in grund.grupper(arb, 'bild', kapitel=['1']) if x['avsnitt'] == 'E'], [], 'klart: görs inte om')
 
-    def test_skrivna_men_ogranskade_tentor_granskas(self):
-        # LA2 2026-11-07: ett avbrutet bygge lämnade 13 skrivna men ogranskade tentor; de ska granskas, inte skrivas om
+    def test_skrivna_tentor_granskas_inte(self):
+        # BESLUT 2026-11-07: ingen granskare (C) för tentor; skrivna tentor skrivs inte om,
+        # och E behövs inte där svaret redan finns (äldre bygge som skrev av allt på en gång)
         arb, upp = self.arbete()
         for t in upp['tentor']:
             json.dump({'id': t['id'], 'uppgifter': [{'nr': '1', 'text': 'Beräkna.', 'avsnitt': ['1.2'], 'svar': '$11$', 'losning': 'Räkna.',
                        'kontroll': {'auto': True, 'granskad': None}}]}, open(t['resultat'], 'w'))
-        gr = grund.grupper(arb, 'bild', kapitel=['1'])
-        self.assertNotIn('B', [x['avsnitt'] for x in gr], 'skrivs inte om')
-        c = [x for x in gr if x['avsnitt'] == 'C']
-        self.assertEqual(len(c), 1)
-        d = json.load(open(c[0]['fil']))['tentor']
-        self.assertEqual(sorted(t['id'] for t in d), sorted(t['id'] for t in upp['tentor']))
-        self.assertTrue(all(t.get('losningssidor') for t in d), 'granskaren ser lösningssidorna')
-        # granskat: ingen C längre, och E behövs inte där svaret redan finns
-        for t in upp['tentor']:
-            r = json.load(open(t['resultat'])); r['uppgifter'][0]['kontroll']['granskad'] = '2026-11-07'; json.dump(r, open(t['resultat'], 'w'))
-        self.assertEqual([x['avsnitt'] for x in grund.grupper(arb, 'bild', kapitel=['1']) if x['avsnitt'] in 'CE'], [])
+        self.assertEqual([x['avsnitt'] for x in grund.grupper(arb, 'bild', kapitel=['1']) if x['avsnitt'] in 'BCE'], [])
         # en avskriven lösning utan textlager (handskriven eller inskannad) visas inte som text, bara som bild
         km = os.path.join(os.path.dirname(arb), 'kurs')
         self.assertEqual(grund.sammanstall(arb, km), [])

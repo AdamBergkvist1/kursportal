@@ -5,7 +5,7 @@ hämta motorn och följ den här filen.
 
 Körningen bygger **grunden** för en kursportal ur det som lagts in i Mina kurser: kapitel, avsnitt,
 satser med sida och position, boksidor som bilder, bokens uppgifter med facit, blad, tentor med
-lösningar (granskade, nivå B), avgränsning och examination. **Portalen publiceras först** och fylls
+lösningar (avskrivna ordagrant, inte granskade: BESLUT 2026-11-07), avgränsning och examination. **Portalen publiceras först** och fylls
 sedan på medan den används (BESLUT 2026-11-03).
 
 Två andra filer i motorn:
@@ -146,23 +146,21 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
   nästa kapitel som inte är byggt. Skriptet skriver ut `{"kapitel", "grupper": [{namn, avsnitt, fil}]}`:
   - `A`: bokens uppgifter i kapitlet
   - `B`: uppgifterna i alla tentor som inte är gjorda (inte lösningarna), i grupper på högst 4
-  - `E`: svar och lösningar för de tentauppgifter som hör till kapitlet (kommer först när B är granskat)
+  - `E`: svar och lösningar för de tentauppgifter som hör till kapitlet (kommer först när B är klart)
   - `D`: bladen som hör till kapitlet
-  - `C`: tentor som är skrivna men inte granskade, till exempel efter ett avbrott. Starta granskare
-    (avsnitt C, körningens egen modell) direkt; de skrivs inte om
   - det som redan har resultat hoppas över
 - Logga vilket kapitel som byggs ("Bygger kapitel 2").
 - **Varje underagent får:**
   - sökvägen `~/motor/docs/BYGGKORNING-AGENTER.md` och sitt avsnitt (`A`, `B`, `D` eller `E`)
   - sin uppdragsfil (`fil`), med resultatfilernas sökvägar
   - modellen enligt `modell_skriv`
-- **Starta alla i samma meddelande.** När en tentaskrivare (`B` eller `E`) är klar: starta en
-  granskare för samma uppdragsfil (avsnitt C, körningens egen modell).
-- **När alla B är granskade:** kör `grupper` igen med samma kapitel. Nu kommer `E` med. Starta dem
-  och deras granskare på samma sätt.
+- **Starta alla i samma meddelande.** Tentorna granskas inte (BESLUT 2026-11-07; före: en granskare,
+  avsnitt C, efter varje tentaskrivare).
+- **När alla B är klara:** kör `grupper` igen med samma kapitel. Nu kommer `E` med. Starta dem på
+  samma sätt.
 - Efter varje underagent som blir klar: **Påfyllning** (ett `fyll`-anrop och två batchar). Statusen
-  visar till exempel "Kapitel 2 klart" eller "Tentornas uppgifter: 13 av 13 granskade".
-- Tentor syns i portalen först när deras uppgifter är granskade. `fyll` sköter det.
+  visar till exempel "Kapitel 2 klart" eller "Tentornas uppgifter: 13 av 13 klara".
+- Tentor syns i portalen så snart deras uppgifter är skrivna. `fyll` sköter det.
 
 ### 9. portal (slutsteget)
 1. Kör `fyll`. Ger den `fel`: rätta resultatfilerna, inte koden, och kör igen, högst tre gånger.
@@ -181,6 +179,6 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
 - Skriv `~/arbete/matning.json`, en rad per underagent:
   `{"del": "tentor 26-01-12, 25-08-20 (skriv)", "modell": "sonnet", "start", "slut", "minuter", "uppgifter", "tecken_ut", "tokens", "kommentar"}`.
   - `tokens` ur underagentens svar, om svaret anger det.
-  - Kommentaren får gärna ta upp `[oläsligt]` och granskarens rättelser.
+  - Kommentaren får gärna ta upp `[oläsligt]` och tryckfel som skrivaren nämnt.
 - Sist en rad `{"del": "totalt", "tokens": <summa>, "minuter": <hela körningen>, "anrop": <ungefär hur många verktygsanrop huvudkörningen gjorde>}`.
 - Den sparas som mellanresultatet `matning` i slutsteget.

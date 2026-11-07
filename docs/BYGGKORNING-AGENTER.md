@@ -56,20 +56,12 @@ på två språk: använd den svenska versionen. Skriv `resultat`:
   `y` och höjd `h` som andel av sidans höjd. Finns uppgiftens nummer i tentans
   `positioner.uppgift` (uträknat ur PDF:ens text): kopiera det i stället för att uppskatta.
 
-## C. Tentor: granska (nivå B)
+## C. (borttaget)
 
-Du är en annan underagent än den som skrev. Du får tentans bilder och resultatfilen, men inte
-skrivarens resonemang.
-- **Uppgifterna (efter B):** kontrollera att texten stämmer med bilden (siffror, tecken, index),
-  att `avsnitt` är rimliga och att `orig` pekar på rätt sida. Positioner som finns i tentans
-  `positioner` är uträknade och behöver inte kontrolleras.
-- **Svar och lösningar (efter E, eller när B skrev av allt):** kontrollera `svar` mot lösningssidorna.
-  Har tentan `losning_textlager: false` (handskriven eller inskannad) granskas bara svaret: lösningen
-  visas som bild och dess avskrift används inte. Annars: att `losning` stämmer med bilden och att
-  räkningarna håller (räkna om med `sympy` där det går).
-Rätta filen och sätt `kontroll.granskad` till dagens datum på varje uppgift du gått igenom, och
-svara med antal rättelser och vad de gällde. Rätta bara avskriften mot bilden, aldrig originalets
-innehåll: står det fel i tentan ska det stå fel i avskriften också.
+Tentorna granskas inte längre av en egen underagent (BESLUT 2026-11-07; före: granskare C, nivå B).
+Portalen visar alltid originalet som bild, så ett avskriftsfel syns inte framför studenten. Regeln om
+ordagrann avskrift gäller ändå fullt ut: rätta aldrig originalet, står det fel i tentan ska det stå
+fel i avskriften också.
 
 ## D. Blad
 

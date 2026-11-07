@@ -336,16 +336,12 @@ def sammanstall(arbete, kursmapp):
         tid = t.get('id') or tenta_id(t['nyckel'])
         org = {'uppgift': _original(t['uppgiftssidor'], kursmapp, tid, 'u'), 'losning': _original(t['losningssidor'], kursmapp, tid, 'l')}
         r = _las(t['resultat'])
-        if r and not _granskad(r):
-            r = None  # skriven men inte granskad än (nivå B): visas som inte inläst tills granskningen är klar
         if r:
-            # svar och lösningar per kapitel (E), bara de granskade
+            # svar och lösningar per kapitel (E); ingen granskning av tentorna (BESLUT 2026-11-07)
             mapp_r = os.path.dirname(t['resultat']); bas = os.path.basename(t['resultat'])[:-5] + '-los-kap'
             for f in sorted(os.listdir(mapp_r)):
                 if f.startswith(bas) and f.endswith('.json'):
                     for nr, l in (_las(os.path.join(mapp_r, f), {}) or {}).items():
-                        if not (l.get('kontroll') or {}).get('granskad'):
-                            continue
                         for x in r.get('uppgifter') or []:
                             if str(x.get('nr')) == str(nr):
                                 x['svar'], x['losning'] = l.get('svar'), l.get('losning')
@@ -422,20 +418,17 @@ def los_resultat(t, kap):
     return re.sub(r'\.json$', '-los-kap%s.json' % kap, t['resultat'])
 
 
-def _granskad(r):
-    return bool(r) and all((x.get('kontroll') or {}).get('granskad') for x in r.get('uppgifter') or [])
-
-
 def grupper(arbete, metod='bild', max_uppgifter=40, max_tentor=4, kapitel=None):
     """Underagenternas uppdrag (BYGGKORNING steg 6–8), ett kapitel i taget (BESLUT 2026-11-06).
     kapitel = lista med kapitel att bygga; None = nästa kapitel som inte är byggt.
     - A: bokens uppgifter i kapitlen
     - B: alla tentors uppgifter (inte lösningarna), för överblicken och Tentakärnan
-    - E: tentornas svar och lösningar för de tentauppgifter som hör till kapitlen; kräver granskat B.
+    - E: tentornas svar och lösningar för de tentauppgifter som hör till kapitlen; kräver att B är klart.
       Handskrivna lösningar skrivs inte av: bara svaret plockas ut, originalet visas som bild.
     - D: bladen som hör till kapitlen (blad utan känt kapitel följer med det första kapitlet)
     Skriver en fil per underagent i <arbete>/ai/grupper/ och ger [{namn, avsnitt, fil, resultat}].
-    Det som redan har resultat hoppas över. Kör igen när B är granskat, så kommer E med."""
+    Tentorna granskas inte (BESLUT 2026-11-07; före: granskare C för tentorna, nivå B).
+    Det som redan har resultat hoppas över. Kör igen när B är klart, så kommer E med."""
     upp = _las(os.path.join(arbete, 'uppdrag.json'))
     mapp = os.path.join(arbete, 'ai', 'grupper')
     os.makedirs(mapp, exist_ok=True)
@@ -468,16 +461,11 @@ def grupper(arbete, metod='bild', max_uppgifter=40, max_tentor=4, kapitel=None):
     for i in range(0, len(tentor), max_tentor):
         d = tentor[i:i + max_tentor]
         lagg('tentor ' + ', '.join(t['id'] for t in d), 'B', {'tentor': d}, [t['resultat'] for t in d])
-    # C: tentor som är skrivna men inte granskade (till exempel efter ett avbrott) granskas, inte skrivs om
-    ogr = [t for t in upp['tentor'] if t.get('uppgiftssidor') and os.path.exists(t['resultat']) and not _granskad(_las(t['resultat']))]
-    for i in range(0, len(ogr), max_tentor):
-        d = ogr[i:i + max_tentor]
-        lagg('granska ' + ', '.join(t['id'] for t in d), 'C', {'tentor': d}, [t['resultat'] for t in d])
     # E: svar och lösningar för kapitlens tentauppgifter
     los = []
     for t in upp['tentor']:
         r = _las(t['resultat']) if os.path.exists(t['resultat']) else None
-        if not t.get('losningssidor') or not _granskad(r):
+        if not t.get('losningssidor') or not r:
             continue
         for kap in kapitel:
             nr = [str(x.get('nr')) for x in r.get('uppgifter') or []

@@ -122,9 +122,10 @@ class Validera(unittest.TestCase):
         self.har_fel('regel', 'källa')
 
     # ---- tentor ----
-    def test_tentauppgift_kraver_granskning(self):
+    def test_tentauppgift_kraver_inte_granskning(self):
+        # BESLUT 2026-11-07: bara Tentakärnan granskas oberoende, inte tentornas avskrift
         t = self.las('tentor.json'); t['tentor'][0]['uppgifter'][0]['kontroll']['granskad'] = None; self.skriv('tentor.json', t)
-        self.har_fel('26-01-15', '1', 'gransk')
+        self.assertEqual([x for x in self.fel() if 'gransk' in x], [])
 
     def test_tentauppgift_med_okand_operation(self):
         t = self.las('tentor.json'); t['tentor'][0]['uppgifter'][0]['operationer'] = ['K99']; self.skriv('tentor.json', t)
