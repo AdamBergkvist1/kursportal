@@ -19,6 +19,8 @@
   var IKON = {
     sok: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>',
     start: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/></svg>',
+    vikt: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h11M4 18h6"/></svg>',
+    amne: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 5h6M8 10h12M8 14h12M4 19h6"/></svg>',
     karna: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="0.8"/></svg>',
     tentor: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg>',
     infall: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M16 10l-2 2 2 2"/></svg>',
@@ -188,7 +190,7 @@
     var id = vy.id && I.operationer[vy.id] ? vy.id : I.opOrdning[0];
     var ord = karnaOrdning(), V = L.opVikter(I, new Date());
     var h = '<header class="karnahuvud"><div style="display:flex;flex-direction:column;gap:4px"><h1>Tentakärnan</h1><p class="dampad">Kursens viktigaste metoder, ' + I.opOrdning.length + ' stycken, ' + (ord === 'amne' ? 'i kursens ordning' : 'tyngst först') + '. Stapeln visar hur mycket metoden väger på tentorna.</p></div>' +
-      '<div class="ordning" role="group" aria-label="Ordning">' + [['vikt', 'Efter vikt'], ['amne', 'Per ämne']].map(function (x) { return '<button type="button" data-karnaordning="' + x[0] + '" aria-pressed="' + (ord === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div></header><div class="karna"><div class="oplista">';
+      '<div class="ordningrad"><span class="ordningetikett" id="ordningetikett">Sortera</span><div class="ordning" role="group" aria-labelledby="ordningetikett">' + [['vikt', 'Efter vikt', IKON.vikt], ['amne', 'Per ämne', IKON.amne]].map(function (x) { return '<button type="button" data-karnaordning="' + x[0] + '" aria-pressed="' + (ord === x[0]) + '">' + x[2] + x[1] + '</button>'; }).join('') + '</div></div></header><div class="karna"><div class="oplista">';
     if (I.regler.length) {
       h += '<details class="kort" style="padding:12px 16px"><summary>Räkneregler att kunna (' + I.regler.filter(function (r) { return r.karna; }).length + ')</summary><div class="regler"><ul>' +
         I.regler.filter(function (r) { return r.karna; }).map(function (r) { return '<li><span>' + f(r.regel) + '</span>' + kallaKnapp(r.kalla) + '</li>'; }).join('') + '</ul>' +
