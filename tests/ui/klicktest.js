@@ -70,6 +70,13 @@ const LATSAS = `
   kolla(/Tentakärnan/.test(t) && /K1/.test(t) && /K3/.test(t), 'Tentakärnan listar operationerna');
   kolla(/Räkneregler/.test(t), 'räknereglerna finns');
   kolla(await page.$('.opl.aktiv'), 'första operationen vald');
+  kolla(await page.$('[data-karnaordning="vikt"][aria-pressed="true"]') && !(await page.$('.oplista .opgrupp')), 'förvalt: efter vikt, utan grupprubriker');
+  kolla((await page.$$('.opl .opstapel i')).length === 3, 'en stapel per operation');
+  kolla(/av 1 tentor/.test(await page.innerText('#opdetalj .opmeta')), 'detaljen visar antal tentor');
+  await page.click('[data-karnaordning="amne"]'); await page.waitForTimeout(150);
+  kolla((await page.$$('.oplista .opgrupp')).length === 2 && await page.evaluate(() => localStorage.getItem('kursportal-karna-ordning')) === 'amne', 'per ämne: grupperna och valet sparas');
+  await page.click('[data-karnaordning="vikt"]'); await page.waitForTimeout(150);
+  kolla(!(await page.$('.oplista .opgrupp')), 'tillbaka till efter vikt');
   await page.click('a.opl[href="#k-K2"]'); await page.waitForTimeout(150);
   kolla(/Radreducera totalmatrisen/.test(await page.innerText('#opdetalj')), 'K2 visas');
   kolla(await page.$('#opdetalj .matris') !== null, 'exemplets matris ritas');

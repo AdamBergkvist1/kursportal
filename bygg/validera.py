@@ -210,7 +210,10 @@ def validera(mapp):
                     fel.append('%s: tiden %s i %s är inte ett verifierat nedslag' % (var, v['tid'], v['video']))
             if o.get('figur3d') is not None:
                 _figur3d(o['figur3d'], var, fel)
-            if not isinstance(o.get('varfor'), dict) or 'kalla' not in o['varfor']:
+            # Utan steg är operationen bara överblick (BESLUT 2026-11-07): varför kommer med kapitlet.
+            if not o.get('steg') and 'varfor' not in o:
+                pass
+            elif not isinstance(o.get('varfor'), dict) or 'kalla' not in o['varfor']:
                 fel.append('%s: varför saknar källa' % var)
             else:
                 kalla_ok(o['varfor']['kalla'], var + ' (varför)')

@@ -391,12 +391,62 @@
     return { meddelanden: m, uppdaterad: datum };
   }
 
+  /* ---------- Tentakärnans överblick (BESLUT 2026-11-07) ---------- */
+  // Samma regel som bygg/tentavikt.py: vikten halveras var `halveringstid` år och de `senaste`
+  // nyaste tentorna får minst `golv`. Ett tenta-id utan datum får golvet (säkert reservläge).
+  function tentaDatum(id, datum) {
+    var d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String((datum && datum[id]) || ''));
+    if (d) return Date.UTC(Number(d[1]), Number(d[2]) - 1, Number(d[3]));
+    var m = /^(\d{2})-(\d{2})-(\d{2})/.exec(String(id));
+    return m ? Date.UTC(2000 + Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
+  }
+  function tentaVikter(ids, idag, o) {
+    o = o || {};
+    var halv = o.halveringstid || 2, senaste = o.senaste === undefined ? 5 : o.senaste, golv = o.golv === undefined ? 0.6 : o.golv;
+    var nu = Date.UTC(idag.getFullYear(), idag.getMonth(), idag.getDate()), ut = {};
+    var dt = function (id) { return tentaDatum(id, o.datum); };
+    var med = ids.filter(function (id) { return dt(id) !== null; }).sort(function (a, b) { return dt(b) - dt(a); });
+    med.forEach(function (id, i) {
+      var ar = Math.max(0, (nu - dt(id)) / 864e5 / 365.25), v = Math.pow(0.5, ar / halv);
+      ut[id] = i < senaste ? Math.max(v, golv) : v;
+    });
+    ids.forEach(function (id) { if (!(id in ut)) ut[id] = golv; });
+    return ut;
+  }
+  function opVikter(I, idag) {
+    var datum = {}; I.tentor.forEach(function (t) { if (t.datum) datum[t.id] = t.datum; });
+    var tv = tentaVikter(I.tentor.map(function (t) { return t.id; }), idag, { datum: datum }), ut = {}, max = 0;
+    Object.keys(I.operationer).forEach(function (id) {
+      var sett = [];
+      (I.operationer[id].tentor || []).forEach(function (x) { if (sett.indexOf(x.tenta) < 0 && x.tenta in tv) sett.push(x.tenta); });
+      sett.sort(function (a, b) { return (tentaDatum(b, datum) || 0) - (tentaDatum(a, datum) || 0); });
+      var v = sett.reduce(function (s, t) { return s + tv[t]; }, 0);
+      ut[id] = { vikt: v, antal: sett.length, senast: sett[0] || null };
+      if (v > max) max = v;
+    });
+    Object.keys(ut).forEach(function (id) { ut[id].andel = max ? ut[id].vikt / max : 0; });
+    return ut;
+  }
+  function karnaLista(I, v, ordning) {
+    function sortera(ids) {
+      return ids.map(function (id, i) { return [id, i]; }).sort(function (a, b) { return (v[b[0]].vikt - v[a[0]].vikt) || a[1] - b[1]; }).map(function (x) { return x[0]; });
+    }
+    if (ordning === 'amne') return I.grupper.map(function (g) { return { rubrik: g.rubrik, operationer: sortera(g.operationer) }; });
+    return [{ rubrik: null, operationer: sortera(I.opOrdning) }];
+  }
+  function opKapitel(I, o) {
+    var a = (o.avsnitt || []).map(function (nr) { return I.avsnitt[nr]; }).filter(Boolean)[0];
+    return a ? a.kapitel.nr : null;
+  }
+  function opInlast(o) { return (o.steg || []).length > 0; }
+
   var Logik = { naturligt: naturligt, index: index, fyllPa: fyllPa, byggrad: byggrad, tentaNyckel: tentaNyckel, lasHash: lasHash, STATUS: STATUS, statusFor: statusFor, sattStatus: sattStatus,
     markeraHjalp: markeraHjalp, hjalpTagen: hjalpTagen, osakra: osakra, kapitelRakning: kapitelRakning, oppetKapitel: oppetKapitel, vaxlaKapitel: vaxlaKapitel,
     grannar: grannar, flikar: flikar, tillbakaLagg: tillbakaLagg, tentaGrannar: tentaGrannar, synligaSteg: synligaSteg, stjarnmarkt: stjarnmarkt, videoLista: videoLista, kallor: kallor, utdrag: utdrag,
     lost: lost, sattLost: sattLost, taBortLost: taBortLost, harStjarna: harStjarna, vaxlaStjarna: vaxlaStjarna, loggaVy: loggaVy,
     fortsatt: fortsatt, hashTitel: hashTitel, overblick: overblick, sekunder: sekunder, ytLank: ytLank, videorFor: videorFor,
     sokNorm: sokNorm, sokIndex: sokIndex, sok: sok, SOKRUBRIK: SOKRUBRIK,
-    uppgiftsFraga: uppgiftsFraga, avsnittsFraga: avsnittsFraga, LEDTRAD: LEDTRAD, LOSNING: LOSNING, samtalDok: samtalDok };
+    uppgiftsFraga: uppgiftsFraga, avsnittsFraga: avsnittsFraga, LEDTRAD: LEDTRAD, LOSNING: LOSNING, samtalDok: samtalDok,
+    tentaVikter: tentaVikter, opVikter: opVikter, karnaLista: karnaLista, opKapitel: opKapitel, opInlast: opInlast };
   if (typeof module !== 'undefined' && module.exports) module.exports = Logik; else root.Logik = Logik;
 })(this);

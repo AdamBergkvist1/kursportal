@@ -114,10 +114,24 @@ main{flex:999 1 560px;min-width:0;padding:36px max(16px,env(safe-area-inset-righ
 .karna{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
 .oplista{flex:2 1 300px;min-width:0;display:flex;flex-direction:column;gap:4px}
 .opgrupp{margin:10px 0 4px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--svag)}
-.opl{display:flex;gap:10px;align-items:baseline;padding:8px 10px;border-radius:9px;color:var(--text);text-decoration:none}
+.opl{padding:8px 10px;border-radius:9px;color:var(--text);text-decoration:none}
 .opl:hover{background:#ECECE6;color:var(--text)}
 .opl.aktiv{background:var(--accent-ljus);color:var(--accent-mork);font-weight:600}
+.opl{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:6px 10px;align-items:baseline}
 .opl .mono{color:var(--svag);font-size:13px;min-width:30px}
+.opl .opnamn{min-width:0}
+.opl .opkap{font-family:var(--mono);font-size:12px;color:var(--svag);font-weight:400;white-space:nowrap}
+.opstapel{grid-column:2 / 4;height:5px;border-radius:3px;background:#E6E6E0;overflow:hidden}
+.opstapel i{display:block;height:100%;border-radius:3px;background:var(--accent)}
+.karnahuvud{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+.ordning{display:inline-flex;border:1px solid var(--linje);border-radius:9px;background:var(--yta);overflow:hidden;flex:none}
+.ordning button{border:0;background:none;height:36px;padding:0 14px;font:inherit;font-size:14px;color:var(--dampad);cursor:pointer;transition:background 150ms ease-out}
+.ordning button+button{border-left:1px solid var(--linje)}
+.ordning button:hover{background:var(--yta2)}
+.ordning button[aria-pressed="true"]{background:var(--accent-ljus);color:var(--accent-mork);font-weight:600}
+.opmeta{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--dampad)}
+.opmeta b{font-family:var(--mono);font-weight:500;color:var(--text)}
+.inteinlast{padding:18px;text-align:left}
 .opdetalj{flex:3 1 420px;min-width:0;position:sticky;top:16px}
 .flikar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:4px;border-radius:10px;background:#EEF0F4}
 .flik{height:36px;border:0;border-radius:7px;background:transparent;font-size:14px;color:var(--dampad);cursor:pointer;transition:background 160ms ease-out}

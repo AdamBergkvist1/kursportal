@@ -100,6 +100,18 @@ class Validera(unittest.TestCase):
         k = self.las('karna.json'); del k['operationer'][0]['varfor']['kalla']; self.skriv('karna.json', k)
         self.har_fel('K1', 'källa')
 
+    def test_operation_utan_steg_ar_overblick(self):
+        """Överblicken byggs före kapitlen (BESLUT 2026-11-07): utan steg krävs inte varför och exempel."""
+        k = self.las('karna.json'); o = k['operationer'][0]
+        for f in ('steg', 'varfor', 'exempel', 'fallgrop'):
+            o.pop(f, None)
+        self.skriv('karna.json', k)
+        self.assertEqual(self.fel(), [])
+
+    def test_operation_med_steg_kraver_fortfarande_varfor(self):
+        k = self.las('karna.json'); del k['operationer'][0]['varfor']; self.skriv('karna.json', k)
+        self.har_fel('K1', 'varför')
+
     def test_kalla_med_okand_ruta(self):
         k = self.las('karna.json'); k['operationer'][0]['varfor']['kalla'] = {'ruta': 'Sats 9.9'}; self.skriv('karna.json', k)
         self.har_fel('Sats 9.9')
