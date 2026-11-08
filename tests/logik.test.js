@@ -331,3 +331,61 @@ test('raden överst under bygget', () => {
   assert.strictEqual(L.byggrad({ kapitel: [0, 0], tentor: [2, 4] }).detalj, '2 av 4 tentor');
   assert.ok(!/\b(jag|mig)\b/i.test(JSON.stringify(r)));
 });
+
+/* ---------- Tentakärnans överblick (BESLUT 2026-11-07) ---------- */
+const IDAG = new Date(2026, 10, 3);
+const T7 = ['20-03-16', '21-01-08', '22-01-12', '23-08-15', '24-01-05', '25-03-17', '25-10-23'];
+
+test('tentaVikter: samma regel som bygg/tentavikt.py', () => {
+  const v = L.tentaVikter(T7, IDAG);
+  assert.ok(Math.abs(L.tentaVikter(['24-11-03'], IDAG, { senaste: 0 })['24-11-03'] - 0.5) < 0.01, 'halveras på två år');
+  assert.ok(['21-01-08', '22-01-12', '23-08-15', '24-01-05', '25-03-17', '25-10-23'].slice(-5).every((t) => v[t] >= 0.6), 'golv för de fem senaste');
+  assert.ok(v['20-03-16'] < 0.15 && v['21-01-08'] < 0.6);
+  assert.ok(v['25-10-23'] > v['24-01-05']);
+  assert.strictEqual(L.tentaVikter(['okänd'], IDAG).okänd, 0.6, 'id utan datum: golvet som reserv');
+  const d = L.tentaVikter(['a', 'b'], IDAG, { senaste: 0, datum: { a: '2026-11-03', b: '2024-11-03' } });
+  assert.ok(d.a === 1 && Math.abs(d.b - 0.5) < 0.01, 'fältet datum går före id:t');
+});
+
+function karnaKurs() {
+  const tentor = T7.map((id) => ({ id, uppgifter: [{ nr: 1 }, { nr: 2 }] }));
+  const op = (id, avs, ts, steg) => ({ id, namn: id, avsnitt: avs, tentor: ts.map((t) => ({ tenta: t, nr: '1' })), steg });
+  return L.index({
+    struktur: { kapitel: [{ nr: '1', avsnitt: [{ nr: '1.1' }] }, { nr: '2', avsnitt: [{ nr: '2.1' }] }] },
+    tentor: { tentor },
+    karna: {
+      grupper: [{ rubrik: 'Ett', operationer: ['K1', 'K2'] }, { rubrik: 'Två', operationer: ['K3', 'K4'] }],
+      operationer: [
+        op('K1', ['1.1'], ['20-03-16', '21-01-08', '22-01-12'], ['s']),
+        op('K2', ['1.1'], ['24-01-05', '25-10-23', '25-10-23']),
+        op('K3', ['2.1'], ['25-10-23', '25-03-17', '23-08-15']),
+        op('K4', [], [])
+      ]
+    }
+  });
+}
+
+test('opVikter: summa över olika tentor, antal och senaste', () => {
+  const J = karnaKurs(), tv = L.tentaVikter(T7, IDAG), v = L.opVikter(J, IDAG);
+  assert.ok(Math.abs(v.K2.vikt - (tv['24-01-05'] + tv['25-10-23'])) < 1e-9, 'samma tenta räknas en gång');
+  assert.deepStrictEqual([v.K2.antal, v.K2.senast], [2, '25-10-23']);
+  assert.deepStrictEqual([v.K4.vikt, v.K4.antal, v.K4.senast], [0, 0, null]);
+  assert.ok(v.K3.andel === 1 && v.K4.andel === 0, 'andel av den tyngsta, för stapeln');
+});
+
+test('karnaLista: efter vikt och per ämne', () => {
+  const J = karnaKurs(), v = L.opVikter(J, IDAG);
+  const a = L.karnaLista(J, v, 'vikt');
+  assert.strictEqual(a.length, 1); assert.strictEqual(a[0].rubrik, null);
+  assert.deepStrictEqual(a[0].operationer, ['K3', 'K2', 'K1', 'K4']);
+  const b = L.karnaLista(J, v, 'amne');
+  assert.deepStrictEqual(b.map((g) => [g.rubrik, g.operationer]), [['Ett', ['K2', 'K1']], ['Två', ['K3', 'K4']]]);
+  assert.deepStrictEqual(L.karnaLista(J, v, 'okänt'), a, 'okänt val: efter vikt');
+});
+
+test('opKapitel och opInlast', () => {
+  const J = karnaKurs();
+  assert.strictEqual(L.opKapitel(J, J.operationer.K3), '2');
+  assert.strictEqual(L.opKapitel(J, J.operationer.K4), null);
+  assert.ok(L.opInlast(J.operationer.K1) && !L.opInlast(J.operationer.K2));
+});
