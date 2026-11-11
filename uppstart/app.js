@@ -88,6 +88,7 @@
         if (f.delAv && i > 0 && filer[i - 1].delAv === f.delAv) return '';
         var delar = f.delAv ? filer.filter(function (x) { return x.delAv === f.delAv; }) : [f], tot = delar.reduce(function (a, x) { return a + (x.storlek || 0); }, 0);
         return '<li class="fil"><span class="ikon">' + esc((f.namn.split('.').pop() || '').slice(0, 4)) + '</span><span class="namn"><b>' + esc(f.namn) + '</b><span>' + U.storlek(tot) + (delar.length > 1 ? ' · delad i ' + delar.length + ' delar (' + delar.map(function (x) { return esc(x.sidor); }).join(', ') + ')' : '') + '</span></span>' +
+          (f.osaker ? '<span class="osaker" title="Gissad grupp, inte säker">Osäker</span><button type="button" class="knapp sek liten behall" data-behall="' + grupp + '|' + i + '">Behåll här</button>' : '') +
           (grupp === 'tentor' ? '<label class="prov"><input type="checkbox" data-prov="' + i + '"' + (f.provtenta ? ' checked' : '') + '> Provtenta</label>' : '') +
           '<select class="flytta" data-flytta="' + grupp + '|' + i + '" aria-label="Flytta ' + esc(f.namn) + ' till ett annat steg" title="Flytta till"><option value="">Flytta …</option>' + U.GRUPPER.filter(function (g) { return g[0] !== grupp; }).map(function (g) { return '<option value="' + g[0] + '">' + esc(g[1]) + '</option>'; }).join('') + '</select>' +
           '<button type="button" class="bort" data-bort="' + grupp + '|' + i + '" aria-label="Ta bort ' + esc(f.namn) + '">×</button></li>';
@@ -111,7 +112,7 @@
     var L = k.lankar || {}, I = k.installningar || {};
     if (s.id === 'kurs') return '<div class="falt"><label for="namn">Kursnamn</label><input id="namn" type="text" data-text="namn" autocomplete="off" value="' + esc(k.namn) + '" placeholder="Till exempel Linjär algebra II"></div>' +
       '<div class="tva"><div class="falt"><label for="kod">Kurskod <span class="svag">(valfri)</span></label><input id="kod" type="text" data-text="kod" autocomplete="off" value="' + esc(k.kod) + '" placeholder="1MA351"></div>' +
-      '<div class="falt"><label for="larosate">Lärosäte <span class="svag">(valfritt)</span></label><input id="larosate" type="text" data-text="larosate" autocomplete="off" value="' + esc(k.larosate) + '" placeholder="Uppsala universitet"></div></div>';
+      '<div class="falt"><label for="larosate">Lärosäte <span class="svag">(valfritt)</span></label><input id="larosate" type="text" data-text="larosate" autocomplete="off" value="' + esc(k.larosate) + '" placeholder="Uppsala universitet"></div></div>' + samladZon(k);
     if (s.id === 'tentor') return format('<b>Bäst:</b> en PDF per tenta, med lösningar om de finns. Gärna flera år. Bilder (foto eller skärmbild) fungerar också. Word-filer sparas som PDF först.') +
       filzon('tentor', 'Tentor och lösningar', 'PDF eller bilder, högst 20 MB per fil. Större PDF:er delas automatiskt.', true) +
       '<p class="liten dampad">Markera provtentor: de sparas till sist och används aldrig i exemplen, så att de går att göra som en riktig tenta.</p>' +
@@ -275,7 +276,7 @@
     }); });
   }
   var FELTEXT = { too_large: 'För stor (högst 20 MB per fil).', unsupported_type: 'Filtypen tas inte emot. Spara som PDF eller bild först.', quota_or_state: 'Lagringen är full för den här sidan.', not_granted: 'Uppladdning kräver behörighet att redigera sidan.', invalid_request: 'Filen kunde inte läsas.', store_unavailable: 'Lagringen svarar inte just nu. Försök igen.' };
-  function laggTill(grupp, lista) {
+  function laggTill(grupp, lista, extra) {
     var id = vy.id;
     Array.prototype.forEach.call(lista, function (fil) {
       var t = U.filtyp(fil.name), p = { tmp: Math.random().toString(36).slice(2), namn: fil.name, text: 'Laddar upp …' };
@@ -285,7 +286,7 @@
       if (fil.size > U.MAX && t.ext !== 'pdf') { p.fel = FELTEXT.too_large; rita(); return; }
       rita();
       var upp = function (blob, namn, del) {
-        return assets.upload(blob, { type: t.typ }).then(function (r) { var x = { id: r.id, namn: namn, storlek: r.sizeBytes, typ: r.contentType, tillagd: nu() }; if (del) { x.delAv = p.tmp; x.sidor = del; } return x; });
+        return assets.upload(blob, { type: t.typ }).then(function (r) { var x = { id: r.id, namn: namn, storlek: r.sizeBytes, typ: r.contentType, tillagd: nu() }; if (extra) Object.keys(extra).forEach(function (n) { x[n] = extra[n]; }); if (del) { x.delAv = p.tmp; x.sidor = del; } return x; });
       };
       var jobb = fil.size > U.MAX ? delaPdf(fil, function (x) { p.text = x; rita(); }).then(function (r) {
         var n = r.delar.length;
@@ -310,7 +311,7 @@
     andra(id, function (k) {
       var med = k.filer[fran].filter(function (x) { return ids.indexOf(x.id) >= 0; });
       k.filer[fran] = k.filer[fran].filter(function (x) { return ids.indexOf(x.id) < 0; });
-      k.filer[till] = (k.filer[till] || []).concat(med.map(function (x) { delete x.provtenta; return x; }));
+      k.filer[till] = (k.filer[till] || []).concat(med.map(function (x) { delete x.provtenta; delete x.osaker; return x; }));
       if (k.hoppat) delete k.hoppat[STEG_FOR[till]];
     }, true);
     ljud('klick'); render(false);
@@ -324,6 +325,103 @@
     ljud('av'); render(false);
     if (assets) bort.forEach(function (x) { assets.delete(x.id).catch(function () { /* filen ligger kvar i lagret; städas senare */ }); });
   }
+
+
+  /* ---------- Samlad släppzon med hjul (FORBATTRINGAR 15, BESLUT 2026-11-11) ---------- */
+  var HJULNAMN = { tentor: 'Tentor', bok: 'Kursbok', lektioner: 'Lektionsblad', kursplan: 'Kursplan', schema: 'Schema', info: 'Kursinfo', ovrigt: 'Övrigt' };
+  var sorterat = {}; // per kurs, bara under besöket: { text, ej: [namn] }
+  function osakraKvar(k) { var n = 0; U.GRUPPER.forEach(function (g) { ((k.filer || {})[g[0]] || []).forEach(function (f, i, l) { if (f.osaker && !(f.delAv && i > 0 && l[i - 1].delAv === f.delAv)) n++; }); }); return n; }
+  function sorteringsRuta(k) {
+    var s = sorterat[vy.id], kvar = osakraKvar(k), text = s ? s.text : (kvar && k.sortering ? k.sortering : '');
+    if (!text && !kvar) return '';
+    return '<div class="sortrad" role="status"><span><b>' + esc(text || (kvar + (kvar === 1 ? ' osäker fil' : ' osäkra filer'))) + '</b>' +
+      (kvar ? '<span>Osäkra filer ligger i Övrigt material tills de flyttas eller behålls.</span>' : '<span>Fel sorterade filer flyttas med Flytta … i steget.</span>') +
+      (s && s.ej.length ? '<span class="felt">Tas inte emot: ' + esc(s.ej.join(', ')) + '. Spara som PDF eller bild först.</span>' : '') + '</span>' +
+      (kvar ? '<button type="button" class="knapp sek liten" data-ga="info">Granska</button>' : '') + '</div>';
+  }
+  function samladZon(k) {
+    if (k.samladDold) return '<p class="samlad-visa"><button type="button" class="lank" data-samlad-visa>Visa den samlade släppzonen</button></p>';
+    return '<div class="falt samlad"><span class="etikett">Alla filer på en gång <span class="svag">(valfritt)</span></span>' +
+      '<label class="slapp" data-samlad><input type="file" data-samlad-fil multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.txt,.md,.csv,.json,application/pdf,image/*"' + (assets ? '' : ' disabled') + '>' +
+      '<b>' + (assets ? 'Släpp kursens filer här' : 'Uppladdning kräver att sidan är öppen i Claude') + '</b><span class="mus">Ett hjul visas under draget: släpp i mitten för att sortera filerna in i stegen, eller på en del för att lägga alla där.</span><span class="peka">Tryck för att välja filer. De sorteras in i stegen.</span></label>' +
+      sorteringsRuta(k) + '<div class="samlad-fot"><button type="button" class="lank" data-samlad-dolj>Dölj</button></div></div>';
+  }
+  // Gissad grupp per fil. Osäkra PDF:er läses med pdf-lib (sidantal, bokmärken, titel) innan de hamnar i Övrigt.
+  function gissa(fil) {
+    var g = U.gissaGrupp(fil.name);
+    if (!g.osaker || U.filtyp(fil.name).ext !== 'pdf') return Promise.resolve(g);
+    return laddaPdfLib().then(function (P) { return fil.arrayBuffer().then(function (b) { return P.PDFDocument.load(b, { ignoreEncryption: true, updateMetadata: false }); }).then(function (doc) {
+      var bm = 0; try { bm = ((window.PdfStruktur && window.PdfStruktur.pdfStruktur(P, doc)) || {}).bokmarken.length || 0; } catch (e) { bm = 0; }
+      var titel = ''; try { titel = doc.getTitle() || ''; } catch (e) { titel = ''; }
+      return U.gissaGrupp(fil.name, { sidor: doc.getPageCount(), bokmarken: bm, titel: titel });
+    }); }).catch(function () { return g; });
+  }
+  function sortera(filer) {
+    if (!assets || !filer.length) return;
+    var id = vy.id, ej = filer.filter(function (f) { return !U.filtyp(f.name).ok; }).map(function (f) { return f.name; });
+    var ok = filer.filter(function (f) { return U.filtyp(f.name).ok; });
+    sorterat[id] = { text: 'Sorterar ' + ok.length + (ok.length === 1 ? ' fil …' : ' filer …'), ej: ej }; render(false);
+    Promise.all(ok.map(gissa)).then(function (gs) {
+      var per = {}, osakra = 0, grupper = {};
+      gs.forEach(function (g, i) { var n = g.grupp + (g.osaker ? '|o' : ''); (grupper[n] = grupper[n] || []).push(ok[i]); per[g.grupp] = (per[g.grupp] || 0) + 1; if (g.osaker) osakra++; });
+      var text = ok.length ? U.sorteringsrad(per, osakra) : '';
+      sorterat[id] = { text: text, ej: ej };
+      if (osakra) andra(id, function (k) { k.sortering = text; }, true);
+      Object.keys(grupper).forEach(function (n) { var d = n.split('|'); laggTill(d[0], grupper[n], d[1] ? { osaker: true } : null); });
+      if (!ok.length) render(false);
+    });
+  }
+  function slappTill(grupp, filer) {
+    var ej = filer.filter(function (f) { return !U.filtyp(f.name).ok; }).map(function (f) { return f.name; });
+    var n = filer.length - ej.length, g = U.GRUPPER.filter(function (x) { return x[0] === grupp; })[0][1];
+    sorterat[vy.id] = { text: n + (n === 1 ? ' fil' : ' filer') + ' till ' + g, ej: ej };
+    laggTill(grupp, filer.filter(function (f) { return U.filtyp(f.name).ok; }));
+  }
+  var hjul = null; // { el, cx, cy, traff, n }
+  function hjulHtml(antal) {
+    var H = U.HJUL, C = 190, rm = (H.R_IN + H.R_UT) / 2, n = U.GRUPPER.length, iri = '<defs><linearGradient id="iri" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="380" y2="380" gradientTransform="rotate(-30 190 190)">' +
+      ['#ff6b9d', '#ffb36b', '#ffe66b', '#7dffb0', '#6bd5ff', '#8a7bff', '#e07bff', '#ff6b9d'].map(function (c, i) { return '<stop offset="' + (i / 7).toFixed(3) + '" stop-color="' + c + '"/>'; }).join('') + '</linearGradient></defs>';
+    var skugga = '<svg class="skugga" viewBox="0 0 380 380" width="380" height="380">' + U.GRUPPER.map(function (g, i) { var a = U.hjulVinklar(n, i); return '<path d="' + U.hjulSektor(H.R_IN, H.R_UT, a[0], a[1], C) + '"/>'; }).join('') + '<path d="M' + (C - H.NAV) + ' ' + C + 'a' + H.NAV + ' ' + H.NAV + ' 0 1 0 ' + 2 * H.NAV + ' 0a' + H.NAV + ' ' + H.NAV + ' 0 1 0 ' + -2 * H.NAV + ' 0"/></svg>';
+    return skugga + U.GRUPPER.map(function (g, i) {
+      var a = U.hjulVinklar(n, i), m = (a[0] + a[1]) / 2 * Math.PI / 180, x = C + rm * Math.cos(m), y = C - rm * Math.sin(m), d = U.hjulSektor(H.R_IN, H.R_UT, a[0], a[1], C);
+      return '<div class="del" data-del="' + i + '" style="transform-origin:' + x.toFixed(1) + 'px ' + y.toFixed(1) + 'px;--ut-x:' + (6 * Math.cos(m)).toFixed(2) + 'px;--ut-y:' + (-6 * Math.sin(m)).toFixed(2) + 'px">' +
+        '<div class="glas" style="clip-path:path(\'' + d + '\')"></div><svg viewBox="0 0 380 380" width="380" height="380">' + (i === 0 ? iri : '') + '<path d="' + d + '"/></svg>' +
+        '<span class="hjultext" style="left:' + x.toFixed(1) + 'px;top:' + y.toFixed(1) + 'px">' + esc(HJULNAMN[g[0]]) + '</span></div>';
+    }).join('') + '<div class="nav"><div class="glas"></div><svg viewBox="0 0 380 380" width="380" height="380"><circle cx="190" cy="190" r="' + (H.NAV - 0.5) + '"/></svg>' +
+      '<span class="hjultext"><b>Sortera</b><span>' + (antal ? antal + (antal === 1 ? ' fil' : ' filer') : 'filerna') + '</span></span></div>';
+  }
+  function antalIDrag(dt) { var n = 0; try { Array.prototype.forEach.call(dt.items || [], function (x) { if (x.kind === 'file') n++; }); } catch (e) { n = 0; } return n; }
+  function oppnaHjul(e) {
+    var r = 190, vw = window.innerWidth, vh = window.innerHeight;
+    var cx = Math.min(Math.max(e.clientX || vw / 2, r + 8), vw - r - 8), cy = Math.min(Math.max(e.clientY || vh / 2, r + 8), vh - r - 8);
+    if (vw < 2 * r + 16) cx = vw / 2;
+    var el = document.createElement('div'); el.className = 'hjul'; el.setAttribute('aria-hidden', 'true');
+    el.style.left = (cx - r) + 'px'; el.style.top = (cy - r) + 'px'; el.innerHTML = hjulHtml(antalIDrag(e.dataTransfer));
+    document.body.appendChild(el); hjul = { el: el, cx: cx, cy: cy, traff: -1, n: U.GRUPPER.length, sett: Date.now() };
+    var z = document.querySelector('[data-samlad]'); if (z) z.classList.add('over');
+  }
+  function stangHjul() { if (!hjul) return; hjul.el.remove(); hjul = null; var z = document.querySelector('[data-samlad]'); if (z) z.classList.remove('over'); }
+  function siktaHjul(e) {
+    var h = U.hjulTraff(e.clientX - hjul.cx, e.clientY - hjul.cy, hjul.n); hjul.sett = Date.now();
+    if (h === hjul.traff) return;
+    hjul.traff = h;
+    Array.prototype.forEach.call(hjul.el.querySelectorAll('.del'), function (d) { d.classList.toggle('traff', Number(d.getAttribute('data-del')) === h); });
+    hjul.el.querySelector('.nav').classList.toggle('traff', h === -2);
+  }
+  function harFiler(e) { var t = e.dataTransfer && e.dataTransfer.types; return !!t && Array.prototype.indexOf.call(t, 'Files') >= 0; }
+  document.addEventListener('dragenter', function (e) {
+    if (hjul || !harFiler(e) || !assets) return;
+    if (e.target.closest && e.target.closest('[data-samlad]')) { e.preventDefault(); oppnaHjul(e); siktaHjul(e); }
+  });
+  document.addEventListener('dragover', function (e) { if (!hjul) return; e.preventDefault(); try { e.dataTransfer.dropEffect = 'copy'; } catch (x) { /* skrivskyddad i vissa webbläsare */ } siktaHjul(e); });
+  document.addEventListener('dragleave', function (e) { if (hjul && !e.relatedTarget) { var t = hjul.sett; setTimeout(function () { if (hjul && hjul.sett === t) stangHjul(); }, 80); } });
+  document.addEventListener('drop', function (e) {
+    if (!hjul) return;
+    e.preventDefault(); e.stopPropagation(); siktaHjul(e);
+    var h = hjul.traff, filer = Array.prototype.slice.call(e.dataTransfer.files || []); stangHjul();
+    if (!filer.length) return;
+    if (h === -2) { ljud('klick'); sortera(filer); } else if (h >= 0) { ljud('klick'); slappTill(U.GRUPPER[h][0], filer); }
+  }, true);
 
   /* ---------- Händelser ---------- */
   function nyKurs() {
@@ -356,12 +454,17 @@
       ljud(t.getAttribute('aria-checked') === 'true' ? 'av' : 'klick'); render(false); return;
     }
     if (t.hasAttribute('data-figur')) { var fg = t.getAttribute('data-figur'); andra(vy.id, function (k) { k.installningar = k.installningar || {}; k.installningar.figur = fg; }, true); ljud('klick'); render(false); return; }
+    if (t.hasAttribute('data-behall')) { var bh = t.getAttribute('data-behall').split('|'), bf = ((kurser[vy.id].filer || {})[bh[0]] || [])[Number(bh[1])]; if (!bf) return;
+      andra(vy.id, function (k) { k.filer[bh[0]].forEach(function (x) { if (x.id === bf.id || (bf.delAv && x.delAv === bf.delAv)) delete x.osaker; }); }, true); ljud('klick'); render(false); return; }
+    if (t.hasAttribute('data-samlad-dolj')) { andra(vy.id, function (k) { k.samladDold = true; }, true); ljud('mjuk'); render(false); return; }
+    if (t.hasAttribute('data-samlad-visa')) { andra(vy.id, function (k) { delete k.samladDold; }, true); ljud('klick'); render(false); return; }
     if (t.hasAttribute('data-bygg')) { startaBygg(t.getAttribute('data-bygg')); return; }
     if (t.hasAttribute('data-bort')) { var b = t.getAttribute('data-bort').split('|'); taBort(b[0], Number(b[1])); return; }
     if (t.hasAttribute('data-avfard')) { var a = t.getAttribute('data-avfard').split('|'); laddar[a[0]] = (laddar[a[0]] || []).filter(function (x) { return x.tmp !== a[1]; }); render(false); return; }
   });
   document.addEventListener('change', function (e) {
     var t = e.target;
+    if (t.hasAttribute('data-samlad-fil')) { sortera(Array.prototype.slice.call(t.files)); t.value = ''; return; }
     if (t.hasAttribute('data-fil')) { laggTill(t.getAttribute('data-fil'), t.files); t.value = ''; return; }
     if (t.hasAttribute('data-flytta')) { var fl = t.getAttribute('data-flytta').split('|'); flytta(fl[0], Number(fl[1]), t.value); return; }
     if (t.hasAttribute('data-prov')) { var i = Number(t.getAttribute('data-prov')), v = t.checked; andra(vy.id, function (k) { k.filer.tentor[i].provtenta = v; }); ljud('klick'); return; }

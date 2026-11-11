@@ -149,6 +149,35 @@ details.om p{margin-top:6px;font-size:14px;color:var(--dampad)}
   .kortinre{padding:22px 18px 22px}h1{font-size:27px}
   .fil{flex-wrap:wrap}.fil label.prov{order:3;margin-left:46px}
 }
+/* Samlad släppzon och hjulet (glas efter dragshift/glass.py) */
+.samlad{margin-top:8px;padding-top:18px;border-top:1px solid var(--linje2)}
+.samlad .slapp{padding:22px 18px}
+.samlad .slapp.over>b,.samlad .slapp.over>span{opacity:.25}
+.samlad .peka{display:none}@media (hover:none){.samlad .mus{display:none}.samlad .peka{display:inline}}
+.samlad-fot{display:flex;justify-content:flex-end}
+.samlad-visa{margin:6px 0 0}
+.sortrad{display:flex;align-items:flex-start;gap:12px;padding:11px 14px;border:1px solid var(--accent-kant);border-radius:11px;background:var(--accent-yta)}
+.sortrad>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:14px;color:var(--text2)}
+.sortrad b{font-weight:600;color:var(--text)}.sortrad .felt{color:var(--rod)}
+.knapp.liten{min-height:32px;padding:4px 12px;font-size:13px}
+.fil .osaker{flex:none;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 7px;border-radius:6px;background:var(--orange-ljus);color:#8A3E05;border:1px solid var(--orange-kant)}
+.hjul{position:fixed;z-index:70;width:380px;height:380px;pointer-events:none;animation:hjulin 160ms ease-out}
+.hjul .skugga{position:absolute;inset:0;filter:blur(12px);opacity:.5;transform:translateY(8px)}.hjul .skugga path{fill:rgba(20,16,34,.22);stroke:none}
+@keyframes hjulin{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
+.hjul .del,.hjul .nav{position:absolute;inset:0;transition:transform 140ms ease-out}
+.hjul .glas{position:absolute;inset:0;-webkit-backdrop-filter:blur(16px) saturate(1.6);backdrop-filter:blur(16px) saturate(1.6);
+  background:linear-gradient(180deg,rgba(255,255,255,.27),rgba(255,255,255,0) 55%),linear-gradient(rgba(22,18,34,.24),rgba(22,18,34,.24)),
+  conic-gradient(from 0deg at 50% 50%,rgba(255,107,157,.1),rgba(255,179,107,.1),rgba(255,230,107,.1),rgba(125,255,176,.1),rgba(107,213,255,.1),rgba(138,123,255,.1),rgba(224,123,255,.1),rgba(255,107,157,.1))}
+.hjul .nav .glas{inset:140px;border-radius:50%;background:linear-gradient(180deg,rgba(255,255,255,.32),rgba(255,255,255,0) 60%),linear-gradient(rgba(22,18,34,.31),rgba(22,18,34,.31))}
+.hjul svg{position:absolute;inset:0;overflow:visible}
+.hjul path,.hjul circle{fill:none;stroke:url(#iri);stroke-width:1.2;stroke-opacity:.55}
+.hjul .traff path,.hjul .nav.traff circle{stroke-width:2;stroke-opacity:.9}
+.hjul .del.traff{transform:translate(var(--ut-x),var(--ut-y)) scale(1.07)}
+.hjul .del.traff .glas{background:linear-gradient(180deg,rgba(255,255,255,.38),rgba(255,255,255,0) 55%),linear-gradient(rgba(22,18,34,.3),rgba(22,18,34,.3))}
+.hjul .hjultext{position:absolute;transform:translate(-50%,-50%);max-width:88px;text-align:center;font-size:13px;font-weight:600;line-height:1.2;color:#1C142C;text-shadow:0 1px 0 rgba(255,255,255,.47)}
+.hjul .nav .hjultext{left:190px;top:190px;display:flex;flex-direction:column;align-items:center}
+.hjul .nav .hjultext b{font-size:14px}.hjul .nav .hjultext span{font-size:12px;font-weight:500;color:rgba(28,20,44,.67)}
+.hjul .nav.traff .glas{background:linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,0) 60%),linear-gradient(rgba(22,18,34,.36),rgba(22,18,34,.36))}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.knapp:active,.val:active,.rad:active,.slapp:active{transform:none}}
 </style>
 
