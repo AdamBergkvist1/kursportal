@@ -165,7 +165,43 @@
     return svar(null);
   }
 
-  var Uppstart = { gissaGrupp: gissaGrupp, STEG: STEG, BYGGSTEG: BYGGSTEG, BYGGORDNING: BYGGORDNING, uppskattning: uppskattning, tidText: tidText, byggLage: byggLage, GRUPPER: GRUPPER, MAXTEXT: MAXTEXT, MAX: MAX, filtyp: filtyp, delaPlan: delaPlan, storlek: storlek, lage: lage, sammanfattning: sammanfattning, kanBygga: kanBygga,
+  /* ---------- Hjulet (geometri som dragshift/radial.py) ---------- */
+  var HJUL = { R_UT: 158, R_IN: 60, NAV: 50, GLIPA: 3.2 };
+  // Delens vinklar i grader, 0 = klockan tre, moturs. Första delen mitt på klockan tolv, sedan medurs.
+  function hjulVinklar(n, i) {
+    var span = 360 / n, start = 90 + span / 2 - (i + 1) * span;
+    return [start + HJUL.GLIPA / 2, start + span - HJUL.GLIPA / 2];
+  }
+  // dx, dy från hjulets mitt i skärmens koordinater (y nedåt). -2 = navet, -1 = utanför, annars delens index.
+  function hjulTraff(dx, dy, n) {
+    var d = Math.sqrt(dx * dx + dy * dy);
+    if (d <= HJUL.NAV + 4) return -2;
+    if (d > HJUL.R_UT + 30 || !n) return -1;
+    var ang = ((Math.atan2(-dy, dx) * 180 / Math.PI) % 360 + 360) % 360;
+    var rel = ((90 + 180 / n - ang) % 360 + 360) % 360;
+    return Math.floor(rel / (360 / n)) % n;
+  }
+  function tal(x) { var v = Math.round(x * 100) / 100; return String(v === 0 ? 0 : v); }
+  // Ringsektor som SVG-väg kring (c, c), standard (0, 0). Vinklar som hjulVinklar.
+  function hjulSektor(r0, r1, a0, a1, c) {
+    c = c || 0;
+    var p = function (r, a) { a = a * Math.PI / 180; return tal(c + r * Math.cos(a)) + ' ' + tal(c - r * Math.sin(a)); }, stor = a1 - a0 > 180 ? 1 : 0;
+    return 'M' + p(r1, a0) + ' A' + r1 + ' ' + r1 + ' 0 ' + stor + ' 0 ' + p(r1, a1) + ' L' + p(r0, a1) + ' A' + r0 + ' ' + r0 + ' 0 ' + stor + ' 1 ' + p(r0, a0) + ' Z';
+  }
+  // Raden efter ett släpp på navet: antal per grupp, osäkra räknas för sig.
+  var ORD = { tentor: ['tenta', 'tentor'], bok: ['kursbok', 'kursböcker'], lektioner: ['lektionsblad', 'lektionsblad'], kursplan: ['kursplan', 'kursplaner'],
+    schema: ['schema', 'scheman'], info: ['kursinformation', 'kursinformation'], ovrigt: ['övrigt', 'övrigt'] };
+  function sorteringsrad(per, osakra) {
+    var tot = 0, delar = [];
+    GRUPPER.forEach(function (g) {
+      var n = per[g[0]] || 0; tot += n; if (g[0] === 'ovrigt') n -= osakra || 0;
+      if (n > 0) delar.push(n + ' ' + ORD[g[0]][n === 1 ? 0 : 1]);
+    });
+    if (osakra) delar.push(osakra + (osakra === 1 ? ' osäker' : ' osäkra') + ' i Övrigt');
+    return tot + (tot === 1 ? ' fil: ' : ' filer: ') + delar.join(', ');
+  }
+
+  var Uppstart = { gissaGrupp: gissaGrupp, HJUL: HJUL, hjulVinklar: hjulVinklar, hjulTraff: hjulTraff, hjulSektor: hjulSektor, sorteringsrad: sorteringsrad, STEG: STEG, BYGGSTEG: BYGGSTEG, BYGGORDNING: BYGGORDNING, uppskattning: uppskattning, tidText: tidText, byggLage: byggLage, GRUPPER: GRUPPER, MAXTEXT: MAXTEXT, MAX: MAX, filtyp: filtyp, delaPlan: delaPlan, storlek: storlek, lage: lage, sammanfattning: sammanfattning, kanBygga: kanBygga,
     videolankar: videolankar, giltigtDatum: giltigtDatum, kursJson: kursJson, nyttId: nyttId, dagarKvar: dagarKvar };
   if (typeof module !== 'undefined' && module.exports) module.exports = Uppstart; else root.Uppstart = Uppstart;
 })(this);

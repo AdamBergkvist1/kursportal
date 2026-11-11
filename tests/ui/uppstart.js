@@ -193,6 +193,52 @@ async function storPdf() {
   await page.click('[data-bygg="grund"]'); await vanta(400);
   kolla(/Connectorn Claude Code Remote är inte tillagd/.test(await page.innerText('.byggruta')), 'fel från connectorn förklaras');
 
+
+  // samlad släppzon med hjul (FORBATTRINGAR 15)
+  await page.evaluate(() => { location.hash = '#'; }); await vanta(300);
+  await page.click('[data-ny]'); await vanta(400); await page.fill('#namn', 'Samlad zon'); await vanta(900);
+  kolla(await page.$('[data-samlad]') !== null && await page.$('.hjul') === null, 'zonen finns i steget Kurs, hjulet visas först under ett drag');
+  const sl = async (namn, punkt) => page.evaluate(async ({ namn, punkt, b64 }) => {
+    const pdf = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)), dt = new DataTransfer();
+    namn.forEach((n) => dt.items.add(new File([/\.pdf$/.test(n) ? pdf : 'x'], n, { type: /\.pdf$/.test(n) ? 'application/pdf' : 'application/octet-stream' })));
+    const z = document.querySelector('[data-samlad]').getBoundingClientRect(), x0 = z.x + z.width / 2, y0 = z.y + z.height / 2;
+    document.querySelector('[data-samlad]').dispatchEvent(new DragEvent('dragenter', { bubbles: true, cancelable: true, dataTransfer: dt, clientX: x0, clientY: y0 }));
+    const h = document.querySelector('.hjul'); if (!h) return { oppet: false };
+    const r = h.getBoundingClientRect(), cx = r.x + r.width / 2, cy = r.y + r.height / 2, U = window.Uppstart;
+    let x = cx, y = cy;
+    if (punkt >= 0) { const a = U.hjulVinklar(7, punkt), m = (a[0] + a[1]) / 2 * Math.PI / 180; x = cx + 110 * Math.cos(m); y = cy - 110 * Math.sin(m); }
+    document.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt, clientX: x, clientY: y }));
+    const traff = punkt >= 0 ? !!document.querySelector('.hjul .del.traff[data-del="' + punkt + '"]') : document.querySelector('.hjul .nav').classList.contains('traff');
+    const text = h.innerText;
+    document.elementFromPoint(x, y).dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt, clientX: x, clientY: y }));
+    return { oppet: true, traff, text, kvar: !!document.querySelector('.hjul') };
+  }, { namn, punkt, b64: liten.toString('base64') });
+  const k1 = () => page.evaluate(() => Object.values(window.__lager).find((x) => x && x.namn === 'Samlad zon'));
+  let r1 = await sl(['2024-01-05.pdf', '2024-01-05losn.pdf', 'Kursplan.pdf', 'arbetsblad_1.pdf', 'scan0001.pdf', 'tenta.docx'], -1); await vanta(1200);
+  kolla(r1.oppet && r1.traff && /Sortera/.test(r1.text) && /6 filer/.test(r1.text) && !r1.kvar, 'hjulet: navet träffas, visar antalet och stängs vid släppet');
+  let f1 = (await k1()).filer;
+  kolla(f1.tentor.length === 2 && f1.kursplan.length === 1 && f1.lektioner.length === 1 && f1.ovrigt.length === 1 && f1.ovrigt[0].osaker === true && !f1.tentor[0].osaker, 'navet sorterar varje fil, den osäkra i Övrigt märkt (' + JSON.stringify(Object.fromEntries(Object.entries(f1).map(([g, l]) => [g, l.length]))) + ')');
+  let sr = await page.innerText('.sortrad');
+  kolla(/5 filer: 2 tentor, 1 lektionsblad, 1 kursplan, 1 osäker i Övrigt/.test(sr) && /tenta\.docx/.test(sr) && await page.$('.sortrad [data-ga="info"]') !== null, 'sammanfattningsraden, filen som inte tas emot och Granska');
+  await page.reload(); await vanta(600);
+  kolla(/1 osäker i Övrigt/.test(await page.innerText('.sortrad')), 'raden ligger kvar efter omladdning medan en fil är osäker');
+  await page.click('.sortrad [data-ga="info"]'); await vanta(500);
+  kolla(/Osäker/i.test(await page.innerText('.fil')) || (await page.$$('.fil .osaker')).length === 1, 'den osäkra filen är märkt i steget');
+  await page.click('[data-behall]'); await vanta(900);
+  kolla(!(await k1()).filer.ovrigt[0].osaker && (await page.$$('.fil .osaker')).length === 0, 'Behåll här tar bort märket');
+  await page.click('[data-ga="kurs"]'); await vanta(400); await page.reload(); await vanta(600);
+  kolla(await page.$('.sortrad') === null, 'raden försvinner när de osäkra är granskade');
+  r1 = await sl(['noter.pdf', 'mer.pdf'], 1); await vanta(900);
+  f1 = (await k1()).filer;
+  kolla(r1.traff && f1.bok && f1.bok.length === 2 && /2 filer till Kursbok/.test(await page.innerText('.sortrad')), 'släpp på en del lägger alla filer där');
+  await page.evaluate(() => { const dt = new DataTransfer(); dt.items.add(new File(['x'], 'a.pdf')); document.querySelector('[data-samlad]').dispatchEvent(new DragEvent('dragenter', { bubbles: true, cancelable: true, dataTransfer: dt, clientX: 600, clientY: 500 })); document.dispatchEvent(new DragEvent('dragleave', { bubbles: true, dataTransfer: dt, relatedTarget: null })); });
+  await vanta(200);
+  kolla(await page.$('.hjul') === null, 'hjulet stängs när draget lämnar fönstret');
+  await page.click('[data-samlad-dolj]'); await vanta(900); await page.reload(); await vanta(600);
+  kolla(await page.$('[data-samlad]') === null && await page.$('[data-samlad-visa]') !== null && (await k1()).samladDold === true, 'Dölj sparas per kurs');
+  await page.click('[data-samlad-visa]'); await vanta(300);
+  kolla(await page.$('[data-samlad]') !== null, 'zonen kan visas igen');
+
   // telefon
   await page.setViewportSize({ width: 390, height: 844 });
   for (const h of ['', '/tentor', '/bok', '/videor', '/val', '/klart']) {

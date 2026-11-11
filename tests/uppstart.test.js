@@ -148,3 +148,40 @@ test('gissaGrupp: säkert reservläge', () => {
   assert.strictEqual(U.gissaGrupp('2099-99-99.pdf').grupp, 'ovrigt', 'ogiltigt datum är inget datum');
   assert.ok(U.GRUPPER.some((x) => x[0] === U.gissaGrupp('x').grupp));
 });
+
+test('hjulet: vinklar som i dragshift/radial.py', () => {
+  assert.deepStrictEqual(U.HJUL, { R_UT: 158, R_IN: 60, NAV: 50, GLIPA: 3.2 });
+  const [a0, a1] = U.hjulVinklar(7, 0);
+  assert.ok(Math.abs((a0 + a1) / 2 - 90) < 1e-9, 'första delen mitt på klockan tolv');
+  assert.ok(Math.abs(a1 - a0 - (360 / 7 - 3.2)) < 1e-9, 'glipan dras av');
+  assert.ok(U.hjulVinklar(7, 1)[0] < a0, 'sedan medurs');
+});
+
+test('hjulTraff: nav, utanför och delarna (skärmens y nedåt)', () => {
+  assert.strictEqual(U.hjulTraff(0, 0, 7), -2);
+  assert.strictEqual(U.hjulTraff(53, 0, 7), -2, 'navet har 4 px marginal');
+  assert.strictEqual(U.hjulTraff(0, -100, 7), 0, 'rakt upp är första delen');
+  assert.strictEqual(U.hjulTraff(100, 0, 7), 2, 'klockan tre');
+  assert.strictEqual(U.hjulTraff(-100, 0, 7), 5, 'klockan nio');
+  assert.strictEqual(U.hjulTraff(-100, -60, 7), 6, 'uppe till vänster är sista delen');
+  assert.strictEqual(U.hjulTraff(0, -187, 7), 0, 'upp till 30 px utanför räknas');
+  assert.strictEqual(U.hjulTraff(0, -189, 7), -1);
+  assert.strictEqual(U.hjulTraff(0, -100, 0), -1, 'inga delar');
+  for (let i = 0; i < 7; i++) {
+    const [b0, b1] = U.hjulVinklar(7, i), m = (b0 + b1) / 2 * Math.PI / 180;
+    assert.strictEqual(U.hjulTraff(110 * Math.cos(m), -110 * Math.sin(m), 7), i, 'mitten av del ' + i);
+  }
+});
+
+test('hjulSektor: SVG-väg kring mitten', () => {
+  const d = U.hjulSektor(60, 158, 0, 90);
+  assert.match(d, /^M158 0 A158 158 0 0 0 0 -158 L0 -60 A60 60 0 0 1 60 0 Z$/);
+  assert.match(U.hjulSektor(60, 158, 0, 200), / A158 158 0 1 0 /, 'stora bågen');
+});
+
+test('sorteringsrad efter släpp på navet', () => {
+  assert.strictEqual(U.sorteringsrad({ tentor: 8, bok: 1, kursplan: 1, ovrigt: 2 }, 2), '12 filer: 8 tentor, 1 kursbok, 1 kursplan, 2 osäkra i Övrigt');
+  assert.strictEqual(U.sorteringsrad({ lektioner: 1 }, 0), '1 fil: 1 lektionsblad');
+  assert.strictEqual(U.sorteringsrad({ ovrigt: 3 }, 1), '3 filer: 2 övrigt, 1 osäker i Övrigt');
+  assert.strictEqual(U.sorteringsrad({ tentor: 1, schema: 2, info: 1 }, 0), '4 filer: 1 tenta, 2 scheman, 1 kursinformation');
+});
