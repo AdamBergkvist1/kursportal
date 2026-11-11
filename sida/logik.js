@@ -203,6 +203,8 @@
         if (i >= 0 && lista[i].original && !t.original) t.original = lista[i].original;
         t.inlast = true;
         if (i >= 0) lista[i] = t; else lista.push(t);
+      } else if (x.typ === 'karna' && x.karna && (x.karna.operationer || []).length) {
+        N.karna = kopia(x.karna);
       }
     });
     return N;

@@ -316,6 +316,9 @@ test('påfyllning ur databasen: samma id:n, inget byter plats', () => {
   assert.strictEqual(ny.tentor.tentor[1].uppgifter.length, 1);
   const J = L.index(ny);
   assert.ok(J.tenta['t-25-08-20-1']);
+  const K = L.fyllPa(E, [{ id: 'karna', data: { typ: 'karna', karna: { grupper: [{ rubrik: 'G', operationer: ['K9'] }], operationer: [{ id: 'K9', namn: 'Ny', avsnitt: ['1.2'], tentor: [] }], regler: [] } } }]);
+  assert.strictEqual(L.index(K).operationer.K9.namn, 'Ny', 'Tentakärnan fylls på ur databasen');
+  assert.strictEqual(L.flikar(L.index(K)).karna, true);
   assert.deepStrictEqual(L.fyllPa(E, []), E, 'inga dokument: oförändrat');
 });
 

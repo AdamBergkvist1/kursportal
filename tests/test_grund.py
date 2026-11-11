@@ -143,6 +143,25 @@ class Grund(unittest.TestCase):
         self.assertIsNone(t['tentor'][0]['i_kursen'], 'i_kursen vilar inte på en gissad kod')
         self.assertTrue(t['tentor'][0]['inlast']); self.assertTrue(t['tentor'][0]['original']['uppgift'])
         self.assertFalse(t['tentor'][1]['inlast'])
+        # Tentakärnan (resultat/karna.json) följer med genom sammanställningen: bara kopplingar och avsnitt som
+        # finns blir kvar, och tentauppgifterna får sina operationer ur kopplingarna
+        karna = {'grupper': [{'rubrik': 'Vektorer', 'operationer': ['K1', 'K2']}], 'regler': [], 'operationer': [
+            {'id': 'K1', 'namn': 'Addera vektorer', 'avsnitt': ['1.1', '9.9'], 'nar': 'n', 'givet': 'g', 'sokt': 's',
+             'tentor': [{'tenta': '25-01-10', 'nr': '1'}, {'tenta': '25-01-10', 'nr': '7'}, {'tenta': '99-01-01', 'nr': '1'}], 'kontroll': {'auto': True, 'granskad': '2026-11-11'}},
+            {'id': 'K2', 'namn': 'Rita', 'avsnitt': ['1.1'], 'nar': 'n', 'givet': 'g', 'sokt': 's', 'tentor': [{'tenta': '24-06-01', 'nr': '1'}], 'kontroll': {'auto': True, 'granskad': '2026-11-11'}}]}
+        json.dump(karna, open(os.path.join(r, 'karna.json'), 'w'))
+        self.assertEqual(grund.sammanstall(arbete, km), [])
+        ka = json.load(open(os.path.join(km, 'karna.json')))
+        self.assertEqual(ka['operationer'][0]['tentor'], [{'tenta': '25-01-10', 'nr': '1'}], 'kopplingar till uppgifter som inte finns tas bort')
+        self.assertEqual(ka['operationer'][0]['avsnitt'], ['1.1'])
+        self.assertEqual(ka['operationer'][1]['tentor'], [], 'tentan 24-06-01 är inte inläst än')
+        tk = json.load(open(os.path.join(km, 'tentor.json')))
+        self.assertEqual(tk['tentor'][0]['uppgifter'][0]['operationer'], ['K1'])
+        ids = grund.innehall(arbete, km, os.path.join(self.tmp, 'innehall-karna'))
+        self.assertIn('karna', ids)
+        dk = json.load(open(os.path.join(self.tmp, 'innehall-karna', 'karna.json')))
+        self.assertEqual((dk['typ'], [o['id'] for o in dk['karna']['operationer']]), ('karna', ['K1', 'K2']))
+        os.remove(os.path.join(r, 'karna.json'))
         # en skriven tenta räknas som inläst utan granskning (BESLUT 2026-11-07; före: inte inläst förrän granskad)
         json.dump({'datum': '2024-06-01', 'uppgifter': [{'nr': '1', 'text': 'Rita en vektor.', 'avsnitt': ['1.1'], 'kontroll': {'auto': True, 'granskad': None}}]},
                   open(os.path.join(r, 'tenta-2024-06-01.json'), 'w'))

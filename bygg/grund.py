@@ -387,6 +387,19 @@ def sammanstall(arbete, kursmapp):
         tentor.append(r)
         if t['provtenta']:
             prov.append(tid)
+    # Tentakärnan (resultat/karna.json, BYGGKORNING "Tentakärnan"): kopplingar till tentauppgifter och avsnitt
+    # som inte finns (än) tas bort, och tentauppgifterna får sina operationer ur kopplingarna
+    ka = _las(os.path.join(arbete, 'resultat', 'karna.json'))
+    if ka and ka.get('operationer'):
+        finns = {(t['id'], str(x.get('nr'))): x for t in tentor for x in t.get('uppgifter') or []}
+        for o in ka['operationer']:
+            o['avsnitt'] = [a for a in o.get('avsnitt') or [] if a in avsnitt]
+            o['tentor'] = [k for k in o.get('tentor') or [] if (k.get('tenta'), str(k.get('nr'))) in finns]
+            for k in o['tentor']:
+                finns[(k['tenta'], str(k['nr']))]['operationer'].append(o['id'])
+        _skriv(os.path.join(kursmapp, 'karna.json'), ka)
+    elif os.path.exists(os.path.join(kursmapp, 'karna.json')):
+        os.remove(os.path.join(kursmapp, 'karna.json'))
     if tentor:
         _skriv(os.path.join(kursmapp, 'tentor.json'), {'tentor': tentor, 'provtentor': prov})
     fel = validera.validera(kursmapp)
@@ -422,6 +435,9 @@ def innehall(arbete, kursmapp, utmapp):
     st = {'kapitel': [klara_kap, len(upp['uppgiftsgrupper'])], 'tentor': [len([t for t in tentor if t.get('inlast')]), n_ten], 'blad': [klara_blad, len(upp['blad'])]}
     st = dict({'klar': all(a >= b for a, b in st.values())}, **st)
     docs['status'] = st
+    ka = _las(os.path.join(kursmapp, 'karna.json'))
+    if ka and ka.get('operationer'):
+        docs['karna'] = {'typ': 'karna', 'karna': ka}
     for k, d in docs.items():
         _skriv(os.path.join(utmapp, k + '.json'), d)
     return sorted(docs)

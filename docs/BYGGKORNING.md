@@ -162,6 +162,14 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
   visar till exempel "Kapitel 2 klart" eller "Tentornas uppgifter: 13 av 13 klara".
 - Tentor syns i portalen så snart deras uppgifter är skrivna. `fyll` sköter det.
 
+### Tentakärnan (inte en del av körningen än)
+- Tentakärnans överblick byggs i en chatt ur de inlästa tentauppgifterna och sparas som mellanresultatet
+  `karna` (`bygg/<kurs>/resultat/karna`, samma form som `karna.json` i DATAFORMAT). Den granskas oberoende.
+- `hamta` packar upp den till `~/arbete/resultat/karna.json` som alla andra mellanresultat. Sammanställningen
+  för den vidare till kursmappen, tar bort kopplingar till tentauppgifter och avsnitt som inte finns, och
+  sätter `operationer` på tentauppgifterna. `fyll` skickar den till portalen som dokumentet `innehall/karna`.
+- Körningen skriver aldrig om `resultat/karna.json`.
+
 ### 9. portal (slutsteget)
 1. Kör `fyll`. Ger den `fel`: rätta resultatfilerna, inte koden, och kör igen, högst tre gånger.
    Kvarstår fel: status `fel` och sluta. Portalen fungerar ändå med det som fyllts på.
