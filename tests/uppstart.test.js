@@ -101,3 +101,50 @@ test('bygget: uppskattad tid och läge', () => {
   assert.deepStrictEqual(U.BYGGORDNING.slice(0, 4), ['motor', 'hamta', 'forbered', 'grundportal'], 'portalen publiceras före AI-stegen');
   assert.ok(U.BYGGORDNING.every((id) => U.BYGGSTEG[id]), 'varje steg har en rubrik');
 });
+
+test('gissaGrupp: filnamnet avgör (FORBATTRINGAR 15)', () => {
+  const g = (namn, info) => U.gissaGrupp(namn, info).grupp;
+  assert.strictEqual(g('Tenta 2023-08-15.pdf'), 'tentor');
+  assert.strictEqual(g('omtenta_linalg.pdf'), 'tentor');
+  assert.strictEqual(g('Exam January.pdf'), 'tentor');
+  assert.strictEqual(g('dugga2.pdf'), 'tentor');
+  assert.strictEqual(g('2024-01-05.pdf'), 'tentor', 'bara ett datum ger Tentor');
+  assert.strictEqual(g('230815.pdf'), 'tentor', 'kort datum');
+  assert.strictEqual(g('Kursplan 1MA351.pdf'), 'kursplan');
+  assert.strictEqual(g('syllabus.pdf'), 'kursplan');
+  assert.strictEqual(g('TimeEdit_export.pdf'), 'schema');
+  assert.strictEqual(g('Schema VT27.pdf'), 'schema');
+  assert.strictEqual(g('arbetsblad_1.pdf'), 'lektioner');
+  assert.strictEqual(g('Lektion 3.pdf'), 'lektioner');
+  assert.strictEqual(g('ovning4.pdf'), 'lektioner');
+  assert.strictEqual(g('R3 (2).pdf'), 'lektioner', 'räkneövning som i bygg/filer.py');
+  assert.strictEqual(g('Kurs-PM.pdf'), 'info');
+  assert.strictEqual(g('studiehandledning.pdf'), 'info');
+  assert.strictEqual(g('kursinfo vt27.pdf'), 'info');
+});
+
+test('gissaGrupp: lösningar följer sin tenta eller sitt blad', () => {
+  const r = U.gissaGrupp('2024-01-05losn.pdf');
+  assert.deepStrictEqual([r.grupp, r.losning, r.osaker], ['tentor', true, false]);
+  assert.strictEqual(U.gissaGrupp('arbetsblad_1_losningar.pdf').grupp, 'lektioner');
+  assert.strictEqual(U.gissaGrupp('Tenta 2023-08-15 facit.pdf').grupp, 'tentor');
+  assert.strictEqual(U.gissaGrupp('arbetsblad_1.pdf').losning, false);
+});
+
+test('gissaGrupp: strukturen och titeln', () => {
+  assert.strictEqual(U.gissaGrupp('linalg.pdf', { sidor: 320, bokmarken: 40 }).grupp, 'bok');
+  assert.strictEqual(U.gissaGrupp('linalg.pdf', { sidor: 4 }).grupp, 'ovrigt');
+  assert.strictEqual(U.gissaGrupp('Kompendium.pdf').grupp, 'bok');
+  assert.strictEqual(U.gissaGrupp('dokument1.pdf', { titel: 'Tentamen i Linjär algebra II' }).grupp, 'tentor', 'titeln som extra namn');
+  assert.strictEqual(U.gissaGrupp('Tenta 2023-08-15.pdf', { sidor: 200 }).grupp, 'tentor', 'namnet vinner över sidantalet');
+});
+
+test('gissaGrupp: säkert reservläge', () => {
+  assert.deepStrictEqual(U.gissaGrupp('scan0001.pdf'), { grupp: 'ovrigt', osaker: true, losning: false });
+  const motstridig = U.gissaGrupp('Tenta schema.pdf');
+  assert.deepStrictEqual([motstridig.grupp, motstridig.osaker], ['ovrigt', true]);
+  assert.strictEqual(U.gissaGrupp('').grupp, 'ovrigt');
+  assert.strictEqual(U.gissaGrupp('Tenta 2023-08-15.pdf').osaker, false);
+  assert.strictEqual(U.gissaGrupp('2099-99-99.pdf').grupp, 'ovrigt', 'ogiltigt datum är inget datum');
+  assert.ok(U.GRUPPER.some((x) => x[0] === U.gissaGrupp('x').grupp));
+});

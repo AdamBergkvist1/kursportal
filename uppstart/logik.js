@@ -126,7 +126,46 @@
     return tyst > 25 * 60000 ? 'tyst' : 'kor';
   }
 
-  var Uppstart = { STEG: STEG, BYGGSTEG: BYGGSTEG, BYGGORDNING: BYGGORDNING, uppskattning: uppskattning, tidText: tidText, byggLage: byggLage, GRUPPER: GRUPPER, MAXTEXT: MAXTEXT, MAX: MAX, filtyp: filtyp, delaPlan: delaPlan, storlek: storlek, lage: lage, sammanfattning: sammanfattning, kanBygga: kanBygga,
+
+  /* ---------- Gissad grupp för den samlade släppzonen (FORBATTRINGAR 15, BESLUT 2026-11-11) ---------- */
+  // Utan AI: filnamnet, sedan titeln i PDF:ens metadata, sedan ett datum, sedan sidantal och bokmärken.
+  // Ingen träff eller motstridiga träffar ger Övrigt, märkt osäker.
+  var NYCKELORD = [
+    ['tentor', /tenta|\bexams?\b|dugga/],
+    ['kursplan', /kursplan|syllabus/],
+    ['schema', /schema|timeedit/],
+    ['lektioner', /lektion|[oö]vning|blad/],
+    ['info', /\bkurs ?pm\b|\bpm\b|kursinfo|studiehandledning/],
+    ['bok', /kompendium|kursbok|\bbok\b|textbook/]
+  ];
+  function rensa(t) { return String(t || '').toLowerCase().replace(/[_\-.]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function traffar(t) {
+    t = rensa(t);
+    var ut = NYCKELORD.filter(function (n) { return n[1].test(t); }).map(function (n) { return n[0]; });
+    if (!ut.length && /^[rl] ?\d+$/.test(t)) ut.push('lektioner'); // "R3", "L2" som i bygg/filer.py samlingsnamn
+    return ut;
+  }
+  function harDatum(t) {
+    var giltig = function (m, d) { return +m >= 1 && +m <= 12 && +d >= 1 && +d <= 31; }, m;
+    if ((m = /(?:^|\D)(?:19|20)\d{2}-?(\d{2})-?(\d{2})(?!\d)/.exec(t)) && giltig(m[1], m[2])) return true;
+    return !!((m = /(?:^|\D)\d{2}(\d{2})(\d{2})(?!\d)/.exec(t)) && giltig(m[1], m[2]));
+  }
+  function gissaGrupp(namn, info) {
+    info = info || {};
+    var stam = String(namn || '').replace(/\.[a-z0-9]+$/i, '').replace(/\s*\(\d+\)$/, '').trim(), m = LOSN_RE.exec(stam);
+    var losning = !!m, bas = m ? stam.slice(0, m.index).replace(/[\s_\-]+$/, '') : stam;
+    var svar = function (g) { return { grupp: g || 'ovrigt', osaker: !g, losning: losning }; };
+    var kallor = [traffar(bas), traffar(info.titel)];
+    for (var i = 0; i < kallor.length; i++) {
+      if (kallor[i].length === 1) return svar(kallor[i][0]);
+      if (kallor[i].length > 1) return svar(null);
+    }
+    if (harDatum(bas)) return svar('tentor');
+    if (!losning && ((info.sidor || 0) >= 80 || (info.bokmarken || 0) >= 8)) return svar('bok');
+    return svar(null);
+  }
+
+  var Uppstart = { gissaGrupp: gissaGrupp, STEG: STEG, BYGGSTEG: BYGGSTEG, BYGGORDNING: BYGGORDNING, uppskattning: uppskattning, tidText: tidText, byggLage: byggLage, GRUPPER: GRUPPER, MAXTEXT: MAXTEXT, MAX: MAX, filtyp: filtyp, delaPlan: delaPlan, storlek: storlek, lage: lage, sammanfattning: sammanfattning, kanBygga: kanBygga,
     videolankar: videolankar, giltigtDatum: giltigtDatum, kursJson: kursJson, nyttId: nyttId, dagarKvar: dagarKvar };
   if (typeof module !== 'undefined' && module.exports) module.exports = Uppstart; else root.Uppstart = Uppstart;
 })(this);
