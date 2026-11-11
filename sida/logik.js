@@ -219,6 +219,11 @@
     var tot = kap[1] + ten[1] + bl[1];
     return { rubrik: 'Kursen läses in.', text: 'En del fungerar redan, resten blir tillgängligt så fort det är klart.', detalj: d.join(' · '), andel: tot ? (kap[0] + ten[0] + bl[0]) / tot : 0 };
   }
+  // Ska knappen "Bygg kapitel N nu" synas? Bara medan bygget pågår och kapitlet ännu inte är läst. Inget bygge (klart eller okänt) = ingen knapp.
+  function kapitelSaknas(st, kap) {
+    if (!st || st.klar || !kap || !st.kapitel || st.kapitel.length !== 2) return false;
+    return Number(kap) > st.kapitel[0];
+  }
   // Tillbaka-pilen: vyerna man kom ifrån, senaste sist.
   function tillbakaLagg(stack, fran, till) {
     if (!fran || fran === till) return stack;
@@ -449,6 +454,6 @@
     fortsatt: fortsatt, hashTitel: hashTitel, overblick: overblick, sekunder: sekunder, ytLank: ytLank, videorFor: videorFor,
     sokNorm: sokNorm, sokIndex: sokIndex, sok: sok, SOKRUBRIK: SOKRUBRIK,
     uppgiftsFraga: uppgiftsFraga, avsnittsFraga: avsnittsFraga, LEDTRAD: LEDTRAD, LOSNING: LOSNING, samtalDok: samtalDok,
-    tentaVikter: tentaVikter, opVikter: opVikter, karnaLista: karnaLista, opKapitel: opKapitel, opInlast: opInlast };
+    tentaVikter: tentaVikter, opVikter: opVikter, karnaLista: karnaLista, kapitelSaknas: kapitelSaknas, opKapitel: opKapitel, opInlast: opInlast };
   if (typeof module !== 'undefined' && module.exports) module.exports = Logik; else root.Logik = Logik;
 })(this);

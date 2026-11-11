@@ -392,3 +392,12 @@ test('opKapitel och opInlast', () => {
   assert.strictEqual(L.opKapitel(J, J.operationer.K4), null);
   assert.ok(L.opInlast(J.operationer.K1) && !L.opInlast(J.operationer.K2));
 });
+
+test('kapitelSaknas: knappen bara medan bygget pågår och kapitlet inte är läst', () => {
+  assert.strictEqual(L.kapitelSaknas(null, '3'), false);
+  assert.strictEqual(L.kapitelSaknas({ klar: true, kapitel: [2, 5] }, '3'), false);
+  assert.strictEqual(L.kapitelSaknas({ kapitel: [2, 5] }, '3'), true);
+  assert.strictEqual(L.kapitelSaknas({ kapitel: [3, 5] }, '3'), false);
+  assert.strictEqual(L.kapitelSaknas({ kapitel: [2, 5] }, null), false);
+  assert.strictEqual(L.kapitelSaknas({}, '3'), false);
+});
