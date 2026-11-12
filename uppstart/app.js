@@ -1,5 +1,5 @@
 // Mina kurser och uppstarten. Svaren sparas i artefaktens databas (kurser/<id>), filerna i fillagret (assets).
-// Bygget kopplas på i steg 3 av planen; tills dess är Bygg-knappen inaktiv (BESLUT 2026-11-02).
+// Bygget startas från byggrutan (docs/BYGGKORNING.md); kopplades på i steg 3 av planen (BESLUT 2026-11-02).
 (function () {
   'use strict';
   var U = window.Uppstart, STEG = U.STEG;
