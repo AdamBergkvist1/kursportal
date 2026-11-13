@@ -57,8 +57,12 @@ Valfria fält som alltid gäller:
 {"status": "kör", "del": "grund", "startad": "<ISO>", "uppdaterad": "<ISO>",
  "ordning": ["motor", "hamta", "forbered", "grundportal", "avgransning", "uppgifter", "tentor", "blad", "portal"],
  "steg": {"<id>": {"lage": "vantar|kor|klar|fel|hoppad", "text": "kort rad"}},
- "logg": [{"t": "<ISO>", "text": "…"}], "portal": null, "fel": null, "sammanfattning": null}
+ "logg": [{"t": "<ISO>", "text": "…"}], "portal": null, "fel": null, "sammanfattning": null,
+ "kapitel": ["2"], "delar": {"klar": false, "kapitel": [1, 5], "tentor": [13, 13], "blad": [2, 8], "kapitel_lista": [{"nr": "1", "klar": true}]}}
 ```
+
+- `kapitel` = indatats `kapitel` (eller det kapitel `grupper` valde). `delar` = `status` ur senaste `fyll`-raden,
+  oförändrad. Mina kurser visar ur den vilka kapitel som är byggda och vilket som byggs härnäst (PLAN 6.2).
 
 - Läs dokumentet **en gång** i början. Därefter ger resultatet av varje skrivning nästa `version`,
   så du läser det aldrig igen.
@@ -85,7 +89,7 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
 2. Har `portal` ett värde större än 0: `ArtifactData` `batch`, `url` = portalen,
    `writes` = innehållet i `~/ut/portal-batch.json`.
 3. Ett anrop till Mina kurser: `batch` med `writes` ur `~/ut/minakurser-batch.json` **plus** en
-   `update` av statusdokumentet, med steget och en loggrad.
+   `update` av statusdokumentet, med steget, en loggrad och `delar` = `status` ur `fyll`-raden.
 4. Ger `fel` något: skriv det i loggen och fortsätt. Slutsteget rättar det.
 
 ## Stegen
@@ -95,7 +99,8 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
 - Kontrollera verktygen i ett anrop:
   `python3 -c "import pypdf, pdfplumber, PIL, sympy" && pdftoppm -v && pdftotext -v && node -v`.
   Saknas något: `pip install --break-system-packages <paket>`.
-- `ArtifactData` `get` `kurser/<kurs>` i Mina kurser och spara `data` som `~/in/kurspost.json`. Hämta
+- `ArtifactData` `get` `kurser/<kurs>` och `installning/bygg` i Mina kurser. Spara `kurser/<kurs>`:s `data`
+  som `~/in/kurspost.json`; ur `installning/bygg` behövs `trigger` (steg 4). Hämta
   varje fil med `Artifact` `read`, `url` = sida, `path` = filens `id`, `out_dir` = `~/in/filer`. Det
   måste ske en fil i taget.
 - Hämta mellanresultaten: `ArtifactData` `list` `bygg/<kurs>/resultat` med `out_dir`. Packa upp varje
@@ -114,7 +119,9 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
    `python3 ~/motor/bygg/bygg.py ~/kurs ~/dist`.
 2. Finns `portal`: använd den. Annars: publicera `~/dist/index.html` som en ny artefakt med
    `capabilities: {"db": {}, "sample": {}, "assets": {}}`, `icon: "book"`, titeln = kursnamnet och
-   beskrivningen "Kursportal för <kursnamn>".
+   beskrivningen "Kursportal för <kursnamn>". Skriv sedan portalens `installning/bygg` med `set`:
+   `{"trigger": <ur Mina kurser>, "sida": <sida>, "kurs": <kurs>, "motor": <motor>, "modell": "sonnet"}`, så att
+   portalens knapp "Bygg kapitel N nu" fungerar. Skrivs bara när portalen är ny eller dokumentet saknas.
 3. Bilderna: `python3 ~/motor/bygg/bilder.py lista ~/kurs ~/arbete/bilder.json`.
    - **Före uppladdningen:** en statusrad, till exempel "Laddar upp 294 bilder". En stor bok tar
      flera minuter, och utan raden ser det ut som att bygget står still.
