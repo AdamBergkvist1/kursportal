@@ -185,3 +185,41 @@ test('sorteringsrad efter släpp på navet', () => {
   assert.strictEqual(U.sorteringsrad({ ovrigt: 3 }, 1), '3 filer: 2 övrigt, 1 osäker i Övrigt');
   assert.strictEqual(U.sorteringsrad({ tentor: 1, schema: 2, info: 1 }, 0), '4 filer: 1 tenta, 2 scheman, 1 kursinformation');
 });
+
+test('bygget: kapitelLage ur delar.kapitel_lista', () => {
+  assert.strictEqual(U.kapitelLage(null), null);
+  assert.strictEqual(U.kapitelLage({}), null);
+  assert.strictEqual(U.kapitelLage({ delar: {} }), null);
+  assert.deepStrictEqual(U.kapitelLage({ delar: { kapitel_lista: [{ nr: '1', klar: true }, { nr: '2', klar: false }, { nr: '3', klar: false }] } }),
+    { lista: [{ nr: '1', klar: true }, { nr: '2', klar: false }, { nr: '3', klar: false }], klara: 1, totalt: 3, nasta: '2' });
+  const alla = U.kapitelLage({ delar: { kapitel_lista: [{ nr: '1', klar: true }] } });
+  assert.deepStrictEqual([alla.klara, alla.totalt, alla.nasta], [1, 1, null]);
+});
+
+test('bygget: byggVal, vad startknappen gör', () => {
+  const lista = [{ nr: '1', klar: true }, { nr: '2', klar: false }];
+  const med = { status: 'klar', portal: 'https://p', delar: { kapitel_lista: lista } };
+  assert.strictEqual(U.byggVal(med, 'kor'), null);
+  assert.strictEqual(U.byggVal(med, 'startar'), null);
+  assert.deepStrictEqual(U.byggVal(null, 'ingen'), { text: 'Bygg grunden', kapitel: null });
+  assert.deepStrictEqual(U.byggVal({ status: 'klar' }, 'klar'), { text: 'Bygg grunden', kapitel: null }, 'ingen portal: grunden först');
+  assert.deepStrictEqual(U.byggVal({ status: 'fel', kapitel: ['2'] }, 'fel'), { text: 'Bygg grunden', kapitel: null }, 'ingen portal: grunden först');
+  assert.deepStrictEqual(U.byggVal({ status: 'fel', portal: 'https://p', kapitel: ['2'] }, 'fel'), { text: 'Fortsätt bygget', kapitel: ['2'] });
+  assert.deepStrictEqual(U.byggVal({ status: 'kor', portal: 'https://p' }, 'tyst'), { text: 'Fortsätt bygget', kapitel: null });
+  assert.deepStrictEqual(U.byggVal(med, 'klar'), { text: 'Bygg kapitel 2', kapitel: ['2'] });
+  assert.strictEqual(U.byggVal({ status: 'klar', portal: 'https://p', delar: { kapitel_lista: [{ nr: '1', klar: true }] } }, 'klar'), null);
+  assert.deepStrictEqual(U.byggVal({ status: 'klar', portal: 'https://p' }, 'klar'), { text: 'Bygg nästa kapitel', kapitel: null });
+});
+
+test('bygget: delarRader', () => {
+  assert.deepStrictEqual(U.delarRader(), []);
+  assert.deepStrictEqual(U.delarRader({ kapitel: [2, 5], tentor: [13, 13], blad: [3, 8] }), ['Kapitel 2 av 5', 'Tentor 13 av 13', 'Blad 3 av 8']);
+  assert.deepStrictEqual(U.delarRader({ kapitel: [1, 2], tentor: [13, 13], blad: [0, 0] }), ['Kapitel 1 av 2', 'Tentor 13 av 13']);
+  assert.deepStrictEqual(U.delarRader({ kapitel: [1, 2] }), ['Kapitel 1 av 2']);
+});
+
+test('bygget: uppskattning för ett kapitel efter det första', () => {
+  assert.deepStrictEqual(U.uppskattning({ filer: { bok: [{ namn: 'k.pdf' }] } }, true).minuter, 15);
+  assert.strictEqual(U.uppskattning({ filer: { bok: [{ namn: 'k.pdf' }] } }, false).minuter, 28);
+  assert.strictEqual(U.uppskattning({ filer: { bok: [{ namn: 'k.pdf' }] } }).minuter, 28);
+});

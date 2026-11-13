@@ -109,10 +109,37 @@
   var BYGGORDNING = ['motor', 'hamta', 'forbered', 'grundportal', 'avgransning', 'uppgifter', 'tentor', 'blad', 'portal'];
   var LOSN_RE = /[\s_\-]*(l[oö]sn(ing(ar|sförslag)?)?|losningar|solutions?|sol|facit|svar)$/i;
   // Grov uppskattning av byggtiden i minuter. Kalibreras mot verkliga byggen (BESLUT 2026-11-01).
-  function uppskattning(s) {
+  function uppskattning(s, foljande) {
     var f = (s && s.filer) || {}, utan = function (l) { return (l || []).filter(function (x) { return !LOSN_RE.test(String(x.namn).replace(/\.[a-z0-9]+$/i, '').replace(/\s*\(\d+\)$/, '')); }).length; };
+    if (foljande) return { minuter: 15, tentor: utan(f.tentor), blad: utan(f.lektioner), bok: !!(f.bok || []).length };
     var bok = (f.bok || []).length ? 20 : 0, tentor = utan(f.tentor), blad = utan(f.lektioner);
     return { minuter: 8 + bok + 5 * tentor + 2 * blad, tentor: tentor, blad: blad, bok: !!bok };
+  }
+  // Kapitlens läge ur statusdokumentets delar (grund.py innehall): {lista, klara, totalt, nasta} eller null.
+  function kapitelLage(b) {
+    var l = b && b.delar && b.delar.kapitel_lista;
+    if (!l || !l.length) return null;
+    var klara = l.filter(function (x) { return x.klar; }).length, nasta = null;
+    for (var i = 0; i < l.length; i++) if (!l[i].klar) { nasta = l[i].nr; break; }
+    return { lista: l, klara: klara, totalt: l.length, nasta: nasta };
+  }
+  // Vad startknappen gör: {text, kapitel} eller null medan bygget pågår eller när allt är byggt.
+  function byggVal(b, bl) {
+    if (bl === 'kor' || bl === 'startar') return null;
+    if (bl === 'ingen' || !b || !b.portal) return { text: 'Bygg grunden', kapitel: null };
+    if (bl === 'fel' || bl === 'tyst') return { text: 'Fortsätt bygget', kapitel: b.kapitel || null };
+    var kl = kapitelLage(b);
+    if (kl) return kl.nasta ? { text: 'Bygg kapitel ' + kl.nasta, kapitel: [kl.nasta] } : null;
+    return { text: 'Bygg nästa kapitel', kapitel: null };
+  }
+  // Rader som 'Kapitel 2 av 5' ur delar.kapitel/tentor/blad (par [klara, totalt]); delar utan totalt hoppas över.
+  function delarRader(delar) {
+    var rader = [];
+    [['kapitel', 'Kapitel'], ['tentor', 'Tentor'], ['blad', 'Blad']].forEach(function (x) {
+      var p = delar && delar[x[0]];
+      if (p && p[1] > 0) rader.push(x[1] + ' ' + p[0] + ' av ' + p[1]);
+    });
+    return rader;
   }
   function tidText(min) { return min < 60 ? 'ca ' + Math.max(5, Math.round(min / 5) * 5) + ' minuter' : 'ca ' + (Math.round(min / 30) / 2).toString().replace('.', ',') + ' timmar'; }
   // Byggets läge ur statusdokumentet: ingen | startar | kor | klar | fel | tyst (inget hörts på länge).
@@ -201,7 +228,7 @@
     return tot + (tot === 1 ? ' fil: ' : ' filer: ') + delar.join(', ');
   }
 
-  var Uppstart = { gissaGrupp: gissaGrupp, HJUL: HJUL, hjulVinklar: hjulVinklar, hjulTraff: hjulTraff, hjulSektor: hjulSektor, sorteringsrad: sorteringsrad, STEG: STEG, BYGGSTEG: BYGGSTEG, BYGGORDNING: BYGGORDNING, uppskattning: uppskattning, tidText: tidText, byggLage: byggLage, GRUPPER: GRUPPER, MAXTEXT: MAXTEXT, MAX: MAX, filtyp: filtyp, delaPlan: delaPlan, storlek: storlek, lage: lage, sammanfattning: sammanfattning, kanBygga: kanBygga,
+  var Uppstart = { gissaGrupp: gissaGrupp, HJUL: HJUL, hjulVinklar: hjulVinklar, hjulTraff: hjulTraff, hjulSektor: hjulSektor, sorteringsrad: sorteringsrad, STEG: STEG, BYGGSTEG: BYGGSTEG, BYGGORDNING: BYGGORDNING, uppskattning: uppskattning, kapitelLage: kapitelLage, byggVal: byggVal, delarRader: delarRader, tidText: tidText, byggLage: byggLage, GRUPPER: GRUPPER, MAXTEXT: MAXTEXT, MAX: MAX, filtyp: filtyp, delaPlan: delaPlan, storlek: storlek, lage: lage, sammanfattning: sammanfattning, kanBygga: kanBygga,
     videolankar: videolankar, giltigtDatum: giltigtDatum, kursJson: kursJson, nyttId: nyttId, dagarKvar: dagarKvar };
   if (typeof module !== 'undefined' && module.exports) module.exports = Uppstart; else root.Uppstart = Uppstart;
 })(this);

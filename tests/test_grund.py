@@ -176,7 +176,7 @@ class Grund(unittest.TestCase):
         d = json.load(open(os.path.join(ut, 'uppgifter-kap1.json')))
         self.assertEqual((d['typ'], sorted(d['uppgifter'])), ('uppgifter', ['1.3']), 'bara det som är inläst')
         self.assertEqual(json.load(open(os.path.join(ut, 'tenta-25-01-10.json')))['tenta']['id'], '25-01-10')
-        self.assertEqual(json.load(open(os.path.join(ut, 'status.json'))), {'klar': False, 'kapitel': [1, 2], 'tentor': [1, 2], 'blad': [1, 1]})
+        self.assertEqual(json.load(open(os.path.join(ut, 'status.json'))), {'klar': False, 'kapitel': [1, 2], 'tentor': [1, 2], 'blad': [1, 1], 'kapitel_lista': [{'nr': '1', 'klar': True}, {'nr': '2', 'klar': False}]})
         # bildernas namn bär innehållets fingeravtryck: en ny bild med samma sida får ett nytt namn och
         # laddas upp på nytt, i stället för att den gamla adressen återanvänds (LA2 2026-11-06)
         import re as _re
