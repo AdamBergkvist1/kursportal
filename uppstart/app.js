@@ -154,7 +154,7 @@
   }
   // Bygget: knapp, uppskattning och framsteg live ur bygg/<kurs> (docs/BYGGKORNING.md)
   function byggRuta(k) {
-    var id = vy.id, b = bygg[id], bl = U.byggLage(b, Date.now(), byggSett[id]), u = U.uppskattning(k);
+    var id = vy.id, b = bygg[id], bl = U.byggLage(b, Date.now(), byggSett[id]), u = U.uppskattning(k, !!(b && b.portal));
     var h = '<div class="byggruta" id="byggruta"><div class="rubrikrad"><b>Bygga portalen</b>' + (b && b.portal ? '<a class="knapp sek liten" href="' + esc(b.portal) + '" target="_blank" rel="noopener">Öppna portalen</a>' : '') + '</div>';
     if (bl === 'kor' || bl === 'startar' || ((bl === 'fel' || bl === 'tyst' || bl === 'klar') && b && b.steg && Object.keys(b.steg).length)) h += byggSteg(b, bl);
     if (bl === 'klar') h += '<div class="byggklar">✓ ' + esc(b.sammanfattning || 'Grunden är byggd.') + '</div>';
@@ -162,9 +162,16 @@
     if (bl === 'tyst') h += '<div class="varning">Inget har hörts från bygget på ett tag. Det kan ha stannat. Ett nytt försök fortsätter där det slutade.</div>';
     if (bl === 'kor' || bl === 'startar') return h + '<span class="liten svag">Bygget pågår i molnet och fortsätter även om sidan stängs.</span></div>';
     if (!byggConf) return h + '<span class="liten dampad">Grunden byggs först: kapitel, avsnitt, satser, uppgifter, tentor och blad. Sedan Tentakärnan ett kapitel i taget.</span><div><button type="button" class="knapp prim" disabled>Bygg grunden</button></div><span class="liten svag">Bygget är inte påkopplat för den här sidan.</span></div>';
-    var text = bl === 'klar' ? 'Bygg om grunden' : bl === 'fel' || bl === 'tyst' ? 'Fortsätt bygget' : 'Bygg grunden';
+    var val = U.byggVal(b, bl), kl = U.kapitelLage(b);
+    if (kl && bl === 'klar') {
+      h += '<div class="kapmarken" aria-label="Kapitel">' + kl.lista.map(function (x) { return '<span class="kapmarke' + (x.klar ? ' klar' : '') + '">' + (x.klar ? '✓ ' : '') + esc(x.nr) + '</span>'; }).join('') + '</div>';
+      var dr = U.delarRader(b.delar);
+      if (dr.length) h += '<span class="liten dampad">' + dr.map(esc).join(' · ') + '</span>';
+      if (!val) return h + '<span class="liten svag">Alla kapitel är byggda.</span></div>';
+    }
+    var text = esc(val ? val.text : 'Bygg grunden');
     return h + (bl === 'ingen' ? '<span class="liten dampad">Grunden: kapitel, avsnitt, satser och definitioner med sida, boksidorna, bokens uppgifter med facit, ' + (u.tentor ? u.tentor + (u.tentor === 1 ? ' tenta' : ' tentor') + ' med lösningar, ' : '') + (u.blad ? u.blad + ' blad, ' : '') + 'avgränsning mot kursplanen och examinationen. Tentakärnan byggs sedan ett kapitel i taget.</span>' : '') +
-      '<div class="rad"><button type="button" class="knapp prim" data-bygg="grund"' + (U.kanBygga(k) ? '' : ' disabled') + '>' + text + '</button><span class="liten dampad">Uppskattad tid: ' + U.tidText(u.minuter) + '</span></div>' +
+      '<div class="rad"><button type="button" class="knapp prim" data-bygg="grund"' + (val && val.kapitel ? ' data-kapitel="' + esc(val.kapitel.join(',')) + '"' : '') + (U.kanBygga(k) ? '' : ' disabled') + '>' + text + '</button><span class="liten dampad">Uppskattad tid: ' + U.tidText(u.minuter) + '</span></div>' +
       '<span class="liten svag">Använder din Claude-användning. Bygget körs i molnet; sidan kan stängas under tiden.</span></div>';
   }
   function byggSteg(b, bl) {
@@ -183,13 +190,13 @@
     needs_reauth: 'Claude Code Remote behöver anslutas igen under Inställningar → Connectors.', not_in_manifest: 'Sidan fick inte tillåtelse att starta bygget.',
     not_granted: 'Sidan fick inte tillåtelse att använda Claude Code Remote.', consent_required: 'Tillåt sidan att använda Claude Code Remote och försök igen.',
     rate_limited: 'För många försök just nu. Vänta en stund.', tool_error: 'Bygget kunde inte startas.' };
-  function startaBygg(del) {
+  function startaBygg(del, kapitel) {
     var id = vy.id, b = bygg[id] || {};
     if (!mcp || !byggConf) { visaFel('Bygget kan bara startas när sidan är öppen i Claude.'); return; }
-    var start = { status: 'startar', del: del, startad: nu(), uppdaterad: nu(), ordning: b.ordning || [], steg: b.steg || {}, logg: (b.logg || []).concat([{ t: nu(), text: 'Bygget startat från Mina kurser.' }]).slice(-60), portal: b.portal || null, fel: null, sammanfattning: null };
+    var start = { status: 'startar', del: del, startad: nu(), uppdaterad: nu(), kapitel: kapitel && kapitel.length ? kapitel : null, delar: b.delar || null, ordning: b.ordning || [], steg: b.steg || {}, logg: (b.logg || []).concat([{ t: nu(), text: 'Bygget startat från Mina kurser.' }]).slice(-60), portal: b.portal || null, fel: null, sammanfattning: null };
     bygg[id] = start; ljud('klar'); render(false);
     db.doc('bygg/' + id).set(start).then(function () {
-      return mcp.callTool('Claude Code Remote', 'fire_trigger', { trigger_id: byggConf.trigger, text: JSON.stringify({ sida: byggConf.sida, kurs: id, del: del, motor: byggConf.motor }) });
+      return mcp.callTool('Claude Code Remote', 'fire_trigger', { trigger_id: byggConf.trigger, text: JSON.stringify(Object.assign({ sida: byggConf.sida, kurs: id, del: del, motor: byggConf.motor, modell_skriv: byggConf.modell || 'sonnet' }, start.kapitel ? { kapitel: start.kapitel } : {})) });
     }).catch(function (e) {
       var t = MCPFEL[e && e.code] || 'Bygget kunde inte startas (' + ((e && e.code) || 'okänt fel') + ').';
       var f = Object.assign({}, start, { status: 'fel', fel: t, uppdaterad: nu() });
@@ -458,7 +465,7 @@
       andra(vy.id, function (k) { k.filer[bh[0]].forEach(function (x) { if (x.id === bf.id || (bf.delAv && x.delAv === bf.delAv)) delete x.osaker; }); }, true); ljud('klick'); render(false); return; }
     if (t.hasAttribute('data-samlad-dolj')) { andra(vy.id, function (k) { k.samladDold = true; }, true); ljud('mjuk'); render(false); return; }
     if (t.hasAttribute('data-samlad-visa')) { andra(vy.id, function (k) { delete k.samladDold; }, true); ljud('klick'); render(false); return; }
-    if (t.hasAttribute('data-bygg')) { startaBygg(t.getAttribute('data-bygg')); return; }
+    if (t.hasAttribute('data-bygg')) { startaBygg(t.getAttribute('data-bygg'), t.hasAttribute('data-kapitel') ? t.getAttribute('data-kapitel').split(',') : null); return; }
     if (t.hasAttribute('data-bort')) { var b = t.getAttribute('data-bort').split('|'); taBort(b[0], Number(b[1])); return; }
     if (t.hasAttribute('data-avfard')) { var a = t.getAttribute('data-avfard').split('|'); laddar[a[0]] = (laddar[a[0]] || []).filter(function (x) { return x.tmp !== a[1]; }); render(false); return; }
   });

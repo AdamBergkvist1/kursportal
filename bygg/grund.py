@@ -416,8 +416,11 @@ def innehall(arbete, kursmapp, utmapp):
     os.makedirs(utmapp, exist_ok=True)
     docs = {}
     klara_kap = 0
+    kap_lista = []
     for g in upp['uppgiftsgrupper']:
-        if not os.path.exists(g['resultat']):
+        klar_g = os.path.exists(g['resultat'])
+        kap_lista.append({'nr': str(g['kapitel']), 'klar': klar_g})
+        if not klar_g:
             continue
         klara_kap += 1
         nr = {n for n in (_las(g['resultat'], {}) or {})}
@@ -434,6 +437,7 @@ def innehall(arbete, kursmapp, utmapp):
     n_ten = len([t for t in upp['tentor'] if t.get('uppgiftssidor')])
     st = {'kapitel': [klara_kap, len(upp['uppgiftsgrupper'])], 'tentor': [len([t for t in tentor if t.get('inlast')]), n_ten], 'blad': [klara_blad, len(upp['blad'])]}
     st = dict({'klar': all(a >= b for a, b in st.values())}, **st)
+    st['kapitel_lista'] = kap_lista
     docs['status'] = st
     ka = _las(os.path.join(kursmapp, 'karna.json'))
     if ka and ka.get('operationer'):
