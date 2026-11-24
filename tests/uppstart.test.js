@@ -223,3 +223,15 @@ test('bygget: uppskattning för ett kapitel efter det första', () => {
   assert.strictEqual(U.uppskattning({ filer: { bok: [{ namn: 'k.pdf' }] } }, false).minuter, 28);
   assert.strictEqual(U.uppskattning({ filer: { bok: [{ namn: 'k.pdf' }] } }).minuter, 28);
 });
+
+test('videoRad: raden "Videoförslag till kapitel N" när förslag finns och bygget inte pågår', () => {
+  const b = { videoforslag: { kapitel: '3', antal: 7 } };
+  assert.deepStrictEqual(U.videoRad(b, 'klar'), { text: 'Videoförslag till kapitel 3', hash: '#kap-3' });
+  assert.deepStrictEqual(U.videoRad(b, 'fel'), { text: 'Videoförslag till kapitel 3', hash: '#kap-3' });
+  assert.strictEqual(U.videoRad({ videoforslag: { kapitel: '3', antal: 0 } }, 'klar'), null, 'antal 0');
+  assert.strictEqual(U.videoRad({ videoforslag: null }, 'klar'), null, 'null');
+  assert.strictEqual(U.videoRad({}, 'klar'), null, 'saknas');
+  assert.strictEqual(U.videoRad(null, 'ingen'), null, 'inget dokument');
+  assert.strictEqual(U.videoRad(b, 'kor'), null, 'bygget kör');
+  assert.strictEqual(U.videoRad(b, 'startar'), null, 'bygget startar');
+});

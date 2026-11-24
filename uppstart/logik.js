@@ -132,6 +132,12 @@
     if (kl) return kl.nasta ? { text: 'Bygg kapitel ' + kl.nasta, kapitel: [kl.nasta] } : null;
     return { text: 'Bygg nästa kapitel', kapitel: null };
   }
+  // Raden "Videoförslag till kapitel N" i byggrutan (spec 6.3); null utan förslag eller medan bygget pågår.
+  function videoRad(b, bl) {
+    var v = b && b.videoforslag;
+    if (!v || !v.kapitel || !(v.antal > 0) || bl === 'kor' || bl === 'startar') return null;
+    return { text: 'Videoförslag till kapitel ' + v.kapitel, hash: '#kap-' + v.kapitel };
+  }
   // Rader som 'Kapitel 2 av 5' ur delar.kapitel/tentor/blad (par [klara, totalt]); delar utan totalt hoppas över.
   function delarRader(delar) {
     var rader = [];
@@ -228,7 +234,7 @@
     return tot + (tot === 1 ? ' fil: ' : ' filer: ') + delar.join(', ');
   }
 
-  var Uppstart = { gissaGrupp: gissaGrupp, HJUL: HJUL, hjulVinklar: hjulVinklar, hjulTraff: hjulTraff, hjulSektor: hjulSektor, sorteringsrad: sorteringsrad, STEG: STEG, BYGGSTEG: BYGGSTEG, BYGGORDNING: BYGGORDNING, uppskattning: uppskattning, kapitelLage: kapitelLage, byggVal: byggVal, delarRader: delarRader, tidText: tidText, byggLage: byggLage, GRUPPER: GRUPPER, MAXTEXT: MAXTEXT, MAX: MAX, filtyp: filtyp, delaPlan: delaPlan, storlek: storlek, lage: lage, sammanfattning: sammanfattning, kanBygga: kanBygga,
+  var Uppstart = { gissaGrupp: gissaGrupp, HJUL: HJUL, hjulVinklar: hjulVinklar, hjulTraff: hjulTraff, hjulSektor: hjulSektor, sorteringsrad: sorteringsrad, STEG: STEG, BYGGSTEG: BYGGSTEG, BYGGORDNING: BYGGORDNING, uppskattning: uppskattning, kapitelLage: kapitelLage, byggVal: byggVal, videoRad: videoRad, delarRader: delarRader, tidText: tidText, byggLage: byggLage, GRUPPER: GRUPPER, MAXTEXT: MAXTEXT, MAX: MAX, filtyp: filtyp, delaPlan: delaPlan, storlek: storlek, lage: lage, sammanfattning: sammanfattning, kanBygga: kanBygga,
     videolankar: videolankar, giltigtDatum: giltigtDatum, kursJson: kursJson, nyttId: nyttId, dagarKvar: dagarKvar };
   if (typeof module !== 'undefined' && module.exports) module.exports = Uppstart; else root.Uppstart = Uppstart;
 })(this);
