@@ -369,3 +369,23 @@ class Grupper(unittest.TestCase):
         self.assertEqual(grund.bladkapitel('Beräkna skalärprodukten. Se 1.2.', avs), '1')
         self.assertIsNone(grund.bladkapitel('', avs))
         self.assertIsNone(grund.bladkapitel('Allmänna frågor utan koppling.', avs))
+
+
+class VideorInnehall(unittest.TestCase):
+    """innehall: videoförslagen (resultat/videor-kap<N>.json) blir dokumentet videor-kap<N> med typ videor."""
+
+    def test_videor_kap_blir_dokument(self):
+        tmp = tempfile.mkdtemp()
+        try:
+            arbete, km, ut = [os.path.join(tmp, x) for x in ('arbete', 'kurs', 'ut')]
+            os.makedirs(os.path.join(arbete, 'resultat')); os.makedirs(km)
+            with open(os.path.join(arbete, 'uppdrag.json'), 'w') as f:
+                json.dump({'uppgiftsgrupper': [], 'blad': [], 'tentor': []}, f)
+            self.assertNotIn('videor-kap3', grund.innehall(arbete, km, ut))
+            innehall = {'kapitel': '3', 'sokt': '2026-11-25T10:00:00Z', 'videor': [{'id': 'abcdefghijk'}], 'tomma': ['3.5']}
+            with open(os.path.join(arbete, 'resultat', 'videor-kap3.json'), 'w') as f:
+                json.dump(innehall, f)
+            self.assertIn('videor-kap3', grund.innehall(arbete, km, ut))
+            self.assertEqual(json.load(open(os.path.join(ut, 'videor-kap3.json'))), dict(innehall, typ='videor'))
+        finally:
+            shutil.rmtree(tmp)
