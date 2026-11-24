@@ -262,6 +262,7 @@
     return Object.keys(I.videor).map(function (id) { return I.videor[id]; }).filter(function (v) { return (v.avsnitt || []).indexOf(nr) >= 0 && !v.utanfor_kursen && !(v.forslag && v.lage !== 'godkand'); })
       .map(function (v) {
         var u = { id: v.id, titel: v.titel, langd: v.langd, serie: v.serie, nedslag: (v.forslag ? [] : (v.nedslag || []).filter(function (n) { return n.verifierad && (!n.avsnitt || n.avsnitt === nr); })) };
+        if (v.bild) u.bild = v.bild;
         if (v.forslag) { u.kanal = v.kanal; u.okontrollerad = true; }
         return u;
       });

@@ -8,8 +8,14 @@ det här skriptet förbereder underlaget och tar emot svaret.
     python3 bygg/videor.py skriv <arbete> <kap> <underlag.json> <svar.json>
         Kontrollerar underagentens svar och lägger förslagen i <arbete>/resultat/videor-kap<kap>.json
         (tidigare förslag ligger kvar) och en rad i loggens sokningar. Skriver ut en rad JSON.
+        Varje nytt förslag får YouTubes miniatyr som data-URI (`bild`, 160x90). Svarar i.ytimg.com 404 finns
+        videon inte och förslaget avvisas. Vid nätfel: ingen bild, förslaget behålls (portalen visar en ikon).
+
+    python3 bygg/videor.py bilder <videor.json>
+        Lägger till `bild` på inbyggda videor som saknar den (t.ex. LA2 kapitel 2). Skriver ut en rad JSON.
 """
-import json, os, re, sys
+import base64, io, json, os, re, sys
+import urllib.error, urllib.request
 from datetime import datetime, timezone
 
 MAX_PER_AVSNITT = 3
@@ -21,6 +27,55 @@ _URL = [re.compile(p) for p in (
     r'^https?://youtu\.be/' + _ID,
     r'^https?://(?:www\.|m\.)?youtube\.com/shorts/' + _ID)]
 _LANGD = re.compile(r'^(?:\d+:)?[0-5]?\d:[0-5]\d$')
+
+
+def _hamta(vid):
+    """Miniatyren från i.ytimg.com: bytes, 404 om videon inte finns, None vid annat fel."""
+    if os.environ.get('VIDEOR_UTAN_NAT'):  # för testerna
+        return None
+    try:
+        with urllib.request.urlopen('https://i.ytimg.com/vi/%s/mqdefault.jpg' % vid, timeout=10) as r:
+            return r.read()
+    except urllib.error.HTTPError as e:
+        return 404 if e.code == 404 else None
+    except Exception:
+        return None
+
+
+HAMTA = _hamta  # byts ut i testerna
+
+
+def miniatyr(vid):
+    """('ok', data-URI 160x90) | ('saknas', None) när videon inte finns | ('okand', None) vid nätfel."""
+    d = HAMTA(vid)
+    if d == 404:
+        return ('saknas', None)
+    if not isinstance(d, (bytes, bytearray)) or not d:
+        return ('okand', None)
+    try:
+        from PIL import Image
+        im = Image.open(io.BytesIO(d)).convert('RGB').resize((160, 90))
+        f = io.BytesIO(); im.save(f, 'JPEG', quality=72, optimize=True); d = f.getvalue()
+    except Exception:
+        return ('okand', None)
+    return ('ok', 'data:image/jpeg;base64,' + base64.b64encode(d).decode('ascii'))
+
+
+def bilder(videor_fil):
+    """Lägger till `bild` på videor i en videor.json som saknar den."""
+    d = _las(videor_fil, {}) or {}
+    nya = utan = 0
+    for v in d.get('videor') or []:
+        if v.get('bild'):
+            continue
+        lage, uri = miniatyr(v.get('id'))
+        if uri:
+            v['bild'] = uri; nya += 1
+        else:
+            utan += 1
+    if nya:
+        _skriv(videor_fil, d)
+    return {'nya': nya, 'utan': utan}
 
 
 def _las(p, standard=None):
@@ -156,6 +211,19 @@ def skriv(arbete, kap, underlag_fil, svar_fil):
             v['langd'] = f['langd'].strip()
         v.update({'kalla': f['kalla'], 'foreslagen': nu})
         nya.append(v)
+    # miniatyren: kontrollerar samtidigt att videon finns
+    kvar = []
+    for v in nya:
+        lage, uri = miniatyr(v['id'])
+        if lage == 'saknas':
+            skal.append('https://youtu.be/%s: videon finns inte' % v['id'])
+            per[v['avsnitt'][0]] -= 1
+            continue
+        if uri:
+            v['bild'] = uri
+        kvar.append(v)
+    nya = kvar
+    per = {a: n for a, n in per.items() if n > 0}
     tomma = [a for a in sok if a not in per]  # ett avsnitt som fick förslag är inte tomt, vad svaret än säger
     fil = os.path.join(arbete, 'resultat', 'videor-kap%s.json' % kap)
     ut = _las(fil, {}) or {}
@@ -176,6 +244,8 @@ if __name__ == '__main__':
     a = sys.argv[1:]
     if a[:1] == ['underlag'] and len(a) == 6:
         print(json.dumps(underlag(*a[1:]), ensure_ascii=False))
+    elif a[:1] == ['bilder'] and len(a) == 2:
+        print(json.dumps(bilder(a[1]), ensure_ascii=False))
     elif a[:1] == ['skriv'] and len(a) == 5:
         print(json.dumps(skriv(*a[1:]), ensure_ascii=False))
     else:

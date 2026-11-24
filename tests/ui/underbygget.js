@@ -131,7 +131,7 @@ const SKAL = (x) => '<!doctype html><html><head><meta charset=utf8><meta name=vi
   // Videoförslag under Titta (6.3). Bygget är klart här, så sökknappen får synas.
   const FV = (id, titel) => ({ id, titel, kanal: 'Kanal ' + id, avsnitt: ['2.3'], skal: 'Skäl ' + id, langd: '12:40', kalla: 'webb', foreslagen: '2026-11-25T10:00:00Z' });
   await satt('installning/bygg', { trigger: 'trig_1', sida: 'mina-kurser', kurs: 'testkurs', motor: 'https://motor.example/' });
-  await satt('innehall/videor-kap2', { typ: 'videor', kapitel: '2', sokt: '2020-01-01T00:00:00Z', videor: [FV('forslag0001', 'Alfa förslag'), FV('forslag0002', 'Beta förslag')], tomma: [] });
+  await satt('innehall/videor-kap2', { typ: 'videor', kapitel: '2', sokt: '2020-01-01T00:00:00Z', videor: [Object.assign(FV('forslag0001', 'Alfa förslag'), { bild: 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==' }), FV('forslag0002', 'Beta förslag')], tomma: [] });
   await satt('innehall/karna', { typ: 'karna', karna: { grupper: [{ rubrik: 'G', operationer: ['K9'] }], operationer: [{ id: 'K9', namn: 'Ny', avsnitt: ['2.3'], tentor: [] }], regler: [] } });
   await gaTill('#a-2.3');
   const titta = () => page.evaluate(() => { const h = Array.from(document.querySelectorAll('#main section.kort h2')).filter((x) => x.textContent === 'Titta')[0]; return h ? h.parentElement.innerText : ''; });
@@ -139,11 +139,13 @@ const SKAL = (x) => '<!doctype html><html><head><meta charset=utf8><meta name=vi
   kolla(/Videoförslag \(2\)/.test(await titta()) && (await page.$$('.vforslag')).length === 2, '1: Titta visar Videoförslag (2) och två rader');
   kolla(/Kanal forslag0001 · 12:40 \(ej kontrollerad\)/.test(await titta()) && /Skäl forslag0001/.test(await titta()), '1: kanal, längd och skäl syns');
   kolla(await page.$$eval('.vforslag a[href*="youtube.com/watch?v=forslag0001"]', (a) => a.length) === 1, '1: titeln är en länk till videon');
+  kolla(await page.$('.vforslag .vmini img[src^="data:image/jpeg"]') !== null && (await page.$$('.vforslag .vmini img')).length === 1, '1: miniatyr när bild finns, grå ruta annars');
+  kolla(await page.evaluate(() => { const r = document.querySelector('.vforslag'), k = r.querySelector('.vknappar').getBoundingClientRect(), t = r.querySelector('.vtitel').getBoundingClientRect(); return k.left > t.left && k.top < t.bottom; }), '1: knapparna står till höger om titeln');
   kolla((await page.$$('.video')).length === 0, '1: obesvarade förslag syns inte som videor');
   await page.click('[data-vbeslut="godkand"][data-vid="forslag0001"]'); await page.waitForTimeout(200);
   let b = await beslut();
   kolla(b && b.beslut && b.beslut.forslag0001 && b.beslut.forslag0001.lage === 'godkand', '2: portal/videor har beslut godkand');
-  kolla(/Godkänd\./.test(await titta()) && await page.$('[data-vbeslut="forslag"][data-vid="forslag0001"]') !== null, '2: raden visar Godkänd. och Ångra');
+  kolla(/Godkänd: Alfa förslag/.test(await titta()) && await page.$('[data-vbeslut="forslag"][data-vid="forslag0001"]') !== null, '2: raden visar Godkänd. och Ångra');
   kolla(await page.$$eval('.video a', (a) => a.some((x) => /forslag0001/.test(x.href))), '2: videon står bland de godkända');
   kolla(/Kanal forslag0001 · 12:40 \(längd ej kontrollerad\)/.test(await page.innerText('.video')), '2: godkänd video visar kanal och okontrollerad längd');
   await page.click('[data-vbeslut="forslag"][data-vid="forslag0001"]'); await page.waitForTimeout(200);
@@ -151,7 +153,7 @@ const SKAL = (x) => '<!doctype html><html><head><meta charset=utf8><meta name=vi
   kolla(b.beslut.forslag0001.lage === 'forslag' && /Videoförslag \(2\)/.test(await titta()) && (await page.$$('.video')).length === 0, '2: Ångra ger tillbaka förslaget');
   await page.click('[data-vbeslut="borttagen"][data-vid="forslag0002"]'); await page.waitForTimeout(200);
   b = await beslut();
-  kolla(b.beslut.forslag0002.lage === 'borttagen' && /Borttagen\./.test(await titta()) && await page.$('[data-vbeslut="forslag"][data-vid="forslag0002"]') !== null, '3: Borttagen. med Ångra');
+  kolla(b.beslut.forslag0002.lage === 'borttagen' && /Borttagen: Beta förslag/.test(await titta()) && await page.$('[data-vbeslut="forslag"][data-vid="forslag0002"]') !== null, '3: Borttagen. med Ångra');
   await gaTill('#a-2.2'); await gaTill('#a-2.3');
   kolla(!/Beta förslag/.test(await titta()) && /Alfa förslag/.test(await titta()), '3: borttaget syns inte efter byte av vy');
   await gaTill('#k-K9'); await page.click('[data-flik="titta"]'); await page.waitForTimeout(150);

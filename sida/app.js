@@ -148,10 +148,17 @@
     if (k.video) return '<a class="liten" href="' + esc(L.ytLank(k.video, k.tid)) + '" target="_blank" rel="noopener">Video' + (k.tid ? ', ' + esc(k.tid) : '') + '</a>';
     return '';
   }
-  function videoKort(v) {
-    var rad2 = v.okontrollerad ? (v.kanal ? esc(v.kanal) + (v.langd ? ' · ' + esc(v.langd) + ' (längd ej kontrollerad)' : '') : (v.langd ? esc(v.langd) + ' (längd ej kontrollerad)' : '')) : esc(v.langd || '');
-    return '<div class="video"><a href="' + esc(L.ytLank(v.id)) + '" target="_blank" rel="noopener"><b>' + esc(v.titel) + '</b></a><span class="liten svag">' + rad2 + '</span>' +
-      (v.nedslag.length ? '<div class="nedslag">' + v.nedslag.map(function (n) { return '<a href="' + esc(L.ytLank(v.id, n.tid)) + '" target="_blank" rel="noopener">' + esc(n.tid) + ' ' + esc(n.etikett) + '</a>'; }).join(' · ') + '</div>' : '') + '</div>';
+  // Videorad (6.3, Adam 2026-11-24): YouTubes miniatyr (eller en grå ruta) till vänster, mörk titel, knappar till höger.
+  var BILD = /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/;
+  function vbild(v) { return '<span class="vmini" aria-hidden="true">' + (v.bild && BILD.test(v.bild) ? '<img src="' + v.bild + '" alt="" loading="lazy">' : '<i>▶</i>') + '</span>'; }
+  function vhuvud(v, tid, rad2, extra) {
+    return '<a class="vhuvud" href="' + esc(L.ytLank(v.id, tid)) + '" target="_blank" rel="noopener">' + vbild(v) + '<span class="vtext"><span class="vtitel">' + esc(v.titel) + '</span>' +
+      (rad2 ? '<span class="liten svag">' + rad2 + '</span>' : '') + (extra || '') + '</span></a>';
+  }
+  function videoKort(v, tid) {
+    var rad2 = tid ? 'Börjar ' + esc(tid) : v.okontrollerad ? esc([v.kanal || '', v.langd ? v.langd + ' (längd ej kontrollerad)' : ''].filter(Boolean).join(' · ')) : esc(v.langd || '');
+    return '<div class="video">' + vhuvud(v, tid, rad2) +
+      ((v.nedslag || []).length ? '<div class="nedslag">' + v.nedslag.map(function (n) { return '<a href="' + esc(L.ytLank(v.id, n.tid)) + '" target="_blank" rel="noopener">' + esc(n.tid) + ' ' + esc(n.etikett) + '</a>'; }).join(' · ') + '</div>' : '') + '</div>';
   }
 
   /* ---------- Start ---------- */
@@ -242,10 +249,10 @@
     } else if (ui.flik === 'las') {
       h += (o.avsnitt || []).map(function (nr) { var a = I.avsnitt[nr]; return a ? '<div class="avsrad" style="grid-template-columns:auto minmax(0,1fr)"><span class="mono">' + esc(nr) + '</span><span><a href="#a-' + esc(nr) + '">' + esc(a.titel) + '</a> <span class="liten svag">' + sidor(a.sidor) + '</span><br>' + I.rutorI(nr).map(function (r) { return kallaKnapp({ ruta: r.typ + ' ' + r.nr }); }).join(' · ') + '</span></div>' : ''; }).join('');
     } else if (ui.flik === 'titta') {
-      var v = (o.videor || []).map(function (x) { var vv = I.videor[x.video]; return vv ? '<div class="video"><a href="' + esc(L.ytLank(vv.id, x.tid)) + '" target="_blank" rel="noopener"><b>' + esc(vv.titel) + '</b></a><span class="liten svag">' + (x.tid ? 'Börjar ' + esc(x.tid) : esc(vv.langd || '')) + '</span></div>' : ''; }).join('');
+      var v = (o.videor || []).map(function (x) { var vv = I.videor[x.video]; return vv && !(vv.forslag && vv.lage !== 'godkand') ? videoKort({ id: vv.id, titel: vv.titel, langd: vv.langd, bild: vv.bild, nedslag: [] }, x.tid) : ''; }).join('');
       var fler = [];
       (o.avsnitt || []).forEach(function (nr) { L.videorFor(I, nr).forEach(function (vv) { if (!(o.videor || []).some(function (x) { return x.video === vv.id; }) && fler.every(function (y) { return y.id !== vv.id; })) fler.push(vv); }); });
-      h += v || fler.length ? v + (fler.length ? '<div class="liten dampad">Fler videor till avsnitten</div>' + fler.map(videoKort).join('') : '') : '<div class="tom">Inga videor kopplade.</div>';
+      h += v || fler.length ? v + (fler.length ? '<div class="liten dampad">Fler videor till avsnitten</div>' + fler.map(function (x) { return videoKort(x); }).join('') : '') : '<div class="tom">Inga videor kopplade.</div>';
     } else if (ui.flik === 'ova') {
       h += (o.ova || []).length ? '<p class="liten dampad">Bokens uppgifter som övar just det här.</p><div class="rutnat" style="padding:0">' + o.ova.map(function (nr) { return ruta(nr, nr, '#u-' + nr); }).join('') + '</div>' : '<div class="tom">Inga uppgifter kopplade.</div>';
     } else {
@@ -339,13 +346,10 @@
       var v = I.videor[id];
       if (!v.forslag || (v.avsnitt || []).indexOf(nr) < 0) return;
       if (v.lage === 'forslag') {
-        rader.push('<div class="vforslag"><a href="' + esc(L.ytLank(v.id)) + '" target="_blank" rel="noopener"><b>' + esc(v.titel) + '</b></a>' +
-          '<span class="liten svag">' + esc([v.kanal || '', v.langd ? v.langd + ' (ej kontrollerad)' : ''].filter(Boolean).join(' · ')) + '</span>' +
-          (v.skal ? '<span class="liten svag">' + esc(v.skal) + '</span>' : '') +
-          '<span class="rad"><button type="button" class="chip" data-vbeslut="godkand" data-vid="' + esc(v.id) + '">Godkänn</button><button type="button" class="chip" data-vbeslut="borttagen" data-vid="' + esc(v.id) + '">Ta bort</button></span></div>');
+        rader.push('<div class="vforslag">' + vhuvud(v, null, esc([v.kanal || '', v.langd ? v.langd + ' (ej kontrollerad)' : ''].filter(Boolean).join(' · ')), v.skal ? '<span class="liten svag">' + esc(v.skal) + '</span>' : '') +
+          '<span class="vknappar"><button type="button" class="chip" data-vbeslut="godkand" data-vid="' + esc(v.id) + '">Godkänn</button><button type="button" class="chip" data-vbeslut="borttagen" data-vid="' + esc(v.id) + '">Ta bort</button></span></div>');
       } else if (nyss[id] && nyss[id] === v.lage) {
-        rader.push('<div class="vforslag beslutad"><span><b>' + esc(v.titel) + '</b></span><span class="liten svag">' + (v.lage === 'godkand' ? 'Godkänd.' : 'Borttagen.') + '</span>' +
-          '<span class="rad"><button type="button" class="chip" data-vbeslut="forslag" data-vid="' + esc(v.id) + '">Ångra</button></span></div>');
+        rader.push('<div class="vbeslut liten dampad">' + (v.lage === 'godkand' ? 'Godkänd: ' : 'Borttagen: ') + esc(v.titel) + ' · <button type="button" class="lank" data-vbeslut="forslag" data-vid="' + esc(v.id) + '">Ångra</button></div>');
       }
     });
     return rader.length ? '<div class="liten dampad">Videoförslag (' + n + ')</div>' + rader.join('') : '';
@@ -383,7 +387,7 @@
     if (a.sidor || rutor.length) h += '<section class="kort" data-tur="las"><h2>Läs</h2><div class="rad">' + (a.sidor && I.harSida(a.sidor[0]) ? '<button type="button" class="knapp sek liten" data-sida="' + a.sidor[0] + '">Kursboken ' + sidor(a.sidor) + '</button>' : (a.sidor ? '<span class="dampad">Kursboken ' + sidor(a.sidor) + '</span>' : '')) + '</div>' +
       (rutor.length ? '<div class="rad">' + rutor.map(function (r) { return I.harSida(r.sida) ? '<button type="button" class="chip" data-sida="' + r.sida + '"' + posAttr(r.pos) + '>' + esc(r.typ + ' ' + r.nr) + (r.namn ? ' · ' + esc(r.namn) : '') + '</button>' : '<span class="chip">' + esc(r.typ + ' ' + r.nr) + '</span>'; }).join('') + '</div>' : '') + '</section>';
     var vfRader = forslagRader(a.nr), vsok = videoSokRad(a);
-    if (Object.keys(I.videor).length || vfRader.length || vsok) h += '<section class="kort"><h2>Titta</h2>' + (vids.length ? vids.map(videoKort).join('') : (vfRader.length ? '' : '<p class="dampad">Inga videor kopplade till avsnittet.</p>')) + vfRader + vsok + '</section>';
+    if (Object.keys(I.videor).length || vfRader.length || vsok) h += '<section class="kort"><h2>Titta</h2>' + (vids.length ? vids.map(function (x) { return videoKort(x); }).join('') : (vfRader.length ? '' : '<p class="dampad">Inga videor kopplade till avsnittet.</p>')) + vfRader + vsok + '</section>';
     h += '<section class="kort" data-tur="fraga"><h2>Fråga</h2><div id="chatt" class="chatt"></div></section>';
     var harUppg = Object.keys(I.uppgifter).length > 0;
     if (!harUppg && !ops.length) return h;

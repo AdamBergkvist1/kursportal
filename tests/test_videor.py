@@ -21,6 +21,18 @@ def _las(p):
         return json.load(f)
 
 
+@pytest.fixture(autouse=True)
+def utan_nat(monkeypatch):
+    # inga nätanrop i testerna: miniatyren går inte att hämta (som ett nätfel)
+    monkeypatch.setattr(videor, 'HAMTA', lambda vid: None)
+
+
+def _jpeg(b=320, h=180):
+    import io
+    from PIL import Image
+    f = io.BytesIO(); Image.new('RGB', (b, h), (200, 30, 30)).save(f, 'JPEG'); return f.getvalue()
+
+
 @pytest.fixture
 def miljo(tmp_path):
     arbete, km = str(tmp_path / 'arbete'), str(tmp_path / 'kurs')
@@ -168,5 +180,38 @@ def test_kommandoraden(miljo):
     r = subprocess.run([sys.executable, os.path.join(HAR, '..', 'bygg', 'videor.py'), 'underlag', arbete, km, '3', tmp + '/b.json', tmp + '/u.json'], capture_output=True, text=True)
     assert r.returncode == 0 and json.loads(r.stdout)['kapitel'] == '3'
     _skriv(tmp + '/s.json', {'forslag': [_f(40)], 'tomma': []})
-    r = subprocess.run([sys.executable, os.path.join(HAR, '..', 'bygg', 'videor.py'), 'skriv', arbete, '3', tmp + '/u.json', tmp + '/s.json'], capture_output=True, text=True)
+    r = subprocess.run([sys.executable, os.path.join(HAR, '..', 'bygg', 'videor.py'), 'skriv', arbete, '3', tmp + '/u.json', tmp + '/s.json'], capture_output=True, text=True, env=dict(os.environ, VIDEOR_UTAN_NAT='1'))
     assert r.returncode == 0 and json.loads(r.stdout)['nya'] == 1
+
+
+def test_miniatyr_ok_saknas_och_natfel(monkeypatch):
+    monkeypatch.setattr(videor, 'HAMTA', lambda vid: _jpeg())
+    lage, uri = videor.miniatyr(ID(1))
+    assert lage == 'ok' and uri.startswith('data:image/jpeg;base64,') and len(uri) < 12000
+    import base64, io
+    from PIL import Image
+    assert Image.open(io.BytesIO(base64.b64decode(uri.split(',', 1)[1]))).size == (160, 90)
+    monkeypatch.setattr(videor, 'HAMTA', lambda vid: 404)
+    assert videor.miniatyr(ID(1)) == ('saknas', None)
+    monkeypatch.setattr(videor, 'HAMTA', lambda vid: None)
+    assert videor.miniatyr(ID(1)) == ('okand', None)
+
+
+def test_skriv_bild_och_video_som_inte_finns(miljo, monkeypatch):
+    arbete, km, tmp = miljo
+    _underlag(miljo)
+    monkeypatch.setattr(videor, 'HAMTA', lambda vid: 404 if vid == ID(41) else _jpeg())
+    r = _skriv_svar(miljo, [_f(40, avsnitt='3.2'), _f(41, avsnitt='3.3')], tomma=[])
+    assert r['nya'] == 1 and r['avvisade'] == 1 and any('finns inte' in x for x in r['skal_avvisade'])
+    fil = _las(arbete + '/resultat/videor-kap3.json')
+    assert [v['id'] for v in fil['videor']] == [ID(40)] and fil['videor'][0]['bild'].startswith('data:image/jpeg;base64,')
+    assert '3.3' in fil['tomma'], 'avsnittet vars enda förslag inte fanns räknas som tomt'
+
+
+def test_bilder_till_inbyggda_videor(miljo, monkeypatch):
+    arbete, km, tmp = miljo
+    monkeypatch.setattr(videor, 'HAMTA', lambda vid: _jpeg())
+    r = videor.bilder(km + '/videor.json')
+    assert r == {'nya': 1, 'utan': 0}
+    assert _las(km + '/videor.json')['videor'][0]['bild'].startswith('data:image/jpeg;base64,')
+    assert videor.bilder(km + '/videor.json') == {'nya': 0, 'utan': 0}, 'befintliga bilder hämtas inte igen'
