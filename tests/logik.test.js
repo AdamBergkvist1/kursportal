@@ -401,3 +401,82 @@ test('kapitelSaknas: knappen bara medan bygget pågår och kapitlet inte är lä
   assert.strictEqual(L.kapitelSaknas({ kapitel: [2, 5] }, null), false);
   assert.strictEqual(L.kapitelSaknas({}, '3'), false);
 });
+
+/* ---------- Videoförslag (6.3) ---------- */
+const FV = (id, extra) => Object.assign({ id, titel: 'Förslag ' + id, kanal: 'Kanal', avsnitt: ['2.1'], skal: 'Passar.', langd: '12:40', kalla: 'webb', foreslagen: '2026-11-25T10:00:00Z' }, extra || {});
+const VDOC = (v, id) => ({ id: id || 'videor-kap2', data: { typ: 'videor', kapitel: '2', sokt: '2026-11-25T10:00:00Z', videor: v, tomma: [] } });
+
+test('fyllPa videor: förslag läggs till, inbyggda rörs inte, läget ur beslut, samma id blir en', () => {
+  const E = JSON.parse(JSON.stringify(D));
+  const fore = JSON.stringify(E.videor);
+  const ny = L.fyllPa(E, [VDOC([FV('forslag0001'), FV('forslag0002'), FV('testvid0002', { titel: 'Ändrad' }), FV('forslag0001')])], { forslag0002: { lage: 'godkand', t: 'x' } });
+  assert.strictEqual(JSON.stringify(E.videor), fore, 'originalet ändras inte');
+  const ids = ny.videor.videor.map((v) => v.id);
+  assert.deepStrictEqual(ids, ['testvid0001', 'testvid0002', 'forslag0001', 'forslag0002'], 'inbyggda först, dubbletter blir en');
+  assert.strictEqual(ny.videor.videor[1].titel, 'Gausselimination', 'inbyggd video rörs aldrig');
+  assert.ok(!ny.videor.videor[1].forslag);
+  assert.strictEqual(ny.videor.videor[2].forslag, true);
+  assert.strictEqual(ny.videor.videor[2].lage, 'forslag');
+  assert.strictEqual(ny.videor.videor[3].lage, 'godkand');
+  const G = JSON.parse(JSON.stringify(D)); delete G.videor;
+  assert.deepStrictEqual(L.fyllPa(G, [VDOC([FV('forslag0001')])]).videor.videor.map((v) => v.id), ['forslag0001'], 'saknas videor skapas de');
+  assert.deepStrictEqual(L.fyllPa(E, [], { forslag0001: { lage: 'godkand' } }), E, 'utan docs ändras inget');
+  assert.deepStrictEqual(L.fyllPa(E, undefined, { forslag0001: { lage: 'godkand' } }), E);
+});
+
+test('videorFor och forslagFor: förslag syns bara när de är godkända', () => {
+  const E = JSON.parse(JSON.stringify(D));
+  const docs = [VDOC([FV('forslag0001'), FV('forslag0002'), FV('forslag0003'), FV('forslag0004', { avsnitt: ['2.2'], langd: undefined })])];
+  const J = (b) => L.index(L.fyllPa(E, docs, b));
+  let i = J({});
+  assert.deepStrictEqual(L.videorFor(i, '2.1').map((v) => v.id), ['testvid0002'], 'obesvarade förslag syns inte som videor');
+  assert.deepStrictEqual(L.forslagFor(i, '2.1').map((v) => v.id), ['forslag0001', 'forslag0002', 'forslag0003'], 'i den ordning de står');
+  assert.deepStrictEqual(L.forslagFor(i, '2.1')[0], { id: 'forslag0001', titel: 'Förslag forslag0001', kanal: 'Kanal', langd: '12:40', skal: 'Passar.' });
+  i = J({ forslag0001: { lage: 'godkand', t: 'x' }, forslag0002: { lage: 'borttagen', t: 'x' } });
+  const v = L.videorFor(i, '2.1');
+  assert.deepStrictEqual(v.map((x) => x.id), ['testvid0002', 'forslag0001']);
+  assert.strictEqual(v[1].okontrollerad, true); assert.strictEqual(v[1].kanal, 'Kanal'); assert.deepStrictEqual(v[1].nedslag, []);
+  assert.ok(!v[0].okontrollerad, 'inbyggda är kontrollerade');
+  assert.deepStrictEqual(L.forslagFor(i, '2.1').map((x) => x.id), ['forslag0003'], 'bara läget forslag');
+  assert.deepStrictEqual(L.forslagFor(i, '1.1'), []);
+  assert.deepStrictEqual(L.videoLista(i, '2.1').map((x) => x.id), ['testvid0002', 'forslag0001'], 'chatten får bara hänvisa till godkända');
+});
+
+test('sokIndex tar inte med förslag som inte är godkända', () => {
+  const E = JSON.parse(JSON.stringify(D));
+  const docs = [VDOC([FV('forslag0001', { titel: 'Alfa förslag' }), FV('forslag0002', { titel: 'Beta förslag' }), FV('forslag0003', { titel: 'Gamma förslag' })])];
+  const t = (b) => L.sokIndex(L.index(L.fyllPa(E, docs, b))).filter((x) => x.typ === 'video').map((x) => x.titel);
+  assert.deepStrictEqual(t({}), ['Skalärprodukt och vinklar', 'Gausselimination']);
+  assert.deepStrictEqual(t({ forslag0002: { lage: 'godkand' }, forslag0003: { lage: 'borttagen' } }), ['Skalärprodukt och vinklar', 'Gausselimination', 'Beta förslag']);
+});
+
+test('nyttBeslut: ny kopia, Ångra sätter forslag, sok oförändrat', () => {
+  const doc = { beslut: { a: { lage: 'godkand', t: '1' } }, sok: { '2': 'x' } };
+  const n = L.nyttBeslut(doc, 'b', 'borttagen', 't2');
+  assert.deepStrictEqual(n, { beslut: { a: { lage: 'godkand', t: '1' }, b: { lage: 'borttagen', t: 't2' } }, sok: { '2': 'x' } });
+  assert.deepStrictEqual(doc.beslut, { a: { lage: 'godkand', t: '1' } }, 'originalet ändras inte');
+  assert.deepStrictEqual(L.nyttBeslut(n, 'a', 'forslag', 't3').beslut.a, { lage: 'forslag', t: 't3' });
+  assert.deepStrictEqual(L.nyttBeslut(undefined, 'a', 'godkand', 't'), { beslut: { a: { lage: 'godkand', t: 't' } }, sok: {} });
+  assert.deepStrictEqual(L.nyttBeslut({}, 'a', 'godkand', 't'), { beslut: { a: { lage: 'godkand', t: 't' } }, sok: {} });
+});
+
+test('sokPagar: fyra fall', () => {
+  const nu = Date.parse('2026-11-25T12:00:00Z'), min = (m) => new Date(nu - m * 60000).toISOString();
+  assert.strictEqual(L.sokPagar({ sok: {} }, null, '2', nu), false, 'ingen sökning');
+  assert.strictEqual(L.sokPagar(undefined, null, '2', nu), false);
+  assert.strictEqual(L.sokPagar({ sok: { '2': min(5) } }, null, '2', nu), true, 'pågår, inget kapiteldokument');
+  assert.strictEqual(L.sokPagar({ sok: { '2': min(5) } }, { sokt: min(60) }, '2', nu), true, 'pågår, gammal körning ligger kvar');
+  assert.strictEqual(L.sokPagar({ sok: { '2': min(31) } }, null, '2', nu), false, 'äldre än 30 minuter');
+  assert.strictEqual(L.sokPagar({ sok: { '2': min(10) } }, { sokt: min(2) }, '2', nu), false, 'klar: sokt är nyare');
+  assert.strictEqual(L.sokPagar({ sok: { '3': min(5) } }, null, '2', nu), false, 'annat kapitel');
+});
+
+test('videoSokKnapp', () => {
+  const E = JSON.parse(JSON.stringify(D));
+  const i = L.index(L.fyllPa(E, [VDOC([FV('forslag0001'), FV('forslag0002', { avsnitt: ['2.2'] })])], { forslag0002: { lage: 'godkand' } }));
+  assert.strictEqual(L.videoSokKnapp(i, '2.1'), 'Fler förslag', 'inbyggd video finns');
+  assert.strictEqual(L.videoSokKnapp(i, '2.3'), 'Hitta videor', 'inga videor');
+  assert.strictEqual(L.videoSokKnapp(i, '2.2'), 'Fler förslag', 'godkänt förslag');
+  const j = L.index(L.fyllPa(E, [VDOC([FV('forslag0001', { avsnitt: ['2.3'] })])], {}));
+  assert.strictEqual(L.videoSokKnapp(j, '2.3'), 'Hitta videor', 'obesvarat förslag räknas inte');
+});

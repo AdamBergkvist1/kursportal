@@ -200,6 +200,12 @@ async function storPdf() {
   await klarMed({ kapitel: [2, 2], tentor: [13, 13], blad: [0, 0], kapitel_lista: [{ nr: '1', klar: true }, { nr: '2', klar: true }] }); await vanta(300);
   bt = await page.innerText('.byggruta');
   kolla(/Alla kapitel är byggda\./.test(bt) && await page.$('.byggruta [data-bygg]') === null && await page.$('.byggruta a[href="https://claude.ai/artifact/portal"]') !== null, 'alla klara: ingen knapp, portallänken finns kvar');
+  const klarVideo = (delar) => page.evaluate(({ x, delar }) => window.__skriv('bygg/' + x, { status: 'klar', del: 'grund', startad: new Date().toISOString(), uppdaterad: new Date().toISOString(), ordning: ['motor'], steg: { motor: { lage: 'klar', text: '' } }, logg: [], portal: 'https://claude.ai/artifact/portal', sammanfattning: 'Grunden är byggd.', delar, videoforslag: { kapitel: '3', antal: 7 } }), { x: id1, delar });
+  await klarVideo({ kapitel: [1, 2], tentor: [13, 13], blad: [0, 0], kapitel_lista: [{ nr: '1', klar: true }, { nr: '2', klar: false }] }); await vanta(300);
+  kolla(/Videoförslag till kapitel 3/.test(await page.innerText('.byggruta .videorad')) && await page.$('.byggruta .videorad a[href$="#kap-3"]') !== null, 'klar med videoforslag: raden "Videoförslag till kapitel 3" med länk till #kap-3');
+  await page.click('[data-bygg="grund"]'); await vanta(400);
+  const spv = await page.evaluate((x) => window.__lager['bygg/' + x], id1);
+  kolla(spv.videoforslag === null && await page.$('.byggruta .videorad') === null, 'byggklicket sparar videoforslag: null och raden är borta');
   await klarMed(undefined); await vanta(300);
   await page.evaluate(() => { location.hash = '#'; }); await vanta(400);
   kolla(await page.$('.kurskort a[href="https://claude.ai/artifact/portal"]') !== null && /Byggd/i.test(await text()), 'kurskortet länkar till portalen');

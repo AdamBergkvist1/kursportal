@@ -442,6 +442,11 @@ def innehall(arbete, kursmapp, utmapp):
     ka = _las(os.path.join(kursmapp, 'karna.json'))
     if ka and ka.get('operationer'):
         docs['karna'] = {'typ': 'karna', 'karna': ka}
+    rm = os.path.join(arbete, 'resultat')
+    for fn in sorted(os.listdir(rm)) if os.path.isdir(rm) else []:
+        m = re.match(r'^videor-kap(\w+)\.json$', fn)
+        if m:  # videoförslag (videosökningen, bygg/videor.py)
+            docs['videor-kap' + m.group(1)] = dict(_las(os.path.join(rm, fn), {}) or {}, typ='videor')
     for k, d in docs.items():
         _skriv(os.path.join(utmapp, k + '.json'), d)
     return sorted(docs)
