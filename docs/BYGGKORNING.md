@@ -98,6 +98,8 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
 
 ### 1. motor och 2. hamta
 - Läs motorn: `Artifact` `list` `scope: "files"`, och sedan `read` med `paths` och `out_dir` = `~/motor`.
+  Byt sedan namn på filer som slutar på `.py.txt` (nya Python-filer publiceras så, eftersom en ny `.py` inte
+  tas emot): `find ~/motor -name '*.py.txt' -exec sh -c 'mv "$1" "${1%.txt}"' _ {} \;`.
 - Kontrollera verktygen i ett anrop:
   `python3 -c "import pypdf, pdfplumber, PIL, sympy" && pdftoppm -v && pdftotext -v && node -v`.
   Saknas något: `pip install --break-system-packages <paket>`.
