@@ -156,6 +156,8 @@
   function byggRuta(k) {
     var id = vy.id, b = bygg[id], bl = U.byggLage(b, Date.now(), byggSett[id]), u = U.uppskattning(k, !!(b && b.portal));
     var h = '<div class="byggruta" id="byggruta"><div class="rubrikrad"><b>Bygga portalen</b>' + (b && b.portal ? '<a class="knapp sek liten" href="' + esc(b.portal) + '" target="_blank" rel="noopener">Öppna portalen</a>' : '') + '</div>';
+    var vr = U.videoRad(b, bl);
+    if (vr && b.portal) h += '<div class="videorad"><span>' + esc(vr.text) + '</span> · <a href="' + esc(b.portal + vr.hash) + '" target="_blank" rel="noopener">Öppna portalen</a></div>';
     if (bl === 'kor' || bl === 'startar' || ((bl === 'fel' || bl === 'tyst' || bl === 'klar') && b && b.steg && Object.keys(b.steg).length)) h += byggSteg(b, bl);
     if (bl === 'klar') h += '<div class="byggklar">✓ ' + esc(b.sammanfattning || 'Grunden är byggd.') + '</div>';
     if (bl === 'fel') h += '<div class="varning"><b>Bygget avbröts.</b> ' + esc(b.fel || '') + ' Det som redan är gjort sparas; ett nytt försök fortsätter där det slutade.</div>';
@@ -193,7 +195,7 @@
   function startaBygg(del, kapitel) {
     var id = vy.id, b = bygg[id] || {};
     if (!mcp || !byggConf) { visaFel('Bygget kan bara startas när sidan är öppen i Claude.'); return; }
-    var start = { status: 'startar', del: del, startad: nu(), uppdaterad: nu(), kapitel: kapitel && kapitel.length ? kapitel : null, delar: b.delar || null, ordning: b.ordning || [], steg: b.steg || {}, logg: (b.logg || []).concat([{ t: nu(), text: 'Bygget startat från Mina kurser.' }]).slice(-60), portal: b.portal || null, fel: null, sammanfattning: null };
+    var start = { status: 'startar', del: del, startad: nu(), uppdaterad: nu(), kapitel: kapitel && kapitel.length ? kapitel : null, delar: b.delar || null, ordning: b.ordning || [], steg: b.steg || {}, logg: (b.logg || []).concat([{ t: nu(), text: 'Bygget startat från Mina kurser.' }]).slice(-60), portal: b.portal || null, fel: null, sammanfattning: null, videoforslag: null };
     bygg[id] = start; ljud('klar'); render(false);
     db.doc('bygg/' + id).set(start).then(function () {
       return mcp.callTool('Claude Code Remote', 'fire_trigger', { trigger_id: byggConf.trigger, text: JSON.stringify(Object.assign({ sida: byggConf.sida, kurs: id, del: del, motor: byggConf.motor, modell_skriv: byggConf.modell || 'sonnet' }, start.kapitel ? { kapitel: start.kapitel } : {})) });
