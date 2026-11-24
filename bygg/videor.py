@@ -112,7 +112,9 @@ def underlag(arbete, kursmapp, kap, beslut_fil, ut_fil):
     _skriv(ut_fil, {'kapitel': kap, 'kurs': (upp.get('kurs') or {}).get('namn', ''), 'avsnitt': avsnitt, 'kallor': kallor,
                     'uteslut': uteslut, 'kanaler': kanaler, 'max_per_avsnitt': MAX_PER_AVSNITT, 'max_minuter': MAX_MINUTER})
     return {'kapitel': kap, 'avsnitt_sok': len([a for a in avsnitt if a['sok']]), 'uteslut': len(uteslut),
-            'traff': sum(k['traff'] for k in kanaler.values()), 'miss': sum(k['miss'] for k in kanaler.values())}
+            'traff': sum(k['traff'] for k in kanaler.values()),
+            # miss = borttagna plus avsnitt där en sökning inte hittade något (BESLUT 2026-11-24)
+            'miss': sum(k['miss'] for k in kanaler.values()) + sum(len(s.get('tomma') or []) for s in logg['sokningar'])}
 
 
 def skriv(arbete, kap, underlag_fil, svar_fil):
@@ -154,7 +156,7 @@ def skriv(arbete, kap, underlag_fil, svar_fil):
             v['langd'] = f['langd'].strip()
         v.update({'kalla': f['kalla'], 'foreslagen': nu})
         nya.append(v)
-    tomma = [a for a in sok if a in (svar.get('tomma') or []) or a not in per]
+    tomma = [a for a in sok if a not in per]  # ett avsnitt som fick förslag är inte tomt, vad svaret än säger
     fil = os.path.join(arbete, 'resultat', 'videor-kap%s.json' % kap)
     ut = _las(fil, {}) or {}
     ut['kapitel'] = kap

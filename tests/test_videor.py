@@ -158,6 +158,8 @@ def test_skriv_vaxer_tomma_och_langd(miljo):
     assert len(logg['sokningar']) == 2
     assert logg['sokningar'][0]['nya'] == 3 and logg['sokningar'][0]['kapitel'] == '3' and logg['sokningar'][0]['tomma'] == ['3.3']
     assert logg['sokningar'][1]['nya'] == 1
+    # missarna i underlaget räknar med avsnitten i tomma (3.3 och 3.2)
+    assert _underlag(miljo)[0]['miss'] == 2
 
 
 def test_kommandoraden(miljo):
