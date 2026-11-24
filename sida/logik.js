@@ -180,7 +180,7 @@
   /* ---------- Bygget pågår ---------- */
   // Avskrifter som byggkörningen lagt i portalens databas (samling innehall) läggs över den inbyggda
   // datan. Id:n och ordning ändras aldrig; fält som bara finns i originalet (pos, bild) ligger kvar.
-  function fyllPa(D, docs) {
+  function fyllPa(D, docs, beslut) {
     if (!docs || !docs.length) return D;
     var N = kopia(D);
     docs.forEach(function (d) {
@@ -205,6 +205,14 @@
         if (i >= 0) lista[i] = t; else lista.push(t);
       } else if (x.typ === 'karna' && x.karna && (x.karna.operationer || []).length) {
         N.karna = kopia(x.karna);
+      } else if (x.typ === 'videor') {
+        N.videor = N.videor || { serier: [], videor: [] };
+        var vl = N.videor.videor = N.videor.videor || [];
+        (x.videor || []).forEach(function (v) {
+          if (!v || !v.id || vl.some(function (y) { return y.id === v.id; })) return;
+          var nv = kopia(v); nv.forslag = true; nv.lage = (beslut && beslut[v.id] && beslut[v.id].lage) || 'forslag';
+          vl.push(nv);
+        });
       }
     });
     return N;
@@ -249,10 +257,34 @@
   /* ---------- Videor ---------- */
   function sekunder(t) { var p = String(t).split(':').map(Number); return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p[0] * 60 + p[1]; }
   function ytLank(id, tid) { return 'https://www.youtube.com/watch?v=' + encodeURIComponent(id) + (tid ? '&t=' + sekunder(tid) : ''); }
+  // Videoförslag (6.3): förslag syns som videor först när de är godkända.
   function videorFor(I, nr) {
-    return Object.keys(I.videor).map(function (id) { return I.videor[id]; }).filter(function (v) { return (v.avsnitt || []).indexOf(nr) >= 0 && !v.utanfor_kursen; })
-      .map(function (v) { return { id: v.id, titel: v.titel, langd: v.langd, serie: v.serie, nedslag: (v.nedslag || []).filter(function (n) { return n.verifierad && (!n.avsnitt || n.avsnitt === nr); }) }; });
+    return Object.keys(I.videor).map(function (id) { return I.videor[id]; }).filter(function (v) { return (v.avsnitt || []).indexOf(nr) >= 0 && !v.utanfor_kursen && !(v.forslag && v.lage !== 'godkand'); })
+      .map(function (v) {
+        var u = { id: v.id, titel: v.titel, langd: v.langd, serie: v.serie, nedslag: (v.forslag ? [] : (v.nedslag || []).filter(function (n) { return n.verifierad && (!n.avsnitt || n.avsnitt === nr); })) };
+        if (v.forslag) { u.kanal = v.kanal; u.okontrollerad = true; }
+        return u;
+      });
   }
+  function forslagFor(I, nr) {
+    return Object.keys(I.videor).map(function (id) { return I.videor[id]; }).filter(function (v) { return v.forslag && v.lage === 'forslag' && (v.avsnitt || []).indexOf(nr) >= 0; })
+      .map(function (v) { return { id: v.id, titel: v.titel, kanal: v.kanal, langd: v.langd, skal: v.skal }; });
+  }
+  function nyttBeslut(doc, id, lage, t) {
+    var n = kopia(doc); n.beslut = n.beslut || {}; n.sok = n.sok || {};
+    n.beslut[id] = { lage: lage, t: t };
+    return n;
+  }
+  // Pågår en videosökning för kapitlet? Slutar när körningen skrivit videor-kap<N> med nyare sokt, eller efter 30 minuter.
+  function sokPagar(doc, kapDoc, kap, nu) {
+    var s = doc && doc.sok && doc.sok[kap];
+    if (!s) return false;
+    var ts = Date.parse(s);
+    if (isNaN(ts) || nu - ts >= 30 * 60000) return false;
+    if (kapDoc && kapDoc.sokt && Date.parse(kapDoc.sokt) >= ts) return false;
+    return true;
+  }
+  function videoSokKnapp(I, nr) { return videorFor(I, nr).length ? 'Fler förslag' : 'Hitta videor'; }
 
   // Videorna som chatten får hänvisa till, numrerade V1, V2 … för avsnittet.
   function videoLista(I, nr) { return videorFor(I, nr).map(function (v, i) { return { etikett: 'V' + (i + 1), id: v.id, titel: v.titel, nedslag: v.nedslag }; }); }
@@ -286,7 +318,7 @@
     I.rutor.forEach(function (r) { lagg('ruta', r.typ + ' ' + r.nr + ' ' + (r.namn || ''), '', '#a-' + r.avsnitt); });
     Object.keys(I.uppgifter).forEach(function (nr) { lagg('uppgift', 'Uppgift ' + nr, I.uppgifter[nr].text, '#u-' + nr); });
     I.tentauppgifter.forEach(function (x) { lagg('tenta', 'Tenta ' + x.tenta + ' · ' + x.nr + (x.u.typ ? ' · ' + x.u.typ : ''), x.u.text, '#' + x.nyckel); });
-    Object.keys(I.videor).forEach(function (id) { var v = I.videor[id]; lagg('video', v.titel, (v.nedslag || []).map(function (n) { return n.etikett; }).join(' '), (v.avsnitt && v.avsnitt[0]) ? '#a-' + v.avsnitt[0] : '#start'); });
+    Object.keys(I.videor).forEach(function (id) { var v = I.videor[id]; if (v.forslag && v.lage !== 'godkand') return; lagg('video', v.titel, (v.nedslag || []).map(function (n) { return n.etikett; }).join(' '), (v.avsnitt && v.avsnitt[0]) ? '#a-' + v.avsnitt[0] : '#start'); });
     // kursbokens text, en post per sida ([s. N] i texten)
     var kt = (I.D.kurstext && I.D.kurstext.avsnitt) || {};
     I.avsnittOrdning.forEach(function (nr) {
@@ -451,7 +483,7 @@
     markeraHjalp: markeraHjalp, hjalpTagen: hjalpTagen, osakra: osakra, kapitelRakning: kapitelRakning, oppetKapitel: oppetKapitel, vaxlaKapitel: vaxlaKapitel,
     grannar: grannar, flikar: flikar, tillbakaLagg: tillbakaLagg, tentaGrannar: tentaGrannar, synligaSteg: synligaSteg, stjarnmarkt: stjarnmarkt, videoLista: videoLista, kallor: kallor, utdrag: utdrag,
     lost: lost, sattLost: sattLost, taBortLost: taBortLost, harStjarna: harStjarna, vaxlaStjarna: vaxlaStjarna, loggaVy: loggaVy,
-    fortsatt: fortsatt, hashTitel: hashTitel, overblick: overblick, sekunder: sekunder, ytLank: ytLank, videorFor: videorFor,
+    fortsatt: fortsatt, hashTitel: hashTitel, overblick: overblick, sekunder: sekunder, ytLank: ytLank, videorFor: videorFor, forslagFor: forslagFor, nyttBeslut: nyttBeslut, sokPagar: sokPagar, videoSokKnapp: videoSokKnapp,
     sokNorm: sokNorm, sokIndex: sokIndex, sok: sok, SOKRUBRIK: SOKRUBRIK,
     uppgiftsFraga: uppgiftsFraga, avsnittsFraga: avsnittsFraga, LEDTRAD: LEDTRAD, LOSNING: LOSNING, samtalDok: samtalDok,
     tentaVikter: tentaVikter, opVikter: opVikter, karnaLista: karnaLista, kapitelSaknas: kapitelSaknas, opKapitel: opKapitel, opInlast: opInlast };

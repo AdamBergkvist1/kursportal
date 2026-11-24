@@ -40,7 +40,9 @@ const LATSAS = `
   var db = { doc: doc, collection: function(c){ return { onSnapshot: function(f){ (klyss[c] = klyss[c]||[]).push(f); setTimeout(function(){ f(samling(c)); }, 0); return function(){}; } }; } };
   function sample(){ return Promise.resolve({ text: 'Svar.', truncated: false }); }
   window.__db = db;
-  window.claude = { use: function(n){ return Promise.resolve(n === 'db' ? db : n === 'sample' ? sample : null); } };
+  window.__anrop = [];
+  var mcp = { callTool: function(server, tool, input){ window.__anrop.push({ server: server, tool: tool, input: input }); return Promise.resolve({ payload: { ok: true } }); } };
+  window.claude = { use: function(n){ return Promise.resolve(n === 'db' ? db : n === 'sample' ? sample : n === 'mcp' ? mcp : null); } };
 })();`;
 const SKAL = (x) => '<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>body{margin:0}</style></head><body>' + x + '</body></html>';
 
@@ -124,6 +126,53 @@ const SKAL = (x) => '<!doctype html><html><head><meta charset=utf8><meta name=vi
   await page.waitForTimeout(150);
   kolla(!(await synlig('#byggrad')), 'raden försvinner när bygget är klart');
   kolla(/kommer senare/.test(await page.innerText('nav .nl.spard')), 'Tentakärnan står som "kommer senare" när grunden är klar');
+
+
+  // Videoförslag under Titta (6.3). Bygget är klart här, så sökknappen får synas.
+  const FV = (id, titel) => ({ id, titel, kanal: 'Kanal ' + id, avsnitt: ['2.3'], skal: 'Skäl ' + id, langd: '12:40', kalla: 'webb', foreslagen: '2026-11-25T10:00:00Z' });
+  await satt('installning/bygg', { trigger: 'trig_1', sida: 'mina-kurser', kurs: 'testkurs', motor: 'https://motor.example/' });
+  await satt('innehall/videor-kap2', { typ: 'videor', kapitel: '2', sokt: '2020-01-01T00:00:00Z', videor: [FV('forslag0001', 'Alfa förslag'), FV('forslag0002', 'Beta förslag')], tomma: [] });
+  await satt('innehall/karna', { typ: 'karna', karna: { grupper: [{ rubrik: 'G', operationer: ['K9'] }], operationer: [{ id: 'K9', namn: 'Ny', avsnitt: ['2.3'], tentor: [] }], regler: [] } });
+  await gaTill('#a-2.3');
+  const titta = () => page.evaluate(() => { const h = Array.from(document.querySelectorAll('#main section.kort h2')).filter((x) => x.textContent === 'Titta')[0]; return h ? h.parentElement.innerText : ''; });
+  const beslut = () => page.evaluate(() => window.__db.doc('portal/videor').get().then((s) => s.exists ? s.data() : null));
+  kolla(/Videoförslag \(2\)/.test(await titta()) && (await page.$$('.vforslag')).length === 2, '1: Titta visar Videoförslag (2) och två rader');
+  kolla(/Kanal forslag0001 · 12:40 \(ej kontrollerad\)/.test(await titta()) && /Skäl forslag0001/.test(await titta()), '1: kanal, längd och skäl syns');
+  kolla(await page.$$eval('.vforslag a[href*="youtube.com/watch?v=forslag0001"]', (a) => a.length) === 1, '1: titeln är en länk till videon');
+  kolla((await page.$$('.video')).length === 0, '1: obesvarade förslag syns inte som videor');
+  await page.click('[data-vbeslut="godkand"][data-vid="forslag0001"]'); await page.waitForTimeout(200);
+  let b = await beslut();
+  kolla(b && b.beslut && b.beslut.forslag0001 && b.beslut.forslag0001.lage === 'godkand', '2: portal/videor har beslut godkand');
+  kolla(/Godkänd\./.test(await titta()) && await page.$('[data-vbeslut="forslag"][data-vid="forslag0001"]') !== null, '2: raden visar Godkänd. och Ångra');
+  kolla(await page.$$eval('.video a', (a) => a.some((x) => /forslag0001/.test(x.href))), '2: videon står bland de godkända');
+  kolla(/Kanal forslag0001 · 12:40 \(längd ej kontrollerad\)/.test(await page.innerText('.video')), '2: godkänd video visar kanal och okontrollerad längd');
+  await page.click('[data-vbeslut="forslag"][data-vid="forslag0001"]'); await page.waitForTimeout(200);
+  b = await beslut();
+  kolla(b.beslut.forslag0001.lage === 'forslag' && /Videoförslag \(2\)/.test(await titta()) && (await page.$$('.video')).length === 0, '2: Ångra ger tillbaka förslaget');
+  await page.click('[data-vbeslut="borttagen"][data-vid="forslag0002"]'); await page.waitForTimeout(200);
+  b = await beslut();
+  kolla(b.beslut.forslag0002.lage === 'borttagen' && /Borttagen\./.test(await titta()) && await page.$('[data-vbeslut="forslag"][data-vid="forslag0002"]') !== null, '3: Borttagen. med Ångra');
+  await gaTill('#a-2.2'); await gaTill('#a-2.3');
+  kolla(!/Beta förslag/.test(await titta()) && /Alfa förslag/.test(await titta()), '3: borttaget syns inte efter byte av vy');
+  await gaTill('#k-K9'); await page.click('[data-flik="titta"]'); await page.waitForTimeout(150);
+  const kt = await page.innerText('#opdetalj');
+  kolla(!/Alfa förslag|Beta förslag|Videoförslag/.test(kt), '4: Tentakärnans Titta visar varken förslag eller borttagna');
+  await gaTill('#a-2.2');
+  kolla(await page.$('[data-vsok]') !== null && /Hitta videor/.test(await titta()), '5: Hitta videor syns i avsnitt utan videor');
+  await page.click('[data-vsok]'); await page.waitForTimeout(150);
+  kolla(/Bekräfta: sök videor till kapitel 2/.test(await titta()) && /använder av din användning/.test(await titta()), '5: bekräftelsesteget');
+  const antalFore = await page.evaluate(() => window.__anrop.length);
+  await page.click('[data-vsok]'); await page.waitForTimeout(250);
+  const an = await page.evaluate(() => window.__anrop.slice(-1)[0]), pl = an && JSON.parse(an.input.text);
+  kolla((await page.evaluate(() => window.__anrop.length)) === antalFore + 1 && an.tool === 'fire_trigger' && pl.del === 'videor' && JSON.stringify(pl.kapitel) === '["2"]' && pl.kurs === 'testkurs' && pl.sida === 'mina-kurser' && pl.modell_skriv === undefined, '5: fire_trigger med del videor och kapitel 2');
+  b = await beslut();
+  kolla(b && b.sok && !isNaN(Date.parse(b.sok['2'])), '5: portal/videor.sok[2] är satt');
+  kolla(/Söker videor till kapitel 2/.test(await titta()) && await page.$('[data-vsok]') === null, '5: texten Söker videor syns, ingen knapp');
+  await satt('innehall/status', { klar: false, kapitel: [2, 3], tentor: [0, 0], blad: [0, 0] }); await page.waitForTimeout(200);
+  await satt('portal/videor', { beslut: {}, sok: {} }); await page.waitForTimeout(200);
+  kolla(await page.$('[data-vsok]') === null && !/Hitta videor/.test(await titta()), '6: ingen sökknapp medan bygget pågår');
+  await satt('innehall/status', { klar: true, kapitel: [3, 3], tentor: [0, 0], blad: [0, 0] }); await page.waitForTimeout(200);
+  kolla(await page.$('[data-vsok]') !== null, '6: knappen kommer tillbaka när bygget är klart');
 
   // Mobil bredd: raden radbryts utan sidledsscroll
   await satt('innehall/status', { klar: false, kapitel: [1, 2], tentor: [1, 2], blad: [0, 0] });
