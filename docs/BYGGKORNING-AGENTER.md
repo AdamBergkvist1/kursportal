@@ -103,3 +103,36 @@ Uppdragsfilen har tentor med `kapitel`, `uppgifter` (de uppgiftsnummer som hör 
   `positioner.losning`: kopiera det.
 - Rätta aldrig originalet.
 
+
+## V. Videosöket för ett kapitel
+
+Uppdragsfilen (`videouppdrag.json`) har kursen, kapitlets avsnitt med titel och `sok`, källorna i ordning
+(`kallor`), id som inte får föreslås (`uteslut`), hur kanaler fungerat förut (`kanaler`: träff = godkänd,
+miss = borttagen), `max_per_avsnitt` och `max_minuter`.
+
+**Uppdraget:** för varje avsnitt med `sok: true`, hitta upp till `max_per_avsnitt` YouTube-videor som förklarar
+just det avsnittets innehåll. Använd webbsökning (WebSearch, WebFetch). youtube.com går inte att nå
+direkt, så titel, kanal och länk tas ur sökträffarna.
+
+- **Källornas ordning:** först kursens egna serier (`kallor` med `typ: "kurs"`, sök på seriens namn eller
+  spellistans länk plus avsnittets ämne), sedan en intuitionsserie om `intuition` finns med (till exempel
+  3Blue1Brown), sist fri webbsökning. Ange källan i `kalla`.
+- **Bra förslag:** handlar om avsnittets begrepp, helst på kursens språk eller engelska, högst ungefär
+  `max_minuter` minuter, inga timslånga föreläsningar. Kanaler med många missar i `kanaler` väljs bort när
+  det finns annat.
+- **Aldrig:** ett id i `uteslut`, påhittade länkar, länkar du inte sett i en sökträff, spellistor eller
+  kanalsidor. Hellre inget förslag än ett gissat.
+- **Skäl:** en kort mening om varför videon passar avsnittet ("Räknar två exempel på basbyte, som bokens 3.4").
+- **Längd:** bara om sökträffen visar den (`m:ss`). Den kontrolleras inte.
+- Håll nere användningen: högst ungefär 3 sökningar per avsnitt.
+
+Skriv resultatfilen:
+
+```json
+{"forslag": [{"url": "https://www.youtube.com/watch?v=<id>", "titel": "…", "kanal": "…", "avsnitt": "3.2",
+              "skal": "…", "langd": "12:40", "kalla": "kurs|intuition|webb"}],
+ "tomma": ["3.5"]}
+```
+
+`tomma` = avsnitt där inget lämpligt hittades. Svara sedan med en rad: antal förslag, antal tomma avsnitt
+och antal sökningar.

@@ -100,6 +100,7 @@ test('bygget: uppskattad tid och läge', () => {
   assert.strictEqual(U.BYGGORDNING.length, 9);
   assert.deepStrictEqual(U.BYGGORDNING.slice(0, 4), ['motor', 'hamta', 'forbered', 'grundportal'], 'portalen publiceras före AI-stegen');
   assert.ok(U.BYGGORDNING.every((id) => U.BYGGSTEG[id]), 'varje steg har en rubrik');
+  assert.strictEqual(U.BYGGSTEG.videor, 'Videoförslag');
 });
 
 test('gissaGrupp: filnamnet avgör (FORBATTRINGAR 15)', () => {

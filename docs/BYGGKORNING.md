@@ -42,6 +42,8 @@ valfria fält. Saknas blocket: svara "Väntar på uppgifter från Mina kurser." 
 
 - `kapitel`: lista med kapitel att bygga, till exempel `["2"]`. Utelämnat = nästa kapitel som inte
   är byggt. Ett bygge gör alltid ett kapitel (BESLUT 2026-11-06), aldrig hela kursen på en gång.
+- `del`: `"grund"` (kapitelbygget, hela den här filen) eller `"videor"` (bara videosöket för `kapitel`,
+  startat med "Hitta videor" / "Fler förslag" i portalen). Se avsnittet **Videosöket** sist.
 
 Valfria fält som alltid gäller:
 - `modell_skriv`: `"sonnet"` betyder att underagenterna som skriver av (bok, tentaskrivare, blad)
@@ -177,6 +179,10 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
   sätter `operationer` på tentauppgifterna. `fyll` skickar den till portalen som dokumentet `innehall/karna`.
 - Körningen skriver aldrig om `resultat/karna.json`.
 
+### 8b. videor (bara när `kurs.installningar.videosok` är på i `uppdrag.json`)
+- Sist i kapitelbygget, för kapitlet som byggdes: gör **Videosöket** steg V1–V5 nedan. Lägg `videor` före
+  `portal` i `ordning`.
+
 ### 9. portal (slutsteget)
 1. Kör `fyll`. Ger den `fel`: rätta resultatfilerna, inte koden, och kör igen, högst tre gånger.
    Kvarstår fel: status `fel` och sluta. Portalen fungerar ändå med det som fyllts på.
@@ -189,6 +195,36 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
 - **Sista status:** `status: "klar"`, plus `sammanfattning` = en mening om vad som byggdes och hur
   lång tid det tog. Skicka den i samma batch som `matning`.
 - Avsluta med samma mening som svar. Den blir en avisering.
+
+## Videosöket (PLAN 6.3, BESLUT 2026-11-24)
+
+Söker 2–3 videoförslag per avsnitt i ett kapitel. Förslagen godkänns i portalen, inte här. Formaten:
+`docs/uppgiftskort/6.3-videosok/spec.md`.
+
+**Med `del: "videor"` (ensam körning):** gör steg 1–3 (motor, hamta, forbered) som vanligt, med
+`ordning: ["motor", "hamta", "forbered", "videor"]` och `del: "videor"` i statusen. Behåll `delar`, `portal` och
+`kapitel` ur förra statusen. Kör sedan `fyll` en gång (sammanställer `~/kurs`, inga nya AI-delar), och därefter V1–V5.
+Utan `portal` i statusen: status `fel` ("Portalen är inte byggd än.") och sluta.
+
+- **V1.** `ArtifactData` `get` `portal/videor` i portalen (`url` = `portal`). Spara dokumentets data som
+  `~/arbete/videobeslut.json`, eller `{}` om det saknas.
+- **V2.** `python3 ~/motor/bygg/videor.py underlag ~/arbete ~/kurs <kap> ~/arbete/videobeslut.json ~/arbete/videouppdrag.json`.
+  Ger `avsnitt_sok` 0: logga "Alla avsnitt i kapitel N har videor eller obesvarade förslag." och hoppa till V5.
+  Steget `videor` får texten "Söker videor till kapitel N".
+- **V3.** **En** underagent med körningens egen modell (inte `modell_skriv`), avsnitt `V` i
+  `docs/BYGGKORNING-AGENTER.md`, uppdragsfilen `~/arbete/videouppdrag.json` och resultatfilen
+  `~/arbete/videosvar.json`. Mätningen får en rad `{"del": "videor kap N (sök)", …}`.
+- **V4.** `python3 ~/motor/bygg/videor.py skriv ~/arbete <kap> ~/arbete/videouppdrag.json ~/arbete/videosvar.json`.
+  Skriptet hämtar varje förslags miniatyr och avvisar videor som inte finns. Logga "N videoförslag till kapitel K
+  (M avvisade)", och de första skälen om något avvisades.
+- **V5.** **Påfyllning** (ett `fyll`-anrop och två batchar): förslagen går till portalen som
+  `innehall/videor-kap<N>`, och förslagsfilen och loggen sparas som mellanresultat. I samma `update` av
+  statusen: `videoforslag: {"kapitel": "<N>", "antal": <nya ur V4>}` när `nya` > 0, annars oförändrat.
+- Med `del: "videor"`: **sista status** `status: "klar"`, `sammanfattning` = "Videoförslag till kapitel N: M nya."
+  (eller "Inga nya videoförslag till kapitel N."). Ingen `bygg.py`, ingen publicering: portalen läser förslagen
+  ur sin databas.
+- Misslyckas sökningen (underagenten svarar inte med en fil): logga det, skriv ingen fil, och fortsätt med
+  resten. Portalens "Söker videor…" försvinner av sig själv efter 30 minuter.
 
 ## Mätningen (alltid)
 - Skriv `~/arbete/matning.json`, en rad per underagent:

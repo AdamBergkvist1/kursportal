@@ -175,7 +175,20 @@ Bara `sort: "boken"` räknas som fakta och kontrolleras mot bokens text.
    "utanfor_kursen": false}]}
 ```
 `roll: "delkapitel"` är videor som hittats av videosökningen i onboardingen.
-Tidsstämplar visas bara om `verifierad`.
+Tidsstämplar visas bara om `verifierad`. Valfritt `bild`: YouTubes miniatyr som `data:image/jpeg;base64,…`
+(160×90, `bygg/videor.py bilder`). Utan bild visar portalen en grå ruta.
+
+### Videoförslag (PLAN 6.3, BESLUT 2026-11-24)
+Portalens databas, samling `innehall`, dokument `videor-kap<N>` (skrivs av körningen, aldrig av portalen):
+```json
+{"typ": "videor", "kapitel": "3", "sokt": "<ISO>", "tomma": ["3.5"],
+ "videor": [{"id": "<youtube-id>", "titel": "…", "kanal": "…", "avsnitt": ["3.2"], "skal": "…",
+             "langd": "12:40", "kalla": "kurs|intuition|webb", "foreslagen": "<ISO>", "bild": "data:image/jpeg;base64,…"}]}
+```
+Portalens dokument `portal/videor` (skrivs av portalen, läses av körningen):
+`{"beslut": {"<id>": {"lage": "godkand|borttagen|forslag", "t": "<ISO>"}}, "sok": {"3": "<ISO>"}}`.
+Förslag visas bara på avsnittssidan tills de är godkända; ett id som en gång föreslagits föreslås aldrig igen.
+Mellanresultat i Mina kurser: `videor-kap<N>` och `videologg` (träffar, missar, sökningar).
 
 ## Mattetillägget
 
