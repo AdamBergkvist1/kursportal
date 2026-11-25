@@ -18,7 +18,7 @@
 *{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#D2D2CB transparent}
 ::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:#D2D2CB;border-radius:4px}::-webkit-scrollbar-thumb:hover{background:#B8B8B0}
 body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:16px;line-height:1.55}
-a{color:var(--accent)}a:hover{color:var(--accent-mork)}
+a{color:var(--text);text-decoration-color:var(--accent-kant);text-decoration-thickness:1.5px;text-underline-offset:3px;transition:color 150ms ease-out,text-decoration-color 150ms ease-out}a:hover{color:var(--accent-mork);text-decoration-color:var(--accent)}
 button{font:inherit;color:inherit}
 h1,h2,h3{font-family:var(--serif);font-weight:600;margin:0;text-wrap:balance}
 h1{font-size:32px;line-height:1.2}h2{font-size:21px}h3{font-size:17px}
@@ -203,6 +203,17 @@ details.original .bokbild{margin-top:6px}
 /* Kapitel */
 .avsrad{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:baseline;padding:10px 0;border-top:1px solid var(--linje2)}
 .avsrad:first-child{border-top:0}
+/* Rad som länk (Adam 2026-11-25, variant A): hela raden klickbar, ljusnar och får en pil */
+.radlank{position:relative;padding:12px 40px 12px 12px;margin:0 -12px;border-radius:10px;transition:background 150ms ease-out}
+.radlank .radmal{color:var(--text);text-decoration:none}
+.radlank .radmal::after{content:"";position:absolute;inset:0;border-radius:10px}
+.radlank .radmal:focus-visible{outline:none}.radlank .radmal:focus-visible::after{outline:2px solid var(--accent);outline-offset:-2px}
+.radlank a:not(.radmal),.radlank button{position:relative;z-index:1}
+.radlank::before{content:"\2192";position:absolute;right:14px;top:50%;transform:translate(-4px,-50%);opacity:0;color:var(--accent);transition:opacity 150ms ease-out,transform 150ms ease-out}
+.radlank:hover{background:var(--yta2)}.radlank:hover::before{opacity:1;transform:translate(0,-50%)}
+.radlank:hover .radmal{color:var(--accent-mork)}
+.radlank:hover,.radlank:hover+.avsrad{border-top-color:transparent}
+@media (hover:none){.radlank::before{opacity:.55;transform:translate(0,-50%);color:var(--svag)}.radlank:active{background:var(--yta2)}}
 .begrepp{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
 .begrepp .kort{gap:8px}
 .begrepp .kort:target,.begrepp .kort.markerad{border-color:var(--accent);box-shadow:0 0 0 3px rgba(47,91,211,.12)}
@@ -211,10 +222,21 @@ details[open]>summary{margin-bottom:6px}
 .status{display:inline-grid;grid-template-columns:repeat(3,auto);gap:4px;padding:4px;border-radius:10px;background:#EEF0F4}
 .status button{height:34px;padding:0 12px;border:0;border-radius:7px;background:transparent;font-size:14px;cursor:pointer;color:var(--dampad);transition:background 160ms ease-out}
 .status button[aria-pressed="true"]{background:var(--yta);color:var(--text);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.1)}
-.video,.vforslag{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 10px;border-radius:10px;background:var(--yta2)}
+.video,.vforslag{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 10px;border-radius:10px;background:var(--yta2);transition:background 160ms ease-out,box-shadow 160ms ease-out,transform 160ms ease-out}
+/* Videorad (Adam 2026-11-25, variant 2): hela blocket klickbart och lyfter, ▶ på miniatyren */
+.video:hover,.vforslag:hover{background:var(--yta);box-shadow:0 1px 2px rgba(0,0,0,.06),0 4px 14px rgba(0,0,0,.08);transform:translateY(-1px)}
+.video:active{transform:scale(.99)}
+.vhuvud::after{content:"";position:absolute;inset:0;border-radius:10px}
+.vhuvud:hover{color:var(--text)}
+.vhuvud:focus-visible{outline:none}.vhuvud:focus-visible::after{outline:2px solid var(--accent);outline-offset:-2px}
+.video .nedslag a,.vknappar{position:relative;z-index:1}
+.vspela{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.35);opacity:0;transition:opacity 150ms ease-out}
+.vspela i{width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.95);display:flex;align-items:center;justify-content:center}
+.vspela i::before{content:"";border-left:7px solid var(--text);border-top:4.5px solid transparent;border-bottom:4.5px solid transparent;margin-left:2px}
+.video:hover .vspela,.vforslag:hover .vspela{opacity:1}
+.vmini img{transition:transform 200ms ease-out}.video:hover .vmini img,.vforslag:hover .vmini img{transform:scale(1.08)}
 .vhuvud{flex:1 1 260px;display:flex;align-items:center;gap:12px;color:var(--text);text-decoration:none;min-width:0}
-.vhuvud:hover .vtitel{text-decoration:underline}
-.vmini{flex:none;width:64px;height:36px;border-radius:6px;overflow:hidden;background:#D9D9D3;display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px}
+.vmini{position:relative;flex:none;width:64px;height:36px;border-radius:6px;overflow:hidden;background:#D9D9D3;display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px}
 .vmini img{width:100%;height:100%;object-fit:cover;display:block}
 .vtext{display:flex;flex-direction:column;gap:1px;min-width:0}
 .vtitel{font-weight:600;font-size:15px;line-height:1.35}
@@ -304,7 +326,7 @@ details.exvarfor summary{font-size:13px}
 .nl.spard{opacity:.45;cursor:default}.nl.spard small{font-size:11px}
 .notis{position:fixed;right:24px;bottom:24px;z-index:50;background:var(--sjalv-ljus);border:1px solid var(--sjalv-kant);color:var(--sjalv);border-radius:10px;padding:10px 14px;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.08)}
 @media (max-width:720px){.byggrad{flex-wrap:wrap}.byggrad .stapel2{max-width:none;flex-basis:100%}.notis{left:16px;right:16px}}
-@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.turram{transition:none}.knapp:active,.chip:active,.ruta:active,.nl:active{transform:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.turram{transition:none}.knapp:active,.chip:active,.ruta:active,.nl:active,.video:hover,.vforslag:hover,.video:active,.vmini img{transform:none!important}}
 </style>
 
 <div class="app">

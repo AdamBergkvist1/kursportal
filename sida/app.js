@@ -150,7 +150,7 @@
   }
   // Videorad (6.3, Adam 2026-11-24): YouTubes miniatyr (eller en grå ruta) till vänster, mörk titel, knappar till höger.
   var BILD = /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/;
-  function vbild(v) { return '<span class="vmini" aria-hidden="true">' + (v.bild && BILD.test(v.bild) ? '<img src="' + v.bild + '" alt="" loading="lazy">' : '<i>▶</i>') + '</span>'; }
+  function vbild(v) { return '<span class="vmini" aria-hidden="true">' + (v.bild && BILD.test(v.bild) ? '<img src="' + v.bild + '" alt="" loading="lazy">' : '<i>▶</i>') + '<span class="vspela"><i></i></span></span>'; }
   function vhuvud(v, tid, rad2, extra) {
     return '<a class="vhuvud" href="' + esc(L.ytLank(v.id, tid)) + '" target="_blank" rel="noopener">' + vbild(v) + '<span class="vtext"><span class="vtitel">' + esc(v.titel) + '</span>' +
       (rad2 ? '<span class="liten svag">' + rad2 + '</span>' : '') + (extra || '') + '</span></a>';
@@ -247,7 +247,7 @@
       else if (o.figur) h += '<div>' + o.figur + '</div>';
       if (o.exempel) h += exempel(o);
     } else if (ui.flik === 'las') {
-      h += (o.avsnitt || []).map(function (nr) { var a = I.avsnitt[nr]; return a ? '<div class="avsrad" style="grid-template-columns:auto minmax(0,1fr)"><span class="mono">' + esc(nr) + '</span><span><a href="#a-' + esc(nr) + '">' + esc(a.titel) + '</a> <span class="liten svag">' + sidor(a.sidor) + '</span><br>' + I.rutorI(nr).map(function (r) { return kallaKnapp({ ruta: r.typ + ' ' + r.nr }); }).join(' · ') + '</span></div>' : ''; }).join('');
+      h += (o.avsnitt || []).map(function (nr) { var a = I.avsnitt[nr]; return a ? '<div class="avsrad radlank" style="grid-template-columns:auto minmax(0,1fr)"><span class="mono">' + esc(nr) + '</span><span><a class="radmal" href="#a-' + esc(nr) + '">' + esc(a.titel) + '</a> <span class="liten svag">' + sidor(a.sidor) + '</span><br>' + I.rutorI(nr).map(function (r) { return kallaKnapp({ ruta: r.typ + ' ' + r.nr }); }).join(' · ') + '</span></div>' : ''; }).join('');
     } else if (ui.flik === 'titta') {
       var v = (o.videor || []).map(function (x) { var vv = I.videor[x.video]; return vv && !(vv.forslag && vv.lage !== 'godkand') ? videoKort({ id: vv.id, titel: vv.titel, langd: vv.langd, bild: vv.bild, nedslag: [] }, x.tid) : ''; }).join('');
       var fler = [];
@@ -258,7 +258,7 @@
     } else {
       h += (o.tentor || []).length ? '<ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px">' + o.tentor.map(function (t) {
         var n = L.tentaNyckel(t.tenta, t.nr), x = I.tenta[n];
-        return '<li class="avsrad" style="grid-template-columns:auto minmax(0,1fr) auto"><span>' + ikon(rutStatus(n)) + '</span><a href="#' + esc(n) + '">Tenta ' + esc(t.tenta) + ' · uppgift ' + esc(t.nr) + '</a><span class="liten svag">' + esc((x && x.u.typ) || '') + (I.provtentor.indexOf(t.tenta) >= 0 ? ' · provtenta' : '') + '</span></li>';
+        return '<li class="avsrad radlank" style="grid-template-columns:auto minmax(0,1fr) auto"><span>' + ikon(rutStatus(n)) + '</span><a class="radmal" href="#' + esc(n) + '">Tenta ' + esc(t.tenta) + ' · uppgift ' + esc(t.nr) + '</a><span class="liten svag">' + esc((x && x.u.typ) || '') + (I.provtentor.indexOf(t.tenta) >= 0 ? ' · provtenta' : '') + '</span></li>';
       }).join('') + '</ul>' : '<div class="tom">Inga tentauppgifter kopplade.</div>';
     }
     return h + '</div>';
@@ -306,7 +306,7 @@
         (annan ? '<div class="varning">Från ' + esc(t.kurs) + ', inte ' + esc(KURS.kod) + '. Kontrollera mot kursplanen.</div>' : '') +
         (t.uppgifter || []).map(function (u) {
           var n = L.tentaNyckel(t.id, u.nr);
-          return '<div class="avsrad"><span>' + ikon(rutStatus(n)) + '</span><a href="#' + esc(n) + '">Uppgift ' + esc(u.nr) + (u.typ ? ' · ' + esc(u.typ) : '') + '</a><span class="liten svag">' + (u.poang ? u.poang + ' p' : '') + '</span></div>';
+          return '<div class="avsrad radlank"><span>' + ikon(rutStatus(n)) + '</span><a class="radmal" href="#' + esc(n) + '">Uppgift ' + esc(u.nr) + (u.typ ? ' · ' + esc(u.typ) : '') + '</a><span class="liten svag">' + (u.poang ? u.poang + ' p' : '') + '</span></div>';
         }).join('') + original + '</section>';
     });
     return h;
@@ -323,7 +323,7 @@
     h += (k.avsnitt || []).map(function (a) {
       var ka = KA[a.nr] || {}, typ = { ny: 'Ny idé', sam: 'Känd idé', knyt: 'Knyter ihop' }[ka.typ];
       var in_ = ((D.karta && D.karta.kopplingar) || []).filter(function (x) { return x.till === a.nr; }).map(function (x) { return '<a href="#a-' + esc(x.fran) + '">' + esc(x.fran) + '</a>' + (x.sort === 'samma_ide' ? ' (samma idé)' : ''); });
-      return '<div class="avsrad"><span class="mono">' + esc(a.nr) + '</span><span><a href="#a-' + esc(a.nr) + '"><b>' + esc(a.titel) + '</b></a>' + (a.extra ? ' <span class="tagg">Extra</span>' : '') + (ka.forklaring ? '<br><span class="dampad">' + f(ka.forklaring) + '</span>' : '') + (in_.length ? '<br><span class="liten svag">Bygger på ' + in_.join(', ') + '</span>' : '') + '</span><span>' + (typ ? '<span class="tagg ' + esc(ka.typ) + '">' + typ + '</span>' : '') + '</span></div>';
+      return '<div class="avsrad radlank"><span class="mono">' + esc(a.nr) + '</span><span><a class="radmal" href="#a-' + esc(a.nr) + '"><b>' + esc(a.titel) + '</b></a>' + (a.extra ? ' <span class="tagg">Extra</span>' : '') + (ka.forklaring ? '<br><span class="dampad">' + f(ka.forklaring) + '</span>' : '') + (in_.length ? '<br><span class="liten svag">Bygger på ' + in_.join(', ') + '</span>' : '') + '</span><span>' + (typ ? '<span class="tagg ' + esc(ka.typ) + '">' + typ + '</span>' : '') + '</span></div>';
     }).join('') + '</section>';
     if (pb && pb.rader && pb.rader.length) h += '<section class="kort"><h3>Frågor och vad du använder</h3>' + pb.rader.map(function (r) { return '<div class="avsrad" style="grid-template-columns:minmax(0,1fr) auto"><span>' + f(r.fraga) + '</span><span class="liten">' + (r.operationer || []).map(function (id) { return '<a href="#k-' + esc(id) + '">' + esc(id) + '</a>'; }).join(' ') + '</span></div>'; }).join('') + '</section>';
     var bl = BK.begrepp || [];
