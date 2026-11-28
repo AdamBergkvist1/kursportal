@@ -137,7 +137,7 @@ const SKAL = (x) => '<!doctype html><html><head><meta charset=utf8><meta name=vi
   const titta = () => page.evaluate(() => { const h = Array.from(document.querySelectorAll('#main section.kort h2')).filter((x) => x.textContent === 'Titta')[0]; return h ? h.parentElement.innerText : ''; });
   const beslut = () => page.evaluate(() => window.__db.doc('portal/videor').get().then((s) => s.exists ? s.data() : null));
   kolla(/Videoförslag \(2\)/.test(await titta()) && (await page.$$('.vforslag')).length === 2, '1: Titta visar Videoförslag (2) och två rader');
-  kolla(/Kanal forslag0001 · 12:40 \(ej kontrollerad\)/.test(await titta()) && /Skäl forslag0001/.test(await titta()), '1: kanal, längd och skäl syns');
+  kolla(/Kanal forslag0001 · 12:40(?! \()/.test(await titta()) && /Skäl forslag0001/.test(await titta()), '1: kanal, längd och skäl syns');
   kolla(await page.$$eval('.vforslag a[href*="youtube.com/watch?v=forslag0001"]', (a) => a.length) === 1, '1: titeln är en länk till videon');
   kolla(await page.$('.vforslag .vmini img[src^="data:image/jpeg"]') !== null && (await page.$$('.vforslag .vmini img')).length === 1, '1: miniatyr när bild finns, grå ruta annars');
   kolla(await page.evaluate(() => { const r = document.querySelector('.vforslag'), k = r.querySelector('.vknappar').getBoundingClientRect(), t = r.querySelector('.vtitel').getBoundingClientRect(); return k.left > t.left && k.top < t.bottom; }), '1: knapparna står till höger om titeln');
@@ -147,7 +147,7 @@ const SKAL = (x) => '<!doctype html><html><head><meta charset=utf8><meta name=vi
   kolla(b && b.beslut && b.beslut.forslag0001 && b.beslut.forslag0001.lage === 'godkand', '2: portal/videor har beslut godkand');
   kolla(/Godkänd: Alfa förslag/.test(await titta()) && await page.$('[data-vbeslut="forslag"][data-vid="forslag0001"]') !== null, '2: raden visar Godkänd. och Ångra');
   kolla(await page.$$eval('.video a', (a) => a.some((x) => /forslag0001/.test(x.href))), '2: videon står bland de godkända');
-  kolla(/Kanal forslag0001 · 12:40 \(längd ej kontrollerad\)/.test(await page.innerText('.video')), '2: godkänd video visar kanal och okontrollerad längd');
+  kolla(/Kanal forslag0001 · 12:40(?! \()/.test(await page.innerText('.video')), '2: godkänd video visar kanal och längd utan märkning');
   await page.click('[data-vbeslut="forslag"][data-vid="forslag0001"]'); await page.waitForTimeout(200);
   b = await beslut();
   kolla(b.beslut.forslag0001.lage === 'forslag' && /Videoförslag \(2\)/.test(await titta()) && (await page.$$('.video')).length === 0, '2: Ångra ger tillbaka förslaget');

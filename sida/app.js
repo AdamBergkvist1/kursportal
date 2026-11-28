@@ -155,13 +155,10 @@
     return '<a class="vhuvud" href="' + esc(L.ytLank(v.id, tid)) + '" target="_blank" rel="noopener">' + vbild(v) + '<span class="vtext"><span class="vtitel">' + esc(v.titel) + '</span>' +
       (rad2 ? '<span class="liten svag">' + rad2 + '</span>' : '') + (extra || '') + '</span></a>';
   }
-  // Raden under titeln för ett förslag (6.3b): kontrollerat ger "Kanal · m:ss", osäker kanal märks, annars som förut.
-  function forslagRad(v, langdOkontr) {
-    var kanal = v.kanal ? (v.kanal_osaker ? v.kanal + ' (kanal ej bekräftad)' : v.kanal) : '';
-    return [kanal, v.langd ? v.langd + (v.kontrollerad ? '' : ' (' + langdOkontr + ')') : ''].filter(Boolean).join(' · ');
-  }
+  // Raden under titeln för ett förslag: "Kanal · m:ss", utan märkning av kontrollen (BESLUT 2026-11-28).
+  function forslagRad(v) { return [v.kanal || '', v.langd || ''].filter(Boolean).join(' · '); }
   function videoKort(v, tid) {
-    var rad2 = tid ? 'Börjar ' + esc(tid) : (v.okontrollerad || v.kontrollerad || v.kanal_osaker) ? esc(forslagRad(v, 'längd ej kontrollerad')) : esc(v.langd || '');
+    var rad2 = tid ? 'Börjar ' + esc(tid) : (v.okontrollerad || v.kontrollerad || v.kanal_osaker) ? esc(forslagRad(v)) : esc(v.langd || '');
     return '<div class="video">' + vhuvud(v, tid, rad2) +
       ((v.nedslag || []).length ? '<div class="nedslag">' + v.nedslag.map(function (n) { return '<a href="' + esc(L.ytLank(v.id, n.tid)) + '" target="_blank" rel="noopener">' + esc(n.tid) + ' ' + esc(n.etikett) + '</a>'; }).join(' · ') + '</div>' : '') + '</div>';
   }
@@ -351,7 +348,7 @@
       var v = I.videor[id];
       if (!v.forslag || (v.avsnitt || []).indexOf(nr) < 0) return;
       if (v.lage === 'forslag') {
-        rader.push('<div class="vforslag">' + vhuvud(v, null, esc(forslagRad(v, 'ej kontrollerad')), v.skal ? '<span class="liten svag">' + esc(v.skal) + '</span>' : '') +
+        rader.push('<div class="vforslag">' + vhuvud(v, null, esc(forslagRad(v)), v.skal ? '<span class="liten svag">' + esc(v.skal) + '</span>' : '') +
           '<span class="vknappar"><button type="button" class="chip" data-vbeslut="godkand" data-vid="' + esc(v.id) + '">Godkänn</button><button type="button" class="chip" data-vbeslut="borttagen" data-vid="' + esc(v.id) + '">Ta bort</button></span></div>');
       } else if (nyss[id] && nyss[id] === v.lage) {
         rader.push('<div class="vbeslut liten dampad">' + (v.lage === 'godkand' ? 'Godkänd: ' : 'Borttagen: ') + esc(v.titel) + ' · <button type="button" class="lank" data-vbeslut="forslag" data-vid="' + esc(v.id) + '">Ångra</button></div>');
