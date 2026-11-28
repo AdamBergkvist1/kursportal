@@ -213,6 +213,9 @@ Utan `portal` i statusen: status `fel` ("Portalen är inte byggd än.") och slut
 - **V2a.** (före V2) `python3 ~/motor/bygg/videor.py katalog ~/arbete`. Hämtar kursens videokatalog via
   YouTube-API:t om `resultat/videokatalog.json` saknas eller är äldre än 30 dagar. Logga `antal` eller `fel`
   och fortsätt oavsett (utan katalog söker agenten som förut).
+  Ger den `fel`: kör `python3 ~/motor/bygg/videor.py natdiagnos ~/arbete` och skriv en loggrad med `status` per
+  `mal` (till exempel "Nätdiagnos: search 200, videos 200, playlistItems 404 (playlistNotFound), i.ytimg.com 200").
+  Ta med början av `svar` för mål som inte gav 200. Skriv aldrig ut miljövariabler eller nycklar.
 - **V2.** `python3 ~/motor/bygg/videor.py underlag ~/arbete ~/kurs <kap> ~/arbete/videobeslut.json ~/arbete/videouppdrag.json`.
   Ger `avsnitt_sok` 0: logga "Alla avsnitt i kapitel N har videor eller obesvarade förslag." och hoppa till V5.
   Steget `videor` får texten "Söker videor till kapitel N".
@@ -222,7 +225,8 @@ Utan `portal` i statusen: status `fel` ("Portalen är inte byggd än.") och slut
 - **V4.** `python3 ~/motor/bygg/videor.py skriv ~/arbete <kap> ~/arbete/videouppdrag.json ~/arbete/videosvar.json`.
   Skriptet kontrollerar förslagen mot YouTube-API:t (titel, kanal, längd ersätts; saknade och för långa avvisas),
   hämtar miniatyren och avvisar videor som inte finns. Logga "N videoförslag till kapitel K (M avvisade)", de första
-  skälen om något avvisades, och `kontrollerade`. Är `reserv` sant: logga "reservläge" (API:t svarade inte,
+  skälen om något avvisades, `kontrollerade` och `med_bild`. Är `reserv` sant eller `med_bild` mindre än `nya`, och
+  har nätdiagnosen inte redan körts: kör den och logga den som i V2a. Är `reserv` sant: logga "reservläge" (API:t svarade inte,
   förslagen märkta `kanal_osaker`).
 - **V5.** **Påfyllning** (ett `fyll`-anrop och två batchar): förslagen går till portalen som
   `innehall/videor-kap<N>`, och förslagsfilen (med `tomma_skal`) och loggen sparas som mellanresultat, och `videokatalog` när den är ny (`ny: true` i V2a). I samma `update` av

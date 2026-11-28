@@ -22,6 +22,10 @@ det här skriptet förbereder underlaget och tar emot svaret.
     API:t anropas via YT (utbytbar i testerna). Koden skickar ingen nyckel: proxyn i körningen sätter headern.
     VIDEOR_UTAN_NAT gör att alla anrop ger YtFel.
 
+    python3 bygg/videor.py natdiagnos [<arbete>]
+        Felsökning: provar search/videos/channels/playlistItems (kursens spellistor) och i.ytimg.com och skriver
+        status och svarets början per mål. Körs när katalogen, API-kontrollen eller miniatyrerna fallerar.
+
     python3 bygg/videor.py bilder <videor.json>
         Lägger till `bild` på inbyggda videor som saknar den (t.ex. LA2 kapitel 2). Skriver ut en rad JSON.
 """
@@ -67,14 +71,58 @@ def _yt(metod, params):
     """GET mot YouTube Data API v3: tolkad JSON, annars YtFel. Ingen nyckel (proxyn sätter headern)."""
     if os.environ.get('VIDEOR_UTAN_NAT'):  # för testerna
         raise YtFel('inget nät (VIDEOR_UTAN_NAT)')
-    url = YT_BAS + metod + '?' + urllib.parse.urlencode(params)
+    url = YT_BAS + metod.split('.')[0] + '?' + urllib.parse.urlencode(params)  # 'videos.list' -> /videos
     try:
         with urllib.request.urlopen(urllib.request.Request(url), timeout=15) as r:
             return json.loads(r.read().decode('utf-8'))
     except urllib.error.HTTPError as e:
-        raise YtFel('%s: HTTP %s' % (metod, e.code))
+        raise YtFel('%s: HTTP %s (%s)' % (metod, e.code, _skal(e)))
     except Exception as e:
         raise YtFel('%s: %s' % (metod, e))
+
+
+def _kropp(e):
+    try:
+        return (e.read() or b'').decode('utf-8', 'replace')
+    except Exception:
+        return ''
+
+
+def _skal(e):
+    """Googles skäl ur felsvaret (t.ex. playlistNotFound), annars början av svaret märkt 'inte från Google'."""
+    t = _kropp(e)
+    try:
+        f = json.loads(t)['error']
+        fel = f.get('errors') or [{}]
+        return fel[0].get('reason') or f.get('status') or (f.get('message') or '')[:80]
+    except Exception:
+        return 'inte från Google: ' + ' '.join(t.split())[:80]
+
+
+def natdiagnos(arbete=None, spellistor=None):
+    """Provar API:t och i.ytimg.com och returnerar status och svarets början per mål (felsökning av nätet)."""
+    if spellistor is None:
+        upp = _las(os.path.join(arbete, 'uppdrag.json'), {}) or {} if arbete else {}
+        spellistor = [pl for pl in (urllib.parse.parse_qs(urllib.parse.urlparse(u).query).get('list', [None])[0]
+                                    for u in (upp.get('lankar') or {}).get('videor') or []) if pl]
+    mal = [('search.list', YT_BAS + 'search?' + urllib.parse.urlencode({'part': 'id', 'type': 'video', 'q': 'linear algebra', 'maxResults': 1})),
+           ('videos.list', YT_BAS + 'videos?part=id&id=dQw4w9WgXcQ'),
+           ('channels.list', YT_BAS + 'channels?part=id&forHandle=%40YouTube')]
+    mal += [('playlistItems.list ' + pl, YT_BAS + 'playlistItems?' + urllib.parse.urlencode({'part': 'id', 'playlistId': pl, 'maxResults': 1}))
+            for pl in spellistor]
+    mal.append(('i.ytimg.com', 'https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg'))
+    prov = []
+    for namn, url in mal:
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url), timeout=15) as r:
+                d = r.read()
+                prov.append({'mal': namn, 'status': getattr(r, 'status', 200),
+                             'svar': ('%d byte' % len(d)) if 'ytimg' in url else ' '.join(d[:200].decode('utf-8', 'replace').split())})
+        except urllib.error.HTTPError as e:
+            prov.append({'mal': namn, 'status': e.code, 'svar': ' '.join(_kropp(e).split())[:200]})
+        except Exception as e:
+            prov.append({'mal': namn, 'status': None, 'svar': str(e)[:200]})
+    return {'proxy': bool(os.environ.get('HTTPS_PROXY') or os.environ.get('https_proxy')), 'prov': prov}
 
 
 YT = _yt  # byts ut i testerna
@@ -442,6 +490,7 @@ def skriv(arbete, kap, underlag_fil, svar_fil):
     logg.setdefault('sokningar', []).append({'t': nu, 'kapitel': kap, 'nya': len(nya), 'avvisade': len(skal), 'tomma': tomma})
     _skriv(logg_fil, logg)
     return {'nya': len(nya), 'avvisade': len(skal), 'tomma': len(tomma), 'kontrollerade': kontrollerade, 'reserv': reserv,
+            'med_bild': sum(1 for v in nya if v.get('bild')),
             'skal_avvisade': skal[:5]}
 
 
@@ -455,6 +504,8 @@ if __name__ == '__main__':
         print(json.dumps(sok_kommando(a[1]), ensure_ascii=False))
     elif a[:1] == ['katalog'] and len(a) == 2:
         print(json.dumps(katalog(a[1]), ensure_ascii=False))
+    elif a[:1] == ['natdiagnos'] and len(a) in (1, 2):
+        print(json.dumps(natdiagnos(a[1] if len(a) == 2 else None), ensure_ascii=False))
     elif a[:1] == ['skriv'] and len(a) == 5:
         print(json.dumps(skriv(*a[1:]), ensure_ascii=False))
     else:

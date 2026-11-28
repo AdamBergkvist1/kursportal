@@ -1,5 +1,5 @@
 """Tester för bygg/videor.py: underlag och skriv för videosökningen (docs/uppgiftskort/6.3-videosok/spec.md)."""
-import json, os, subprocess, sys
+import io, json, os, subprocess, sys
 
 import pytest
 
@@ -298,7 +298,7 @@ def test_yt_skickar_ingen_nyckel(monkeypatch):
     assert videor._yt('videos.list', {'part': 'snippet', 'id': 'abc'}) == {'items': []}
     req, timeout = sedda[0]
     url = req if isinstance(req, str) else req.full_url
-    assert url.startswith('https://www.googleapis.com/youtube/v3/videos.list?') and 'key=' not in url and timeout == 15
+    assert url.startswith('https://www.googleapis.com/youtube/v3/videos?') and 'key=' not in url and timeout == 15
     assert not [h for h in getattr(req, 'headers', {}) if 'key' in h.lower()]
 
 
@@ -506,7 +506,7 @@ def test_skriv_miniatyr_efter_kontrollen(miljo, yt, monkeypatch):
     yt(videos={ID(92): ('A', 'K', 60), ID(93): ('B', 'K', 60)})
     monkeypatch.setattr(videor, 'HAMTA', lambda vid: 404 if vid == ID(93) else _jpeg())
     r = _skriv_svar(miljo, [_f(92), _f(93, avsnitt='3.3')])
-    assert (r['nya'], r['kontrollerade']) == (1, 1) and 'finns inte' in r['skal_avvisade'][0]
+    assert (r['nya'], r['kontrollerade'], r['med_bild']) == (1, 1, 1) and 'finns inte' in r['skal_avvisade'][0]
     v = _las(miljo[0] + '/resultat/videor-kap3.json')['videor'][0]
     assert v['id'] == ID(92) and v['kontrollerad'] is True and v['bild'].startswith('data:image/jpeg;base64,')
 
@@ -543,3 +543,52 @@ def test_skriv_tomma_skal_ersatts_vid_varje_sokning(miljo):
     _skriv_svar(miljo, [_f(96, avsnitt='3.3')], tomma=[])
     fil = _las(miljo[0] + '/resultat/videor-kap3.json')
     assert fil['tomma_skal'] == {} and fil['tomma'] == ['3.1', '3.2']
+
+
+def _http_fel(kod, kropp):
+    def kasta(req, timeout=None):
+        raise videor.urllib.error.HTTPError('u', kod, 'x', {}, io.BytesIO(kropp))
+    return kasta
+
+
+def test_yt_fel_tar_med_googles_skal(monkeypatch):
+    kropp = b'{"error": {"code": 404, "message": "The playlist identified ...", "errors": [{"reason": "playlistNotFound"}]}}'
+    monkeypatch.setattr(videor.urllib.request, 'urlopen', _http_fel(404, kropp))
+    monkeypatch.delenv('VIDEOR_UTAN_NAT', raising=False)
+    with pytest.raises(videor.YtFel) as e:
+        videor._yt('playlistItems.list', {'playlistId': 'PLx'})
+    assert str(e.value) == 'playlistItems.list: HTTP 404 (playlistNotFound)'
+
+
+def test_yt_fel_utan_json_markeras_inte_fran_google(monkeypatch):
+    monkeypatch.setattr(videor.urllib.request, 'urlopen', _http_fel(404, b'<html>Not Found</html>\n'))
+    monkeypatch.delenv('VIDEOR_UTAN_NAT', raising=False)
+    with pytest.raises(videor.YtFel) as e:
+        videor._yt('videos.list', {'id': 'x'})
+    assert str(e.value) == 'videos.list: HTTP 404 (inte från Google: <html>Not Found</html>)'
+
+
+def test_natdiagnos_provar_alla_mal(monkeypatch):
+    sedda = []
+
+    class Svar:
+        status = 200
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self): return b'{"items": []}'
+
+    def oppna(req, timeout=None):
+        url = req if isinstance(req, str) else req.full_url
+        sedda.append(url)
+        if 'ytimg' in url:
+            raise videor.urllib.error.HTTPError(url, 404, 'x', {}, io.BytesIO(b'nope'))
+        return Svar()
+    monkeypatch.setattr(videor.urllib.request, 'urlopen', oppna)
+    monkeypatch.delenv('VIDEOR_UTAN_NAT', raising=False)
+    monkeypatch.setenv('HTTPS_PROXY', 'http://hemlig:losen@127.0.0.1:1')
+    r = videor.natdiagnos(None, ['PLabc'])
+    mal = [p['mal'] for p in r['prov']]
+    assert mal == ['search.list', 'videos.list', 'channels.list', 'playlistItems.list PLabc', 'i.ytimg.com']
+    assert [p['status'] for p in r['prov']] == [200, 200, 200, 200, 404]
+    assert r['proxy'] is True and 'losen' not in json.dumps(r)
+    assert r['prov'][-1]['svar'] == 'nope'
