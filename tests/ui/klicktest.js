@@ -286,6 +286,14 @@ const LATSAS = `
     })();
   }));
   const in_ = await mat(), ut = await mat();
+  // menyn ändrar bredd mjukt åt båda hållen, inte bara vid utfällning (Adam 2026-11-28)
+  const bredder = () => page.evaluate(() => new Promise((klar) => {
+    const m = document.getElementById('meny'), fore = m.getBoundingClientRect().width, set = new Set(); const t0 = performance.now();
+    document.getElementById('menyknapp').click();
+    (function f() { set.add(Math.round(m.getBoundingClientRect().width)); if (performance.now() - t0 < 400) requestAnimationFrame(f); else klar({ fore, efter: m.getBoundingClientRect().width, mellan: [...set].filter((b) => b > Math.min(fore, m.getBoundingClientRect().width) + 4 && b < Math.max(fore, m.getBoundingClientRect().width) - 4).length }); })();
+  }));
+  const bIn = await bredder(), bUt = await bredder();
+  kolla(bIn.efter < bIn.fore && bIn.mellan >= 3 && bUt.efter > bUt.fore && bUt.mellan >= 3, 'menyn animeras vid infällning och utfällning (mellanlägen ' + bIn.mellan + ' och ' + bUt.mellan + ')');
   kolla(in_ < 4 && ut < 4, 'handtaget följer menykanten under animationen (avvek ' + Math.round(in_) + ' och ' + Math.round(ut) + ' px)');
   // menyknappen mitt på menyns kant (DESIGN.md 7)
   kolla(await page.evaluate(() => { const b = document.getElementById('menyknapp').getBoundingClientRect(), m = document.getElementById('meny').getBoundingClientRect(); return Math.abs(b.left - m.right) < 3 && b.height > 2 * b.width && Math.abs(b.top + b.height / 2 - innerHeight / 2) < 3; }), 'menyknappen är ett lodrätt handtag mitt på menyns kant');
