@@ -181,14 +181,24 @@ Tidsstämplar visas bara om `verifierad`. Valfritt `bild`: YouTubes miniatyr som
 ### Videoförslag (PLAN 6.3, BESLUT 2026-11-24)
 Portalens databas, samling `innehall`, dokument `videor-kap<N>` (skrivs av körningen, aldrig av portalen):
 ```json
-{"typ": "videor", "kapitel": "3", "sokt": "<ISO>", "tomma": ["3.5"],
+{"typ": "videor", "kapitel": "3", "sokt": "<ISO>", "tomma": ["3.5"], "tomma_skal": {"3.5": "Ingen video om …"},
  "videor": [{"id": "<youtube-id>", "titel": "…", "kanal": "…", "avsnitt": ["3.2"], "skal": "…",
-             "langd": "12:40", "kalla": "kurs|intuition|webb", "foreslagen": "<ISO>", "bild": "data:image/jpeg;base64,…"}]}
+             "langd": "12:40", "kalla": "katalog|kurs|intuition|webb", "foreslagen": "<ISO>", "kontrollerad": true,
+             "bild": "data:image/jpeg;base64,…"}]}
 ```
 Portalens dokument `portal/videor` (skrivs av portalen, läses av körningen):
 `{"beslut": {"<id>": {"lage": "godkand|borttagen|forslag", "t": "<ISO>"}}, "sok": {"3": "<ISO>"}}`.
 Förslag visas bara på avsnittssidan tills de är godkända; ett id som en gång föreslagits föreslås aldrig igen.
-Mellanresultat i Mina kurser: `videor-kap<N>` och `videologg` (träffar, missar, sökningar).
+`tomma_skal` = ett skäl (högst 200 tecken) per tomt avsnitt, bara för avsnitt som verkligen blev tomma; ersätts
+helt vid varje sökning, som `tomma`. `kontrollerad: true` = titel, kanal och längd hämtade från YouTube-API:t.
+`kanal_osaker: true` (och ingen `kontrollerad`) = reservläge, API:t svarade inte; agentens värden behölls.
+Mellanresultat i Mina kurser: `videor-kap<N>`, `videologg` (träffar, missar, sökningar) och `videokatalog`:
+```json
+{"hamtad": "<ISO>", "kallor": [{"url": "https://www.youtube.com/@namn", "antal": 27}],
+ "videor": [{"id": "<youtube-id>", "titel": "…", "kanal": "…", "langd": "10:15"}]}
+```
+`videokatalog` = kursens egna videor (spellista eller kanal ur `lankar.videor`), hämtade av `videor.py katalog`
+och omhämtade när de är äldre än 30 dagar. Den ligger inte i kursdatan och inte i portalen.
 
 ## Mattetillägget
 

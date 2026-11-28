@@ -26,6 +26,11 @@ def utan_nat(monkeypatch):
     # inga nätanrop i testerna: miniatyren går inte att hämta (som ett nätfel)
     monkeypatch.setattr(videor, 'HAMTA', lambda vid: None)
 
+    # inget API-nät heller: som standard svarar YT inte (reservläget)
+    def _fel(metod, params):
+        raise videor.YtFel('inget nät i testerna')
+    monkeypatch.setattr(videor, 'YT', _fel)
+
 
 def _jpeg(b=320, h=180):
     import io
@@ -215,3 +220,326 @@ def test_bilder_till_inbyggda_videor(miljo, monkeypatch):
     assert r == {'nya': 1, 'utan': 0}
     assert _las(km + '/videor.json')['videor'][0]['bild'].startswith('data:image/jpeg;base64,')
     assert videor.bilder(km + '/videor.json') == {'nya': 0, 'utan': 0}, 'befintliga bilder hämtas inte igen'
+
+
+# ---------------------------------------------------------------- 6.3b-01: API-lagret, katalog, kontroll
+
+def _iso(sek):
+    h, r = divmod(sek, 3600); m, s = divmod(r, 60)
+    return 'PT%s%s%sS' % ('%dH' % h if h else '', '%dM' % m if m else '', s)
+
+
+class FakeYT:
+    """Byter ut videor.YT: videos = {id: (titel, kanal, sekunder)}, listor = {playlistId: [id]},
+    kanaler = {'@namn': playlistId}, sok = [(id, titel, kanal)]. Loggar anropen."""
+    def __init__(self, videos=None, listor=None, kanaler=None, sok=None, sida=50):
+        self.videos, self.listor, self.kanaler, self.sok, self.sida = videos or {}, listor or {}, kanaler or {}, sok or [], sida
+        self.anrop = []
+
+    def __call__(self, metod, params):
+        self.anrop.append((metod, dict(params)))
+        if metod == 'videos.list':
+            ids = params['id'].split(',')
+            assert len(ids) <= 50
+            return {'items': [{'id': i, 'snippet': {'title': self.videos[i][0], 'channelTitle': self.videos[i][1]},
+                               'contentDetails': {'duration': _iso(self.videos[i][2])}} for i in ids if i in self.videos]}
+        if metod == 'search.list':
+            return {'items': [{'id': {'videoId': i}, 'snippet': {'title': t, 'channelTitle': k}} for i, t, k in self.sok]}
+        if metod == 'channels.list':
+            pl = self.kanaler.get(params['forHandle'])
+            return {'items': [{'contentDetails': {'relatedPlaylists': {'uploads': pl}}}] if pl else []}
+        if metod == 'playlistItems.list':
+            ids = self.listor.get(params['playlistId'], [])
+            start = int(params.get('pageToken') or 0)
+            sida = ids[start:start + self.sida]
+            ut = {'items': [{'contentDetails': {'videoId': i}, 'snippet': {'title': 'x'}} for i in sida]}
+            if start + self.sida < len(ids):
+                ut['nextPageToken'] = str(start + self.sida)
+            return ut
+        raise AssertionError(metod)
+
+
+@pytest.fixture
+def yt(monkeypatch):
+    def satt(**kw):
+        f = FakeYT(**kw)
+        monkeypatch.setattr(videor, 'YT', f)
+        return f
+    return satt
+
+
+@pytest.mark.parametrize('iso,ut', [('PT1H2M3S', '1:02:03'), ('PT8M5S', '8:05'), ('PT45S', '0:45'), ('PT10M', '10:00'),
+                                    ('PT1H', '1:00:00'), ('PT0S', '0:00'), ('PT59M59S', '59:59')])
+def test_iso_langd(iso, ut):
+    assert videor.iso_langd(iso) == ut
+
+
+@pytest.mark.parametrize('iso', [None, '', 'P0D', 'P1DT2H', '8:05', 'PT', 'abc', 5])
+def test_iso_langd_okand(iso):
+    assert videor.iso_langd(iso) is None
+
+
+def test_yt_utan_nat_ger_ytfel(monkeypatch):
+    monkeypatch.setattr(videor, 'YT', videor._yt)
+    monkeypatch.setenv('VIDEOR_UTAN_NAT', '1')
+    with pytest.raises(videor.YtFel):
+        videor.yt_info([ID(1)])
+
+
+def test_yt_skickar_ingen_nyckel(monkeypatch):
+    sedda = []
+
+    class Svar:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self): return b'{"items": []}'
+    monkeypatch.setattr(videor.urllib.request, 'urlopen', lambda req, timeout=None: (sedda.append((req, timeout)), Svar())[1])
+    monkeypatch.delenv('VIDEOR_UTAN_NAT', raising=False)
+    assert videor._yt('videos.list', {'part': 'snippet', 'id': 'abc'}) == {'items': []}
+    req, timeout = sedda[0]
+    url = req if isinstance(req, str) else req.full_url
+    assert url.startswith('https://www.googleapis.com/youtube/v3/videos.list?') and 'key=' not in url and timeout == 15
+    assert not [h for h in getattr(req, 'headers', {}) if 'key' in h.lower()]
+
+
+def test_yt_fel_blir_ytfel(monkeypatch):
+    def kasta(req, timeout=None):
+        raise videor.urllib.error.HTTPError('u', 403, 'Forbidden', {}, None)
+    monkeypatch.setattr(videor.urllib.request, 'urlopen', kasta)
+    monkeypatch.delenv('VIDEOR_UTAN_NAT', raising=False)
+    with pytest.raises(videor.YtFel) as e:
+        videor._yt('search.list', {'q': 'x'})
+    assert '403' in str(e.value)
+
+
+def test_yt_info_omgangar_om_50(yt):
+    f = yt(videos={ID(i): ('T%d' % i, 'K', 125) for i in range(1, 121)})
+    r = videor.yt_info([ID(i) for i in range(1, 121)] + [ID(999)])
+    assert [len(p['id'].split(',')) for m, p in f.anrop] == [50, 50, 21]
+    assert all(m == 'videos.list' and p['part'] == 'snippet,contentDetails' for m, p in f.anrop)
+    assert len(r) == 120 and ID(999) not in r
+    assert r[ID(7)] == {'titel': 'T7', 'kanal': 'K', 'langd': '2:05', 'sekunder': 125}
+    assert videor.yt_info([]) == {} and len(f.anrop) == 3
+
+
+def test_yt_sok_formen(yt):
+    f = yt(sok=[(ID(1), 'Egenvärden', 'Kanal A'), (ID(2), 'Diagonalisering', 'Kanal B')])
+    r = videor.yt_sok('egenvärden förklarat')
+    assert r == [{'id': ID(1), 'titel': 'Egenvärden', 'kanal': 'Kanal A', 'url': 'https://www.youtube.com/watch?v=' + ID(1)},
+                 {'id': ID(2), 'titel': 'Diagonalisering', 'kanal': 'Kanal B', 'url': 'https://www.youtube.com/watch?v=' + ID(2)}]
+    m, p = f.anrop[0]
+    assert m == 'search.list' and p['type'] == 'video' and p['q'] == 'egenvärden förklarat'
+    assert p['part'] == 'snippet' and p['maxResults'] == 8 and p['relevanceLanguage'] == 'sv'
+    videor.yt_sok('x', n=3, sprak='en')
+    assert f.anrop[1][1]['maxResults'] == 3 and f.anrop[1][1]['relevanceLanguage'] == 'en'
+
+
+def test_katalog_fran_spellista(yt):
+    f = yt(listor={'PL1': [ID(1), ID(2), ID(3)]}, videos={ID(i): ('Del %d' % i, 'Jonas', 615) for i in (1, 2, 3)})
+    k = videor.yt_katalog(['https://www.youtube.com/playlist?list=PL1'])
+    assert k['hamtad'].endswith('Z') and len(k['hamtad']) == 20
+    assert k['kallor'] == [{'url': 'https://www.youtube.com/playlist?list=PL1', 'antal': 3}]
+    assert [v['id'] for v in k['videor']] == [ID(1), ID(2), ID(3)]
+    assert k['videor'][0] == {'id': ID(1), 'titel': 'Del 1', 'kanal': 'Jonas', 'langd': '10:15'}
+    assert [m for m, _ in f.anrop] == ['playlistItems.list', 'videos.list']
+    assert f.anrop[0][1]['playlistId'] == 'PL1' and f.anrop[0][1]['maxResults'] == 50
+
+
+def test_katalog_fran_kanal(yt):
+    f = yt(kanaler={'@JonasMånsson': 'UU1'}, listor={'UU1': [ID(1), ID(2)]}, videos={ID(1): ('A', 'J', 60), ID(2): ('B', 'J', 90)})
+    k = videor.yt_katalog(['https://www.youtube.com/@JonasM%C3%A5nsson'])
+    assert [m for m, _ in f.anrop] == ['channels.list', 'playlistItems.list', 'videos.list']
+    assert f.anrop[0][1]['forHandle'] == '@JonasMånsson' and f.anrop[0][1]['part'] == 'contentDetails'
+    assert f.anrop[1][1]['playlistId'] == 'UU1'
+    assert [v['id'] for v in k['videor']] == [ID(1), ID(2)] and k['kallor'][0]['antal'] == 2
+
+
+def test_katalog_flera_sidor_tak_och_dubbletter(yt):
+    ids = [ID(i) for i in range(1, 131)]  # 130 -> 3 sidor om 50
+    f = yt(listor={'PL1': ids, 'PL2': ids[:10] + [ID(500)]}, videos={i: ('T', 'K', 60) for i in ids + [ID(500)]})
+    k = videor.yt_katalog(['https://www.youtube.com/playlist?list=PL1', 'https://www.youtube.com/playlist?list=PL2'])
+    assert len(k['videor']) == 131, 'ett id bara en gång'
+    assert [x['antal'] for x in k['kallor']] == [130, 1]
+    assert [p.get('pageToken') for m, p in f.anrop if m == 'playlistItems.list'][:3] == [None, '50', '100']
+    # högst 20 sidor per källa
+    stor = [ID(i) for i in range(1, 1101)]
+    f = yt(listor={'PL1': stor}, videos={i: ('T', 'K', 60) for i in stor})
+    k = videor.yt_katalog(['https://www.youtube.com/playlist?list=PL1'])
+    assert len([1 for m, _ in f.anrop if m == 'playlistItems.list']) == 20 and len(k['videor']) == 1000
+
+
+def test_katalog_okand_lank_och_saknad_info(yt):
+    f = yt(listor={'PL1': [ID(1), ID(2)]}, videos={ID(1): ('A', 'K', 60)})  # ID(2): privat/borttagen -> ingen info
+    k = videor.yt_katalog(['https://example.com/x', 'https://www.youtube.com/watch?v=' + ID(9), 'https://www.youtube.com/playlist?list=PL1'])
+    assert [v['id'] for v in k['videor']] == [ID(1)]
+    assert [x['url'] for x in k['kallor']] == ['https://www.youtube.com/playlist?list=PL1']
+
+
+def _katalog_arbete(miljo, alder_dagar=None, antal=2):
+    from datetime import datetime, timedelta, timezone
+    arbete, km, tmp = miljo
+    if alder_dagar is not None:
+        t = (datetime.now(timezone.utc) - timedelta(days=alder_dagar)).strftime('%Y-%m-%dT%H:%M:%SZ')
+        _skriv(arbete + '/resultat/videokatalog.json', {'hamtad': t, 'kallor': [], 'videor': [
+            {'id': ID(i), 'titel': 'Gammal', 'kanal': 'K', 'langd': '1:00'} for i in range(100, 100 + antal)]})
+    return arbete
+
+
+def test_katalog_kommando_skriver_och_hoppar_over(miljo, yt):
+    arbete = _katalog_arbete(miljo)
+    f = yt(listor={'A': [ID(1)], 'B': [ID(2), ID(3)]}, videos={ID(i): ('T', 'K', 60) for i in (1, 2, 3)})
+    assert videor.katalog(arbete) == {'antal': 3, 'ny': True}
+    d = _las(arbete + '/resultat/videokatalog.json')
+    assert [v['id'] for v in d['videor']] == [ID(1), ID(2), ID(3)]
+    n = len(f.anrop)
+    # färsk fil (< 30 dagar): inga anrop
+    assert videor.katalog(arbete) == {'antal': 3, 'ny': False} and len(f.anrop) == n
+
+
+def test_katalog_kommando_gammal_fil_laddas_om(miljo, yt):
+    arbete = _katalog_arbete(miljo, alder_dagar=31)
+    yt(listor={'A': [ID(1)], 'B': []}, videos={ID(1): ('T', 'K', 60)})
+    assert videor.katalog(arbete) == {'antal': 1, 'ny': True}
+    assert [v['id'] for v in _las(arbete + '/resultat/videokatalog.json')['videor']] == [ID(1)]
+    arbete = _katalog_arbete(miljo, alder_dagar=29, antal=4)
+    assert videor.katalog(arbete) == {'antal': 4, 'ny': False}
+
+
+def test_katalog_kommando_fel_ror_inte_filen(miljo):
+    arbete = _katalog_arbete(miljo, alder_dagar=40, antal=2)
+    fore = _las(arbete + '/resultat/videokatalog.json')
+    r = videor.katalog(arbete)  # YT svarar med YtFel (autouse)
+    assert 'fel' in r and 'ny' not in r
+    assert _las(arbete + '/resultat/videokatalog.json') == fore
+
+
+def test_katalog_utan_lankar(miljo):
+    arbete = miljo[0]
+    up = _las(arbete + '/uppdrag.json'); up['lankar'] = {}
+    _skriv(arbete + '/uppdrag.json', up)
+    assert videor.katalog(arbete) == {'antal': 0, 'ny': False}
+    assert not os.path.exists(arbete + '/resultat/videokatalog.json')
+
+
+def _kor(miljo, *args, nat=True):
+    env = dict(os.environ, VIDEOR_UTAN_NAT='1') if nat else os.environ
+    r = subprocess.run([sys.executable, os.path.join(HAR, '..', 'bygg', 'videor.py'), *args], capture_output=True, text=True, env=env)
+    return r
+
+
+def test_kommandon_yt_sok_och_katalog_fel_ger_slutkod_0(miljo):
+    arbete = miljo[0]
+    r = _kor(miljo, 'yt-sok', 'egenvärden')
+    assert r.returncode == 0 and 'fel' in json.loads(r.stdout)
+    r = _kor(miljo, 'katalog', arbete)
+    assert r.returncode == 0 and 'fel' in json.loads(r.stdout)
+    assert not os.path.exists(arbete + '/resultat/videokatalog.json')
+
+
+def test_yt_sok_kommando_ger_traffarna_eller_fel(miljo, yt):
+    yt(sok=[(ID(1), 'T', 'K')])
+    assert videor.sok_kommando('fråga')[0]['id'] == ID(1)
+
+
+def test_yt_sok_kommando_fel(miljo):
+    assert 'fel' in videor.sok_kommando('fråga')  # YT svarar med YtFel (autouse)
+
+
+def test_underlag_katalog_filtreras_med_uteslut(miljo):
+    arbete, km, tmp = miljo
+    _skriv(arbete + '/resultat/videokatalog.json', {'hamtad': 'x', 'kallor': [], 'videor': [
+        {'id': ID(1), 'titel': 'Inbyggd', 'kanal': 'K', 'langd': '1:00'},
+        {'id': ID(60), 'titel': 'Ny', 'kanal': 'K', 'langd': '2:00'},
+        {'id': ID(61), 'titel': 'Borttagen', 'kanal': 'K', 'langd': '3:00'}]})
+    _, u = _underlag(miljo, {'beslut': {ID(61): {'lage': 'borttagen', 't': 'T'}}})
+    assert u['katalog'] == [{'id': ID(60), 'titel': 'Ny', 'kanal': 'K', 'langd': '2:00'}]
+
+
+def test_underlag_utan_katalogfil_ger_tom_lista(miljo):
+    assert _underlag(miljo)[1]['katalog'] == []
+
+
+def test_skriv_med_api_svar_ersatter_och_kontrollerar(miljo, yt):
+    _underlag(miljo)
+    f = yt(videos={ID(70): ('Riktig titel', 'Riktig kanal', 510), ID(72): ('Lång', 'K', 47 * 60 + 10), ID(73): ('Gräns', 'K', 30 * 60)})
+    r = _skriv_svar(miljo, [_f(70, langd='1:00', titel='Agentens', kanal='Agenten', kalla='katalog'), _f(71), _f(72), _f(73, avsnitt='3.3')])
+    assert (r['nya'], r['avvisade'], r['kontrollerade'], r['reserv']) == (2, 2, 2, False)
+    assert len([1 for m, _ in f.anrop if m == 'videos.list']) == 1, 'ett anrop för alla nya id'
+    skal = ' '.join(r['skal_avvisade'])
+    assert 'videon finns inte' in skal and 'för lång, 47:10' in skal
+    fil = _las(miljo[0] + '/resultat/videor-kap3.json')
+    v = {x['id']: x for x in fil['videor']}
+    assert set(v) == {ID(70), ID(73)}, '30 min (1,5 x 20) är gränsen och godtas'
+    assert (v[ID(70)]['titel'], v[ID(70)]['kanal'], v[ID(70)]['langd']) == ('Riktig titel', 'Riktig kanal', '8:30')
+    assert v[ID(70)]['kontrollerad'] is True and 'kanal_osaker' not in v[ID(70)] and v[ID(70)]['kalla'] == 'katalog'
+    # avvisade förslag räknas inte mot avsnittet: 3.2 fick ett giltigt, 3.3 fick ett giltigt
+    assert fil['tomma'] == ['3.1']
+
+
+def test_skriv_max_minuter_fran_underlaget(miljo, yt):
+    _underlag(miljo)
+    up = _las(miljo[2] + '/ut.json'); up['max_minuter'] = 10
+    _skriv(miljo[2] + '/ut.json', up)
+    yt(videos={ID(80): ('A', 'K', 15 * 60), ID(81): ('B', 'K', 15 * 60 + 1)})
+    r = _skriv_svar(miljo, [_f(80), _f(81, avsnitt='3.3')])
+    assert r['nya'] == 1 and 'för lång, 15:01' in r['skal_avvisade'][0]
+
+
+def test_skriv_reservlage_vid_ytfel(miljo):
+    _underlag(miljo)  # autouse: YT kastar YtFel
+    r = _skriv_svar(miljo, [_f(90, titel='Agentens', kanal='Khan Academy', langd='8:30')])
+    assert (r['nya'], r['kontrollerade'], r['reserv']) == (1, 0, True)
+    v = _las(miljo[0] + '/resultat/videor-kap3.json')['videor'][0]
+    assert (v['titel'], v['kanal'], v['langd']) == ('Agentens', 'Khan Academy', '8:30')
+    assert v['kanal_osaker'] is True and 'kontrollerad' not in v
+
+
+def test_skriv_reservlage_miniatyr_404_avvisar_fortfarande(miljo, monkeypatch):
+    _underlag(miljo)
+    monkeypatch.setattr(videor, 'HAMTA', lambda vid: 404)
+    r = _skriv_svar(miljo, [_f(91)])
+    assert r['nya'] == 0 and r['reserv'] is True and 'finns inte' in r['skal_avvisade'][0]
+
+
+def test_skriv_miniatyr_efter_kontrollen(miljo, yt, monkeypatch):
+    _underlag(miljo)
+    yt(videos={ID(92): ('A', 'K', 60), ID(93): ('B', 'K', 60)})
+    monkeypatch.setattr(videor, 'HAMTA', lambda vid: 404 if vid == ID(93) else _jpeg())
+    r = _skriv_svar(miljo, [_f(92), _f(93, avsnitt='3.3')])
+    assert (r['nya'], r['kontrollerade']) == (1, 1) and 'finns inte' in r['skal_avvisade'][0]
+    v = _las(miljo[0] + '/resultat/videor-kap3.json')['videor'][0]
+    assert v['id'] == ID(92) and v['kontrollerad'] is True and v['bild'].startswith('data:image/jpeg;base64,')
+
+
+def test_skriv_tomma_gammalt_och_nytt_format(miljo):
+    _underlag(miljo)
+    skal_lang = 'x' * 250
+    r = _skriv_svar(miljo, [], tomma=['3.1', {'avsnitt': '3.2', 'skal': '  Ingen video om detta.  '},
+                            {'avsnitt': '3.3', 'skal': skal_lang}, {'avsnitt': '9.9', 'skal': 'söks inte'}])
+    assert r['tomma'] == 3
+    fil = _las(miljo[0] + '/resultat/videor-kap3.json')
+    assert fil['tomma'] == ['3.1', '3.2', '3.3']
+    assert fil['tomma_skal']['3.2'] == 'Ingen video om detta.'
+    assert fil['tomma_skal']['3.3'] == 'x' * 200
+    assert '3.1' not in fil['tomma_skal'], 'sträng utan skäl ger inget skäl'
+    assert '9.9' not in fil['tomma_skal']
+
+
+def test_skriv_tomt_skal_utelamnas_och_skal_for_avsnitt_med_forslag_tas_bort(miljo):
+    _underlag(miljo)
+    r = _skriv_svar(miljo, [_f(95, avsnitt='3.2')], tomma=[
+        {'avsnitt': '3.1', 'skal': '   '}, {'avsnitt': '3.2', 'skal': 'Fick ändå ett förslag.'},
+        {'avsnitt': '3.3', 'skal': 'Inget hittades.'}])
+    fil = _las(miljo[0] + '/resultat/videor-kap3.json')
+    assert fil['tomma'] == ['3.1', '3.3']
+    assert fil['tomma_skal'] == {'3.3': 'Inget hittades.'}
+
+
+def test_skriv_tomma_skal_ersatts_vid_varje_sokning(miljo):
+    _underlag(miljo)
+    _skriv_svar(miljo, [], tomma=[{'avsnitt': '3.3', 'skal': 'Första.'}])
+    assert _las(miljo[0] + '/resultat/videor-kap3.json')['tomma_skal'] == {'3.3': 'Första.'}
+    _underlag(miljo)
+    _skriv_svar(miljo, [_f(96, avsnitt='3.3')], tomma=[])
+    fil = _las(miljo[0] + '/resultat/videor-kap3.json')
+    assert fil['tomma_skal'] == {} and fil['tomma'] == ['3.1', '3.2']

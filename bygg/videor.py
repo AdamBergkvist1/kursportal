@@ -11,16 +11,30 @@ det här skriptet förbereder underlaget och tar emot svaret.
         Varje nytt förslag får YouTubes miniatyr som data-URI (`bild`, 160x90). Svarar i.ytimg.com 404 finns
         videon inte och förslaget avvisas. Vid nätfel: ingen bild, förslaget behålls (portalen visar en ikon).
 
+    python3 bygg/videor.py yt-sok "<fråga>"
+        Söker med YouTube Data API (search.list). Skriver en rad JSON: träffarna [{id, titel, kanal, url}] eller
+        {"fel": "..."} (slutkod 0).
+
+    python3 bygg/videor.py katalog <arbete>
+        Hämtar kursens videokatalog (uppdrag.json lankar.videor) till <arbete>/resultat/videokatalog.json, om
+        den saknas eller är äldre än 30 dagar. Skriver {"antal": N, "ny": true|false} eller {"fel": "..."}.
+
+    API:t anropas via YT (utbytbar i testerna). Koden skickar ingen nyckel: proxyn i körningen sätter headern.
+    VIDEOR_UTAN_NAT gör att alla anrop ger YtFel.
+
     python3 bygg/videor.py bilder <videor.json>
         Lägger till `bild` på inbyggda videor som saknar den (t.ex. LA2 kapitel 2). Skriver ut en rad JSON.
 """
-import base64, io, json, os, re, sys
-import urllib.error, urllib.request
-from datetime import datetime, timezone
+import base64, html, io, json, os, re, sys
+import urllib.error, urllib.parse, urllib.request
+from datetime import datetime, timedelta, timezone
 
 MAX_PER_AVSNITT = 3
 MAX_MINUTER = 20
-KALLOR = ('kurs', 'intuition', 'webb')
+KALLOR = ('kurs', 'intuition', 'webb', 'katalog')
+YT_BAS = 'https://www.googleapis.com/youtube/v3/'
+KATALOG_DAGAR = 30
+KATALOG_MAX_SIDOR = 20
 _ID = r'([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])'
 _URL = [re.compile(p) for p in (
     r'^https?://(?:www\.|m\.)?youtube\.com/watch\?(?:[^#]*&)?v=' + _ID,
@@ -43,6 +57,159 @@ def _hamta(vid):
 
 
 HAMTA = _hamta  # byts ut i testerna
+
+
+class YtFel(Exception):
+    """YouTube-API:t svarade inte (nät, 403, kvoten slut, ogiltigt svar)."""
+
+
+def _yt(metod, params):
+    """GET mot YouTube Data API v3: tolkad JSON, annars YtFel. Ingen nyckel (proxyn sätter headern)."""
+    if os.environ.get('VIDEOR_UTAN_NAT'):  # för testerna
+        raise YtFel('inget nät (VIDEOR_UTAN_NAT)')
+    url = YT_BAS + metod + '?' + urllib.parse.urlencode(params)
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url), timeout=15) as r:
+            return json.loads(r.read().decode('utf-8'))
+    except urllib.error.HTTPError as e:
+        raise YtFel('%s: HTTP %s' % (metod, e.code))
+    except Exception as e:
+        raise YtFel('%s: %s' % (metod, e))
+
+
+YT = _yt  # byts ut i testerna
+
+_ISO = re.compile(r'^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$')
+
+
+def _sek(iso):
+    m = _ISO.match(iso) if isinstance(iso, str) else None
+    if not m or not any(m.groups()):
+        return None
+    h, mi, s = (int(x or 0) for x in m.groups())
+    return h * 3600 + mi * 60 + s
+
+
+def _mss(sek):
+    h, r = divmod(sek, 3600)
+    m, s = divmod(r, 60)
+    return '%d:%02d:%02d' % (h, m, s) if h else '%d:%02d' % (m, s)
+
+
+def iso_langd(iso):
+    """'PT1H2M3S' -> '1:02:03', 'PT8M5S' -> '8:05', 'PT45S' -> '0:45'; okänt -> None."""
+    sek = _sek(iso)
+    return None if sek is None else _mss(sek)
+
+
+def yt_info(ids):
+    """{id: {titel, kanal, langd, sekunder}} via videos.list, 50 id per anrop. Saknade videor ingår inte."""
+    ids = list(ids)
+    ut = {}
+    for i in range(0, len(ids), 50):
+        d = YT('videos.list', {'part': 'snippet,contentDetails', 'id': ','.join(ids[i:i + 50]), 'maxResults': 50})
+        for it in d.get('items') or []:
+            sek = _sek((it.get('contentDetails') or {}).get('duration'))
+            sn = it.get('snippet') or {}
+            ut[it['id']] = {'titel': html.unescape(sn.get('title') or ''), 'kanal': html.unescape(sn.get('channelTitle') or ''),
+                            'langd': None if sek is None else _mss(sek), 'sekunder': sek}
+    return ut
+
+
+def yt_sok(fraga, n=8, sprak='sv'):
+    """[{id, titel, kanal, url}] via search.list (type=video)."""
+    d = YT('search.list', {'part': 'snippet', 'type': 'video', 'q': fraga, 'maxResults': n, 'relevanceLanguage': sprak})
+    ut = []
+    for it in d.get('items') or []:
+        i = (it.get('id') or {}).get('videoId')
+        if not i:
+            continue
+        sn = it.get('snippet') or {}
+        ut.append({'id': i, 'titel': html.unescape(sn.get('title') or ''), 'kanal': html.unescape(sn.get('channelTitle') or ''),
+                   'url': 'https://www.youtube.com/watch?v=' + i})
+    return ut
+
+
+def _uppladdningar(handtag):
+    d = YT('channels.list', {'part': 'contentDetails', 'forHandle': handtag})
+    for it in d.get('items') or []:
+        pl = ((it.get('contentDetails') or {}).get('relatedPlaylists') or {}).get('uploads')
+        if pl:
+            return pl
+    return None
+
+
+def _spellista_ur(url):
+    """Spellistans id ur en länk: list= eller kanalens uppladdningslista (/@namn); annars None."""
+    p = urllib.parse.urlparse((url or '').strip())
+    if not re.match(r'^(?:www\.|m\.)?youtube\.com$', p.netloc):
+        return None
+    lista = urllib.parse.parse_qs(p.query).get('list')
+    if lista and lista[0]:
+        return lista[0]
+    m = re.match(r'^/(@[^/]+)', urllib.parse.unquote(p.path))
+    return _uppladdningar(m.group(1)) if m else None
+
+
+def yt_katalog(urlar):
+    """{hamtad, kallor: [{url, antal}], videor: [{id, titel, kanal, langd}]} ur kursens videolänkar."""
+    sett, ordning, kallor = set(), [], []
+    for url in urlar:
+        pl = _spellista_ur(url)
+        if not pl:
+            continue
+        antal, token = 0, None
+        for _ in range(KATALOG_MAX_SIDOR):
+            par = {'part': 'snippet,contentDetails', 'playlistId': pl, 'maxResults': 50}
+            if token:
+                par['pageToken'] = token
+            d = YT('playlistItems.list', par)
+            for it in d.get('items') or []:
+                i = (it.get('contentDetails') or {}).get('videoId')
+                if i and i not in sett:
+                    sett.add(i); ordning.append(i); antal += 1
+            token = d.get('nextPageToken')
+            if not token:
+                break
+        kallor.append({'url': url, 'antal': antal})
+    info = yt_info(ordning)
+    videor = [{'id': i, 'titel': info[i]['titel'], 'kanal': info[i]['kanal'], 'langd': info[i]['langd']} for i in ordning if i in info]
+    return {'hamtad': _nu(), 'kallor': kallor, 'videor': videor}
+
+
+def _katalog_farsk(d):
+    try:
+        t = datetime.strptime(d['hamtad'], '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=timezone.utc)
+    except Exception:
+        return False
+    return datetime.now(timezone.utc) - t < timedelta(days=KATALOG_DAGAR)
+
+
+def katalog(arbete):
+    """Hämtar resultat/videokatalog.json om den saknas eller är äldre än 30 dagar. {antal, ny} eller {fel}."""
+    upp = _las(os.path.join(arbete, 'uppdrag.json'), {}) or {}
+    fil = os.path.join(arbete, 'resultat', 'videokatalog.json')
+    finns = _las(fil, None)
+    if isinstance(finns, dict) and _katalog_farsk(finns):
+        return {'antal': len(finns.get('videor') or []), 'ny': False}
+    urlar = (upp.get('lankar') or {}).get('videor') or []
+    if not urlar:
+        return {'antal': 0, 'ny': False}
+    try:
+        k = yt_katalog(urlar)
+    except YtFel as e:
+        return {'fel': str(e)}
+    if not k['videor']:
+        return {'fel': 'katalogen blev tom (inga läsbara spellistor eller kanaler)'}
+    _skriv(fil, k)
+    return {'antal': len(k['videor']), 'ny': True}
+
+
+def sok_kommando(fraga):
+    try:
+        return yt_sok(fraga)
+    except YtFel as e:
+        return {'fel': str(e)}
 
 
 def miniatyr(vid):
@@ -164,8 +331,10 @@ def underlag(arbete, kursmapp, kap, beslut_fil, ut_fil):
     for i in [v.get('id') for v in inbyggda] + [v.get('id') for _, c in filer for v in c.get('videor') or []] + list(beslut):
         if i and i not in uteslut:
             uteslut.append(i)
+    katalog_lista = [v for v in ((_las(os.path.join(arbete, 'resultat', 'videokatalog.json'), {}) or {}).get('videor') or [])
+                     if v.get('id') not in uteslut]
     _skriv(ut_fil, {'kapitel': kap, 'kurs': (upp.get('kurs') or {}).get('namn', ''), 'avsnitt': avsnitt, 'kallor': kallor,
-                    'uteslut': uteslut, 'kanaler': kanaler, 'max_per_avsnitt': MAX_PER_AVSNITT, 'max_minuter': MAX_MINUTER})
+                    'uteslut': uteslut, 'katalog': katalog_lista, 'kanaler': kanaler, 'max_per_avsnitt': MAX_PER_AVSNITT, 'max_minuter': MAX_MINUTER})
     return {'kapitel': kap, 'avsnitt_sok': len([a for a in avsnitt if a['sok']]), 'uteslut': len(uteslut),
             'traff': sum(k['traff'] for k in kanaler.values()),
             # miss = borttagna plus avsnitt där en sökning inte hittade något (BESLUT 2026-11-24)
@@ -180,6 +349,10 @@ def skriv(arbete, kap, underlag_fil, svar_fil):
     uteslut = set(und.get('uteslut') or [])
     maxn = und.get('max_per_avsnitt', MAX_PER_AVSNITT)
     sedda, per, nya, skal = set(), {}, [], []
+    tomma_skal = {}
+    for t in svar.get('tomma') or []:
+        if isinstance(t, dict) and isinstance(t.get('avsnitt'), str) and isinstance(t.get('skal'), str) and t['skal'].strip():
+            tomma_skal[t['avsnitt']] = t['skal'].strip()[:200]
     nu = _nu()
     for f in svar.get('forslag') or []:
         f = f if isinstance(f, dict) else {}
@@ -211,6 +384,35 @@ def skriv(arbete, kap, underlag_fil, svar_fil):
             v['langd'] = f['langd'].strip()
         v.update({'kalla': f['kalla'], 'foreslagen': nu})
         nya.append(v)
+    # API-kontrollen: ett yt_info för alla nya id (reservläge vid YtFel)
+    kontrollerade, reserv = 0, False
+    if nya:
+        try:
+            info = yt_info([v['id'] for v in nya])
+        except YtFel:
+            info, reserv = None, True
+        kvar = []
+        maxsek = 1.5 * und.get('max_minuter', MAX_MINUTER) * 60
+        for v in nya:
+            if info is None:
+                v['kanal_osaker'] = True
+            elif v['id'] not in info:
+                skal.append('https://youtu.be/%s: videon finns inte' % v['id'])
+                per[v['avsnitt'][0]] -= 1
+                continue
+            else:
+                x = info[v['id']]
+                if x['sekunder'] is not None and x['sekunder'] > maxsek:
+                    skal.append('https://youtu.be/%s: för lång, %s' % (v['id'], x['langd']))
+                    per[v['avsnitt'][0]] -= 1
+                    continue
+                v['titel'], v['kanal'] = x['titel'] or v['titel'], x['kanal'] or v['kanal']
+                if x['langd']:
+                    v['langd'] = x['langd']
+                v['kontrollerad'] = True
+                kontrollerade += 1
+            kvar.append(v)
+        nya = kvar
     # miniatyren: kontrollerar samtidigt att videon finns
     kvar = []
     for v in nya:
@@ -218,6 +420,7 @@ def skriv(arbete, kap, underlag_fil, svar_fil):
         if lage == 'saknas':
             skal.append('https://youtu.be/%s: videon finns inte' % v['id'])
             per[v['avsnitt'][0]] -= 1
+            kontrollerade -= 1 if v.get('kontrollerad') else 0
             continue
         if uri:
             v['bild'] = uri
@@ -231,13 +434,15 @@ def skriv(arbete, kap, underlag_fil, svar_fil):
     ut['videor'] = (ut.get('videor') or []) + nya
     ut['sokt'] = nu
     ut['tomma'] = tomma
+    ut['tomma_skal'] = {a: tomma_skal[a] for a in tomma if a in tomma_skal}
     _skriv(fil, ut)
     logg_fil = os.path.join(arbete, 'resultat', 'videologg.json')
     logg = _las(logg_fil, {}) or {}
     logg.setdefault('utfall', {})
     logg.setdefault('sokningar', []).append({'t': nu, 'kapitel': kap, 'nya': len(nya), 'avvisade': len(skal), 'tomma': tomma})
     _skriv(logg_fil, logg)
-    return {'nya': len(nya), 'avvisade': len(skal), 'tomma': len(tomma), 'skal_avvisade': skal[:5]}
+    return {'nya': len(nya), 'avvisade': len(skal), 'tomma': len(tomma), 'kontrollerade': kontrollerade, 'reserv': reserv,
+            'skal_avvisade': skal[:5]}
 
 
 if __name__ == '__main__':
@@ -246,6 +451,10 @@ if __name__ == '__main__':
         print(json.dumps(underlag(*a[1:]), ensure_ascii=False))
     elif a[:1] == ['bilder'] and len(a) == 2:
         print(json.dumps(bilder(a[1]), ensure_ascii=False))
+    elif a[:1] == ['yt-sok'] and len(a) == 2:
+        print(json.dumps(sok_kommando(a[1]), ensure_ascii=False))
+    elif a[:1] == ['katalog'] and len(a) == 2:
+        print(json.dumps(katalog(a[1]), ensure_ascii=False))
     elif a[:1] == ['skriv'] and len(a) == 5:
         print(json.dumps(skriv(*a[1:]), ensure_ascii=False))
     else:

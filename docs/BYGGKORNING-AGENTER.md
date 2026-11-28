@@ -111,28 +111,38 @@ Uppdragsfilen (`videouppdrag.json`) har kursen, kapitlets avsnitt med titel och 
 miss = borttagen), `max_per_avsnitt` och `max_minuter`.
 
 **Uppdraget:** för varje avsnitt med `sok: true`, hitta upp till `max_per_avsnitt` YouTube-videor som förklarar
-just det avsnittets innehåll. Använd webbsökning (WebSearch, WebFetch). youtube.com går inte att nå
-direkt, så titel, kanal och länk tas ur sökträffarna.
+just det avsnittets innehåll. Sök med skriptet, inte med WebSearch, så att varje träff har id, titel och kanal:
+`python3 ~/motor/bygg/videor.py yt-sok "<fråga>"` (en rad JSON: träffarna `[{id, titel, kanal, url}]`).
 
-- **Källornas ordning:** först kursens egna serier (`kallor` med `typ: "kurs"`, sök på seriens namn eller
-  spellistans länk plus avsnittets ämne), sedan en intuitionsserie om `intuition` finns med (till exempel
-  3Blue1Brown), sist fri webbsökning. Ange källan i `kalla`.
+- **Ordning per avsnitt:**
+  1. **Katalogen** (`katalog` i uppdraget: kursens egna videor med id, titel, kanal, längd): videor vars titel
+     tydligt hör till avsnittets begrepp. Ingen sökning. `kalla: "katalog"`.
+  2. **Intuitionsserien** (om `intuition` finns med i `kallor`, till exempel 3Blue1Brown) och **fri sökning**,
+     högst 3 sökningar per avsnitt.
+  3. **Andra försöket**, bara för avsnitt som fortfarande saknar förslag: högst 2 sökningar till, bredare
+     (engelska termer, allmännare begrepp, "linear algebra <begrepp> explained").
+  4. Fortfarande inget: avsnittet i `tomma` med ett skäl (se nedan). Aldrig gissade id.
+- **Reservläge:** svarar `yt-sok` med `{"fel": …}` (kvot, nät, 403): fall tillbaka på WebSearch/WebFetch för
+  det avsnittet (youtube.com kan då gå att nå eller inte; ta titel, kanal och länk ur sökträffarna). Skriptet
+  märker då förslagen `kanal_osaker` i stället för att kontrollera dem.
 - **Bra förslag:** handlar om avsnittets begrepp, helst på kursens språk eller engelska, högst ungefär
-  `max_minuter` minuter, inga timslånga föreläsningar. Kanaler med många missar i `kanaler` väljs bort när
+  `max_minuter` minuter (skriptet avvisar över 1,5 gånger). Kanaler med många missar i `kanaler` väljs bort när
   det finns annat.
-- **Aldrig:** ett id i `uteslut`, påhittade länkar, länkar du inte sett i en sökträff, spellistor eller
-  kanalsidor. Hellre inget förslag än ett gissat.
+- **Aldrig:** ett id i `uteslut`, påhittade länkar, länkar du inte sett i en träff eller i katalogen, spellistor
+  eller kanalsidor. Hellre inget förslag än ett gissat.
 - **Skäl:** en kort mening om varför videon passar avsnittet ("Räknar två exempel på basbyte, som bokens 3.4").
-- **Längd:** bara om sökträffen visar den (`m:ss`). Den kontrolleras inte.
-- Håll nere användningen: högst ungefär 3 sökningar per avsnitt.
+- **Längd:** behövs inte, skriptet hämtar titel, kanal och längd från YouTube och ersätter dina värden.
+- Håll nere användningen: sökkvoten är 100 sökningar per dygn, och det är ungefär 5 per avsnitt som mest.
 
 Skriv resultatfilen:
 
 ```json
 {"forslag": [{"url": "https://www.youtube.com/watch?v=<id>", "titel": "…", "kanal": "…", "avsnitt": "3.2",
-              "skal": "…", "langd": "12:40", "kalla": "kurs|intuition|webb"}],
- "tomma": ["3.5"]}
+              "skal": "…", "kalla": "katalog|kurs|intuition|webb"}],
+ "tomma": [{"avsnitt": "3.5", "skal": "Ingen video om just den metoden; 3.4 och 5.2 täcker räkningen."}]}
 ```
 
-`tomma` = avsnitt där inget lämpligt hittades. Svara sedan med en rad: antal förslag, antal tomma avsnitt
+`tomma` = avsnitt där inget lämpligt hittades, med `avsnitt` och `skal` (en mening, högst ungefär 160 tecken:
+vad som saknades och, om det finns, vilket annat avsnitt som har närliggande videor). Skälet visas i portalen.
+En lista med bara avsnittsnummer godtas också (då utan skäl). Svara sedan med en rad: antal förslag, antal tomma avsnitt
 och antal sökningar.

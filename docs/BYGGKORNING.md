@@ -210,6 +210,9 @@ Utan `portal` i statusen: status `fel` ("Portalen är inte byggd än.") och slut
 
 - **V1.** `ArtifactData` `get` `portal/videor` i portalen (`url` = `portal`). Spara dokumentets data som
   `~/arbete/videobeslut.json`, eller `{}` om det saknas.
+- **V2a.** (före V2) `python3 ~/motor/bygg/videor.py katalog ~/arbete`. Hämtar kursens videokatalog via
+  YouTube-API:t om `resultat/videokatalog.json` saknas eller är äldre än 30 dagar. Logga `antal` eller `fel`
+  och fortsätt oavsett (utan katalog söker agenten som förut).
 - **V2.** `python3 ~/motor/bygg/videor.py underlag ~/arbete ~/kurs <kap> ~/arbete/videobeslut.json ~/arbete/videouppdrag.json`.
   Ger `avsnitt_sok` 0: logga "Alla avsnitt i kapitel N har videor eller obesvarade förslag." och hoppa till V5.
   Steget `videor` får texten "Söker videor till kapitel N".
@@ -217,10 +220,12 @@ Utan `portal` i statusen: status `fel` ("Portalen är inte byggd än.") och slut
   `docs/BYGGKORNING-AGENTER.md`, uppdragsfilen `~/arbete/videouppdrag.json` och resultatfilen
   `~/arbete/videosvar.json`. Mätningen får en rad `{"del": "videor kap N (sök)", …}`.
 - **V4.** `python3 ~/motor/bygg/videor.py skriv ~/arbete <kap> ~/arbete/videouppdrag.json ~/arbete/videosvar.json`.
-  Skriptet hämtar varje förslags miniatyr och avvisar videor som inte finns. Logga "N videoförslag till kapitel K
-  (M avvisade)", och de första skälen om något avvisades.
+  Skriptet kontrollerar förslagen mot YouTube-API:t (titel, kanal, längd ersätts; saknade och för långa avvisas),
+  hämtar miniatyren och avvisar videor som inte finns. Logga "N videoförslag till kapitel K (M avvisade)", de första
+  skälen om något avvisades, och `kontrollerade`. Är `reserv` sant: logga "reservläge" (API:t svarade inte,
+  förslagen märkta `kanal_osaker`).
 - **V5.** **Påfyllning** (ett `fyll`-anrop och två batchar): förslagen går till portalen som
-  `innehall/videor-kap<N>`, och förslagsfilen och loggen sparas som mellanresultat. I samma `update` av
+  `innehall/videor-kap<N>`, och förslagsfilen (med `tomma_skal`) och loggen sparas som mellanresultat, och `videokatalog` när den är ny (`ny: true` i V2a). I samma `update` av
   statusen: `videoforslag: {"kapitel": "<N>", "antal": <nya ur V4>}` när `nya` > 0, annars oförändrat.
 - Med `del: "videor"`: **sista status** `status: "klar"`, `sammanfattning` = "Videoförslag till kapitel N: M nya."
   (eller "Inga nya videoförslag till kapitel N."). Ingen `bygg.py`, ingen publicering: portalen läser förslagen
