@@ -228,6 +228,10 @@ Utan `portal` i statusen: status `fel` ("Portalen är inte byggd än.") och slut
   skälen om något avvisades, `kontrollerade` och `med_bild`. Är `reserv` sant eller `med_bild` mindre än `nya`, och
   har nätdiagnosen inte redan körts: kör den och logga den som i V2a. Är `reserv` sant: logga "reservläge" (API:t svarade inte,
   förslagen märkta `kanal_osaker`).
+- **V4b.** För **varje** `~/arbete/resultat/videor-kap*.json` (alla kapitel, inte bara N): kör
+  `python3 ~/motor/bygg/videor.py bilder <fil>`. Fyller i miniatyrer som saknas (förslag och godkända videor). Logga
+  summan av `nya` om den är över 0. Filer med `nya` > 0 sparas som mellanresultat i V5 tillsammans med kapitel N, så
+  att `fyll` skriver dem till portalen.
 - **V5.** **Påfyllning** (ett `fyll`-anrop och två batchar): förslagen går till portalen som
   `innehall/videor-kap<N>`, och förslagsfilen (med `tomma_skal`) och loggen sparas som mellanresultat, och `videokatalog` när den är ny (`ny: true` i V2a). I samma `update` av
   statusen: `videoforslag: {"kapitel": "<N>", "antal": <nya ur V4>}` när `nya` > 0, annars oförändrat.
