@@ -46,6 +46,7 @@
     Object.keys(bk).forEach(function (knr) { (bk[knr].begrepp || []).forEach(function (b) { I.begrepp[b.id] = { b: b, kapitel: knr }; }); });
     ((D.videor && D.videor.videor) || []).forEach(function (v) { I.videor[v.id] = v; });
     I.serier = (D.videor && D.videor.serier) || [];
+    I.tommaSkal = (D.videor && D.videor.tomma_skal) || {};
     I.uppgifterI = function (knr) { return Object.keys(I.uppgifter).map(function (n) { return I.uppgifter[n]; }).filter(function (u) { return u.kapitel && u.kapitel.nr === knr; }); };
     I.uppgifterIAvsnitt = function (nr) { return Object.keys(I.uppgifter).map(function (n) { return I.uppgifter[n]; }).filter(function (u) { return u.avsnitt === nr; }); };
     // Bokens uppgifter först, sedan varje lektionsblad eller annan samling i den ordning de kommer.
@@ -213,6 +214,10 @@
           var nv = kopia(v); nv.forslag = true; nv.lage = (beslut && beslut[v.id] && beslut[v.id].lage) || 'forslag';
           vl.push(nv);
         });
+        if (x.tomma_skal && typeof x.tomma_skal === 'object') {
+          var ts = N.videor.tomma_skal = N.videor.tomma_skal || {};
+          Object.keys(x.tomma_skal).forEach(function (nr) { if (typeof x.tomma_skal[nr] === 'string') ts[nr] = x.tomma_skal[nr]; });
+        }
       }
     });
     return N;
@@ -263,13 +268,28 @@
       .map(function (v) {
         var u = { id: v.id, titel: v.titel, langd: v.langd, serie: v.serie, nedslag: (v.forslag ? [] : (v.nedslag || []).filter(function (n) { return n.verifierad && (!n.avsnitt || n.avsnitt === nr); })) };
         if (v.bild) u.bild = v.bild;
-        if (v.forslag) { u.kanal = v.kanal; u.okontrollerad = true; }
+        if (v.forslag) {
+          u.kanal = v.kanal;
+          if (v.kontrollerad) u.kontrollerad = true; else u.okontrollerad = true;
+          if (v.kanal_osaker) u.kanal_osaker = true;
+        }
         return u;
       });
   }
   function forslagFor(I, nr) {
     return Object.keys(I.videor).map(function (id) { return I.videor[id]; }).filter(function (v) { return v.forslag && v.lage === 'forslag' && (v.avsnitt || []).indexOf(nr) >= 0; })
-      .map(function (v) { return { id: v.id, titel: v.titel, kanal: v.kanal, langd: v.langd, skal: v.skal }; });
+      .map(function (v) {
+        var u = { id: v.id, titel: v.titel, kanal: v.kanal, langd: v.langd, skal: v.skal };
+        if (v.kontrollerad) u.kontrollerad = true;
+        if (v.kanal_osaker) u.kanal_osaker = true;
+        return u;
+      });
+  }
+  // Skälet till att ett avsnitt saknar videor (6.3b), eller null när skäl saknas eller avsnittet har videor eller förslag.
+  function tomtSkal(I, nr) {
+    var skal = I.tommaSkal && I.tommaSkal[nr];
+    if (typeof skal !== 'string' || !skal.trim()) return null;
+    return videorFor(I, nr).length || forslagFor(I, nr).length ? null : skal;
   }
   function nyttBeslut(doc, id, lage, t) {
     var n = kopia(doc); n.beslut = n.beslut || {}; n.sok = n.sok || {};
@@ -484,7 +504,7 @@
     markeraHjalp: markeraHjalp, hjalpTagen: hjalpTagen, osakra: osakra, kapitelRakning: kapitelRakning, oppetKapitel: oppetKapitel, vaxlaKapitel: vaxlaKapitel,
     grannar: grannar, flikar: flikar, tillbakaLagg: tillbakaLagg, tentaGrannar: tentaGrannar, synligaSteg: synligaSteg, stjarnmarkt: stjarnmarkt, videoLista: videoLista, kallor: kallor, utdrag: utdrag,
     lost: lost, sattLost: sattLost, taBortLost: taBortLost, harStjarna: harStjarna, vaxlaStjarna: vaxlaStjarna, loggaVy: loggaVy,
-    fortsatt: fortsatt, hashTitel: hashTitel, overblick: overblick, sekunder: sekunder, ytLank: ytLank, videorFor: videorFor, forslagFor: forslagFor, nyttBeslut: nyttBeslut, sokPagar: sokPagar, videoSokKnapp: videoSokKnapp,
+    fortsatt: fortsatt, hashTitel: hashTitel, overblick: overblick, sekunder: sekunder, ytLank: ytLank, videorFor: videorFor, forslagFor: forslagFor, tomtSkal: tomtSkal, nyttBeslut: nyttBeslut, sokPagar: sokPagar, videoSokKnapp: videoSokKnapp,
     sokNorm: sokNorm, sokIndex: sokIndex, sok: sok, SOKRUBRIK: SOKRUBRIK,
     uppgiftsFraga: uppgiftsFraga, avsnittsFraga: avsnittsFraga, LEDTRAD: LEDTRAD, LOSNING: LOSNING, samtalDok: samtalDok,
     tentaVikter: tentaVikter, opVikter: opVikter, karnaLista: karnaLista, kapitelSaknas: kapitelSaknas, opKapitel: opKapitel, opInlast: opInlast };
