@@ -442,6 +442,50 @@ test('videorFor och forslagFor: förslag syns bara när de är godkända', () =>
   assert.deepStrictEqual(L.videoLista(i, '2.1').map((x) => x.id), ['testvid0002', 'forslag0001'], 'chatten får bara hänvisa till godkända');
 });
 
+test('fyllPa videor: tomma_skal slås ihop per avsnitt och kontrollerad/kanal_osaker följer med', () => {
+  const E = JSON.parse(JSON.stringify(D));
+  const doc2 = { id: 'videor-kap3', data: { typ: 'videor', kapitel: '3', videor: [], tomma: ['3.6'], tomma_skal: { '3.6': 'Saknas.' } } };
+  const doc1 = VDOC([FV('forslag0001', { kontrollerad: true }), FV('forslag0002', { kanal_osaker: true })]);
+  doc1.data.tomma_skal = { '2.9': 'Annat skäl.' };
+  const ny = L.fyllPa(E, [doc1, doc2]);
+  assert.deepStrictEqual(ny.videor.tomma_skal, { '2.9': 'Annat skäl.', '3.6': 'Saknas.' });
+  assert.strictEqual(ny.videor.videor[2].kontrollerad, true);
+  assert.strictEqual(ny.videor.videor[3].kanal_osaker, true);
+  assert.deepStrictEqual(L.fyllPa(E, [VDOC([])]).videor.tomma_skal || {}, {}, 'utan skäl ingen karta med innehåll');
+});
+
+test('tomtSkal: skälet för ett tomt avsnitt, annars null', () => {
+  const E = JSON.parse(JSON.stringify(D));
+  const doc = VDOC([FV('forslag0001', { avsnitt: ['2.2'] }), FV('forslag0002', { avsnitt: ['2.3'] })]);
+  doc.data.tomma_skal = { '2.1': 'Inget om detta.', '2.2': 'Skäl trots förslag.', '2.3': 'Skäl, godkänd.', '2.4': 'Skäl, borttagen.', '2.5': '' };
+  const J = (b) => L.index(L.fyllPa(E, [doc], b));
+  let i = J({});
+  assert.strictEqual(L.tomtSkal(i, '2.4'), 'Skäl, borttagen.');
+  assert.strictEqual(L.tomtSkal(i, '2.2'), null, 'obesvarat förslag finns: inget skäl');
+  assert.strictEqual(L.tomtSkal(i, '2.7'), null, 'inget skäl sparat');
+  assert.strictEqual(L.tomtSkal(i, '2.5'), null, 'tomt skäl');
+  i = J({ forslag0002: { lage: 'godkand', t: 'x' } });
+  assert.strictEqual(L.tomtSkal(i, '2.3'), null, 'godkänd video finns');
+  i = J({ forslag0001: { lage: 'borttagen', t: 'x' } });
+  assert.strictEqual(L.tomtSkal(i, '2.2'), 'Skäl trots förslag.', 'borttaget förslag räknas inte');
+  assert.strictEqual(L.tomtSkal(L.index(D), '2.1'), null, 'avsnitt med inbyggd video');
+  assert.strictEqual(L.tomtSkal(L.index(E), '9.9'), null, 'index utan tomma_skal');
+});
+
+test('forslagFor och videorFor tar med kontrollerad och kanal_osaker', () => {
+  const E = JSON.parse(JSON.stringify(D));
+  const docs = [VDOC([FV('forslag0001', { kontrollerad: true }), FV('forslag0002', { kanal_osaker: true }), FV('forslag0003')])];
+  const i = L.index(L.fyllPa(E, docs, { forslag0001: { lage: 'godkand' }, forslag0002: { lage: 'godkand' } }));
+  const v = L.videorFor(i, '2.1');
+  assert.strictEqual(v[1].kontrollerad, true); assert.ok(!v[1].okontrollerad, 'kontrollerat är inte okontrollerat');
+  assert.strictEqual(v[2].kanal_osaker, true); assert.strictEqual(v[2].okontrollerad, true);
+  const j = L.index(L.fyllPa(E, docs, {}));
+  const f = L.forslagFor(j, '2.1');
+  assert.strictEqual(f[0].kontrollerad, true); assert.ok(!f[0].kanal_osaker);
+  assert.strictEqual(f[1].kanal_osaker, true); assert.ok(!f[1].kontrollerad);
+  assert.ok(!('kontrollerad' in f[2]) && !('kanal_osaker' in f[2]), 'utan flaggor som i dag');
+});
+
 test('sokIndex tar inte med förslag som inte är godkända', () => {
   const E = JSON.parse(JSON.stringify(D));
   const docs = [VDOC([FV('forslag0001', { titel: 'Alfa förslag' }), FV('forslag0002', { titel: 'Beta förslag' }), FV('forslag0003', { titel: 'Gamma förslag' })])];

@@ -155,8 +155,13 @@
     return '<a class="vhuvud" href="' + esc(L.ytLank(v.id, tid)) + '" target="_blank" rel="noopener">' + vbild(v) + '<span class="vtext"><span class="vtitel">' + esc(v.titel) + '</span>' +
       (rad2 ? '<span class="liten svag">' + rad2 + '</span>' : '') + (extra || '') + '</span></a>';
   }
+  // Raden under titeln för ett förslag (6.3b): kontrollerat ger "Kanal · m:ss", osäker kanal märks, annars som förut.
+  function forslagRad(v, langdOkontr) {
+    var kanal = v.kanal ? (v.kanal_osaker ? v.kanal + ' (kanal ej bekräftad)' : v.kanal) : '';
+    return [kanal, v.langd ? v.langd + (v.kontrollerad ? '' : ' (' + langdOkontr + ')') : ''].filter(Boolean).join(' · ');
+  }
   function videoKort(v, tid) {
-    var rad2 = tid ? 'Börjar ' + esc(tid) : v.okontrollerad ? esc([v.kanal || '', v.langd ? v.langd + ' (längd ej kontrollerad)' : ''].filter(Boolean).join(' · ')) : esc(v.langd || '');
+    var rad2 = tid ? 'Börjar ' + esc(tid) : (v.okontrollerad || v.kontrollerad || v.kanal_osaker) ? esc(forslagRad(v, 'längd ej kontrollerad')) : esc(v.langd || '');
     return '<div class="video">' + vhuvud(v, tid, rad2) +
       ((v.nedslag || []).length ? '<div class="nedslag">' + v.nedslag.map(function (n) { return '<a href="' + esc(L.ytLank(v.id, n.tid)) + '" target="_blank" rel="noopener">' + esc(n.tid) + ' ' + esc(n.etikett) + '</a>'; }).join(' · ') + '</div>' : '') + '</div>';
   }
@@ -346,7 +351,7 @@
       var v = I.videor[id];
       if (!v.forslag || (v.avsnitt || []).indexOf(nr) < 0) return;
       if (v.lage === 'forslag') {
-        rader.push('<div class="vforslag">' + vhuvud(v, null, esc([v.kanal || '', v.langd ? v.langd + ' (ej kontrollerad)' : ''].filter(Boolean).join(' · ')), v.skal ? '<span class="liten svag">' + esc(v.skal) + '</span>' : '') +
+        rader.push('<div class="vforslag">' + vhuvud(v, null, esc(forslagRad(v, 'ej kontrollerad')), v.skal ? '<span class="liten svag">' + esc(v.skal) + '</span>' : '') +
           '<span class="vknappar"><button type="button" class="chip" data-vbeslut="godkand" data-vid="' + esc(v.id) + '">Godkänn</button><button type="button" class="chip" data-vbeslut="borttagen" data-vid="' + esc(v.id) + '">Ta bort</button></span></div>');
       } else if (nyss[id] && nyss[id] === v.lage) {
         rader.push('<div class="vbeslut liten dampad">' + (v.lage === 'godkand' ? 'Godkänd: ' : 'Borttagen: ') + esc(v.titel) + ' · <button type="button" class="lank" data-vbeslut="forslag" data-vid="' + esc(v.id) + '">Ångra</button></div>');
@@ -387,7 +392,7 @@
     if (a.sidor || rutor.length) h += '<section class="kort" data-tur="las"><h2>Läs</h2><div class="rad">' + (a.sidor && I.harSida(a.sidor[0]) ? '<button type="button" class="knapp sek liten" data-sida="' + a.sidor[0] + '">Kursboken ' + sidor(a.sidor) + '</button>' : (a.sidor ? '<span class="dampad">Kursboken ' + sidor(a.sidor) + '</span>' : '')) + '</div>' +
       (rutor.length ? '<div class="rad">' + rutor.map(function (r) { return I.harSida(r.sida) ? '<button type="button" class="chip" data-sida="' + r.sida + '"' + posAttr(r.pos) + '>' + esc(r.typ + ' ' + r.nr) + (r.namn ? ' · ' + esc(r.namn) : '') + '</button>' : '<span class="chip">' + esc(r.typ + ' ' + r.nr) + '</span>'; }).join('') + '</div>' : '') + '</section>';
     var vfRader = forslagRader(a.nr), vsok = videoSokRad(a);
-    if (Object.keys(I.videor).length || vfRader.length || vsok) h += '<section class="kort"><h2>Titta</h2>' + (vids.length ? vids.map(function (x) { return videoKort(x); }).join('') : (vfRader.length ? '' : '<p class="dampad">Inga videor kopplade till avsnittet.</p>')) + vfRader + vsok + '</section>';
+    if (Object.keys(I.videor).length || vfRader.length || vsok) h += '<section class="kort"><h2>Titta</h2>' + (vids.length ? vids.map(function (x) { return videoKort(x); }).join('') : (vfRader.length ? '' : (L.tomtSkal(I, a.nr) ? '<p class="dampad">Ingen passande video hittades. ' + esc(L.tomtSkal(I, a.nr)) + '</p>' : '<p class="dampad">Inga videor kopplade till avsnittet.</p>'))) + vfRader + vsok + '</section>';
     h += '<section class="kort" data-tur="fraga"><h2>Fråga</h2><div id="chatt" class="chatt"></div></section>';
     var harUppg = Object.keys(I.uppgifter).length > 0;
     if (!harUppg && !ops.length) return h;
