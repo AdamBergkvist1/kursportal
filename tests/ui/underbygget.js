@@ -82,6 +82,22 @@ const SKAL = (x) => '<!doctype html><html><head><meta charset=utf8><meta name=vi
   kolla(/Kursen läses in\./.test(rad) && /resten blir tillgängligt så fort det är klart/.test(rad), 'radens text');
   kolla(/Kapitel 2 av 2 · 1 av 2 tentor/.test(rad), 'radens detalj');
 
+  // Knappen "Bygg kapitel N nu" i raden (PLAN 6.4, 2026-11-29): bara med kopplingen, två steg, Avbryt
+  kolla(await page.$('#byggrad [data-byggkap]') === null, 'utan kopplingen ingen byggknapp i raden');
+  await satt('installning/bygg', { trigger: 'trig_1', sida: 'mina-kurser', kurs: 'testkurs', motor: 'https://motor.example/' });
+  await page.waitForTimeout(150);
+  kolla(/Bygg kapitel 2 nu/.test(await page.innerText('#byggrad')), 'raden visar Bygg kapitel 2 nu');
+  await page.click('#byggrad [data-byggkap="2"]'); await page.waitForTimeout(100);
+  kolla(/Bekräfta: bygg kapitel 2/.test(await page.innerText('#byggrad')) && (await page.evaluate(() => window.__anrop.length)) === 0, 'första trycket ber om bekräftelse, inget startas');
+  await page.click('#byggrad [data-byggavbryt="2"]'); await page.waitForTimeout(100);
+  kolla(/Bygg kapitel 2 nu/.test(await page.innerText('#byggrad')), 'Avbryt går tillbaka');
+  await page.click('#byggrad [data-byggkap="2"]'); await page.waitForTimeout(100);
+  await page.click('#byggrad [data-byggkap="2"]'); await page.waitForTimeout(150);
+  const anr = await page.evaluate(() => window.__anrop);
+  kolla(anr.length === 1 && anr[0].tool === 'fire_trigger' && anr[0].input.trigger_id === 'trig_1' && JSON.stringify(JSON.parse(anr[0].input.text).kapitel) === '["2"]', 'bekräftat: fire_trigger med kapitel 2');
+  kolla(/Bygget av kapitel 2 är startat/.test(await page.innerText('#byggrad')) && await page.$('#byggrad [data-byggkap]') === null, 'raden säger att bygget är startat');
+  kolla(sidfel.length === 0, 'inga sidfel efter byggknappen: ' + sidfel.join(' | '));
+
   // Uppgift som inte är inläst
   await gaTill('#u-1.4');
   kolla(await page.$('#uppgtext') === null && await page.$('.bildruta .bokbild') !== null, 'boksidan är uppgiften, ingen text behövs');

@@ -232,6 +232,11 @@
     var tot = kap[1] + ten[1] + bl[1];
     return { rubrik: 'Kursen läses in.', text: 'En del fungerar redan, resten blir tillgängligt så fort det är klart.', detalj: d.join(' · '), andel: tot ? (kap[0] + ten[0] + bl[0]) / tot : 0 };
   }
+  // Kapitlet som knappen i raden överst bygger: nästa olästa medan bygget pågår, annars null.
+  function nastaKapitel(st) {
+    if (!st || st.klar || !st.kapitel || st.kapitel.length !== 2) return null;
+    return st.kapitel[0] < st.kapitel[1] ? String(st.kapitel[0] + 1) : null;
+  }
   // Ska knappen "Bygg kapitel N nu" synas? Bara medan bygget pågår och kapitlet ännu inte är läst. Inget bygge (klart eller okänt) = ingen knapp.
   function kapitelSaknas(st, kap) {
     if (!st || st.klar || !kap || !st.kapitel || st.kapitel.length !== 2) return false;
@@ -537,6 +542,6 @@
     fortsatt: fortsatt, hashTitel: hashTitel, overblick: overblick, sekunder: sekunder, ytLank: ytLank, videorFor: videorFor, forslagFor: forslagFor, tomtSkal: tomtSkal, nyttBeslut: nyttBeslut, sokPagar: sokPagar, videoSokKnapp: videoSokKnapp, kanalText: kanalText, skalText: skalText, sokSteg: sokSteg, sokUtfall: sokUtfall, forslagIKapitel: forslagIKapitel,
     sokNorm: sokNorm, sokIndex: sokIndex, sok: sok, SOKRUBRIK: SOKRUBRIK,
     uppgiftsFraga: uppgiftsFraga, avsnittsFraga: avsnittsFraga, LEDTRAD: LEDTRAD, LOSNING: LOSNING, samtalDok: samtalDok,
-    tentaVikter: tentaVikter, opVikter: opVikter, karnaLista: karnaLista, kapitelSaknas: kapitelSaknas, opKapitel: opKapitel, opInlast: opInlast };
+    tentaVikter: tentaVikter, opVikter: opVikter, karnaLista: karnaLista, kapitelSaknas: kapitelSaknas, nastaKapitel: nastaKapitel, opKapitel: opKapitel, opInlast: opInlast };
   if (typeof module !== 'undefined' && module.exports) module.exports = Logik; else root.Logik = Logik;
 })(this);

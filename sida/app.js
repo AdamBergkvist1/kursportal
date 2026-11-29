@@ -219,20 +219,25 @@
     return h + '</div><aside class="opdetalj kort" id="opdetalj">' + opDetalj(I.operationer[id]) + '</aside></div>';
   }
   // Knappen "Bygg kapitel N nu": två steg (bygget använder av användningen), startar den schemalagda uppgiften.
-  function byggKnapp(kap) {
+  function byggKnapp(kap, iRaden) {
     if (!kap || !mcp || !byggConf || !L.kapitelSaknas(BYGG, kap)) return '';
     var st = ui.bygg && ui.bygg[kap];
-    if (st === 'startad') return '<div class="byggknapprad"><span class="liten dampad">Bygget är startat. Det syns överst när kapitlet läses in.</span></div>';
+    if (st === 'startad') return '<div class="byggknapprad"><span class="liten dampad">' + (iRaden ? 'Bygget av kapitel ' + esc(kap) + ' är startat.' : 'Bygget är startat. Det syns överst när kapitlet läses in.') + '</span></div>';
     if (st === 'bekrafta') return '<div class="byggknapprad"><button type="button" class="chip" data-byggkap="' + esc(kap) + '">Bekräfta: bygg kapitel ' + esc(kap) + '</button><button type="button" class="chip" data-byggavbryt="' + esc(kap) + '">Avbryt</button><span class="liten dampad">Tar några minuter och använder av din användning.</span></div>';
     return '<div class="byggknapprad"><button type="button" class="chip" data-byggkap="' + esc(kap) + '">Bygg kapitel ' + esc(kap) + ' nu</button>' + (st && st.fel ? '<span class="liten" style="color:var(--rod)">' + esc(st.fel) + '</span>' : '') + '</div>';
   }
   var BYGGFEL = { server_not_connected: 'Connectorn Claude Code Remote är inte tillagd (Inställningar → Connectors).', needs_reauth: 'Claude Code Remote behöver anslutas igen (Inställningar → Connectors).',
     not_in_manifest: 'Sidan fick inte tillåtelse att starta bygget.', approval_required: 'Bygget behöver ditt godkännande. Tryck igen.', consent_required: 'Tillåt sidan att använda Claude Code Remote och tryck igen.' };
+  // Efter ett tryck i byggflödet: raden överst och, i Tentakärnans vy, operationens ruta.
+  function ritaOmBygg() {
+    uppdateraByggrad();
+    if (document.getElementById('opdetalj') && I.opOrdning && I.opOrdning.length) visaDetalj(I.operationer[vy.id && I.operationer[vy.id] ? vy.id : I.opOrdning[0]]);
+  }
   function startaKapitel(kap) {
-    ui.bygg = ui.bygg || {}; ui.bygg[kap] = 'startad'; ljud('klar'); visaDetalj(I.operationer[vy.id && I.operationer[vy.id] ? vy.id : I.opOrdning[0]]);
+    ui.bygg = ui.bygg || {}; ui.bygg[kap] = 'startad'; ljud('klar'); ritaOmBygg();
     mcp.callTool('Claude Code Remote', 'fire_trigger', { trigger_id: byggConf.trigger, text: JSON.stringify({ sida: byggConf.sida, kurs: byggConf.kurs, del: 'grund', motor: byggConf.motor, modell_skriv: byggConf.modell || 'sonnet', kapitel: [String(kap)] }) }).catch(function (e) {
       ui.bygg[kap] = { fel: BYGGFEL[e && e.code] || 'Bygget kunde inte startas (' + ((e && e.code) || 'okänt fel') + ').' }; visaFel(ui.bygg[kap].fel);
-      visaDetalj(I.operationer[vy.id && I.operationer[vy.id] ? vy.id : I.opOrdning[0]]);
+      ritaOmBygg();
     });
   }
   function opDetalj(o) {
@@ -592,7 +597,7 @@
     var r = L.byggrad(BYGG);
     if (!r) return '<div id="byggrad" hidden></div>';
     return '<div class="byggrad" id="byggrad" role="status"><span class="puls" aria-hidden="true"></span><span><b>' + esc(r.rubrik) + '</b> ' + esc(r.text) + (r.detalj ? ' <span class="liten">' + esc(r.detalj) + '</span>' : '') + '</span>' +
-      '<span class="stapel2" aria-hidden="true"><i style="width:' + Math.round(r.andel * 100) + '%"></i></span></div>';
+      '<span class="stapel2" aria-hidden="true"><i style="width:' + Math.round(r.andel * 100) + '%"></i></span>' + byggKnapp(L.nastaKapitel(BYGG), true) + '</div>';
   }
   function visaNotis(t) { var e = document.createElement('div'); e.className = 'notis'; e.setAttribute('role', 'status'); e.textContent = t; document.body.appendChild(e); setTimeout(function () { e.remove(); }, 6000); }
   // Nytt innehåll medan portalen är öppen. Inget flyttar sig: en öppen uppgift som blir inläst får text,
@@ -930,7 +935,7 @@
     if (t.hasAttribute('data-filter')) { ljud('klick'); ui.filter = t.getAttribute('data-filter'); ui.oppna = {}; render(false); return; }
     if (t.hasAttribute('data-oppna')) { ljud('mjuk'); var r = t.getAttribute('data-oppna'); ui.oppna[r] = t.getAttribute('aria-expanded') !== 'true'; render(false); return; }
     if (t.hasAttribute('data-karnaordning')) { ljud('klick'); lsSkriv('kursportal-karna-ordning', t.getAttribute('data-karnaordning')); render(false); return; }
-    if (t.hasAttribute('data-byggkap')) { var kk = t.getAttribute('data-byggkap'); ui.bygg = ui.bygg || {}; if (ui.bygg[kk] === 'bekrafta') startaKapitel(kk); else { ui.bygg[kk] = 'bekrafta'; visaDetalj(I.operationer[vy.id && I.operationer[vy.id] ? vy.id : I.opOrdning[0]]); } return; }
+    if (t.hasAttribute('data-byggkap')) { var kk = t.getAttribute('data-byggkap'); ui.bygg = ui.bygg || {}; if (ui.bygg[kk] === 'bekrafta') startaKapitel(kk); else { ui.bygg[kk] = 'bekrafta'; ritaOmBygg(); } return; }
     if (t.hasAttribute('data-vbeslut')) {
       var vid = t.getAttribute('data-vid'), vl = t.getAttribute('data-vbeslut'); ljud('klick');
       ui.vbNyss = ui.vbNyss || {}; if (vl === 'forslag') delete ui.vbNyss[vid]; else ui.vbNyss[vid] = vl;
@@ -942,7 +947,7 @@
     if (t.hasAttribute('data-vangra')) { angraVideoSok(); return; }
     if (t.hasAttribute('data-vvisa')) { var r = ui.vresultat; ui.vresultat = null; if (r && r.nya.length) location.hash = '#a-' + r.nya[0].avsnitt; ritaVsokRuta(); return; }
     if (t.hasAttribute('data-vstang')) { ui.vresultat = null; ritaVsokRuta(); return; }
-    if (t.hasAttribute('data-byggavbryt')) { ui.bygg[t.getAttribute('data-byggavbryt')] = null; visaDetalj(I.operationer[vy.id && I.operationer[vy.id] ? vy.id : I.opOrdning[0]]); return; }
+    if (t.hasAttribute('data-byggavbryt')) { ui.bygg[t.getAttribute('data-byggavbryt')] = null; ritaOmBygg(); return; }
     if (t.hasAttribute('data-flik')) { ljud('klick'); ui.flik = t.getAttribute('data-flik'); visaDetalj(I.operationer[vy.id && I.operationer[vy.id] ? vy.id : I.opOrdning[0]]); return; }
     if (t.hasAttribute('data-exsteg') || t.hasAttribute('data-exalla')) {
       var oid = t.getAttribute('data-exsteg') || t.getAttribute('data-exalla'), o = I.operationer[oid], lg = ui.exLage[oid] || 'visa';
@@ -988,7 +993,7 @@
       if (!db) { dbLage = 'saknas'; ritaChatt(); return; }
       ref = db.doc('portal/status');
       // byggets inställningar (uppgiftens id, Mina kurser, motorn, kursens id) skrivs en gång när portalen kopplas på
-      db.doc('installning/bygg').onSnapshot(function (s) { var c = (s.exists && s.data()) || null; byggConf = c && c.trigger && c.sida && c.kurs ? c : null; }, function () {});
+      db.doc('installning/bygg').onSnapshot(function (s) { var c = (s.exists && s.data()) || null; byggConf = c && c.trigger && c.sida && c.kurs ? c : null; uppdateraByggrad(); }, function () {});
       db.doc('portal/videor').onSnapshot(function (s) { VB = (s.exists && s.data()) || {}; fyllPaNu(senasteDocs); }, function () {});
       db.doc('portal/videosok').onSnapshot(function (s) { VS = (s.exists && s.data()) || null; render(false); }, function () {});
       if (db.collection) db.collection('innehall').onSnapshot(function (snap) {

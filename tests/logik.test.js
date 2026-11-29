@@ -393,6 +393,15 @@ test('opKapitel och opInlast', () => {
   assert.ok(L.opInlast(J.operationer.K1) && !L.opInlast(J.operationer.K2));
 });
 
+test('nastaKapitel: kapitlet som knappen i raden överst bygger', () => {
+  assert.strictEqual(L.nastaKapitel(null), null);
+  assert.strictEqual(L.nastaKapitel({ klar: true, kapitel: [1, 2] }), null, 'klart bygge: ingen knapp');
+  assert.strictEqual(L.nastaKapitel({ kapitel: [1, 2] }), '2');
+  assert.strictEqual(L.nastaKapitel({ kapitel: [0, 3] }), '1');
+  assert.strictEqual(L.nastaKapitel({ kapitel: [2, 2], tentor: [1, 4] }), null, 'kapitlen klara, tentor kvar');
+  assert.strictEqual(L.nastaKapitel({ tentor: [1, 4] }), null, 'ingen kapiteldel');
+  assert.strictEqual(L.nastaKapitel({ kapitel: [0, 0] }), null);
+});
 test('kapitelSaknas: knappen bara medan bygget pågår och kapitlet inte är läst', () => {
   assert.strictEqual(L.kapitelSaknas(null, '3'), false);
   assert.strictEqual(L.kapitelSaknas({ klar: true, kapitel: [2, 5] }, '3'), false);
