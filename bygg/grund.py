@@ -19,6 +19,10 @@ Byggkörningen (docs/BYGGKORNING.md) gör så här:
     python3 bygg/grund.py grupper <arbete> [bild|text_bild]
       -> en uppdragsfil per underagent (samlat), det som redan är klart hoppas över
 
+    python3 bygg/grund.py koppling <utmapp> <nu.json> <trigger> <sida> <kurs-id> <motor>
+      -> portalens installning/bygg och tillåtelsen mcp jämförda med hur de ska vara: koppling-batch.json
+         (bara det som saknas eller är fel) och deklaration.json (bara när mcp saknas), en rad ut
+
     python3 bygg/grund.py innehall <arbete> <kursmapp> <utmapp>
       -> ett dokument per färdig del + status, för portalens databas (påfyllning under bygget)
 
@@ -587,6 +591,91 @@ def _ren(t):
     return re.sub(r'[ \t]+', ' ', t).strip()
 
 
+# Portalens koppling till byggkörningen (kort portalens-koppling/01). Knapparna "Bygg kapitel N nu" och
+# "Hitta videor" i sida/app.js visas bara när portalen har dokumentet installning/bygg (trigger, sida, kurs)
+# och tillåtelsen mcp för fire_trigger. Kontrollen skriver bara det som saknas eller är fel, aldrig i
+# påfyllningens batch: en skrivning utan version nekas när dokumentet finns, och då nekas hela batchen.
+MCP_SERVER, MCP_VERKTYG = 'Claude Code Remote', 'fire_trigger'
+# Formen på värdena, som de ser ut i de riktiga portalerna (säkerhetskopian docs/backup/koppling-2026-11-29.json).
+# Ett värde av annan form (en platshållare, en halv länk) skrivs aldrig.
+KOPPLING_FORM = {'trigger': r'trig_[A-Za-z0-9]+', 'sida': r'https://claude\.ai/artifact/[A-Za-z0-9]+',
+                 'kurs': r'[a-z0-9][a-z0-9-]*', 'motor': r'https://claude\.ai/artifact/[A-Za-z0-9]+'}
+
+
+def koppling_bygg(nu, version, trigger, sida, kurs, motor):
+    """Skrivningen av portalens installning/bygg, eller None om dokumentet redan är rätt.
+    nu = dokumentets data som det är (None om det saknas). Valt `modell` och okända fält behålls."""
+    varden = {'trigger': trigger, 'sida': sida, 'kurs': kurs, 'motor': motor}
+    tomma = [k for k, v in varden.items() if not (isinstance(v, str) and v.strip())]
+    if tomma:
+        raise ValueError('koppling: saknar ' + ', '.join(tomma))
+    konstiga = [k for k, v in varden.items() if not re.fullmatch(KOPPLING_FORM[k], v)]
+    if konstiga:
+        raise ValueError('koppling: konstigt värde för ' + ', '.join('%s (%r)' % (k, varden[k]) for k in konstiga))
+    if nu and nu.get('kurs') and nu['kurs'] != kurs:
+        # portalen hör till en annan kurs: fel portal eller fel indata. Rör ingenting.
+        raise ValueError('koppling: portalen hör till kursen %s, inte %s' % (nu['kurs'], kurs))
+    data = dict(nu or {})
+    data.update(varden)
+    data.setdefault('modell', 'sonnet')
+    if nu is not None and data == nu:
+        return None
+    w = {'op': 'set', 'collection': 'installning', 'doc_id': 'bygg', 'data': data}
+    if nu is not None and version is not None:
+        w['if_version'] = version
+    return w
+
+
+def deklaration_med_mcp(caps):
+    """Portalens deklaration med tillåtelsen att anropa fire_trigger, eller None om den redan finns.
+    Allt annat i deklarationen behålls, och indata ändras inte."""
+    ny = json.loads(json.dumps(caps or {}))
+    servrar = ny.setdefault('mcp', {}).setdefault('servers', [])
+    s = next((x for x in servrar if x.get('server') == MCP_SERVER), None)
+    if s is None:
+        servrar.append({'server': MCP_SERVER, 'tools': [MCP_VERKTYG]})
+    elif MCP_VERKTYG not in s.setdefault('tools', []):
+        s['tools'].append(MCP_VERKTYG)
+    else:
+        return None
+    for k, v in (caps or {}).items():
+        assert k == 'mcp' or ny[k] == v, 'deklarationen tappade ' + k
+    return ny
+
+
+def koppling(utmapp, nu, trigger, sida, kurs, motor):
+    """nu = {"data": <installning/bygg eller null>, "version": <n eller null>, "capabilities": <deklarationen eller
+    null om den inte gick att läsa>}. Skriver <utmapp>/koppling-batch.json (alltid, kan vara tom) och
+    <utmapp>/deklaration.json (bara när mcp saknas). Ger {"bygg", "deklaration", "batch"}."""
+    os.makedirs(utmapp, exist_ok=True)
+    dekl_fil = os.path.join(utmapp, 'deklaration.json')
+    if os.path.exists(dekl_fil):
+        os.remove(dekl_fil)
+    try:
+        w = koppling_bygg(nu.get('data'), nu.get('version'), trigger, sida, kurs, motor)
+    except ValueError as e:
+        _skriv(os.path.join(utmapp, 'koppling-batch.json'), [])
+        return {'bygg': 'stopp', 'deklaration': 'orord', 'batch': 0, 'fel': str(e)}
+    batch = []
+    if w:
+        fil = os.path.join(utmapp, 'koppling', 'bygg.json')
+        os.makedirs(os.path.dirname(fil), exist_ok=True)
+        _skriv(fil, w.pop('data'))
+        w['file_path'] = os.path.abspath(fil)
+        batch.append(w)
+    _skriv(os.path.join(utmapp, 'koppling-batch.json'), batch)
+    caps = nu.get('capabilities')
+    if not (isinstance(caps, dict) and 'db' in caps):
+        # en portal har alltid db: utan den är deklarationen inte läst riktigt, och då gissas ingenting
+        dekl = 'okand'
+    else:
+        ny = deklaration_med_mcp(caps)
+        dekl = 'ok' if ny is None else 'skrivs'
+        if ny is not None:
+            _skriv(dekl_fil, ny)
+    return {'bygg': 'skrivs' if w else 'ok', 'deklaration': dekl, 'batch': len(batch)}
+
+
 if __name__ == '__main__':
     if sys.argv[1:2] == ['grupper'] and len(sys.argv) in (3, 4, 5):
         # grupper <arbete> [metod] [kapitel som JSON-lista, t.ex. '["1"]'; utelämnat = nästa kapitel]
@@ -599,6 +688,10 @@ if __name__ == '__main__':
         r = fyll(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], json.loads(sys.argv[7]) if len(sys.argv) == 8 else None, kurs_id=sys.argv[6])
         print(json.dumps(r, ensure_ascii=False))
         sys.exit(1 if r['fel'] else 0)
+    if sys.argv[1:2] == ['koppling'] and len(sys.argv) == 8:
+        r = koppling(sys.argv[2], _las(sys.argv[3], {}) or {}, *sys.argv[4:8])
+        print(json.dumps(r, ensure_ascii=False))
+        sys.exit(1 if r['bygg'] == 'stopp' else 0)
     if sys.argv[1:2] == ['innehall'] and len(sys.argv) == 5:
         print('\n'.join(innehall(sys.argv[2], sys.argv[3], sys.argv[4])))
         sys.exit(0)

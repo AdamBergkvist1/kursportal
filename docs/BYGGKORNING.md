@@ -125,10 +125,9 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
 1. Kör `fyll` (se Påfyllning), som också sammanställer grundportalen, och sedan
    `python3 ~/motor/bygg/bygg.py ~/kurs ~/dist`.
 2. Finns `portal`: använd den. Annars: publicera `~/dist/index.html` som en ny artefakt med
-   `capabilities: {"db": {}, "sample": {}, "assets": {}}`, `icon: "book"`, titeln = kursnamnet och
-   beskrivningen "Kursportal för <kursnamn>". Skriv sedan portalens `installning/bygg` med `set`:
-   `{"trigger": <ur Mina kurser>, "sida": <sida>, "kurs": <kurs>, "motor": <motor>, "modell": "sonnet"}`, så att
-   portalens knapp "Bygg kapitel N nu" fungerar. Skrivs bara när portalen är ny eller dokumentet saknas.
+   `capabilities: {"db": {}, "sample": {}, "assets": {}, "mcp": {"servers": [{"server": "Claude Code Remote", "tools": ["fire_trigger"]}]}}`,
+   `icon: "book"`, titeln = kursnamnet och beskrivningen "Kursportal för <kursnamn>". `mcp` behövs för
+   portalens knappar "Bygg kapitel N nu" och "Hitta videor". Portalens `installning/bygg` skrivs i 4.6.
 3. Bilderna: `python3 ~/motor/bygg/bilder.py lista ~/kurs ~/arbete/bilder.json`.
    - **Före uppladdningen:** en statusrad, till exempel "Laddar upp 294 bilder". En stor bok tar
      flera minuter, och utan raden ser det ut som att bygget står still.
@@ -142,7 +141,24 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
 5. Skicka batcharna (Påfyllning 2–3).
    - **Status 2:** steg `forbered` och `grundportal` klara, `portal` = länken.
    - Logga: "Portalen kan användas medan resten byggs."
-6. Snabbkontroll: Playwright öppnar `~/dist/index.html#start` och räknar sidfel. Den fullständiga
+6. **Kopplingen** (varje körning med `del: "grund"`, även när portalen redan finns). Utan den visar portalen
+   inte "Bygg kapitel N nu" och "Hitta videor", och inget fel syns.
+   - `ArtifactData` `get` `installning/bygg` i portalen, och läs portalens deklaration (dess `capabilities`)
+     om verktyget kan det. Spara `{"data": <data eller null>, "version": <version eller null>, "capabilities":
+     <deklarationen, eller null om den inte gick att läsa>}` som `~/ut/koppling-nu.json`.
+   - `python3 ~/motor/bygg/grund.py koppling ~/ut ~/ut/koppling-nu.json <trigger> <sida> <kurs> <motor>`
+     (`trigger` ur Mina kurser:s `installning/bygg` i steg 2, resten ur indata). En rad ut: `{"bygg", "deklaration", "batch"}`.
+   - `batch` > 0: `ArtifactData` `batch`, `url` = portalen, `writes` = innehållet i `~/ut/koppling-batch.json`.
+     Skicka den **aldrig** ihop med påfyllningens batch: nekas den, nekas allt i samma anrop.
+   - `deklaration` = `skrivs`: sätt portalens deklaration till innehållet i `~/ut/deklaration.json`. Det är hela
+     deklarationen (det som inte står där tas bort), och skriptet har behållit allt som fanns.
+   - `deklaration` = `okand`: publicera **inte** om sidan för att få in `mcp`. Logga "Portalens tillåtelse kunde
+     inte kontrolleras".
+   - `bygg` = `stopp` (värden av konstig form, eller portalen hör till en annan kurs): skicka **ingenting** och rör
+     inte deklarationen. Logga "Kopplingen: stoppad" och `fel` ordagrant, och fortsätt. Försök inte rätta värdena själv.
+   - Logga en rad: "Kopplingen: rätt" eller "Kopplingen: rättad (installning/bygg, mcp)" med det som skrevs.
+     Portalen fungerar utan knapparna om något inte gick.
+7. Snabbkontroll: Playwright öppnar `~/dist/index.html#start` och räknar sidfel. Den fullständiga
    kontrollen görs i slutet.
 
 ### 5. avgransning (huvudkörningen själv, litet)

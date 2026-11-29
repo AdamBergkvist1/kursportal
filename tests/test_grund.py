@@ -389,3 +389,153 @@ class VideorInnehall(unittest.TestCase):
             self.assertEqual(json.load(open(os.path.join(ut, 'videor-kap3.json'))), dict(innehall, typ='videor'))
         finally:
             shutil.rmtree(tmp)
+
+
+class Koppling(unittest.TestCase):
+    """grund.py koppling: portalens koppling till byggkörningen (installning/bygg) och tillåtelsen mcp
+    jämförs med hur de ska vara. Bara det som saknas eller är fel skrivs (kort portalens-koppling/01)."""
+
+    MK = 'https://claude.ai/artifact/minakurser'
+    MOTOR = 'https://claude.ai/artifact/motor'
+    MCP = {'servers': [{'server': 'Claude Code Remote', 'tools': ['fire_trigger']}]}
+
+    def bygg(self, data=None, version=None):
+        return grund.koppling_bygg(data, version, 'trig_ny', self.MK, 'kurs-1', self.MOTOR)
+
+    def test_ny_portal_far_hela_kopplingen_utan_version(self):
+        w = self.bygg()
+        self.assertEqual(w['op'], 'set')
+        self.assertEqual((w['collection'], w['doc_id']), ('installning', 'bygg'))
+        self.assertNotIn('if_version', w, 'ett nytt dokument skapas utan version')
+        self.assertEqual(w['data'], {'trigger': 'trig_ny', 'sida': self.MK, 'kurs': 'kurs-1', 'motor': self.MOTOR, 'modell': 'sonnet'})
+
+    def test_riktig_koppling_skrivs_inte_igen(self):
+        # som LA2 i dag
+        nu = {'trigger': 'trig_ny', 'sida': self.MK, 'kurs': 'kurs-1', 'motor': self.MOTOR, 'modell': 'sonnet'}
+        self.assertIsNone(self.bygg(nu, 4))
+
+    def test_gammal_trigger_rattas_med_version_och_resten_behalls(self):
+        nu = {'trigger': 'trig_gammal', 'sida': self.MK, 'kurs': 'kurs-1', 'motor': self.MOTOR, 'modell': 'opus', 'extra': 1}
+        w = self.bygg(nu, 4)
+        self.assertEqual(w['if_version'], 4, 'en skrivning utan version nekas när dokumentet finns')
+        self.assertEqual(w['data']['trigger'], 'trig_ny')
+        self.assertEqual(w['data']['modell'], 'opus', 'ett valt skrivmodellval ändras inte')
+        self.assertEqual(w['data']['extra'], 1, 'okända fält behålls')
+
+    def test_ofullstandig_koppling_fylls_i(self):
+        # som Mina kurser i dag: utan kurs
+        w = self.bygg({'trigger': 'trig_ny', 'sida': self.MK, 'motor': self.MOTOR}, 2)
+        self.assertEqual(w['data']['kurs'], 'kurs-1')
+        self.assertEqual(w['if_version'], 2)
+
+    def test_saknat_varde_skriver_ingenting(self):
+        for fel in [('', self.MK, 'kurs-1', self.MOTOR), ('trig', None, 'kurs-1', self.MOTOR), ('trig', self.MK, ' ', self.MOTOR), ('trig', self.MK, 'kurs-1', '')]:
+            with self.assertRaises(ValueError):
+                grund.koppling_bygg(None, None, *fel)
+
+    def test_deklaration_utan_mcp_far_den_och_behaller_resten(self):
+        # som provkursen i dag
+        ny = grund.deklaration_med_mcp({'assets': {}, 'db': {}, 'sample': {}})
+        self.assertEqual(ny, {'assets': {}, 'db': {}, 'sample': {}, 'mcp': self.MCP})
+
+    def test_deklaration_med_mcp_andras_inte(self):
+        # som LA2 i dag
+        self.assertIsNone(grund.deklaration_med_mcp({'assets': {}, 'db': {}, 'desktop': {}, 'mcp': self.MCP, 'sample': {}}))
+
+    def test_mcp_med_andra_servrar_och_verktyg_behalls(self):
+        nu = {'db': {}, 'mcp': {'servers': [{'server': 'Annan', 'tools': ['x']}, {'server': 'Claude Code Remote', 'tools': ['list_triggers']}]}}
+        ny = grund.deklaration_med_mcp(nu)
+        self.assertEqual(ny['mcp']['servers'], [{'server': 'Annan', 'tools': ['x']}, {'server': 'Claude Code Remote', 'tools': ['list_triggers', 'fire_trigger']}])
+        self.assertEqual(nu['mcp']['servers'][1]['tools'], ['list_triggers'], 'indata ändras inte')
+
+    def test_kommandot_skriver_batch_och_deklaration(self):
+        import subprocess
+        tmp = tempfile.mkdtemp()
+        try:
+            nu = os.path.join(tmp, 'nu.json')
+            skript = os.path.join(HAR, '..', 'bygg', 'grund.py')
+
+            def kor(d):
+                json.dump(d, open(nu, 'w'))
+                p = subprocess.run([sys.executable, skript, 'koppling', tmp, nu, 'trig_ny', self.MK, 'kurs-1', self.MOTOR], capture_output=True, text=True)
+                self.assertEqual(p.returncode, 0, p.stderr)
+                return json.loads(p.stdout.strip().splitlines()[-1])
+
+            # provkursen i dag: inget dokument, deklaration utan mcp
+            r = kor({'data': None, 'version': None, 'capabilities': {'db': {}, 'sample': {}, 'assets': {}}})
+            self.assertEqual(r, {'bygg': 'skrivs', 'deklaration': 'skrivs', 'batch': 1})
+            b = json.load(open(os.path.join(tmp, 'koppling-batch.json')))
+            self.assertEqual(len(b), 1)
+            self.assertEqual(json.load(open(b[0]['file_path']))['trigger'], 'trig_ny')
+            self.assertNotIn('data', b[0], 'samma form som de andra batcharna: file_path')
+            self.assertIn('mcp', json.load(open(os.path.join(tmp, 'deklaration.json'))))
+            # LA2 i dag: allt rätt, inget att skicka och ingen gammal deklarationsfil kvar
+            r = kor({'data': {'trigger': 'trig_ny', 'sida': self.MK, 'kurs': 'kurs-1', 'motor': self.MOTOR, 'modell': 'sonnet'}, 'version': 4,
+                     'capabilities': {'db': {}, 'mcp': self.MCP}})
+            self.assertEqual(r, {'bygg': 'ok', 'deklaration': 'ok', 'batch': 0})
+            self.assertEqual(json.load(open(os.path.join(tmp, 'koppling-batch.json'))), [])
+            self.assertFalse(os.path.exists(os.path.join(tmp, 'deklaration.json')))
+            # deklarationen gick inte att läsa: okänd, ingenting gissas
+            r = kor({'data': None, 'version': None, 'capabilities': None})
+            self.assertEqual(r['deklaration'], 'okand')
+            self.assertFalse(os.path.exists(os.path.join(tmp, 'deklaration.json')))
+        finally:
+            shutil.rmtree(tmp)
+
+
+class KopplingSparrar(unittest.TestCase):
+    """Spärrarna mot de två riskerna: fel värden skriver över en riktig koppling, och en deklaration som inte
+    lästes riktigt skrivs över. Hellre ingen skrivning än en felaktig."""
+
+    MK = 'https://claude.ai/artifact/Exempel14'
+    MOTOR = 'https://claude.ai/artifact/Exempel5'
+    LA2 = {'kurs': 'kurs-prov1', 'modell': 'sonnet', 'motor': MOTOR, 'sida': MK, 'trigger': 'trig_exempel'}
+
+    def test_annan_kurs_skriver_aldrig_over(self):
+        with self.assertRaises(ValueError):
+            grund.koppling_bygg(dict(self.LA2), 4, 'trig_exempel', self.MK, 'provkurs', self.MOTOR)
+
+    def test_konstiga_varden_nekas(self):
+        bra = ['trig_exempel', self.MK, 'kurs-prov1', self.MOTOR]
+        for i, fel in [(0, 'trig 01'), (0, '<trigger>'), (1, 'GeKKJxywKabU3Crd3LEtS4'), (1, 'https://exempel.se/artifact/x'),
+                       (2, '<kurs>'), (2, 'Kurs UQ'), (3, 'motor'), (3, self.MOTOR + '/extra')]:
+            v = list(bra); v[i] = fel
+            with self.assertRaises(ValueError, msg=fel):
+                grund.koppling_bygg(None, None, *v)
+
+    def test_riktiga_kurs_id_godkanns(self):
+        for kurs in ['kurs-prov1', 'provkurs', 'mall-test']:
+            self.assertIsNotNone(grund.koppling_bygg(None, None, 'trig_exempel', self.MK, kurs, self.MOTOR))
+
+    def test_deklaration_utan_db_ar_inte_last_riktigt(self):
+        tmp = tempfile.mkdtemp()
+        try:
+            for caps in [{}, {'mcp': {}}, 'fel', []]:
+                r = grund.koppling(tmp, {'data': None, 'version': None, 'capabilities': caps}, 'trig_1', self.MK, 'provkurs', self.MOTOR)
+                self.assertEqual(r['deklaration'], 'okand', caps)
+                self.assertFalse(os.path.exists(os.path.join(tmp, 'deklaration.json')))
+        finally:
+            shutil.rmtree(tmp)
+
+    def test_ny_deklaration_behaller_allt_som_fanns(self):
+        for caps in [{'assets': {}, 'db': {}, 'sample': {}}, {'db': {'x': 1}, 'desktop': {}, 'mcp': {'servers': [{'server': 'Annan', 'tools': ['y']}]}}]:
+            ny = grund.deklaration_med_mcp(caps)
+            for k, v in caps.items():
+                if k != 'mcp':
+                    self.assertEqual(ny[k], v)
+            for s in (caps.get('mcp') or {}).get('servers', []):
+                self.assertIn(s, ny['mcp']['servers'])
+
+    def test_stopp_ror_ingenting(self):
+        tmp = tempfile.mkdtemp()
+        try:
+            _ = grund.koppling(tmp, {'data': None, 'version': None, 'capabilities': {'db': {}}}, 'trig_1', self.MK, 'provkurs', self.MOTOR)
+            self.assertTrue(os.path.exists(os.path.join(tmp, 'deklaration.json')))
+            # samma utmapp, men nu fel kurs mot en riktig koppling: varken batch eller deklaration finns kvar
+            r = grund.koppling(tmp, {'data': dict(self.LA2), 'version': 4, 'capabilities': {'db': {}}}, 'trig_1', self.MK, 'provkurs', self.MOTOR)
+            self.assertEqual((r['bygg'], r['deklaration'], r['batch']), ('stopp', 'orord', 0))
+            self.assertIn('kurs-prov1', r['fel'])
+            self.assertEqual(json.load(open(os.path.join(tmp, 'koppling-batch.json'))), [])
+            self.assertFalse(os.path.exists(os.path.join(tmp, 'deklaration.json')))
+        finally:
+            shutil.rmtree(tmp)

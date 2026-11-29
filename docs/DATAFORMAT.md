@@ -243,3 +243,18 @@ ligger status, stjärnor och samtal kvar när innehållet fylls på. När allt �
 portalen om med allt inbyggt, och dokumenten i `innehall` får ligga kvar. Att lägga dem över
 igen ändrar ingenting.
 
+
+## Kopplingen till byggkörningen (portalens databas och deklaration)
+
+Portalens knappar "Bygg kapitel N nu" och "Hitta videor" startar byggkörningen med `fire_trigger`. De visas
+bara när båda delarna nedan finns (`byggKnapp` och `videoSokRad` i `sida/app.js`). Saknas något syns inget fel,
+knapparna finns bara inte.
+
+- `installning/bygg`: `{"trigger": "trig_…", "sida": "<Mina kurser>", "kurs": "<kurs-id>", "motor": "<motorlänk>",
+  "modell": "sonnet"}`. `trigger`, `sida` och `kurs` krävs. `modell` är skrivmodellen för "Bygg kapitel N nu".
+- Deklarationen: `"mcp": {"servers": [{"server": "Claude Code Remote", "tools": ["fire_trigger"]}]}` utöver
+  `db`, `sample` och `assets`.
+
+Båda skrivs av byggkörningen (BYGGKORNING steg 4.6, `grund.py koppling`): det som saknas eller är fel
+rättas vid varje grundbygge, och det som redan är rätt lämnas orört. Mina kurser har ett eget
+`installning/bygg` med `trigger`, `sida` och `motor` men utan `kurs`.
