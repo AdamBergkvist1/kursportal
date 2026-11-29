@@ -380,7 +380,8 @@ def _katalog_arbete(miljo, alder_dagar=None, antal=2):
     arbete, km, tmp = miljo
     if alder_dagar is not None:
         t = (datetime.now(timezone.utc) - timedelta(days=alder_dagar)).strftime('%Y-%m-%dT%H:%M:%SZ')
-        _skriv(arbete + '/resultat/videokatalog.json', {'hamtad': t, 'kallor': [], 'videor': [
+        urlar = ((_las(arbete + '/uppdrag.json') or {}).get('lankar') or {}).get('videor') or []
+        _skriv(arbete + '/resultat/videokatalog.json', {'hamtad': t, 'kallor': [{'url': u, 'antal': 1} for u in urlar], 'videor': [
             {'id': ID(i), 'titel': 'Gammal', 'kanal': 'K', 'langd': '1:00'} for i in range(100, 100 + antal)]})
     return arbete
 
@@ -403,6 +404,16 @@ def test_katalog_kommando_gammal_fil_laddas_om(miljo, yt):
     assert [v['id'] for v in _las(arbete + '/resultat/videokatalog.json')['videor']] == [ID(1)]
     arbete = _katalog_arbete(miljo, alder_dagar=29, antal=4)
     assert videor.katalog(arbete) == {'antal': 4, 'ny': False}
+
+
+def test_katalog_hamtas_om_nar_lankarna_bytts(miljo, yt):
+    # Adam bytte spellista 2026-11-29: en färsk katalog från andra länkar ska inte återanvändas
+    arbete = _katalog_arbete(miljo, alder_dagar=1, antal=4)
+    k = _las(arbete + '/resultat/videokatalog.json')
+    k['kallor'] = [{'url': 'https://www.youtube.com/playlist?list=GAMMAL', 'antal': 4}]
+    _skriv(arbete + '/resultat/videokatalog.json', k)
+    yt(listor={'A': [ID(1)], 'B': []}, videos={ID(1): ('T', 'K', 60)})
+    assert videor.katalog(arbete) == {'antal': 1, 'ny': True}
 
 
 def test_katalog_kommando_fel_ror_inte_filen(miljo):

@@ -238,9 +238,10 @@ def katalog(arbete):
     upp = _las(os.path.join(arbete, 'uppdrag.json'), {}) or {}
     fil = os.path.join(arbete, 'resultat', 'videokatalog.json')
     finns = _las(fil, None)
-    if isinstance(finns, dict) and _katalog_farsk(finns):
-        return {'antal': len(finns.get('videor') or []), 'ny': False}
     urlar = (upp.get('lankar') or {}).get('videor') or []
+    samma = isinstance(finns, dict) and sorted(k.get('url') for k in finns.get('kallor') or []) == sorted(urlar)
+    if samma and _katalog_farsk(finns):  # färsk och från samma länkar; bytta länkar hämtas om
+        return {'antal': len(finns.get('videor') or []), 'ny': False}
     if not urlar:
         return {'antal': 0, 'ny': False}
     try:
