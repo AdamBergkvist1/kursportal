@@ -612,8 +612,13 @@ def _ord_i_titel(avsnittstitel, titel, sokord=''):
     ord_ = _ord(titel)
     ut = []
     for w in (avsnittstitel or '').split() + (sokord or '').split():
-        if any(x.startswith(s) for s in nyckelord(w) for x in ord_) and w.lower() not in [u.lower() for u in ut]:
-            ut.append(w)
+        st = nyckelord(w)
+        if not any(x.startswith(s) for s in st for x in ord_):
+            continue
+        # samma ord på två språk ("system"/"systems", "differential"/"differentialekvationer") nämns en gång
+        if any(a.startswith(b) or b.startswith(a) for a in st for u in ut for b in nyckelord(u)):
+            continue
+        ut.append(w)
     return ut
 
 

@@ -330,3 +330,9 @@ def test_trasig_pillow_ger_youtubes_lilla_bild(monkeypatch):
     monkeypatch.setattr(videor, '_krymp', lambda d: (_ for _ in ()).throw(ImportError("cannot import name '_imaging'")))
     lage, uri = videor.miniatyr(ID(1))
     assert lage == 'ok' and hamtade == ['mqdefault', 'default']
+
+
+def test_skalet_upprepar_inte_samma_ord_pa_tva_sprak():
+    o = videor._ord_i_titel('System av linjära differentialekvationer', 'Lösa system av differentialekvationer',
+                            'systems differential equations')
+    assert [w.lower() for w in o] == ['system', 'differentialekvationer']
