@@ -106,6 +106,9 @@ Uppdragsfilen har tentor med `kapitel`, `uppgifter` (de uppgiftsnummer som hör 
 
 ## V. Videosöket för ett kapitel
 
+> **Används inte sedan 2026-11-29** (BESLUT: skriptsöket, `videor.py kor`). Står kvar som reserv om skriptets
+> förslag visar sig för dåliga och en modell behövs igen.
+
 Uppdragsfilen (`videouppdrag.json`) har kursen, kapitlets avsnitt med titel och `sok`, källorna i ordning
 (`kallor`), id som inte får föreslås (`uteslut`), hur kanaler fungerat förut (`kanaler`: träff = godkänd,
 miss = borttagen), `max_per_avsnitt` och `max_minuter`.

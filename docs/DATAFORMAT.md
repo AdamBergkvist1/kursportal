@@ -199,6 +199,10 @@ Mellanresultat i Mina kurser: `videor-kap<N>`, `videologg` (träffar, missar, s�
 ```
 `videokatalog` = kursens egna videor (spellista eller kanal ur `lankar.videor`), hämtade av `videor.py katalog`
 och omhämtade när de är äldre än 30 dagar. Den ligger inte i kursdatan och inte i portalen.
+`videounderlag` (skrivs av `videor.py kor`, BESLUT 2026-11-29) = det videosöket behöver ur kursen, så att en körning
+med `del: videor` slipper filerna: `{"kurs": {"namn", "installningar"}, "lankar": {"videor": […]},
+"struktur": {"kapitel": [{"nr", "avsnitt": [{"nr", "titel"}]}]}, "inbyggda": [{"id", "avsnitt"}]}`.
+`videologg.sokord` = `{"<avsnitt>": "<engelska begrepp>"}`, skrivna en gång av körningen.
 
 ## Mattetillägget
 

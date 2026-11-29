@@ -26,6 +26,21 @@ det här skriptet förbereder underlaget och tar emot svaret.
         Felsökning: provar search/videos/channels/playlistItems (kursens spellistor) och i.ytimg.com och skriver
         status och svarets början per mål. Körs när katalogen, API-kontrollen eller miniatyrerna fallerar.
 
+    python3 bygg/videor.py kor <arbete> <kursmapp> <kap> <beslut.json> [<sokord.json>]
+        Hela videosöket utan modell (BESLUT 2026-11-29): katalog, underlag, sök (spellistan, search.list sv/en),
+        skriv och miniatyrer i alla kapitel. sokord.json = {"<avsnitt>": "<engelsk sökfråga>"}, sparas i loggen.
+        Skriver ut en rad JSON (nya, avvisade, kontrollerade, med_bild, sokningar, fel …).
+
+    python3 bygg/videor.py sokord-saknas <arbete> <kap> <beslut.json> [<kursmapp>]
+        [{nr, titel}] för avsnitt som ska sökas men saknar engelskt sökord (körningen skriver sokord.json för dem).
+
+    python3 bygg/videor.py batch <arbete> <ut> <kurs> '<versioner>' <kap,kap,…>
+        Tunna vägen utan fyll: <ut>/portal-batch.json (innehall/videor-kap<N>) och <ut>/minakurser-batch.json
+        (videosökets mellanresultat). kursmapp '-' i kor/sokord-saknas = bara resultat/videounderlag.json.
+
+    python3 bygg/videor.py jamfor <arbete> <kursmapp> <kap,kap,…> <beslut.json>
+        Söker som `kor` men skriver inget i resultat/: hur många godkända förslag skriptet hade hittat.
+
     python3 bygg/videor.py bilder <videor.json>
         Lägger till `bild` på inbyggda videor som saknar den (t.ex. LA2 kapitel 2). Skriver ut en rad JSON.
 """
@@ -495,6 +510,306 @@ def skriv(arbete, kap, underlag_fil, svar_fil):
             'skal_avvisade': skal[:5]}
 
 
+# ---- Skriptsöket (BESLUT 2026-11-29): förslag utan modell -------------------------------------------------
+# Källor i ordning: kursens spellista (katalogen), search.list på svenska, search.list på engelska (sökord som
+# körningens agent skriver en gång per avsnitt, sparade i loggen). Rangordning med fasta regler, skäl ur en mall.
+
+SMAORD = {'och', 'av', 'i', 'en', 'ett', 'med', 'för', 'till', 'på', 'om', 'som', 'det', 'den', 'de', 'att',
+          'the', 'of', 'and', 'a', 'an', 'to', 'in', 'on', 'for', 'with'}
+INTUITION_KANALER = ('3Blue1Brown',)
+MIN_SEK = 90           # kortare = shorts, ingen förklaring
+SOK_ANTAL = 10
+
+
+def _ord(text):
+    return [w for w in re.findall(r'[^\W\d_]+', (text or '').lower()) if len(w) >= 3 and w not in SMAORD]
+
+
+def nyckelord(titel):
+    """Ordstammar ur en avsnittstitel: småord bort, böjningsändelser kapade (minst 4 tecken)."""
+    ut = []
+    for w in _ord(titel):
+        s = w[:max(4, len(w) - 2)]
+        if s not in ut:
+            ut.append(s)
+    return ut
+
+
+def traff(titel, stammar):
+    """Antal stammar som något ord i titeln börjar med."""
+    ord_ = _ord(titel)
+    return sum(1 for s in stammar if any(w.startswith(s) for w in ord_))
+
+
+def _amne(kurs):
+    return ' '.join(w for w in (kurs or '').split() if not re.match(r'^(?:[IVX]+|\d+[A-Za-z]?)$', w)).lower()
+
+
+def fragor(avsnitt, kurs, sokord):
+    """[(fråga, språk)]: avsnittets titel + ämnet på svenska, och sökordet på engelska om det finns."""
+    amne = _amne(kurs)
+    sv = avsnitt.get('titel', '').strip()
+    if amne and amne not in sv.lower():
+        sv = (sv + ' ' + amne).strip()
+    ut = [(sv, 'sv')]
+    en = (sokord or {}).get(avsnitt['nr'])
+    if isinstance(en, str) and en.strip():
+        ut.append((en.strip(), 'en'))
+    return ut
+
+
+def _sek_ur(langd):
+    if not isinstance(langd, str) or not _LANGD.match(langd.strip()):
+        return None
+    s = 0
+    for d in langd.strip().split(':'):
+        s = s * 60 + int(d)
+    return s
+
+
+def _ord_i_titel(avsnittstitel, titel):
+    ord_ = _ord(titel)
+    return [w for w in (avsnittstitel or '').split() if any(x.startswith(s) for s in nyckelord(w) for x in ord_)]
+
+
+def _skal_mall(k, avsnittstitel, kanaler):
+    langd = _mss(k['sek']) if k.get('sek') else None
+    if k['kalla'] == 'katalog':
+        return 'Ur kursens spellista (%s)%s.' % (k['kanal'], ', ' + langd if langd else '')
+    t = '%s%s.' % (k['kanal'], ', ' + langd if langd else '')
+    ord_ = _ord_i_titel(avsnittstitel, k['titel'])
+    if ord_:
+        t += ' Titeln tar upp ' + ', '.join(o.lower().strip('.,:;') for o in ord_) + '.'
+    if (kanaler.get(k['kanal']) or {}).get('traff'):
+        t += ' Kanalen har godkända videor förut.'
+    return t[:200]
+
+
+def sok(und, sokord):
+    """Förslag till underlagets avsnitt utan modell. (svar, statistik); svaret har samma form som underagentens.
+    YtFel avbryter: inga förslag, `fel` i statistiken (förslagen görs om nästa gång)."""
+    maxsek = 1.5 * und.get('max_minuter', MAX_MINUTER) * 60
+    malsek = und.get('max_minuter', MAX_MINUTER) * 60
+    kanaler = und.get('kanaler') or {}
+    anvanda = set(und.get('uteslut') or [])
+    forslag, tomma, st = [], [], {'sokningar': 0, 'fel': None}
+    for a in und.get('avsnitt') or []:
+        if not a.get('sok'):
+            continue
+        plats = und.get('max_per_avsnitt', MAX_PER_AVSNITT) - a.get('godkanda', 0) - a.get('obesvarade', 0)
+        stammar = nyckelord(a.get('titel'))
+        valda, kanal_valda = [], set()
+
+        def ta(k):
+            # en per kanal gäller sökträffarna, inte kursens egen spellista (en kanal)
+            if k['id'] in anvanda or len(valda) >= plats or (k['kalla'] != 'katalog' and k['kanal'] in kanal_valda):
+                return
+            valda.append(k); anvanda.add(k['id']); kanal_valda.add(k['kanal'])
+
+        for v in und.get('katalog') or []:  # 1. kursens spellista: titeln måste ta upp avsnittet
+            sek = _sek_ur(v.get('langd'))
+            if v.get('id') and traff(v.get('titel'), stammar) and (sek is None or MIN_SEK <= sek <= maxsek):
+                ta({'id': v['id'], 'titel': v.get('titel', ''), 'kanal': v.get('kanal', ''), 'sek': sek, 'kalla': 'katalog'})
+        if len(valda) < plats:
+            stammar_en = stammar + [s for s in nyckelord((sokord or {}).get(a['nr'], '')) if s not in stammar]
+            kand, pos = [], 0
+            for fraga, sprak in fragor(a, und.get('kurs'), sokord):
+                if len(valda) + len(kand) >= plats * 3:
+                    break
+                try:
+                    traffar = yt_sok(fraga, SOK_ANTAL, sprak)
+                except YtFel as e:
+                    st['fel'] = str(e)
+                    return {'forslag': [], 'tomma': []}, st
+                st['sokningar'] += 1
+                for t in traffar:
+                    if t['id'] not in anvanda and t['id'] not in [k['id'] for k in kand] and traff(t['titel'], stammar_en):
+                        kand.append(dict(t, pos=pos)); pos += 1
+                    else:
+                        pos += 1
+            if kand:
+                try:
+                    info = yt_info([k['id'] for k in kand])
+                except YtFel as e:
+                    st['fel'] = str(e)
+                    return {'forslag': [], 'tomma': []}, st
+                poang = []
+                for k in kand:
+                    x = info.get(k['id'])
+                    if not x or x['sekunder'] is None or not (MIN_SEK <= x['sekunder'] <= maxsek):
+                        continue
+                    h = kanaler.get(k['kanal']) or {}
+                    p = (2 * traff(k['titel'], stammar_en) + min(h.get('traff', 0), 2) - min(h.get('miss', 0), 2)
+                         + (1 if k['kanal'] in INTUITION_KANALER else 0) - 0.1 * k['pos']
+                         - (1 if x['sekunder'] > malsek else 0))
+                    poang.append((-p, k['pos'], {'id': k['id'], 'titel': k['titel'], 'kanal': k['kanal'], 'sek': x['sekunder'],
+                                                 'kalla': 'intuition' if k['kanal'] in INTUITION_KANALER else 'webb'}))
+                for _, _, k in sorted(poang, key=lambda x: (x[0], x[1])):
+                    ta(k)
+        for k in valda:
+            forslag.append({'url': 'https://www.youtube.com/watch?v=' + k['id'], 'titel': k['titel'], 'kanal': k['kanal'],
+                            'avsnitt': a['nr'], 'skal': _skal_mall(k, a.get('titel'), kanaler), 'kalla': k['kalla']})
+        if not valda:
+            tomma.append({'avsnitt': a['nr'], 'skal': ('Ingen video på högst %d minuter vars titel tar upp "%s" hittades.'
+                                                       % (und.get('max_minuter', MAX_MINUTER), a.get('titel', '')))[:200]})
+    return {'forslag': forslag, 'tomma': tomma}, st
+
+
+VIDEO_RESULTAT = ('videologg', 'videokatalog', 'videounderlag')
+
+
+def spara_underlag(arbete, kursmapp):
+    """resultat/videounderlag.json: det videosöket behöver ur kursen (namn, inställningar, spellistor, kapitlens
+    avsnitt, inbyggda videor), så att en körning med del: videor inte behöver filerna eller forbered."""
+    upp = _las(os.path.join(arbete, 'uppdrag.json'), {}) or {}
+    struktur = _las(os.path.join(kursmapp, 'struktur.json'), {}) or {}
+    inbyggda = (_las(os.path.join(kursmapp, 'videor.json'), {}) or {}).get('videor') or []
+    kurs = upp.get('kurs') or {}
+    _skriv(os.path.join(arbete, 'resultat', 'videounderlag.json'), {
+        'kurs': {'namn': kurs.get('namn', ''), 'installningar': kurs.get('installningar') or {}},
+        'lankar': {'videor': (upp.get('lankar') or {}).get('videor') or []},
+        'struktur': {'kapitel': [{'nr': str(k.get('nr')), 'avsnitt': [{'nr': a['nr'], 'titel': a.get('titel', '')}
+                                                                    for a in k.get('avsnitt') or []]}
+                                 for k in struktur.get('kapitel') or []]},
+        'inbyggda': [{'id': v.get('id'), 'avsnitt': v.get('avsnitt') or []} for v in inbyggda if v.get('id')]})
+
+
+def _latt(arbete):
+    """Tunna vägen: uppdrag.json och en liten kursmapp ur resultat/videounderlag.json. Kursmappen, eller None."""
+    vu = _las(os.path.join(arbete, 'resultat', 'videounderlag.json'), None)
+    if not isinstance(vu, dict):
+        return None
+    if not os.path.exists(os.path.join(arbete, 'uppdrag.json')):
+        _skriv(os.path.join(arbete, 'uppdrag.json'), {'kurs': vu.get('kurs') or {}, 'lankar': vu.get('lankar') or {}})
+    km = os.path.join(arbete, 'kurs-videor')
+    _skriv(os.path.join(km, 'struktur.json'), vu.get('struktur') or {})
+    _skriv(os.path.join(km, 'videor.json'), {'videor': vu.get('inbyggda') or []})
+    return km
+
+
+def _kursmapp(arbete, kursmapp):
+    if kursmapp and kursmapp != '-':
+        spara_underlag(arbete, kursmapp)
+        return kursmapp
+    return _latt(arbete)
+
+
+def sokord_saknas(arbete, kap, beslut_fil, kursmapp='-'):
+    """[{nr, titel}] för avsnitt som ska sökas men saknar engelskt sökord i loggen."""
+    km = _kursmapp(arbete, kursmapp)
+    if km is None:
+        return []
+    und_fil = os.path.join(arbete, 'videouppdrag.json')
+    underlag(arbete, km, str(kap), beslut_fil, und_fil)
+    sokord = (_las(os.path.join(arbete, 'resultat', 'videologg.json'), {}) or {}).get('sokord') or {}
+    return [{'nr': a['nr'], 'titel': a['titel']} for a in (_las(und_fil, {}) or {}).get('avsnitt') or []
+            if a.get('sok') and not str(sokord.get(a['nr']) or '').strip()]
+
+
+def kor(arbete, kursmapp, kap, beslut_fil, sokord_fil=None):
+    """Hela videosöket för ett kapitel i ett kommando: katalog, underlag, sök, skriv, miniatyrer i alla kapitel.
+    kursmapp '-' = tunna vägen (bara resultat/, BESLUT 2026-11-29)."""
+    kap = str(kap)
+    km = _kursmapp(arbete, kursmapp)
+    if km is None:
+        return {'kapitel': kap, 'fel': 'videounderlag saknas'}
+    ut = {'kapitel': kap, 'katalog': katalog(arbete)}
+    und_fil = os.path.join(arbete, 'videouppdrag.json')
+    ut.update(underlag(arbete, km, kap, beslut_fil, und_fil))
+    logg_fil = os.path.join(arbete, 'resultat', 'videologg.json')
+    logg = _las(logg_fil, {}) or {}
+    nya_ord = _las(sokord_fil, {}) if sokord_fil else {}
+    if nya_ord:
+        logg['sokord'] = dict(logg.get('sokord') or {}, **{k: v for k, v in nya_ord.items() if isinstance(v, str) and v.strip()})
+        _skriv(logg_fil, logg)
+    ut.update({'nya': 0, 'sokningar': 0, 'fel': None})
+    andrade = []
+    if ut['avsnitt_sok']:
+        svar, st = sok(_las(und_fil, {}), logg.get('sokord') or {})
+        ut.update(st)
+        if st['fel'] is None:
+            svar_fil = os.path.join(arbete, 'videosvar.json')
+            _skriv(svar_fil, svar)
+            ut.update(skriv(arbete, kap, und_fil, svar_fil))
+            andrade.append(kap)
+    ut['bilder_nya'] = 0
+    for k, _ in _forslagsfiler(arbete):
+        n = bilder(os.path.join(arbete, 'resultat', 'videor-kap%s.json' % k))['nya']
+        ut['bilder_nya'] += n
+        if n and k not in andrade:
+            andrade.append(k)
+    ut['andrade_kapitel'] = andrade
+    return ut
+
+
+def batch(arbete, utmapp, kurs_id, versioner, kapitel):
+    """Skrivningar för ArtifactData batch utan fyll (tunna vägen): portalens innehall/videor-kap<N> för `kapitel`
+    och videosökets mellanresultat (videor-kap*, videologg, videokatalog, videounderlag) till Mina kurser."""
+    versioner = versioner or {}
+    rm = os.path.join(arbete, 'resultat')
+
+    def w(samling, doc_id, fil, nyckel):
+        d = {'op': 'set', 'collection': samling, 'doc_id': doc_id, 'file_path': os.path.abspath(fil)}
+        if nyckel in versioner:
+            d['if_version'] = versioner[nyckel]
+        return d
+    portal = []
+    for k in [str(x) for x in kapitel]:
+        kalla = os.path.join(rm, 'videor-kap%s.json' % k)
+        if os.path.exists(kalla):
+            fil = os.path.join(utmapp, 'innehall', 'videor-kap%s.json' % k)
+            _skriv(fil, dict(_las(kalla, {}) or {}, typ='videor'))
+            portal.append(w('innehall', 'videor-kap' + k, fil, 'innehall/videor-kap' + k))
+    mk = []
+    for fn in sorted(os.listdir(rm)) if os.path.isdir(rm) else []:
+        namn = fn[:-5] if fn.endswith('.json') else None
+        if namn and (namn in VIDEO_RESULTAT or re.match(r'^videor-kap\w+$', namn)):
+            fil = os.path.join(utmapp, 'mellanresultat', fn)
+            _skriv(fil, {'data': _las(os.path.join(rm, fn))})
+            mk.append(w('bygg/%s/resultat' % kurs_id, namn, fil, 'resultat/' + namn))
+    _skriv(os.path.join(utmapp, 'portal-batch.json'), portal)
+    _skriv(os.path.join(utmapp, 'minakurser-batch.json'), mk)
+    return {'portal': len(portal), 'minakurser': len(mk)}
+
+
+def jamfor(arbete, kursmapp, kapitel, beslut_fil):
+    """Hur många godkända förslag skriptet själv hade hittat (inget skrivs i resultat/). Urvalet sparas i
+    <arbete>/videojamforelse.json så att det går att läsa igenom."""
+    beslut = ((_las(beslut_fil, {}) or {}).get('beslut')) or {}
+    kursmapp = _kursmapp(arbete, kursmapp)
+    if kursmapp is None:
+        return {'fel': 'videounderlag saknas'}
+    upp = _las(os.path.join(arbete, 'uppdrag.json'), {}) or {}
+    struktur = _las(os.path.join(kursmapp, 'struktur.json'), {}) or {}
+    kat = (_las(os.path.join(arbete, 'resultat', 'videokatalog.json'), {}) or {}).get('videor') or []
+    sokord = (_las(os.path.join(arbete, 'resultat', 'videologg.json'), {}) or {}).get('sokord') or {}
+    forut = {k: c.get('videor') or [] for k, c in _forslagsfiler(arbete)}
+    ut = {'godkanda': 0, 'hittade': 0, 'forut': 0, 'lika_forut': 0, 'sokningar': 0, 'per_kapitel': {}, 'fel': None}
+    urval = {}
+    for kap in [str(k) for k in kapitel]:
+        k = next((x for x in struktur.get('kapitel') or [] if str(x.get('nr')) == kap), None)
+        if k is None:
+            continue
+        und = {'kapitel': kap, 'kurs': (upp.get('kurs') or {}).get('namn', ''), 'uteslut': [], 'katalog': kat, 'kanaler': {},
+               'max_per_avsnitt': MAX_PER_AVSNITT, 'max_minuter': MAX_MINUTER,
+               'avsnitt': [{'nr': a['nr'], 'titel': a.get('titel', ''), 'godkanda': 0, 'obesvarade': 0, 'sok': True}
+                           for a in k.get('avsnitt') or []]}
+        svar, st = sok(und, sokord)
+        ut['sokningar'] += st['sokningar']
+        if st['fel']:
+            ut['fel'] = st['fel']
+            break
+        valda = {video_id(f['url']) for f in svar['forslag']}
+        godk = {v['id'] for v in forut.get(kap, []) if (beslut.get(v['id']) or {}).get('lage') == 'godkand'}
+        alla = {v['id'] for v in forut.get(kap, [])}
+        ut['per_kapitel'][kap] = {'godkanda': len(godk), 'hittade': len(godk & valda)}
+        ut['godkanda'] += len(godk); ut['hittade'] += len(godk & valda)
+        ut['forut'] += len(alla); ut['lika_forut'] += len(alla & valda)
+        urval[kap] = svar
+    _skriv(os.path.join(arbete, 'videojamforelse.json'), urval)
+    return ut
+
+
 if __name__ == '__main__':
     a = sys.argv[1:]
     if a[:1] == ['underlag'] and len(a) == 6:
@@ -507,6 +822,14 @@ if __name__ == '__main__':
         print(json.dumps(katalog(a[1]), ensure_ascii=False))
     elif a[:1] == ['natdiagnos'] and len(a) in (1, 2):
         print(json.dumps(natdiagnos(a[1] if len(a) == 2 else None), ensure_ascii=False))
+    elif a[:1] == ['kor'] and len(a) in (5, 6):
+        print(json.dumps(kor(*a[1:]), ensure_ascii=False))
+    elif a[:1] == ['sokord-saknas'] and len(a) in (4, 5):
+        print(json.dumps(sokord_saknas(*a[1:]), ensure_ascii=False))
+    elif a[:1] == ['batch'] and len(a) == 6:
+        print(json.dumps(batch(a[1], a[2], a[3], json.loads(a[4]), [k for k in a[5].split(',') if k]), ensure_ascii=False))
+    elif a[:1] == ['jamfor'] and len(a) == 5:
+        print(json.dumps(jamfor(a[1], a[2], a[3].split(','), a[4]), ensure_ascii=False))
     elif a[:1] == ['skriv'] and len(a) == 5:
         print(json.dumps(skriv(*a[1:]), ensure_ascii=False))
     else:

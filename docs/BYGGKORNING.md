@@ -3,6 +3,9 @@
 Instruktion till den schemalagda uppgiften "Kursportal: bygg". Uppgiftens egen prompt säger bara:
 hämta motorn och följ den här filen.
 
+> **`del: "videor"` i indata:** läs bara avsnittet **Videosöket** (sist i filen, före Mätningen) och följ den
+> tunna vägen där. Allt annat i filen gäller inte den körningen.
+
 Körningen bygger **grunden** för en kursportal ur det som lagts in i Mina kurser: kapitel, avsnitt,
 satser med sida och position, boksidor som bilder, bokens uppgifter med facit, blad, tentor med
 lösningar (avskrivna ordagrant, inte granskade: BESLUT 2026-11-07), avgränsning och examination. **Portalen publiceras först** och fylls
@@ -182,7 +185,7 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
 - Körningen skriver aldrig om `resultat/karna.json`.
 
 ### 8b. videor (bara när `kurs.installningar.videosok` är på i `uppdrag.json`)
-- Sist i kapitelbygget, för kapitlet som byggdes: gör **Videosöket** steg V1–V5 nedan. Lägg `videor` före
+- Sist i kapitelbygget, för kapitlet som byggdes: **Videosöket**, "I kapitelbygget" nedan. Lägg `videor` före
   `portal` i `ordning`.
 
 ### 9. portal (slutsteget)
@@ -198,48 +201,53 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
   lång tid det tog. Skicka den i samma batch som `matning`.
 - Avsluta med samma mening som svar. Den blir en avisering.
 
-## Videosöket (PLAN 6.3, BESLUT 2026-11-24)
+## Videosöket (PLAN 6.3, skriptsöket BESLUT 2026-11-29)
 
-Söker 2–3 videoförslag per avsnitt i ett kapitel. Förslagen godkänns i portalen, inte här. Formaten:
-`docs/uppgiftskort/6.3-videosok/spec.md`.
+Föreslår upp till 3 videor per avsnitt i ett kapitel. Förslagen godkänns i portalen, inte här. Hela sökningen
+görs av `videor.py kor` utan modell (spellistan, YouTube-sökning på svenska och engelska, fasta regler, skäl ur en
+mall). Körningen gör bara det skriptet inte kan: läser och skriver artefakterna och skriver engelska sökord.
+Formaten: `docs/uppgiftskort/6.3-videosok/spec.md` och DATAFORMAT.
 
-**Med `del: "videor"` (ensam körning):** gör steg 1–3 (motor, hamta, forbered) som vanligt, med
-`ordning: ["motor", "hamta", "forbered", "videor"]` och `del: "videor"` i statusen. Behåll `delar`, `portal` och
-`kapitel` ur förra statusen. Kör sedan `fyll` en gång (sammanställer `~/kurs`, inga nya AI-delar), och därefter V1–V5.
-Utan `portal` i statusen: status `fel` ("Portalen är inte byggd än.") och sluta.
+**Med `del: "videor"` (ensam körning, den tunna vägen).** Läs inget mer i den här filen än det här avsnittet.
+`ordning: ["motor", "videor"]`, `del: "videor"`. Behåll `delar`, `portal` och `kapitel` ur förra statusen.
+Utan `portal` i statusen: status `fel` ("Portalen är inte byggd än.") och sluta. Inga kursfiler, ingen
+`forbered`, ingen `fyll`, inga underagenter, ingen `matning`.
 
-- **V1.** `ArtifactData` `get` `portal/videor` i portalen (`url` = `portal`). Spara dokumentets data som
-  `~/arbete/videobeslut.json`, eller `{}` om det saknas.
-- **V2a.** (före V2) `python3 ~/motor/bygg/videor.py katalog ~/arbete`. Hämtar kursens videokatalog via
-  YouTube-API:t om `resultat/videokatalog.json` saknas eller är äldre än 30 dagar. Logga `antal` eller `fel`
-  och fortsätt oavsett (utan katalog söker agenten som förut).
-  Ger den `fel`: kör `python3 ~/motor/bygg/videor.py natdiagnos ~/arbete` och skriv en loggrad med `status` per
-  `mal` (till exempel "Nätdiagnos: search 200, videos 200, playlistItems 404 (playlistNotFound), i.ytimg.com 200").
-  Ta med början av `svar` för mål som inte gav 200. Skriv aldrig ut miljövariabler eller nycklar.
-- **V2.** `python3 ~/motor/bygg/videor.py underlag ~/arbete ~/kurs <kap> ~/arbete/videobeslut.json ~/arbete/videouppdrag.json`.
-  Ger `avsnitt_sok` 0: logga "Alla avsnitt i kapitel N har videor eller obesvarade förslag." och hoppa till V5.
-  Steget `videor` får texten "Söker videor till kapitel N".
-- **V3.** **En** underagent med körningens egen modell (inte `modell_skriv`), avsnitt `V` i
-  `docs/BYGGKORNING-AGENTER.md`, uppdragsfilen `~/arbete/videouppdrag.json` och resultatfilen
-  `~/arbete/videosvar.json`. Mätningen får en rad `{"del": "videor kap N (sök)", …}`.
-- **V4.** `python3 ~/motor/bygg/videor.py skriv ~/arbete <kap> ~/arbete/videouppdrag.json ~/arbete/videosvar.json`.
-  Skriptet kontrollerar förslagen mot YouTube-API:t (titel, kanal, längd ersätts; saknade och för långa avvisas),
-  hämtar miniatyren och avvisar videor som inte finns. Logga "N videoförslag till kapitel K (M avvisade)", de första
-  skälen om något avvisades, `kontrollerade` och `med_bild`. Är `reserv` sant eller `med_bild` mindre än `nya`, och
-  har nätdiagnosen inte redan körts: kör den och logga den som i V2a. Är `reserv` sant: logga "reservläge" (API:t svarade inte,
-  förslagen märkta `kanal_osaker`).
-- **V4b.** För **varje** `~/arbete/resultat/videor-kap*.json` (alla kapitel, inte bara N): kör
-  `python3 ~/motor/bygg/videor.py bilder <fil>`. Fyller i miniatyrer som saknas (förslag och godkända videor). Logga
-  summan av `nya` om den är över 0. Filer med `nya` > 0 sparas som mellanresultat i V5 tillsammans med kapitel N, så
-  att `fyll` skriver dem till portalen.
-- **V5.** **Påfyllning** (ett `fyll`-anrop och två batchar): förslagen går till portalen som
-  `innehall/videor-kap<N>`, och förslagsfilen (med `tomma_skal`) och loggen sparas som mellanresultat, och `videokatalog` när den är ny (`ny: true` i V2a). I samma `update` av
-  statusen: `videoforslag: {"kapitel": "<N>", "antal": <nya ur V4>}` när `nya` > 0, annars oförändrat.
-- Med `del: "videor"`: **sista status** `status: "klar"`, `sammanfattning` = "Videoförslag till kapitel N: M nya."
-  (eller "Inga nya videoförslag till kapitel N."). Ingen `bygg.py`, ingen publicering: portalen läser förslagen
-  ur sin databas.
-- Misslyckas sökningen (underagenten svarar inte med en fil): logga det, skriv ingen fil, och fortsätt med
-  resten. Portalens "Söker videor…" försvinner av sig själv efter 30 minuter.
+- **T1.** Motorn: finns den inte redan i `~/motor`, hämta den som i steg 1 (byt namn på `.py.txt`). Kontrollera
+  inte verktygen, hämta inga kursfiler. `ArtifactData` `get` statusdokumentet `bygg/<kurs>` en gång och skriv **status 1**: `status: "kör"`, steg `motor`
+  klart, steg `videor` "Söker videor till kapitel N", loggraden "Videosök startat: kapitel N."
+- **T2.** `ArtifactData` `list` `bygg/<kurs>/resultat` med `out_dir`. Packa med ett skript upp **bara**
+  `videor-kap*`, `videologg`, `videokatalog` och `videounderlag` (deras `data`) till `~/arbete/resultat/<id>.json`, och
+  spara deras versioner som `{"resultat/<id>": version}` i `~/ut/versioner.json`. Rör inte de andra.
+  Saknas `videounderlag`: gå den gamla vägen en gång (se **Utan videounderlag** nedan).
+- **T3.** `ArtifactData` `get` `portal/videor` i portalen (`url` = `portal`). Spara `data` som
+  `~/arbete/beslut.json` (`{}` om det saknas). Portalens `innehall/videor-kap*` skrivs utan `if_version`.
+- **T4.** `python3 ~/motor/bygg/videor.py sokord-saknas ~/arbete <N> ~/arbete/beslut.json`. Ger den en lista:
+  skriv `~/arbete/sokord.json` = `{"<avsnitt>": "<engelska begrepp>"}`: bara avsnittets begrepp på engelska, 2–4
+  ord, utan ämnesord som "linear algebra" ("eigenvalues eigenvectors", "change of basis"). Skriptet väljer på de
+  orden. Det är körningens enda eget innehåll. Tom lista: ingen fil.
+- **T5.** `python3 ~/motor/bygg/videor.py kor ~/arbete - <N> ~/arbete/beslut.json [~/arbete/sokord.json]`.
+  En rad JSON. Logga "M videoförslag till kapitel N (A avvisade), K kontrollerade, B med bild, S sökningar." och
+  `skal_avvisade` om något avvisades. `avsnitt_sok` 0: logga "Alla avsnitt i kapitel N har videor eller
+  obesvarade förslag." `fel` från API:t: kör `python3 ~/motor/bygg/videor.py natdiagnos ~/arbete` och logga en rad
+  med `status` per `mal`, aldrig miljövariabler eller nycklar. `bilder_nya` > 0: logga "Miniatyrer ifyllda: X nya."
+- **T6.** `python3 ~/motor/bygg/videor.py batch ~/arbete ~/ut <kurs> "$(cat ~/ut/versioner.json)" <andrade_kapitel med komma>`.
+  `portal` > 0: `ArtifactData` `batch` till portalen med `~/ut/portal-batch.json`. Sedan **ett** anrop till Mina kurser:
+  `batch` med `~/ut/minakurser-batch.json` plus en `update` av statusdokumentet = **sista status**: `status: "klar"`,
+  steg `videor` klart, `sammanfattning` = "Videoförslag till kapitel N: M nya." (eller "Inga nya videoförslag till
+  kapitel N."), `videoforslag: {"kapitel": "<N>", "antal": M}` när M > 0, loggraden "Videoförslagen ligger i
+  portalen för godkännande." Avsluta med sammanfattningen som svar.
+
+**Utan videounderlag** (första videosöket efter 2026-11-29, eller ett kapitelbygge): gör steg 1–3 (motor, hamta,
+forbered) som vanligt, kör `fyll` en gång (sammanställer `~/kurs`), och sedan T3–T6 med `~/kurs` i stället för `-` i
+T4 och T5 (`sokord-saknas … ~/arbete/beslut.json ~/kurs`). `kor` sparar då `videounderlag`, och nästa gång blir tunn.
+I T6 skickas `fyll`:s batchar i stället för `batch` (kör `fyll` igen efter `kor`).
+
+**I kapitelbygget (8b):** T3–T5 med `~/kurs`, och förslagen följer med nästa påfyllning (`fyll`).
+
+**Jämförelse (bara när indata har `jamfor`):** `python3 ~/motor/bygg/videor.py jamfor ~/arbete - <kap,kap> ~/arbete/beslut.json`
+efter T4 (med sokord för alla avsnitt i de kapitlen: kör `sokord-saknas` per kapitel först). Skriver inget i
+resultat. Logga raden ordagrant och spara `~/arbete/videojamforelse.json` som mellanresultatet `videojamforelse`.
 
 ## Mätningen (alltid)
 - Skriv `~/arbete/matning.json`, en rad per underagent:
