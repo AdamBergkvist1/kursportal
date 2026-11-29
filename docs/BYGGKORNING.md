@@ -213,15 +213,18 @@ Formaten: `docs/uppgiftskort/6.3-videosok/spec.md` och DATAFORMAT.
 Utan `portal` i statusen: status `fel` ("Portalen är inte byggd än.") och sluta. Inga kursfiler, ingen
 `forbered`, ingen `fyll`, inga underagenter, ingen `matning`.
 
-- **T1.** Motorn: finns den inte redan i `~/motor`, hämta den som i steg 1 (byt namn på `.py.txt`). Kontrollera
-  inte verktygen, hämta inga kursfiler. `ArtifactData` `get` statusdokumentet `bygg/<kurs>` en gång och skriv **status 1**: `status: "kör"`, steg `motor`
+- **T1.** Motorn: finns den inte redan i `~/motor`, hämta den som i steg 1 (byt namn på `.py.txt`). Av verktygen
+  behövs bara Pillow (miniatyrerna): `python3 -c "import PIL" || pip install -q --break-system-packages pillow`.
+  Hämta inga kursfiler. `ArtifactData` `get` statusdokumentet `bygg/<kurs>` en gång och skriv **status 1**: `status: "kör"`, steg `motor`
   klart, steg `videor` "Söker videor till kapitel N", loggraden "Videosök startat: kapitel N."
 - **T2.** `ArtifactData` `list` `bygg/<kurs>/resultat` med `out_dir`. Packa med ett skript upp **bara**
   `videor-kap*`, `videologg`, `videokatalog` och `videounderlag` (deras `data`) till `~/arbete/resultat/<id>.json`, och
   spara deras versioner som `{"resultat/<id>": version}` i `~/ut/versioner.json`. Rör inte de andra.
   Saknas `videounderlag`: gå den gamla vägen en gång (se **Utan videounderlag** nedan).
 - **T3.** `ArtifactData` `get` `portal/videor` i portalen (`url` = `portal`). Spara `data` som
-  `~/arbete/beslut.json` (`{}` om det saknas). Portalens `innehall/videor-kap*` skrivs utan `if_version`.
+  `~/arbete/beslut.json` (`{}` om det saknas). `list` `innehall` i portalen med `out_dir` `~/portal-innehall` och
+  lägg versionen för varje `videor-kap<N>` som `"innehall/videor-kap<N>": version` i `~/ut/versioner.json` (en
+  skrivning utan version nekas när dokumentet finns, 2026-11-29).
 - **T4.** `python3 ~/motor/bygg/videor.py sokord-saknas ~/arbete <N> ~/arbete/beslut.json`. Ger den en lista:
   skriv `~/arbete/sokord.json` = `{"<avsnitt>": "<engelska begrepp>"}`: bara avsnittets begrepp på engelska, 2–4
   ord, utan ämnesord som "linear algebra" ("eigenvalues eigenvectors", "change of basis"). Skriptet väljer på de
@@ -230,9 +233,11 @@ Utan `portal` i statusen: status `fel` ("Portalen är inte byggd än.") och slut
   En rad JSON. Logga "M videoförslag till kapitel N (A avvisade), K kontrollerade, B med bild, S sökningar." och
   `skal_avvisade` om något avvisades. `avsnitt_sok` 0: logga "Alla avsnitt i kapitel N har videor eller
   obesvarade förslag." `fel` från API:t: kör `python3 ~/motor/bygg/videor.py natdiagnos ~/arbete` och logga en rad
-  med `status` per `mal`, aldrig miljövariabler eller nycklar. `bilder_nya` > 0: logga "Miniatyrer ifyllda: X nya."
+  med `status` per `mal`, aldrig miljövariabler eller nycklar. `bilder_nya` > 0: logga "Miniatyrer ifyllda: X nya." `bilder_fel`: installera Pillow, kör `python3 ~/motor/bygg/videor.py
+  bilder ~/arbete/resultat/videor-kap<N>.json` för varje kapitel i `andrade_kapitel` och logga om det kvarstår.
 - **T6.** `python3 ~/motor/bygg/videor.py batch ~/arbete ~/ut <kurs> "$(cat ~/ut/versioner.json)" <andrade_kapitel med komma>`.
-  `portal` > 0: `ArtifactData` `batch` till portalen med `~/ut/portal-batch.json`. Sedan **ett** anrop till Mina kurser:
+  `portal` > 0: `ArtifactData` `batch` till portalen med `~/ut/portal-batch.json`, och vänta på att den gått igenom
+  (nekas den: hämta versionen igen och skicka om) innan statusen blir klar. Sedan **ett** anrop till Mina kurser:
   `batch` med `~/ut/minakurser-batch.json` plus en `update` av statusdokumentet = **sista status**: `status: "klar"`,
   steg `videor` klart, `sammanfattning` = "Videoförslag till kapitel N: M nya." (eller "Inga nya videoförslag till
   kapitel N."), `videoforslag: {"kapitel": "<N>", "antal": M}` när M > 0, loggraden "Videoförslagen ligger i

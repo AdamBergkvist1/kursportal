@@ -271,3 +271,12 @@ def test_skal_namner_engelska_ord(monkeypatch):
     monkeypatch.setattr(videor, 'YT', FalskYt({'kernel image': [(1, 'Kernel and image explained', 'E')]}, {1: 600}))
     svar, _ = videor.sok(_und([_av('3.4', 'Nollrum och bildrum', o=2)]), {'3.4': 'kernel image'})
     assert 'kernel' in svar['forslag'][0]['skal'].lower()
+
+
+def test_kor_meddelar_nar_pillow_saknas(tmp_path, monkeypatch):
+    arbete, km = _miljo(tmp_path)
+    monkeypatch.setattr(videor, 'YT', FalskYt({'Egenvärden linjär algebra': [(1, 'Egenvärden', 'A')]}, {1: 600}))
+    monkeypatch.setattr(videor, 'HAMTA', lambda vid: b'jpegdata')
+    monkeypatch.setattr(videor, '_har_pil', lambda: False)
+    r = videor.kor(arbete, km, '4', arbete + '/beslut.json')
+    assert r['bilder_fel'] == 'Pillow saknas (pip install pillow)'

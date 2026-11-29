@@ -277,6 +277,14 @@ def sok_kommando(fraga):
         return {'fel': str(e)}
 
 
+def _har_pil():
+    try:
+        import PIL  # noqa: F401
+        return True
+    except ImportError:
+        return False
+
+
 def miniatyr(vid):
     """('ok', data-URI 160x90) | ('saknas', None) när videon inte finns | ('okand', None) vid nätfel."""
     d = HAMTA(vid)
@@ -755,6 +763,7 @@ def kor(arbete, kursmapp, kap, beslut_fil, sokord_fil=None):
         if n and k not in andrade:
             andrade.append(k)
     ut['andrade_kapitel'] = andrade
+    ut['bilder_fel'] = None if _har_pil() else 'Pillow saknas (pip install pillow)'
     return ut
 
 
