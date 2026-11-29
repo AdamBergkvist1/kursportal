@@ -89,7 +89,9 @@ def test_sok_valjer_matchande_korta_och_hoppar_over_langa_shorts_och_uteslutna(m
     assert ids == [ID(2), ID(6)]                     # högst 3 - 1 obesvarad
     f = svar['forslag'][0]
     assert f['avsnitt'] == '4.3' and f['kalla'] == 'webb' and f['kanal'] == 'Kanal A'
-    assert 'Kanal A' in f['skal'] and '10:00' in f['skal']
+    # kanal och längd står redan på raden ovanför (Adam 2026-11-29): skälet börjar med "Tar upp"
+    assert 'Kanal A' not in f['skal'] and '10:00' not in f['skal'] and 'Titeln' not in f['skal']
+    assert f['skal'].startswith('Tar upp diagonalisering'), f['skal']
     assert st['sokningar'] == 1 and svar['tomma'] == []
 
 
@@ -336,3 +338,11 @@ def test_skalet_upprepar_inte_samma_ord_pa_tva_sprak():
     o = videor._ord_i_titel('System av linjära differentialekvationer', 'Lösa system av differentialekvationer',
                             'systems differential equations')
     assert [w.lower() for w in o] == ['system', 'differentialekvationer']
+
+
+def test_skal_utan_ord_och_katalogen():
+    k = {'kalla': 'webb', 'kanal': 'K', 'titel': 'Matlagning', 'sek': 600}
+    assert videor._skal_mall(k, 'Diagonalisering', {}) == 'Träff i YouTube-sökningen.'
+    assert videor._skal_mall(k, 'Diagonalisering', {'K': {'traff': 2}}) == 'Kanalen har godkända videor förut.'
+    kat = {'kalla': 'katalog', 'kanal': 'K', 'titel': 'X', 'sek': 600}
+    assert videor._skal_mall(kat, 'Diagonalisering', {}) == 'Ur kursens spellista.'

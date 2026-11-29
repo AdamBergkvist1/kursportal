@@ -524,6 +524,18 @@ test('kanalText: tom och "okänd" visas inte', () => {
   assert.strictEqual(L.kanalText(' Okänd '), '');
 });
 
+test('skalText: kanal och längd upprepas inte, "Tar upp" i stället för "Titeln tar upp"', () => {
+  assert.strictEqual(L.skalText({ kanal: 'Jeffrey Chasnov', skal: 'Jeffrey Chasnov, 8:28. Titeln tar upp system, linear, differential, equations.' }), 'Tar upp system, linear, differential, equations.');
+  assert.strictEqual(L.skalText({ kanal: 'Let there be math', skal: 'Let there be math, 7:13. Titeln tar upp system. Kanalen har godkända videor förut.' }), 'Tar upp system. Kanalen har godkända videor förut.');
+  assert.strictEqual(L.skalText({ kanal: 'K', skal: 'K. Titeln tar upp baser.' }), 'Tar upp baser.', 'utan längd');
+  assert.strictEqual(L.skalText({ kanal: 'K', skal: 'K, 12:40.' }), '', 'bara kanal och längd: inget skäl');
+  assert.strictEqual(L.skalText({ kanal: 'K', skal: 'Ur kursens spellista (K), 1:02:03.' }), 'Ur kursens spellista.');
+  assert.strictEqual(L.skalText({ kanal: 'K', skal: 'Tar upp baser.' }), 'Tar upp baser.', 'nytt format orört');
+  assert.strictEqual(L.skalText({ kanal: 'K', skal: 'En bra genomgång av K-teori.' }), 'En bra genomgång av K-teori.', 'annat skäl orört');
+  assert.strictEqual(L.skalText({ kanal: 'A+B (x)', skal: 'A+B (x), 3:00. Titeln tar upp y.' }), 'Tar upp y.', 'specialtecken i kanalnamnet');
+  assert.strictEqual(L.skalText({}), '');
+});
+
 test('sokSteg: läget som körningen skriver i portal/videosok', () => {
   const st = '2026-11-29T12:00:00.000Z';
   assert.strictEqual(L.sokSteg(null, '2', st), 0, 'inget skrivet än: startar körningen');

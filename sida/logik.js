@@ -307,6 +307,14 @@
   }
   // Kanalnamnet under ett förslag: tomt och "okänd" (reservlägets platshållare) visas inte (Adam 2026-11-29).
   function kanalText(k) { var t = String(k || '').trim(); return /^okänd$/i.test(t) ? '' : t; }
+  // Skälet under ett förslag: äldre förslag börjar med "Kanal, m:ss." som redan står på raden ovanför (Adam 2026-11-29).
+  function skalText(v) {
+    var t = String((v && v.skal) || '').trim(), k = String((v && v.kanal) || '').trim();
+    var e = function (x) { return x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }, tid = '(?:, \\d{1,2}(?::\\d{2}){1,2})?\\.';
+    if (/^Ur kursens spellista \(/.test(t)) t = t.replace(/^Ur kursens spellista \([^)]*\)(?:, [\d:]+)?\./, 'Ur kursens spellista.');
+    else if (k) t = t.replace(new RegExp('^' + e(k) + tid + '\\s*'), '');
+    return t.replace(/^Titeln tar upp /, 'Tar upp ');
+  }
   // Videosökets steg (BESLUT 2026-11-29): 0 = körningen startar, 1 = körningen har skrivit "soker" för just den här sökningen.
   function sokSteg(prog, kap, start) { return prog && String(prog.kap) === String(kap) && prog.start === start && prog.steg === 'soker' ? 1 : 0; }
   // Hur det gick för en sökning som startades vid start: pagar | klar | avbruten (sok rensad eller ersatt) | fel (30 minuter utan svar).
@@ -526,7 +534,7 @@
     markeraHjalp: markeraHjalp, hjalpTagen: hjalpTagen, osakra: osakra, kapitelRakning: kapitelRakning, oppetKapitel: oppetKapitel, vaxlaKapitel: vaxlaKapitel,
     grannar: grannar, flikar: flikar, tillbakaLagg: tillbakaLagg, tentaGrannar: tentaGrannar, synligaSteg: synligaSteg, stjarnmarkt: stjarnmarkt, videoLista: videoLista, kallor: kallor, utdrag: utdrag,
     lost: lost, sattLost: sattLost, taBortLost: taBortLost, harStjarna: harStjarna, vaxlaStjarna: vaxlaStjarna, loggaVy: loggaVy,
-    fortsatt: fortsatt, hashTitel: hashTitel, overblick: overblick, sekunder: sekunder, ytLank: ytLank, videorFor: videorFor, forslagFor: forslagFor, tomtSkal: tomtSkal, nyttBeslut: nyttBeslut, sokPagar: sokPagar, videoSokKnapp: videoSokKnapp, kanalText: kanalText, sokSteg: sokSteg, sokUtfall: sokUtfall, forslagIKapitel: forslagIKapitel,
+    fortsatt: fortsatt, hashTitel: hashTitel, overblick: overblick, sekunder: sekunder, ytLank: ytLank, videorFor: videorFor, forslagFor: forslagFor, tomtSkal: tomtSkal, nyttBeslut: nyttBeslut, sokPagar: sokPagar, videoSokKnapp: videoSokKnapp, kanalText: kanalText, skalText: skalText, sokSteg: sokSteg, sokUtfall: sokUtfall, forslagIKapitel: forslagIKapitel,
     sokNorm: sokNorm, sokIndex: sokIndex, sok: sok, SOKRUBRIK: SOKRUBRIK,
     uppgiftsFraga: uppgiftsFraga, avsnittsFraga: avsnittsFraga, LEDTRAD: LEDTRAD, LOSNING: LOSNING, samtalDok: samtalDok,
     tentaVikter: tentaVikter, opVikter: opVikter, karnaLista: karnaLista, kapitelSaknas: kapitelSaknas, opKapitel: opKapitel, opInlast: opInlast };

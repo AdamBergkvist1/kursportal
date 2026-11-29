@@ -623,16 +623,16 @@ def _ord_i_titel(avsnittstitel, titel, sokord=''):
 
 
 def _skal_mall(k, avsnittstitel, kanaler, sokord=''):
-    langd = _mss(k['sek']) if k.get('sek') else None
+    """Skälet under förslaget. Kanal och längd står redan på raden ovanför, så de upprepas inte (Adam 2026-11-29)."""
     if k['kalla'] == 'katalog':
-        return 'Ur kursens spellista (%s)%s.' % (k['kanal'], ', ' + langd if langd else '')
-    t = '%s%s.' % (k['kanal'], ', ' + langd if langd else '')
+        return 'Ur kursens spellista.'
+    delar = []
     ord_ = _ord_i_titel(avsnittstitel, k['titel'], sokord)
     if ord_:
-        t += ' Titeln tar upp ' + ', '.join(o.lower().strip('.,:;') for o in ord_) + '.'
+        delar.append('Tar upp ' + ', '.join(o.lower().strip('.,:;') for o in ord_) + '.')
     if (kanaler.get(k['kanal']) or {}).get('traff'):
-        t += ' Kanalen har godkända videor förut.'
-    return t[:200]
+        delar.append('Kanalen har godkända videor förut.')
+    return (' '.join(delar) or 'Träff i YouTube-sökningen.')[:200]
 
 
 def sok(und, sokord):
