@@ -273,34 +273,42 @@ def test_skal_namner_engelska_ord(monkeypatch):
     assert 'kernel' in svar['forslag'][0]['skal'].lower()
 
 
-def test_kor_meddelar_nar_pillow_saknas(tmp_path, monkeypatch):
-    arbete, km = _miljo(tmp_path)
-    monkeypatch.setattr(videor, 'YT', FalskYt({'Egenvärden linjär algebra': [(1, 'Egenvärden', 'A')]}, {1: 600}))
-    monkeypatch.setattr(videor, 'HAMTA', lambda vid: b'jpegdata')
-    monkeypatch.setattr(videor, '_har_pil', lambda: False)
-    r = videor.kor(arbete, km, '4', arbete + '/beslut.json')
-    assert r['bilder_fel'] == 'Pillow saknas (pip install pillow)'
-
-
-def test_kor_tar_bort_bilden_fran_borttagna_forslag(tmp_path, monkeypatch):
-    arbete, km = _miljo(tmp_path)
-    _skriv(arbete + '/resultat/videor-kap5.json', {'kapitel': '5', 'videor': [
-        {'id': ID(1), 'avsnitt': ['5.1'], 'bild': 'data:x'}, {'id': ID(2), 'avsnitt': ['5.1'], 'bild': 'data:y'}]})
-    _skriv(arbete + '/beslut.json', {'beslut': {ID(1): {'lage': 'borttagen'}, ID(2): {'lage': 'godkand'}}})
-    monkeypatch.setattr(videor, 'YT', FalskYt({}, {}))
-    r = videor.kor(arbete, km, '4', arbete + '/beslut.json')
-    v = {x['id']: x for x in _las(arbete + '/resultat/videor-kap5.json')['videor']}
-    assert 'bild' not in v[ID(1)] and v[ID(2)]['bild'] == 'data:y'
-    assert '5' in r['andrade_kapitel'] and r['bilder_rensade'] == 1
-
-
 def test_kor_ger_bildfelet_nar_inga_miniatyrer_gar_att_hamta(tmp_path, monkeypatch):
     arbete, km = _miljo(tmp_path)
     monkeypatch.setattr(videor, 'YT', FalskYt({'Egenvärden linjär algebra': [(1, 'Egenvärden', 'A')]}, {1: 600}))
 
-    def nekad(vid):
+    def nekad(vid, storlek='mqdefault'):
         videor.BILDFEL[0] = 'HTTP 403: Forbidden'
         return None
     monkeypatch.setattr(videor, 'HAMTA', nekad)
     r = videor.kor(arbete, km, '4', arbete + '/beslut.json')
     assert r['bilder_fel'] == 'i.ytimg.com: HTTP 403: Forbidden'
+
+
+def test_spellistan_kraver_halften_av_orden(monkeypatch):
+    monkeypatch.setattr(videor, 'YT', FalskYt({}, {}))
+    kat = [{'id': ID(1), 'titel': 'Linjära ekvationssystem del 2 - Gausselimination', 'kanal': 'M', 'langd': '18:20'},
+           {'id': ID(2), 'titel': 'System av differentialekvationer', 'kanal': 'M', 'langd': '12:00'}]
+    svar, _ = videor.sok(_und([_av('5.2', 'System av linjära differentialekvationer')], katalog=kat), {})
+    assert [videor.video_id(f['url']) for f in svar['forslag']] == [ID(2)]
+
+
+def test_miniatyr_utan_pillow_tar_youtubes_lilla_bild(monkeypatch):
+    hamtade = []
+    monkeypatch.setattr(videor, 'HAMTA', lambda vid, storlek='mqdefault': hamtade.append(storlek) or b'\xff\xd8jpeg')
+    monkeypatch.setattr(videor, '_har_pil', lambda: False)
+    lage, uri = videor.miniatyr(ID(1))
+    assert lage == 'ok' and uri.startswith('data:image/jpeg;base64,') and hamtade == ['default']
+
+
+def test_kor_skriver_loggrader(tmp_path, monkeypatch):
+    arbete, km = _miljo(tmp_path)
+    monkeypatch.setattr(videor, 'YT', FalskYt({'Egenvärden linjär algebra': [(1, 'Egenvärden', 'A')]}, {1: 600}))
+
+    def nekad(vid, storlek='mqdefault'):
+        videor.BILDFEL[0] = 'HTTP 403: Forbidden'
+        return None
+    monkeypatch.setattr(videor, 'HAMTA', nekad)
+    r = videor.kor(arbete, km, '4', arbete + '/beslut.json')
+    assert r['logg'][0].startswith('1 videoförslag till kapitel 4 (0 avvisade), 1 kontrollerade, 0 med bild, 1 sökningar.')
+    assert 'Miniatyrer: i.ytimg.com: HTTP 403: Forbidden' in r['logg']

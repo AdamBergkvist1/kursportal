@@ -62,12 +62,12 @@ _URL = [re.compile(p) for p in (
 _LANGD = re.compile(r'^(?:\d+:)?[0-5]?\d:[0-5]\d$')
 
 
-def _hamta(vid):
+def _hamta(vid, storlek='mqdefault'):
     """Miniatyren från i.ytimg.com: bytes, 404 om videon inte finns, None vid annat fel."""
     if os.environ.get('VIDEOR_UTAN_NAT'):  # för testerna
         return None
     try:
-        with urllib.request.urlopen('https://i.ytimg.com/vi/%s/mqdefault.jpg' % vid, timeout=10) as r:
+        with urllib.request.urlopen('https://i.ytimg.com/vi/%s/%s.jpg' % (vid, storlek), timeout=10) as r:
             return r.read()
     except urllib.error.HTTPError as e:
         BILDFEL[0] = 'HTTP %d: %s' % (e.code, ' '.join(_kropp(e).split())[:120] or e.reason)
@@ -290,17 +290,20 @@ def _har_pil():
 
 def miniatyr(vid):
     """('ok', data-URI 160x90) | ('saknas', None) när videon inte finns | ('okand', None) vid nätfel."""
-    d = HAMTA(vid)
+    pil = _har_pil()
+    d = HAMTA(vid) if pil else HAMTA(vid, 'default')  # utan Pillow: YouTubes egen 120x90, ingen krympning
     if d == 404:
         return ('saknas', None)
     if not isinstance(d, (bytes, bytearray)) or not d:
         return ('okand', None)
-    try:
-        from PIL import Image
-        im = Image.open(io.BytesIO(d)).convert('RGB').resize((160, 90))
-        f = io.BytesIO(); im.save(f, 'JPEG', quality=72, optimize=True); d = f.getvalue()
-    except Exception:
-        return ('okand', None)
+    if pil:
+        try:
+            from PIL import Image
+            im = Image.open(io.BytesIO(d)).convert('RGB').resize((160, 90))
+            f = io.BytesIO(); im.save(f, 'JPEG', quality=72, optimize=True); d = f.getvalue()
+        except Exception as e:
+            BILDFEL[0] = 'Pillow: %s' % e
+            return ('okand', None)
     return ('ok', 'data:image/jpeg;base64,' + base64.b64encode(d).decode('ascii'))
 
 
@@ -633,7 +636,7 @@ def sok(und, sokord):
 
         for v in und.get('katalog') or []:  # 1. kursens spellista: titeln måste ta upp avsnittet
             sek = _sek_ur(v.get('langd'))
-            if v.get('id') and traff(v.get('titel'), stammar) and (sek is None or MIN_SEK <= sek <= maxsek):
+            if v.get('id') and traff(v.get('titel'), stammar) >= max(1, (len(stammar) + 1) // 2) and (sek is None or MIN_SEK <= sek <= maxsek):
                 ta({'id': v['id'], 'titel': v.get('titel', ''), 'kanal': v.get('kanal', ''), 'sek': sek, 'kalla': 'katalog'})
         if len(valda) < plats:
             stammar_en = stammar + [s for s in nyckelord((sokord or {}).get(a['nr'], '')) if s not in stammar]
@@ -778,10 +781,31 @@ def kor(arbete, kursmapp, kap, beslut_fil, sokord_fil=None):
         if n and k not in andrade:
             andrade.append(k)
     ut['andrade_kapitel'] = andrade
-    ut['bilder_fel'] = None if _har_pil() else 'Pillow saknas (pip install pillow)'
-    if ut['bilder_fel'] is None and ut['bilder_nya'] == 0 and BILDFEL[0]:
-        ut['bilder_fel'] = 'i.ytimg.com: ' + BILDFEL[0]
+    ut['bilder_fel'] = None
+    if BILDFEL[0] and (ut['bilder_nya'] == 0 or ut.get('med_bild', 1) == 0):
+        ut['bilder_fel'] = BILDFEL[0] if BILDFEL[0].startswith('Pillow') else 'i.ytimg.com: ' + BILDFEL[0]
+    ut['logg'] = _loggrader(ut)
     return ut
+
+
+def _loggrader(ut):
+    """Raderna körningen skriver ordagrant i statusens logg."""
+    rader = []
+    if ut.get('fel'):
+        rader.append('YouTube-API:t svarade med fel: %s. Inga nya förslag.' % ut['fel'])
+    elif not ut.get('avsnitt_sok'):
+        rader.append('Alla avsnitt i kapitel %s har videor eller obesvarade förslag.' % ut['kapitel'])
+    else:
+        rader.append('%d videoförslag till kapitel %s (%d avvisade), %d kontrollerade, %d med bild, %d sökningar.' % (
+            ut.get('nya', 0), ut['kapitel'], ut.get('avvisade', 0), ut.get('kontrollerade', 0), ut.get('med_bild', 0),
+            ut.get('sokningar', 0)))
+        if ut.get('skal_avvisade'):
+            rader.append('Avvisade: %s' % '; '.join(map(str, ut['skal_avvisade']))[:300])
+    if ut.get('bilder_nya'):
+        rader.append('Miniatyrer ifyllda: %d nya.' % ut['bilder_nya'])
+    if ut.get('bilder_fel'):
+        rader.append('Miniatyrer: %s' % ut['bilder_fel'])
+    return rader
 
 
 def batch(arbete, utmapp, kurs_id, versioner, kapitel):

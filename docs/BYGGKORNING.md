@@ -214,8 +214,8 @@ Utan `portal` i statusen: status `fel` ("Portalen är inte byggd än.") och slut
 `forbered`, ingen `fyll`, inga underagenter, ingen `matning`.
 
 - **T1.** Motorn: finns den inte redan i `~/motor`, hämta den som i steg 1 (byt namn på `.py.txt`). Av verktygen
-  behövs bara Pillow (miniatyrerna): `python3 -c "import PIL" || pip install -q --break-system-packages pillow`.
-  Hämta inga kursfiler. `ArtifactData` `get` statusdokumentet `bygg/<kurs>` en gång och skriv **status 1**: `status: "kör"`, steg `motor`
+  behövs bara Pillow (mindre miniatyrer; utan den används YouTubes lilla bild): `python3 -c "import PIL" || pip
+  install -q --break-system-packages pillow`. Hämta inga kursfiler. `ArtifactData` `get` statusdokumentet `bygg/<kurs>` en gång och skriv **status 1**: `status: "kör"`, steg `motor`
   klart, steg `videor` "Söker videor till kapitel N", loggraden "Videosök startat: kapitel N."
 - **T2.** `ArtifactData` `list` `bygg/<kurs>/resultat` med `out_dir`. Packa med ett skript upp **bara**
   `videor-kap*`, `videologg`, `videokatalog` och `videounderlag` (deras `data`) till `~/arbete/resultat/<id>.json`, och
@@ -230,11 +230,9 @@ Utan `portal` i statusen: status `fel` ("Portalen är inte byggd än.") och slut
   ord, utan ämnesord som "linear algebra" ("eigenvalues eigenvectors", "change of basis"). Skriptet väljer på de
   orden. Det är körningens enda eget innehåll. Tom lista: ingen fil.
 - **T5.** `python3 ~/motor/bygg/videor.py kor ~/arbete - <N> ~/arbete/beslut.json [~/arbete/sokord.json]`.
-  En rad JSON. Logga "M videoförslag till kapitel N (A avvisade), K kontrollerade, B med bild, S sökningar." och
-  `skal_avvisade` om något avvisades. `avsnitt_sok` 0: logga "Alla avsnitt i kapitel N har videor eller
-  obesvarade förslag." `fel` från API:t: kör `python3 ~/motor/bygg/videor.py natdiagnos ~/arbete` och logga en rad
-  med `status` per `mal`, aldrig miljövariabler eller nycklar. `bilder_nya` > 0: logga "Miniatyrer ifyllda: X nya." `bilder_fel`: logga raden ordagrant ("Miniatyrer: <bilder_fel>"). Gäller den Pillow: installera Pillow, kör `python3 ~/motor/bygg/videor.py
-  bilder ~/arbete/resultat/videor-kap<N>.json` för varje kapitel i `andrade_kapitel` och logga om det kvarstår.
+  En rad JSON. Skriv raderna i `logg` **ordagrant** i statusens logg, en loggrad var, i den ordningen (skriptet
+  skriver dem; lägg inte till, stryk inte). `fel` från API:t: kör också `python3 ~/motor/bygg/videor.py natdiagnos
+  ~/arbete` och logga en rad med `status` per `mal`, aldrig miljövariabler eller nycklar.
 - **T6.** `python3 ~/motor/bygg/videor.py batch ~/arbete ~/ut <kurs> "$(cat ~/ut/versioner.json)" <andrade_kapitel med komma>`.
   `portal` > 0: `ArtifactData` `batch` till portalen med `~/ut/portal-batch.json`, och vänta på att den gått igenom
   (nekas den: hämta versionen igen och skicka om) innan statusen blir klar. Sedan **ett** anrop till Mina kurser:
