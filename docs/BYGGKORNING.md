@@ -225,6 +225,9 @@ Utan `portal` i statusen: status `fel` ("Portalen är inte byggd än.") och slut
   `~/arbete/beslut.json` (`{}` om det saknas). `list` `innehall` i portalen med `out_dir` `~/portal-innehall` och
   lägg versionen för varje `videor-kap<N>` som `"innehall/videor-kap<N>": version` i `~/ut/versioner.json` (en
   skrivning utan version nekas när dokumentet finns, 2026-11-29).
+  **Bara med `del: "videor"`, i samma tur:** `get` även `portal/videosok` i portalen. Skriv sedan `portal/videosok` =
+  `{"kap": "<N>", "start": <sok[N] ur beslut.json, ordagrant>, "steg": "soker"}` (med versionen om dokumentet
+  fanns). Portalen visar då steget "Söker och kontrollerar videor" (BESLUT 2026-11-29).
 - **T4.** `python3 ~/motor/bygg/videor.py sokord-saknas ~/arbete <N> ~/arbete/beslut.json`. Ger den en lista:
   skriv `~/arbete/sokord.json` = `{"<avsnitt>": "<engelska begrepp>"}`: bara avsnittets begrepp på engelska, 2–4
   ord, utan ämnesord som "linear algebra" ("eigenvalues eigenvectors", "change of basis"). Skriptet väljer på de
@@ -233,6 +236,10 @@ Utan `portal` i statusen: status `fel` ("Portalen är inte byggd än.") och slut
   En rad JSON. Skriv raderna i `logg` **ordagrant** i statusens logg, en loggrad var, i den ordningen (skriptet
   skriver dem; lägg inte till, stryk inte). `fel` från API:t: kör också `python3 ~/motor/bygg/videor.py natdiagnos
   ~/arbete` och logga en rad med `status` per `mal`, aldrig miljövariabler eller nycklar.
+- **Ångrad? (bara med `del: "videor"`, före T6).** `get` `portal/videor` i portalen igen. Är `sok[N]` inte samma
+  sträng som i T3 (borttagen eller ersatt): Ångra har tryckts i portalen. Skriv **inget** till portalen, gör inte T6,
+  och skriv sista status: `status: "klar"`, steg `videor` klart, `sammanfattning` = "Videosöket till kapitel N
+  ångrades i portalen.", samma loggrad. Avsluta med sammanfattningen som svar.
 - **T6.** `python3 ~/motor/bygg/videor.py batch ~/arbete ~/ut <kurs> "$(cat ~/ut/versioner.json)" <andrade_kapitel med komma>`.
   `portal` > 0: `ArtifactData` `batch` till portalen med `~/ut/portal-batch.json`, och vänta på att den gått igenom
   (nekas den: hämta versionen igen och skicka om) innan statusen blir klar. Sedan **ett** anrop till Mina kurser:

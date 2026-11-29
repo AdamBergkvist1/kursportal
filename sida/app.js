@@ -6,6 +6,7 @@
   var D0 = JSON.parse(document.getElementById('kursdata').textContent), D = D0;
   var VB = {}, senasteDocs = []; // portal/videor (beslut om videoförslag, sökningar) och sista listan ur innehall
   var BYGG = null; // innehall/status medan bygget pågår (null = inget bygge)
+  var VS = null; // portal/videosok: läget som videosökets körning skriver ({kap, start, steg})
   var I = L.index(D), SIX = L.sokIndex(I);
   var KURS = I.kurs, INST = KURS.installningar || {};
   var ST = {}, db = null, ref = null, sampleFn = null, dbLage = 'laddar', mcp = null, byggConf = null;
@@ -156,7 +157,7 @@
       (rad2 ? '<span class="liten svag">' + rad2 + '</span>' : '') + (extra || '') + '</span></a>';
   }
   // Raden under titeln för ett förslag: "Kanal · m:ss", utan märkning av kontrollen (BESLUT 2026-11-28).
-  function forslagRad(v) { return [v.kanal || '', v.langd || ''].filter(Boolean).join(' · '); }
+  function forslagRad(v) { return [L.kanalText(v.kanal), v.langd || ''].filter(Boolean).join(' · '); }
   function videoKort(v, tid) {
     var rad2 = tid ? 'Börjar ' + esc(tid) : (v.okontrollerad || v.kontrollerad || v.kanal_osaker) ? esc(forslagRad(v)) : esc(v.langd || '');
     return '<div class="video">' + vhuvud(v, tid, rad2) +
@@ -348,7 +349,7 @@
       var v = I.videor[id];
       if (!v.forslag || (v.avsnitt || []).indexOf(nr) < 0) return;
       if (v.lage === 'forslag') {
-        rader.push('<div class="vforslag">' + vhuvud(v, null, esc(forslagRad(v)), v.skal ? '<span class="liten svag">' + esc(v.skal) + '</span>' : '') +
+        rader.push('<div class="vforslag">' + vhuvud(v, null, esc(forslagRad(v)), (ui.vny && ui.vny[id] ? '<span class="nymarke">Ny</span>' : '') + (v.skal ? '<span class="liten svag">' + esc(v.skal) + '</span>' : '')) +
           '<span class="vknappar"><button type="button" class="chip" data-vbeslut="godkand" data-vid="' + esc(v.id) + '">Godkänn</button><button type="button" class="chip" data-vbeslut="borttagen" data-vid="' + esc(v.id) + '">Ta bort</button></span></div>');
       } else if (nyss[id] && nyss[id] === v.lage) {
         rader.push('<div class="vbeslut liten dampad">' + (v.lage === 'godkand' ? 'Godkänd: ' : 'Borttagen: ') + esc(v.titel) + ' · <button type="button" class="lank" data-vbeslut="forslag" data-vid="' + esc(v.id) + '">Ångra</button></div>');
@@ -356,27 +357,103 @@
     });
     return rader.length ? '<div class="liten dampad">Videoförslag (' + n + ')</div>' + rader.join('') : '';
   }
-  // Knappen för videosökning: två steg som byggKnapp. Utan knapp om sökning inte går, bygget pågår eller kapitlet saknas.
+  /* ---------- Videosöket (BESLUT 2026-11-29): ett klick, dold väntan, Ångra tills sökningen är klar ---------- */
+  var VSOK_VANTA = 3000, VSTEG = ['Startar körningen', 'Söker och kontrollerar videor'], vsokTick = null;
+  ui.vegen = {}; // kapitel -> {start, t0, fran, fore}: sökningar som följs i den här fliken
+  function kapDoc(kap) { var kd = null; senasteDocs.forEach(function (d) { if (d.id === 'videor-kap' + kap) kd = d.data; }); return kd; }
+  function mmss(ms) { var x = Math.max(0, Math.floor(ms / 1000)); return Math.floor(x / 60) + ':' + ('0' + (x % 60)).slice(-2); }
+  // Pågående sökning för ett kapitel: {t0, fran, steg} eller null (väntan räknas som steg 0).
+  function vsokLage(kap) {
+    if (ui.vstart && ui.vstart.kap === kap) return { t0: ui.vstart.t0, fran: ui.vstart.fran, steg: 0 };
+    var e = ui.vegen[kap];
+    return e ? { t0: e.t0, fran: e.fran, steg: L.sokSteg(VS, kap, e.start) } : null;
+  }
+  function vsokSteg(l) {
+    return '<ul class="vsteg" aria-live="polite">' + VSTEG.map(function (t, i) {
+      return '<li class="' + (i < l.steg ? 'klar' : i === l.steg ? 'nu' : '') + '">' + (i === l.steg ? '<span class="snurr" aria-hidden="true"></span>' : '<span class="bock" aria-hidden="true"></span>') + esc(t) +
+        (i === 0 ? '<span class="vtid mono" data-vtid="' + l.t0 + '">' + mmss(Date.now() - l.t0) + '</span>' : '') + '</li>';
+    }).join('') + '<li class="vangrarad"><button type="button" class="lank" data-vangra>Ångra</button></li></ul>';
+  }
+  // Raden i Titta. Utan rad om sökning inte går, bygget pågår eller kapitlet saknas.
   function videoSokRad(a) {
     var kap = a.kapitel.nr;
     if (!mcp || !byggConf || L.byggrad(BYGG) || L.kapitelSaknas(BYGG, kap)) return '';
-    var kd = null; senasteDocs.forEach(function (d) { if (d.id === 'videor-kap' + kap) kd = d.data; });
-    if (L.sokPagar(VB, kd, kap, Date.now())) return '<div class="byggknapprad"><span class="liten dampad">Söker videor till kapitel ' + esc(kap) + '. Förslagen visas här när de är klara.</span></div>';
+    var l = vsokLage(kap);
+    if (l) return (l.fran == null || l.fran === a.nr) ? vsokSteg(l) : '';
     var st = ui.vsok && ui.vsok[kap];
-    if (st === 'bekrafta') return '<div class="byggknapprad"><button type="button" class="chip" data-vsok="' + esc(kap) + '">Bekräfta: sök videor till kapitel ' + esc(kap) + '</button><button type="button" class="chip" data-vsokavbryt="' + esc(kap) + '">Avbryt</button><span class="liten dampad">Söker till hela kapitlet. Tar några minuter och använder av din användning.</span></div>';
     return '<div class="byggknapprad"><button type="button" class="chip" data-vsok="' + esc(kap) + '">' + esc(L.videoSokKnapp(I, a.nr)) + '</button>' + (st && st.fel ? '<span class="liten" style="color:var(--rod)">' + esc(st.fel) + '</span>' : '') + '</div>';
   }
+  // Rutan i hörnet: förloppet när stegen inte syns i vyn, och utfallet tills den stängs.
+  function ritaVsokRuta() {
+    var el = document.getElementById('vsokruta');
+    if (!el) { el = document.createElement('div'); el.id = 'vsokruta'; document.body.appendChild(el); }
+    var h = '', kap = ui.vstart ? ui.vstart.kap : Object.keys(ui.vegen)[0];
+    var l = kap != null ? vsokLage(kap) : null;
+    var synlig = l && vy.vy === 'avsnitt' && I.avsnitt[vy.nr] && String(I.avsnitt[vy.nr].kapitel.nr) === String(kap) && (l.fran == null || l.fran === vy.nr);
+    if (l && !synlig) h = '<div class="vsokpille" role="status"><span class="snurr" aria-hidden="true"></span><span>' + esc(VSTEG[l.steg]) + ' · kapitel ' + esc(kap) + ' · <span class="mono" data-vtid="' + l.t0 + '">' + mmss(Date.now() - l.t0) + '</span></span><button type="button" class="lank" data-vangra>Ångra</button></div>';
+    else if (!l && ui.vresultat) {
+      var r = ui.vresultat, n = r.nya.length;
+      h = r.utfall === 'fel' ? '<div class="vsokpille fel" role="status"><span>Videosöket till kapitel ' + esc(r.kap) + ' blev inte klart. Försök igen.</span><button type="button" class="vstang" data-vstang aria-label="Stäng">✕</button></div>'
+        : '<div class="vsokpille klar" role="status"><span>' + (n ? n + (n === 1 ? ' nytt videoförslag' : ' nya videoförslag') : 'Inga nya videoförslag') + ' i kapitel ' + esc(r.kap) + '</span>' +
+          (n ? '<button type="button" class="lank" data-vvisa>Visa</button>' : '') + '<button type="button" class="vstang" data-vstang aria-label="Stäng">✕</button></div>';
+    }
+    el.innerHTML = h;
+    var pagar = !!ui.vstart || Object.keys(ui.vegen).length > 0;
+    if (pagar && !vsokTick) vsokTick = setInterval(tickVsok, 1000);
+    if (!pagar && vsokTick) { clearInterval(vsokTick); vsokTick = null; }
+  }
+  function tickVsok() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-vtid]'), function (e) { e.textContent = mmss(Date.now() - Number(e.getAttribute('data-vtid'))); });
+    if (Object.keys(ui.vegen).length) kollaVsok();
+  }
+  // Följ sökningar (även en som startades före omladdning) och märk när de blir klara, ångras eller tar för lång tid.
+  function kollaVsok() {
+    var nu = Date.now(), andrat = false;
+    Object.keys(VB.sok || {}).forEach(function (kap) {
+      if (!ui.vegen[kap] && L.sokPagar(VB, kapDoc(kap), kap, nu) && !(ui.vstart && ui.vstart.kap === kap)) {
+        ui.vegen[kap] = { start: VB.sok[kap], t0: Date.parse(VB.sok[kap]), fran: null, fore: L.forslagIKapitel(I, kap).map(function (x) { return x.id; }) }; andrat = true;
+      }
+    });
+    Object.keys(ui.vegen).forEach(function (kap) {
+      var e = ui.vegen[kap], u = L.sokUtfall(VB, kapDoc(kap), kap, e.start, nu);
+      if (u === 'pagar') return;
+      delete ui.vegen[kap]; andrat = true;
+      if (u === 'avbruten') return;
+      var nya = u === 'klar' ? L.forslagIKapitel(I, kap).filter(function (x) { return e.fore.indexOf(x.id) < 0; }) : [];
+      ui.vresultat = { kap: kap, utfall: u, nya: nya }; ui.vny = ui.vny || {};
+      nya.forEach(function (x) { ui.vny[x.id] = true; });
+      if (u === 'klar') ljud('klar');
+    });
+    return andrat;
+  }
   function sparaVB() { if (db) return db.doc('portal/videor').set(VB).catch(function () { visaFel('Det gick inte att spara. Försök igen om en stund.'); }); return Promise.resolve(); }
-  function startaVideoSok(kap) {
-    ui.vsok = ui.vsok || {}; ui.vsok[kap] = null;
-    var gammal = VB; VB = JSON.parse(JSON.stringify(VB)); VB.beslut = VB.beslut || {}; VB.sok = VB.sok || {}; VB.sok[kap] = new Date().toISOString();
-    ljud('klar'); render(false);
+  function startaVideoSok(kap, fran) {
+    if (ui.vstart || ui.vegen[kap]) return;
+    ui.vsok = ui.vsok || {}; ui.vsok[kap] = null; ui.vresultat = null;
+    ui.vstart = { kap: kap, fran: fran, t0: Date.now(), timer: setTimeout(function () { korVideoSok(kap); }, VSOK_VANTA) };
+    render(false);
+  }
+  function korVideoSok(kap) {
+    var v = ui.vstart; ui.vstart = null;
+    var gammal = VB; VB = JSON.parse(JSON.stringify(VB)); VB.beslut = VB.beslut || {}; VB.sok = VB.sok || {};
+    var start = new Date().toISOString(); VB.sok[kap] = start;
+    ui.vegen[kap] = { start: start, t0: v.t0, fran: v.fran, fore: L.forslagIKapitel(I, kap).map(function (x) { return x.id; }) };
+    render(false);
     sparaVB().then(function () {
       return mcp.callTool('Claude Code Remote', 'fire_trigger', { trigger_id: byggConf.trigger, text: JSON.stringify({ sida: byggConf.sida, kurs: byggConf.kurs, del: 'videor', motor: byggConf.motor, kapitel: [String(kap)] }) });
     }).catch(function (e) {
+      delete ui.vegen[kap];
       ui.vsok[kap] = { fel: BYGGFEL[e && e.code] || 'Sökningen kunde inte startas (' + ((e && e.code) || 'okänt fel') + ').' }; visaFel(ui.vsok[kap].fel);
       VB = gammal; sparaVB(); render(false);
     });
+  }
+  // Ångra: under väntan startas ingen körning. Efter start kan körningen inte stoppas; sok rensas och körningen sparar inget.
+  function angraVideoSok() {
+    if (ui.vstart) { clearTimeout(ui.vstart.timer); ui.vstart = null; render(false); return; }
+    var kap = Object.keys(ui.vegen)[0]; if (kap == null) return;
+    delete ui.vegen[kap];
+    VB = JSON.parse(JSON.stringify(VB)); VB.sok = VB.sok || {}; delete VB.sok[kap];
+    sparaVB(); visaNotis('Sökningen avbröts. Förslagen från den sparas inte.'); render(false);
   }
   function renderAvsnitt() {
     var a = I.avsnitt[vy.nr];
@@ -529,7 +606,7 @@
       ['uppgtext', 'facitdel'].forEach(function (id) { var a = document.getElementById(id), b = ny.querySelector('#' + id); if (a && b) a.innerHTML = b.innerHTML; });
       ritaChatt(); visaNotis('Uppgiften är inläst. Chatten är inkopplad.');
     } else if (!skriver && !/^(uppgift|tenta)$/.test(vy.vy)) { var y = window.scrollY; render(false); window.scrollTo(0, y); return; }
-    renderMeny(); uppdateraByggrad();
+    renderMeny(); uppdateraByggrad(); kollaVsok(); ritaVsokRuta();
   }
   function uppdateraByggrad() { var a = document.getElementById('byggrad'); if (!a) return; var t = document.createElement('div'); t.innerHTML = byggradHtml(); a.replaceWith(t.firstChild); }
 
@@ -793,6 +870,7 @@
   /* ---------- Rendering och vägar ---------- */
   function render(bytte) {
     vy = L.lasHash(location.hash);
+    kollaVsok();
     renderMeny();
     var h = vy.vy === 'karna' ? renderKarna() : vy.vy === 'tentor' ? renderTentor() : vy.vy === 'tenta' ? renderUppgift({ typ: 'tenta', tenta: vy.tenta, nr: vy.nr }) :
       vy.vy === 'kapitel' ? renderKapitel() : vy.vy === 'avsnitt' ? renderAvsnitt() : vy.vy === 'uppgift' ? renderUppgift({ typ: 'bok', nr: vy.nr }) : vy.vy === 'sok' ? renderSok() : renderStart();
@@ -803,6 +881,7 @@
     var delar = mainEl.querySelectorAll('details');
     if (oppnaDelar.length === delar.length) oppnaDelar.forEach(function (o, i) { if (o) delar[i].open = true; });
     lagBakpil(); placeraBokbilder(); monteraFigurer(); if (typeof placeraTips === 'function') placeraTips();
+    ritaVsokRuta();
     document.title = (vy.vy === 'start' ? '' : (mainEl.querySelector('h1') ? mainEl.querySelector('h1').textContent + ' · ' : '')) + KURS.namn;
     startaChatt();
     if (bytte) {
@@ -859,8 +938,10 @@
       D = L.fyllPa(D0, senasteDocs, VB.beslut); I = L.index(D); SIX = L.sokIndex(I);
       var yv = window.scrollY; render(false); window.scrollTo(0, yv); sparaVB(); return;
     }
-    if (t.hasAttribute('data-vsok')) { var vk = t.getAttribute('data-vsok'); ui.vsok = ui.vsok || {}; if (ui.vsok[vk] === 'bekrafta') startaVideoSok(vk); else { ui.vsok[vk] = 'bekrafta'; render(false); } return; }
-    if (t.hasAttribute('data-vsokavbryt')) { ui.vsok = ui.vsok || {}; ui.vsok[t.getAttribute('data-vsokavbryt')] = null; render(false); return; }
+    if (t.hasAttribute('data-vsok')) { startaVideoSok(t.getAttribute('data-vsok'), vy.nr); return; }
+    if (t.hasAttribute('data-vangra')) { angraVideoSok(); return; }
+    if (t.hasAttribute('data-vvisa')) { var r = ui.vresultat; ui.vresultat = null; if (r && r.nya.length) location.hash = '#a-' + r.nya[0].avsnitt; ritaVsokRuta(); return; }
+    if (t.hasAttribute('data-vstang')) { ui.vresultat = null; ritaVsokRuta(); return; }
     if (t.hasAttribute('data-byggavbryt')) { ui.bygg[t.getAttribute('data-byggavbryt')] = null; visaDetalj(I.operationer[vy.id && I.operationer[vy.id] ? vy.id : I.opOrdning[0]]); return; }
     if (t.hasAttribute('data-flik')) { ljud('klick'); ui.flik = t.getAttribute('data-flik'); visaDetalj(I.operationer[vy.id && I.operationer[vy.id] ? vy.id : I.opOrdning[0]]); return; }
     if (t.hasAttribute('data-exsteg') || t.hasAttribute('data-exalla')) {
@@ -909,6 +990,7 @@
       // byggets inställningar (uppgiftens id, Mina kurser, motorn, kursens id) skrivs en gång när portalen kopplas på
       db.doc('installning/bygg').onSnapshot(function (s) { var c = (s.exists && s.data()) || null; byggConf = c && c.trigger && c.sida && c.kurs ? c : null; }, function () {});
       db.doc('portal/videor').onSnapshot(function (s) { VB = (s.exists && s.data()) || {}; fyllPaNu(senasteDocs); }, function () {});
+      db.doc('portal/videosok').onSnapshot(function (s) { VS = (s.exists && s.data()) || null; render(false); }, function () {});
       if (db.collection) db.collection('innehall').onSnapshot(function (snap) {
         var docs = [], st = null;
         snap.docs.forEach(function (d) { var x = JSON.parse(JSON.stringify(d.data() || {})); if (d.id === 'status') st = x; else docs.push({ id: d.id, data: x }); });

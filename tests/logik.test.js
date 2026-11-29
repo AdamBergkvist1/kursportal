@@ -515,6 +515,42 @@ test('sokPagar: fyra fall', () => {
   assert.strictEqual(L.sokPagar({ sok: { '3': min(5) } }, null, '2', nu), false, 'annat kapitel');
 });
 
+test('kanalText: tom och "okänd" visas inte', () => {
+  assert.strictEqual(L.kanalText('3Blue1Brown'), '3Blue1Brown');
+  assert.strictEqual(L.kanalText(' Kanal '), 'Kanal');
+  assert.strictEqual(L.kanalText(''), '');
+  assert.strictEqual(L.kanalText(undefined), '');
+  assert.strictEqual(L.kanalText('okänd'), '');
+  assert.strictEqual(L.kanalText(' Okänd '), '');
+});
+
+test('sokSteg: läget som körningen skriver i portal/videosok', () => {
+  const st = '2026-11-29T12:00:00.000Z';
+  assert.strictEqual(L.sokSteg(null, '2', st), 0, 'inget skrivet än: startar körningen');
+  assert.strictEqual(L.sokSteg({ kap: '2', start: st, steg: 'soker' }, '2', st), 1, 'söker');
+  assert.strictEqual(L.sokSteg({ kap: '2', start: st, steg: 'soker' }, 2, st), 1, 'kapitel som tal');
+  assert.strictEqual(L.sokSteg({ kap: '2', start: 'gammal', steg: 'soker' }, '2', st), 0, 'förra sökningens läge räknas inte');
+  assert.strictEqual(L.sokSteg({ kap: '3', start: st, steg: 'soker' }, '2', st), 0, 'annat kapitel');
+});
+
+test('sokUtfall: pågår, klar, avbruten, fel', () => {
+  const nu = Date.parse('2026-11-25T12:00:00Z'), min = (m) => new Date(nu - m * 60000).toISOString(), st = min(2);
+  assert.strictEqual(L.sokUtfall({ sok: { '2': st } }, null, '2', st, nu), 'pagar');
+  assert.strictEqual(L.sokUtfall({ sok: { '2': st } }, { sokt: min(60) }, '2', st, nu), 'pagar', 'gammal körning');
+  assert.strictEqual(L.sokUtfall({ sok: { '2': st } }, { sokt: min(1) }, '2', st, nu), 'klar');
+  assert.strictEqual(L.sokUtfall({ sok: {} }, null, '2', st, nu), 'avbruten', 'sok rensad = ångrad');
+  assert.strictEqual(L.sokUtfall({ sok: { '2': min(1) } }, null, '2', st, nu), 'avbruten', 'en nyare sökning ersatte den');
+  assert.strictEqual(L.sokUtfall({ sok: { '2': min(31) } }, null, '2', min(31), nu), 'fel', 'ingen svar på 30 minuter');
+  assert.strictEqual(L.sokUtfall({ sok: { '2': st } }, { sokt: min(1) }, '2', st, nu + 3600000), 'klar', 'klar vinner över tiden');
+});
+
+test('forslagIKapitel', () => {
+  const E = JSON.parse(JSON.stringify(D));
+  const i = L.index(L.fyllPa(E, [VDOC([FV('forslag0001'), FV('forslag0002', { avsnitt: ['2.2'] }), FV('forslag0003', { avsnitt: ['2.3'] })])], { forslag0002: { lage: 'godkand' } }));
+  assert.deepStrictEqual(L.forslagIKapitel(i, '2'), [{ id: 'forslag0001', avsnitt: '2.1' }, { id: 'forslag0003', avsnitt: '2.3' }], 'bara obesvarade, i avsnittsordning');
+  assert.deepStrictEqual(L.forslagIKapitel(i, '1'), []);
+});
+
 test('videoSokKnapp', () => {
   const E = JSON.parse(JSON.stringify(D));
   const i = L.index(L.fyllPa(E, [VDOC([FV('forslag0001'), FV('forslag0002', { avsnitt: ['2.2'] })])], { forslag0002: { lage: 'godkand' } }));

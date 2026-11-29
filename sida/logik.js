@@ -305,6 +305,28 @@
     if (kapDoc && kapDoc.sokt && Date.parse(kapDoc.sokt) >= ts) return false;
     return true;
   }
+  // Kanalnamnet under ett förslag: tomt och "okänd" (reservlägets platshållare) visas inte (Adam 2026-11-29).
+  function kanalText(k) { var t = String(k || '').trim(); return /^okänd$/i.test(t) ? '' : t; }
+  // Videosökets steg (BESLUT 2026-11-29): 0 = körningen startar, 1 = körningen har skrivit "soker" för just den här sökningen.
+  function sokSteg(prog, kap, start) { return prog && String(prog.kap) === String(kap) && prog.start === start && prog.steg === 'soker' ? 1 : 0; }
+  // Hur det gick för en sökning som startades vid start: pagar | klar | avbruten (sok rensad eller ersatt) | fel (30 minuter utan svar).
+  function sokUtfall(doc, kapDoc, kap, start, nu) {
+    var s = doc && doc.sok && doc.sok[kap];
+    if (s !== start) return 'avbruten';
+    var ts = Date.parse(start);
+    if (kapDoc && kapDoc.sokt && Date.parse(kapDoc.sokt) >= ts) return 'klar';
+    if (isNaN(ts) || nu - ts >= 30 * 60000) return 'fel';
+    return 'pagar';
+  }
+  // Obesvarade förslag i ett kapitel, i avsnittsordning: [{id, avsnitt}] (avsnittet där förslaget syns först).
+  function forslagIKapitel(I, kap) {
+    var ut = [], sett = {};
+    Object.keys(I.avsnitt).forEach(function (nr) {
+      if (String(I.avsnitt[nr].kapitel.nr) !== String(kap)) return;
+      forslagFor(I, nr).forEach(function (v) { if (!sett[v.id]) { sett[v.id] = true; ut.push({ id: v.id, avsnitt: nr }); } });
+    });
+    return ut;
+  }
   function videoSokKnapp(I, nr) { return videorFor(I, nr).length ? 'Fler förslag' : 'Hitta videor'; }
 
   // Videorna som chatten får hänvisa till, numrerade V1, V2 … för avsnittet.
@@ -504,7 +526,7 @@
     markeraHjalp: markeraHjalp, hjalpTagen: hjalpTagen, osakra: osakra, kapitelRakning: kapitelRakning, oppetKapitel: oppetKapitel, vaxlaKapitel: vaxlaKapitel,
     grannar: grannar, flikar: flikar, tillbakaLagg: tillbakaLagg, tentaGrannar: tentaGrannar, synligaSteg: synligaSteg, stjarnmarkt: stjarnmarkt, videoLista: videoLista, kallor: kallor, utdrag: utdrag,
     lost: lost, sattLost: sattLost, taBortLost: taBortLost, harStjarna: harStjarna, vaxlaStjarna: vaxlaStjarna, loggaVy: loggaVy,
-    fortsatt: fortsatt, hashTitel: hashTitel, overblick: overblick, sekunder: sekunder, ytLank: ytLank, videorFor: videorFor, forslagFor: forslagFor, tomtSkal: tomtSkal, nyttBeslut: nyttBeslut, sokPagar: sokPagar, videoSokKnapp: videoSokKnapp,
+    fortsatt: fortsatt, hashTitel: hashTitel, overblick: overblick, sekunder: sekunder, ytLank: ytLank, videorFor: videorFor, forslagFor: forslagFor, tomtSkal: tomtSkal, nyttBeslut: nyttBeslut, sokPagar: sokPagar, videoSokKnapp: videoSokKnapp, kanalText: kanalText, sokSteg: sokSteg, sokUtfall: sokUtfall, forslagIKapitel: forslagIKapitel,
     sokNorm: sokNorm, sokIndex: sokIndex, sok: sok, SOKRUBRIK: SOKRUBRIK,
     uppgiftsFraga: uppgiftsFraga, avsnittsFraga: avsnittsFraga, LEDTRAD: LEDTRAD, LOSNING: LOSNING, samtalDok: samtalDok,
     tentaVikter: tentaVikter, opVikter: opVikter, karnaLista: karnaLista, kapitelSaknas: kapitelSaknas, opKapitel: opKapitel, opInlast: opInlast };
