@@ -174,8 +174,9 @@ def yt_info(ids):
         for it in d.get('items') or []:
             sek = _sek((it.get('contentDetails') or {}).get('duration'))
             sn = it.get('snippet') or {}
-            ut[it['id']] = {'titel': html.unescape(sn.get('title') or ''), 'kanal': html.unescape(sn.get('channelTitle') or ''),
-                            'langd': None if sek is None else _mss(sek), 'sekunder': sek}
+            ut[it['id']] = {'titel': html.unescape(sn.get('title') or '').strip(), 'kanal': html.unescape(sn.get('channelTitle') or '').strip(),
+                            'langd': None if sek is None else _mss(sek), 'sekunder': sek,
+                            'sprak': (sn.get('defaultAudioLanguage') or sn.get('defaultLanguage') or '').split('-')[0].lower() or None}
     return ut
 
 
@@ -188,7 +189,7 @@ def yt_sok(fraga, n=8, sprak='sv'):
         if not i:
             continue
         sn = it.get('snippet') or {}
-        ut.append({'id': i, 'titel': html.unescape(sn.get('title') or ''), 'kanal': html.unescape(sn.get('channelTitle') or ''),
+        ut.append({'id': i, 'titel': html.unescape(sn.get('title') or '').strip(), 'kanal': html.unescape(sn.get('channelTitle') or '').strip(),
                    'url': 'https://www.youtube.com/watch?v=' + i})
     return ut
 
@@ -326,6 +327,14 @@ def _nu():
     return datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
 
 
+def _beslut(beslut_fil):
+    """{id: {lage, t}} ur portal/videor, sparad som dokumentets data eller inslagen i {"data": …}."""
+    d = _las(beslut_fil, {}) or {}
+    if isinstance(d.get('data'), dict) and 'beslut' not in d:
+        d = d['data']
+    return d.get('beslut') or {}
+
+
 def _forslagsfiler(arbete):
     """[(kapitelnr, innehåll)] för alla resultat/videor-kap*.json."""
     rm = os.path.join(arbete, 'resultat')
@@ -349,7 +358,7 @@ def video_id(url):
 def underlag(arbete, kursmapp, kap, beslut_fil, ut_fil):
     kap = str(kap)
     upp = _las(os.path.join(arbete, 'uppdrag.json'), {}) or {}
-    beslut = ((_las(beslut_fil, {}) or {}).get('beslut')) or {}
+    beslut = _beslut(beslut_fil)
     struktur = _las(os.path.join(kursmapp, 'struktur.json'), {}) or {}
     inbyggda = (_las(os.path.join(kursmapp, 'videor.json'), {}) or {}).get('videor') or []
     filer = _forslagsfiler(arbete)
@@ -518,6 +527,7 @@ SMAORD = {'och', 'av', 'i', 'en', 'ett', 'med', 'för', 'till', 'på', 'om', 'so
           'the', 'of', 'and', 'a', 'an', 'to', 'in', 'on', 'for', 'with'}
 INTUITION_KANALER = ('3Blue1Brown',)
 MIN_SEK = 90           # kortare = shorts, ingen förklaring
+SPRAK = ('sv', 'en')   # ljudspråk som godtas när YouTube anger ett
 SOK_ANTAL = 10
 
 
@@ -567,17 +577,21 @@ def _sek_ur(langd):
     return s
 
 
-def _ord_i_titel(avsnittstitel, titel):
+def _ord_i_titel(avsnittstitel, titel, sokord=''):
     ord_ = _ord(titel)
-    return [w for w in (avsnittstitel or '').split() if any(x.startswith(s) for s in nyckelord(w) for x in ord_)]
+    ut = []
+    for w in (avsnittstitel or '').split() + (sokord or '').split():
+        if any(x.startswith(s) for s in nyckelord(w) for x in ord_) and w.lower() not in [u.lower() for u in ut]:
+            ut.append(w)
+    return ut
 
 
-def _skal_mall(k, avsnittstitel, kanaler):
+def _skal_mall(k, avsnittstitel, kanaler, sokord=''):
     langd = _mss(k['sek']) if k.get('sek') else None
     if k['kalla'] == 'katalog':
         return 'Ur kursens spellista (%s)%s.' % (k['kanal'], ', ' + langd if langd else '')
     t = '%s%s.' % (k['kanal'], ', ' + langd if langd else '')
-    ord_ = _ord_i_titel(avsnittstitel, k['titel'])
+    ord_ = _ord_i_titel(avsnittstitel, k['titel'], sokord)
     if ord_:
         t += ' Titeln tar upp ' + ', '.join(o.lower().strip('.,:;') for o in ord_) + '.'
     if (kanaler.get(k['kanal']) or {}).get('traff'):
@@ -638,6 +652,8 @@ def sok(und, sokord):
                     x = info.get(k['id'])
                     if not x or x['sekunder'] is None or not (MIN_SEK <= x['sekunder'] <= maxsek):
                         continue
+                    if x.get('sprak') and x['sprak'] not in SPRAK:  # t.ex. tyska (sett 2026-11-29)
+                        continue
                     h = kanaler.get(k['kanal']) or {}
                     p = (2 * traff(k['titel'], stammar_en) + min(h.get('traff', 0), 2) - min(h.get('miss', 0), 2)
                          + (1 if k['kanal'] in INTUITION_KANALER else 0) - 0.1 * k['pos']
@@ -648,7 +664,7 @@ def sok(und, sokord):
                     ta(k)
         for k in valda:
             forslag.append({'url': 'https://www.youtube.com/watch?v=' + k['id'], 'titel': k['titel'], 'kanal': k['kanal'],
-                            'avsnitt': a['nr'], 'skal': _skal_mall(k, a.get('titel'), kanaler), 'kalla': k['kalla']})
+                            'avsnitt': a['nr'], 'skal': _skal_mall(k, a.get('titel'), kanaler, (sokord or {}).get(a['nr'], '')), 'kalla': k['kalla']})
         if not valda:
             tomma.append({'avsnitt': a['nr'], 'skal': ('Ingen video på högst %d minuter vars titel tar upp "%s" hittades.'
                                                        % (und.get('max_minuter', MAX_MINUTER), a.get('titel', '')))[:200]})
@@ -775,10 +791,11 @@ def batch(arbete, utmapp, kurs_id, versioner, kapitel):
 def jamfor(arbete, kursmapp, kapitel, beslut_fil):
     """Hur många godkända förslag skriptet själv hade hittat (inget skrivs i resultat/). Urvalet sparas i
     <arbete>/videojamforelse.json så att det går att läsa igenom."""
-    beslut = ((_las(beslut_fil, {}) or {}).get('beslut')) or {}
+    beslut = _beslut(beslut_fil)
     kursmapp = _kursmapp(arbete, kursmapp)
     if kursmapp is None:
         return {'fel': 'videounderlag saknas'}
+    katalog(arbete)  # som i kor, så att spellistan är med i jämförelsen
     upp = _las(os.path.join(arbete, 'uppdrag.json'), {}) or {}
     struktur = _las(os.path.join(kursmapp, 'struktur.json'), {}) or {}
     kat = (_las(os.path.join(arbete, 'resultat', 'videokatalog.json'), {}) or {}).get('videor') or []

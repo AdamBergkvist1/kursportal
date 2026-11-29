@@ -318,7 +318,7 @@ def test_yt_info_omgangar_om_50(yt):
     assert [len(p['id'].split(',')) for m, p in f.anrop] == [50, 50, 21]
     assert all(m == 'videos.list' and p['part'] == 'snippet,contentDetails' for m, p in f.anrop)
     assert len(r) == 120 and ID(999) not in r
-    assert r[ID(7)] == {'titel': 'T7', 'kanal': 'K', 'langd': '2:05', 'sekunder': 125}
+    assert r[ID(7)] == {'titel': 'T7', 'kanal': 'K', 'langd': '2:05', 'sekunder': 125, 'sprak': None}
     assert videor.yt_info([]) == {} and len(f.anrop) == 3
 
 

@@ -240,3 +240,34 @@ def test_batch_skriver_portal_och_mellanresultat(tmp_path):
     assert m['videologg']['if_version'] == 7 and m['videologg']['collection'] == 'bygg/kurs-x/resultat'
     assert _las(m['videologg']['file_path']) == {'data': {'utfall': {}}}
     assert r == {'portal': 1, 'minakurser': 3}
+
+
+def test_beslut_som_inslaget_data_godtas(tmp_path, monkeypatch):
+    arbete, km = _miljo(tmp_path)
+    _skriv(arbete + '/resultat/videor-kap4.json', {'kapitel': '4', 'videor': [{'id': ID(1), 'avsnitt': ['4.1'], 'kanal': 'A'}]})
+    _skriv(arbete + '/beslut.json', {'data': {'beslut': {ID(1): {'lage': 'godkand'}}}})
+    monkeypatch.setattr(videor, 'YT', FalskYt({'Egenvärden linjär algebra': [(1, 'Egenvärden', 'A')]}, {1: 600}))
+    r = videor.jamfor(arbete, km, ['4'], arbete + '/beslut.json')
+    assert (r['godkanda'], r['hittade']) == (1, 1)
+
+
+def test_fel_ljudsprak_valjs_bort_och_kanal_trimmas(monkeypatch):
+    yt = FalskYt({'Egenvärden linjär algebra': [(1, 'Egenvärden auf Deutsch', 'De '), (2, 'Egenvärden', 'Sv ')]}, {1: 600, 2: 600})
+    orig = yt.__call__
+
+    def med_sprak(metod, params):
+        d = orig(metod, params)
+        if metod == 'videos.list':
+            for it in d['items']:
+                it['snippet']['defaultAudioLanguage'] = 'de' if it['id'] == ID(1) else 'sv-SE'
+        return d
+    monkeypatch.setattr(videor, 'YT', med_sprak)
+    svar, _ = videor.sok(_und([_av('4.1', 'Egenvärden', o=2)]), {})
+    assert [videor.video_id(f['url']) for f in svar['forslag']] == [ID(2)]
+    assert svar['forslag'][0]['kanal'] == 'Sv'
+
+
+def test_skal_namner_engelska_ord(monkeypatch):
+    monkeypatch.setattr(videor, 'YT', FalskYt({'kernel image': [(1, 'Kernel and image explained', 'E')]}, {1: 600}))
+    svar, _ = videor.sok(_und([_av('3.4', 'Nollrum och bildrum', o=2)]), {'3.4': 'kernel image'})
+    assert 'kernel' in svar['forslag'][0]['skal'].lower()
