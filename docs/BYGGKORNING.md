@@ -214,8 +214,8 @@ Utan `portal` i statusen: status `fel` ("Portalen är inte byggd än.") och slut
 `forbered`, ingen `fyll`, inga underagenter, ingen `matning`.
 
 - **T1.** Motorn: finns den inte redan i `~/motor`, hämta den som i steg 1 (byt namn på `.py.txt`). Av verktygen
-  behövs bara Pillow (mindre miniatyrer; utan den används YouTubes lilla bild): `python3 -c "import PIL" || pip
-  install -q --break-system-packages pillow`. Hämta inga kursfiler. `ArtifactData` `get` statusdokumentet `bygg/<kurs>` en gång och skriv **status 1**: `status: "kör"`, steg `motor`
+  behövs bara Pillow (mindre miniatyrer; utan den används YouTubes lilla bild): `python3 -c "from PIL import Image" ||
+  pip install -q --break-system-packages --upgrade pillow` (systemets Pillow kan vara trasig). Hämta inga kursfiler. `ArtifactData` `get` statusdokumentet `bygg/<kurs>` en gång och skriv **status 1**: `status: "kör"`, steg `motor`
   klart, steg `videor` "Söker videor till kapitel N", loggraden "Videosök startat: kapitel N."
 - **T2.** `ArtifactData` `list` `bygg/<kurs>/resultat` med `out_dir`. Packa med ett skript upp **bara**
   `videor-kap*`, `videologg`, `videokatalog` och `videounderlag` (deras `data`) till `~/arbete/resultat/<id>.json`, och

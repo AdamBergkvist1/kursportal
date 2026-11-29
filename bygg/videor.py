@@ -282,10 +282,17 @@ def sok_kommando(fraga):
 
 def _har_pil():
     try:
-        import PIL  # noqa: F401
+        from PIL import Image  # noqa: F401  (import PIL räcker inte: systemets Pillow kan sakna _imaging, 2026-11-29)
         return True
-    except ImportError:
+    except Exception:
         return False
+
+
+def _krymp(d):
+    from PIL import Image
+    im = Image.open(io.BytesIO(d)).convert('RGB').resize((160, 90))
+    f = io.BytesIO(); im.save(f, 'JPEG', quality=72, optimize=True)
+    return f.getvalue()
 
 
 def miniatyr(vid):
@@ -298,12 +305,12 @@ def miniatyr(vid):
         return ('okand', None)
     if pil:
         try:
-            from PIL import Image
-            im = Image.open(io.BytesIO(d)).convert('RGB').resize((160, 90))
-            f = io.BytesIO(); im.save(f, 'JPEG', quality=72, optimize=True); d = f.getvalue()
-        except Exception as e:
+            d = _krymp(d)
+        except Exception as e:  # trasig Pillow: YouTubes egen lilla bild i stället
             BILDFEL[0] = 'Pillow: %s' % e
-            return ('okand', None)
+            d = HAMTA(vid, 'default')
+            if not isinstance(d, (bytes, bytearray)) or not d:
+                return ('okand', None)
     return ('ok', 'data:image/jpeg;base64,' + base64.b64encode(d).decode('ascii'))
 
 
@@ -569,6 +576,16 @@ def _amne(kurs):
     return ' '.join(w for w in (kurs or '').split() if not re.match(r'^(?:[IVX]+|\d+[A-Za-z]?)$', w)).lower()
 
 
+def _katalogtraff(titel, stammar, kurs):
+    """Spellistans titlar är korta och delar ofta allmänna ord ("linjära", "system"): ämnesord ur kursnamnet räknas
+    inte, och de matchade stammarna ska täcka minst en tredjedel av stammarnas sammanlagda längd (sett 2026-11-29)."""
+    amne = nyckelord(_amne(kurs))
+    st = [s for s in stammar if not any(s.startswith(a) or a.startswith(s) for a in amne)] or stammar
+    ord_ = _ord(titel)
+    traffade = sum(len(s) for s in st if any(w.startswith(s) for w in ord_))
+    return traffade > 0 and 3 * traffade >= sum(len(s) for s in st)
+
+
 def fragor(avsnitt, kurs, sokord):
     """[(fråga, språk)]: avsnittets titel + ämnet på svenska, och sökordet på engelska om det finns."""
     amne = _amne(kurs)
@@ -636,7 +653,7 @@ def sok(und, sokord):
 
         for v in und.get('katalog') or []:  # 1. kursens spellista: titeln måste ta upp avsnittet
             sek = _sek_ur(v.get('langd'))
-            if v.get('id') and traff(v.get('titel'), stammar) >= max(1, (len(stammar) + 1) // 2) and (sek is None or MIN_SEK <= sek <= maxsek):
+            if v.get('id') and _katalogtraff(v.get('titel'), stammar, und.get('kurs')) and (sek is None or MIN_SEK <= sek <= maxsek):
                 ta({'id': v['id'], 'titel': v.get('titel', ''), 'kanal': v.get('kanal', ''), 'sek': sek, 'kalla': 'katalog'})
         if len(valda) < plats:
             stammar_en = stammar + [s for s in nyckelord((sokord or {}).get(a['nr'], '')) if s not in stammar]

@@ -312,3 +312,21 @@ def test_kor_skriver_loggrader(tmp_path, monkeypatch):
     r = videor.kor(arbete, km, '4', arbete + '/beslut.json')
     assert r['logg'][0].startswith('1 videoförslag till kapitel 4 (0 avvisade), 1 kontrollerade, 0 med bild, 1 sökningar.')
     assert 'Miniatyrer: i.ytimg.com: HTTP 403: Forbidden' in r['logg']
+
+
+def test_spellistan_vager_orden_och_bortser_fran_amnesord(monkeypatch):
+    monkeypatch.setattr(videor, 'YT', FalskYt({}, {}))
+    kat = [{'id': ID(1), 'titel': 'Linjära ekvationssystem del 4 - kvadratiska system', 'kanal': 'M', 'langd': '16:58'},
+           {'id': ID(2), 'titel': 'Egenskaper linjära avbildningar del 9 - isometrisk och symmetrisk', 'kanal': 'M', 'langd': '13:15'}]
+    svar, _ = videor.sok(_und([_av('5.2', 'System av linjära differentialekvationer'),
+                               _av('4.4', 'Isometrier och spektralsatsen')], katalog=kat), {})
+    assert [(f['avsnitt'], videor.video_id(f['url'])) for f in svar['forslag']] == [('4.4', ID(2))]
+
+
+def test_trasig_pillow_ger_youtubes_lilla_bild(monkeypatch):
+    hamtade = []
+    monkeypatch.setattr(videor, 'HAMTA', lambda vid, storlek='mqdefault': hamtade.append(storlek) or b'\xff\xd8jpeg')
+    monkeypatch.setattr(videor, '_har_pil', lambda: True)
+    monkeypatch.setattr(videor, '_krymp', lambda d: (_ for _ in ()).throw(ImportError("cannot import name '_imaging'")))
+    lage, uri = videor.miniatyr(ID(1))
+    assert lage == 'ok' and hamtade == ['mqdefault', 'default']
