@@ -292,3 +292,15 @@ def test_kor_tar_bort_bilden_fran_borttagna_forslag(tmp_path, monkeypatch):
     v = {x['id']: x for x in _las(arbete + '/resultat/videor-kap5.json')['videor']}
     assert 'bild' not in v[ID(1)] and v[ID(2)]['bild'] == 'data:y'
     assert '5' in r['andrade_kapitel'] and r['bilder_rensade'] == 1
+
+
+def test_kor_ger_bildfelet_nar_inga_miniatyrer_gar_att_hamta(tmp_path, monkeypatch):
+    arbete, km = _miljo(tmp_path)
+    monkeypatch.setattr(videor, 'YT', FalskYt({'Egenvärden linjär algebra': [(1, 'Egenvärden', 'A')]}, {1: 600}))
+
+    def nekad(vid):
+        videor.BILDFEL[0] = 'HTTP 403: Forbidden'
+        return None
+    monkeypatch.setattr(videor, 'HAMTA', nekad)
+    r = videor.kor(arbete, km, '4', arbete + '/beslut.json')
+    assert r['bilder_fel'] == 'i.ytimg.com: HTTP 403: Forbidden'

@@ -233,7 +233,7 @@ Utan `portal` i statusen: status `fel` ("Portalen är inte byggd än.") och slut
   En rad JSON. Logga "M videoförslag till kapitel N (A avvisade), K kontrollerade, B med bild, S sökningar." och
   `skal_avvisade` om något avvisades. `avsnitt_sok` 0: logga "Alla avsnitt i kapitel N har videor eller
   obesvarade förslag." `fel` från API:t: kör `python3 ~/motor/bygg/videor.py natdiagnos ~/arbete` och logga en rad
-  med `status` per `mal`, aldrig miljövariabler eller nycklar. `bilder_nya` > 0: logga "Miniatyrer ifyllda: X nya." `bilder_fel`: installera Pillow, kör `python3 ~/motor/bygg/videor.py
+  med `status` per `mal`, aldrig miljövariabler eller nycklar. `bilder_nya` > 0: logga "Miniatyrer ifyllda: X nya." `bilder_fel`: logga raden ordagrant ("Miniatyrer: <bilder_fel>"). Gäller den Pillow: installera Pillow, kör `python3 ~/motor/bygg/videor.py
   bilder ~/arbete/resultat/videor-kap<N>.json` för varje kapitel i `andrade_kapitel` och logga om det kvarstår.
 - **T6.** `python3 ~/motor/bygg/videor.py batch ~/arbete ~/ut <kurs> "$(cat ~/ut/versioner.json)" <andrade_kapitel med komma>`.
   `portal` > 0: `ArtifactData` `batch` till portalen med `~/ut/portal-batch.json`, och vänta på att den gått igenom

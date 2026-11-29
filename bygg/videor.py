@@ -70,11 +70,14 @@ def _hamta(vid):
         with urllib.request.urlopen('https://i.ytimg.com/vi/%s/mqdefault.jpg' % vid, timeout=10) as r:
             return r.read()
     except urllib.error.HTTPError as e:
+        BILDFEL[0] = 'HTTP %d: %s' % (e.code, ' '.join(_kropp(e).split())[:120] or e.reason)
         return 404 if e.code == 404 else None
-    except Exception:
+    except Exception as e:
+        BILDFEL[0] = ('%s: %s' % (type(e).__name__, e))[:160]
         return None
 
 
+BILDFEL = [None]  # senaste felet vid hämtning av en miniatyr (loggas av kor)
 HAMTA = _hamta  # byts ut i testerna
 
 
@@ -757,6 +760,7 @@ def kor(arbete, kursmapp, kap, beslut_fil, sokord_fil=None):
             ut.update(skriv(arbete, kap, und_fil, svar_fil))
             andrade.append(kap)
     ut['bilder_nya'] = ut['bilder_rensade'] = 0
+    BILDFEL[0] = None
     borttagna = {i for i, b in _beslut(beslut_fil).items() if (b or {}).get('lage') == 'borttagen'}
     for k, c in _forslagsfiler(arbete):
         fil = os.path.join(arbete, 'resultat', 'videor-kap%s.json' % k)
@@ -775,6 +779,8 @@ def kor(arbete, kursmapp, kap, beslut_fil, sokord_fil=None):
             andrade.append(k)
     ut['andrade_kapitel'] = andrade
     ut['bilder_fel'] = None if _har_pil() else 'Pillow saknas (pip install pillow)'
+    if ut['bilder_fel'] is None and ut['bilder_nya'] == 0 and BILDFEL[0]:
+        ut['bilder_fel'] = 'i.ytimg.com: ' + BILDFEL[0]
     return ut
 
 
