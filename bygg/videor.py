@@ -301,12 +301,12 @@ def miniatyr(vid):
     return ('ok', 'data:image/jpeg;base64,' + base64.b64encode(d).decode('ascii'))
 
 
-def bilder(videor_fil):
-    """Lägger till `bild` på videor i en videor.json som saknar den."""
+def bilder(videor_fil, hoppa_over=()):
+    """Lägger till `bild` på videor i en videor.json som saknar den (utom id i `hoppa_over`, t.ex. borttagna)."""
     d = _las(videor_fil, {}) or {}
     nya = utan = 0
     for v in d.get('videor') or []:
-        if v.get('bild'):
+        if v.get('bild') or v.get('id') in hoppa_over:
             continue
         lage, uri = miniatyr(v.get('id'))
         if uri:
@@ -756,9 +756,20 @@ def kor(arbete, kursmapp, kap, beslut_fil, sokord_fil=None):
             _skriv(svar_fil, svar)
             ut.update(skriv(arbete, kap, und_fil, svar_fil))
             andrade.append(kap)
-    ut['bilder_nya'] = 0
-    for k, _ in _forslagsfiler(arbete):
-        n = bilder(os.path.join(arbete, 'resultat', 'videor-kap%s.json' % k))['nya']
+    ut['bilder_nya'] = ut['bilder_rensade'] = 0
+    borttagna = {i for i, b in _beslut(beslut_fil).items() if (b or {}).get('lage') == 'borttagen'}
+    for k, c in _forslagsfiler(arbete):
+        fil = os.path.join(arbete, 'resultat', 'videor-kap%s.json' % k)
+        rensade = 0
+        for v in c.get('videor') or []:  # borttagna behålls (de ska inte föreslås igen) men behöver ingen bild
+            if v.get('id') in borttagna and v.pop('bild', None):
+                rensade += 1
+        if rensade:
+            _skriv(fil, c)
+            ut['bilder_rensade'] += rensade
+            if k not in andrade:
+                andrade.append(k)
+        n = bilder(fil, borttagna)['nya']
         ut['bilder_nya'] += n
         if n and k not in andrade:
             andrade.append(k)

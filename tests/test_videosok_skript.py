@@ -280,3 +280,15 @@ def test_kor_meddelar_nar_pillow_saknas(tmp_path, monkeypatch):
     monkeypatch.setattr(videor, '_har_pil', lambda: False)
     r = videor.kor(arbete, km, '4', arbete + '/beslut.json')
     assert r['bilder_fel'] == 'Pillow saknas (pip install pillow)'
+
+
+def test_kor_tar_bort_bilden_fran_borttagna_forslag(tmp_path, monkeypatch):
+    arbete, km = _miljo(tmp_path)
+    _skriv(arbete + '/resultat/videor-kap5.json', {'kapitel': '5', 'videor': [
+        {'id': ID(1), 'avsnitt': ['5.1'], 'bild': 'data:x'}, {'id': ID(2), 'avsnitt': ['5.1'], 'bild': 'data:y'}]})
+    _skriv(arbete + '/beslut.json', {'beslut': {ID(1): {'lage': 'borttagen'}, ID(2): {'lage': 'godkand'}}})
+    monkeypatch.setattr(videor, 'YT', FalskYt({}, {}))
+    r = videor.kor(arbete, km, '4', arbete + '/beslut.json')
+    v = {x['id']: x for x in _las(arbete + '/resultat/videor-kap5.json')['videor']}
+    assert 'bild' not in v[ID(1)] and v[ID(2)]['bild'] == 'data:y'
+    assert '5' in r['andrade_kapitel'] and r['bilder_rensade'] == 1
