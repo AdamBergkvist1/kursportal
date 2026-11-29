@@ -349,8 +349,8 @@
       var v = I.videor[id];
       if (!v.forslag || (v.avsnitt || []).indexOf(nr) < 0) return;
       if (v.lage === 'forslag') {
-        rader.push('<div class="vforslag">' + vhuvud(v, null, esc(forslagRad(v)), (ui.vny && ui.vny[id] ? '<span class="nymarke">Ny</span>' : '') + (L.skalText(v) ? '<span class="liten svag">' + esc(L.skalText(v)) + '</span>' : '')) +
-          '<span class="vknappar"><button type="button" class="chip" data-vbeslut="godkand" data-vid="' + esc(v.id) + '">Godkänn</button><button type="button" class="chip" data-vbeslut="borttagen" data-vid="' + esc(v.id) + '">Ta bort</button></span></div>');
+        rader.push('<div class="vforslag">' + vhuvud(v, null, esc(forslagRad(v)), (L.skalText(v) ? '<span class="liten svag">' + esc(L.skalText(v)) + '</span>' : '')) +
+          '<span class="vknappar">' + (ui.vny && ui.vny[id] ? '<span class="nymarke">Ny</span>' : '') + '<button type="button" class="chip" data-vbeslut="godkand" data-vid="' + esc(v.id) + '">Godkänn</button><button type="button" class="chip" data-vbeslut="borttagen" data-vid="' + esc(v.id) + '">Ta bort</button></span></div>');
       } else if (nyss[id] && nyss[id] === v.lage) {
         rader.push('<div class="vbeslut liten dampad">' + (v.lage === 'godkand' ? 'Godkänd: ' : 'Borttagen: ') + esc(v.titel) + ' · <button type="button" class="lank" data-vbeslut="forslag" data-vid="' + esc(v.id) + '">Ångra</button></div>');
       }
