@@ -123,6 +123,17 @@
     for (var i = 0; i < l.length; i++) if (!l[i].klar) { nasta = l[i].nr; break; }
     return { lista: l, klara: klara, totalt: l.length, nasta: nasta };
   }
+  // Medan ett bygge pågår: kapitlet som "Lägg i kö" lägger till (det första olästa som inte byggs eller redan står i
+  // kön), eller null. Kön ligger i byggko/<kurs>; körningen flyttar den till portalens kö (BESLUT 2026-11-30).
+  function koKapitel(b, ko) {
+    var kl = kapitelLage(b);
+    if (!kl) return null;
+    var upptagna = ((ko && ko.poster) || []).map(function (p) { return String(p.nr); });
+    if (b.kapitel && b.kapitel.length) upptagna.push(String(b.kapitel[0]));
+    else if (kl.nasta) upptagna.push(String(kl.nasta));
+    var x = kl.lista.filter(function (k) { return !k.klar && upptagna.indexOf(String(k.nr)) < 0; })[0];
+    return x ? String(x.nr) : null;
+  }
   // Vad startknappen gör: {text, kapitel} eller null medan bygget pågår eller när allt är byggt.
   function byggVal(b, bl) {
     if (bl === 'kor' || bl === 'startar') return null;
@@ -234,7 +245,7 @@
     return tot + (tot === 1 ? ' fil: ' : ' filer: ') + delar.join(', ');
   }
 
-  var Uppstart = { gissaGrupp: gissaGrupp, HJUL: HJUL, hjulVinklar: hjulVinklar, hjulTraff: hjulTraff, hjulSektor: hjulSektor, sorteringsrad: sorteringsrad, STEG: STEG, BYGGSTEG: BYGGSTEG, BYGGORDNING: BYGGORDNING, uppskattning: uppskattning, kapitelLage: kapitelLage, byggVal: byggVal, videoRad: videoRad, delarRader: delarRader, tidText: tidText, byggLage: byggLage, GRUPPER: GRUPPER, MAXTEXT: MAXTEXT, MAX: MAX, filtyp: filtyp, delaPlan: delaPlan, storlek: storlek, lage: lage, sammanfattning: sammanfattning, kanBygga: kanBygga,
+  var Uppstart = { gissaGrupp: gissaGrupp, HJUL: HJUL, hjulVinklar: hjulVinklar, hjulTraff: hjulTraff, hjulSektor: hjulSektor, sorteringsrad: sorteringsrad, STEG: STEG, BYGGSTEG: BYGGSTEG, BYGGORDNING: BYGGORDNING, uppskattning: uppskattning, kapitelLage: kapitelLage, koKapitel: koKapitel, byggVal: byggVal, videoRad: videoRad, delarRader: delarRader, tidText: tidText, byggLage: byggLage, GRUPPER: GRUPPER, MAXTEXT: MAXTEXT, MAX: MAX, filtyp: filtyp, delaPlan: delaPlan, storlek: storlek, lage: lage, sammanfattning: sammanfattning, kanBygga: kanBygga,
     videolankar: videolankar, giltigtDatum: giltigtDatum, kursJson: kursJson, nyttId: nyttId, dagarKvar: dagarKvar };
   if (typeof module !== 'undefined' && module.exports) module.exports = Uppstart; else root.Uppstart = Uppstart;
 })(this);

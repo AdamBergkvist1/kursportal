@@ -641,3 +641,13 @@ class Byggko(unittest.TestCase):
         self.assertEqual(grund.indata_post({'kapitel': ['2']}), {'typ': 'kapitel', 'nr': '2'})
         self.assertEqual(grund.indata_post({'avsnitt': ['2.3']}), {'typ': 'avsnitt', 'nr': '2.3'})
         self.assertIsNone(grund.indata_post({}))
+
+
+class ByggkoMinaKurser(unittest.TestCase):
+    def test_fler_fran_mina_kurser(self):
+        k3, k4 = {'typ': 'kapitel', 'nr': '3'}, {'typ': 'kapitel', 'nr': '4'}
+        a = {'typ': 'avsnitt', 'nr': '2.2'}
+        ko, nasta = grund.ko_efter({'poster': [k3], 'pagar': a}, a, True, fler=[k3, k4])
+        self.assertEqual((nasta, ko['poster']), (k3, [k4]), 'dubbletter läggs inte till')
+        ko, nasta = grund.ko_efter({'poster': [], 'pagar': a}, a, False, fler=[k4])
+        self.assertEqual((nasta, ko['poster'], ko['pausad']), (None, [k4], True), 'fel: posterna kommer med men kön är pausad')

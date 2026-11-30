@@ -236,3 +236,13 @@ test('videoRad: raden "Videoförslag till kapitel N" när förslag finns och byg
   assert.strictEqual(U.videoRad(b, 'kor'), null, 'bygget kör');
   assert.strictEqual(U.videoRad(b, 'startar'), null, 'bygget startar');
 });
+
+test('koKapitel: vilket kapitel "Lägg i kö" lägger till medan ett bygge pågår (BESLUT 2026-11-30)', () => {
+  const lista = [{ nr: '1', klar: true }, { nr: '2', klar: false }, { nr: '3', klar: false }, { nr: '4', klar: false }];
+  assert.strictEqual(U.koKapitel(null, null), null);
+  assert.strictEqual(U.koKapitel({ kapitel: ['2'], delar: {} }, null), null, 'utan kapitellista (första bygget): ingen kö');
+  assert.strictEqual(U.koKapitel({ kapitel: ['2'], delar: { kapitel_lista: lista } }, null), '3', 'nästa efter det som byggs');
+  assert.strictEqual(U.koKapitel({ kapitel: ['2'], delar: { kapitel_lista: lista } }, { poster: [{ typ: 'kapitel', nr: '3' }] }), '4', 'hoppar över det som redan står i kön');
+  assert.strictEqual(U.koKapitel({ kapitel: null, delar: { kapitel_lista: lista } }, null), '3', 'utan kapitel byggs det första olästa');
+  assert.strictEqual(U.koKapitel({ kapitel: ['3'], delar: { kapitel_lista: lista.slice(0, 3) } }, { poster: [{ typ: 'kapitel', nr: '2' }] }), null, 'inget kvar');
+});

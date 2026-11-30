@@ -197,6 +197,16 @@ async function storPdf() {
   kolla((await page.evaluate(() => window.__anrop.length)) === antal + 1 && JSON.stringify(pk.kapitel) === '["2"]' && pk.modell_skriv === 'sonnet', 'klicket startar kapitel 2 med modell_skriv sonnet');
   const sp = await page.evaluate((x) => window.__lager['bygg/' + x], id1);
   kolla(sp.status === 'startar' && JSON.stringify(sp.kapitel) === '["2"]' && sp.delar && sp.delar.kapitel_lista.length === 2, 'startstatusen sparas med kapitel och delar kvar');
+  // Kön medan bygget pågår (BESLUT 2026-11-30): nästa kapitel läggs i byggko/<kurs>, inget startas
+  const l3 = [{ nr: '1', klar: true }, { nr: '2', klar: false }, { nr: '3', klar: false }];
+  await page.evaluate(({ x, l3 }) => window.__skriv('bygg/' + x, { status: 'kör', del: 'grund', kapitel: ['2'], startad: new Date().toISOString(), uppdaterad: new Date().toISOString(), ordning: ['motor'], steg: { motor: { lage: 'kor', text: '' } }, logg: [], portal: 'https://claude.ai/artifact/portal', delar: { kapitel: [1, 3], kapitel_lista: l3 } }), { x: id1, l3 }); await vanta(300);
+  kolla(/Bygg kapitel 3 · lägg i kö/.test(await page.innerText('.byggruta')), 'medan kapitel 2 byggs: Bygg kapitel 3 · lägg i kö');
+  const ak0 = await page.evaluate(() => window.__anrop.length);
+  await page.click('[data-kolagg="3"]'); await vanta(300);
+  kolla((await page.evaluate(() => window.__anrop.length)) === ak0 && JSON.stringify(await page.evaluate((x) => window.__lager['byggko/' + x], id1)) === JSON.stringify({ poster: [{ typ: 'kapitel', nr: '3' }] }), 'i kön i byggko, inget startat');
+  kolla(/I kö: kapitel 3/.test(await page.innerText('.byggruta')) && await page.$('[data-kolagg]') === null, 'I kö: kapitel 3, ingen ny köknapp');
+  await page.click('[data-kobort="kapitel:3"]'); await vanta(300);
+  kolla(JSON.stringify(await page.evaluate((x) => window.__lager['byggko/' + x], id1)) === JSON.stringify({ poster: [] }) && await page.$('[data-kolagg="3"]') !== null, 'Ta bort ur kön');
   await klarMed({ kapitel: [2, 2], tentor: [13, 13], blad: [0, 0], kapitel_lista: [{ nr: '1', klar: true }, { nr: '2', klar: true }] }); await vanta(300);
   bt = await page.innerText('.byggruta');
   kolla(/Alla kapitel är byggda\./.test(bt) && await page.$('.byggruta [data-bygg]') === null && await page.$('.byggruta a[href="https://claude.ai/artifact/portal"]') !== null, 'alla klara: ingen knapp, portallänken finns kvar');

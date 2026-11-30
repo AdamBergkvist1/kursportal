@@ -4,7 +4,7 @@
   'use strict';
   var U = window.Uppstart, STEG = U.STEG;
   var mainEl = document.getElementById('main'), sparEl = document.getElementById('sparlage');
-  var db = null, assets = null, mcp = null, byggConf = null, bygg = {}, byggSett = {}, lage = 'laddar', kurser = {}, vy = las(location.hash), forraSteg = null;
+  var db = null, assets = null, mcp = null, byggConf = null, bygg = {}, byggko = {}, byggSett = {}, lage = 'laddar', kurser = {}, vy = las(location.hash), forraSteg = null;
   var laddar = {}, aktuelltSteg = null; // pågående uppladdningar per grupp: [{tmp, namn, storlek, fel?}]
 
   /* ---------- Hjälpare ---------- */
@@ -162,7 +162,13 @@
     if (bl === 'klar') h += '<div class="byggklar">✓ ' + esc(b.sammanfattning || 'Grunden är byggd.') + '</div>';
     if (bl === 'fel') h += '<div class="varning"><b>Bygget avbröts.</b> ' + esc(b.fel || '') + ' Det som redan är gjort sparas; ett nytt försök fortsätter där det slutade.</div>';
     if (bl === 'tyst') h += '<div class="varning">Inget har hörts från bygget på ett tag. Det kan ha stannat. Ett nytt försök fortsätter där det slutade.</div>';
-    if (bl === 'kor' || bl === 'startar') return h + '<span class="liten svag">Bygget pågår i molnet och fortsätter även om sidan stängs.</span></div>';
+    if (bl === 'kor' || bl === 'startar') {
+      // Kön (BESLUT 2026-11-30): ett bygge i taget, nästa startar av sig självt när det här är klart
+      var ko = byggko[id], kk = mcp && byggConf ? U.koKapitel(b, ko) : null, kp = (ko && ko.poster) || [];
+      if (kp.length) h += '<div class="rad">' + kp.map(function (p) { return '<span class="liten dampad">I kö: ' + (p.typ === 'avsnitt' ? 'avsnitt ' : 'kapitel ') + esc(p.nr) + '</span><button type="button" class="lank" data-kobort="' + esc(p.typ + ':' + p.nr) + '">Ta bort ur kön</button>'; }).join('') + '</div>';
+      if (kk) h += '<div class="rad"><button type="button" class="knapp sek liten" data-kolagg="' + esc(kk) + '">Bygg kapitel ' + esc(kk) + ' · lägg i kö</button><span class="liten svag">Startar när bygget som pågår är klart.</span></div>';
+      return h + '<span class="liten svag">Bygget pågår i molnet och fortsätter även om sidan stängs.</span></div>';
+    }
     if (!byggConf) return h + '<span class="liten dampad">Grunden byggs först: kapitel, avsnitt, satser, uppgifter, tentor och blad. Sedan Tentakärnan ett kapitel i taget.</span><div><button type="button" class="knapp prim" disabled>Bygg grunden</button></div><span class="liten svag">Bygget är inte påkopplat för den här sidan.</span></div>';
     var val = U.byggVal(b, bl), kl = U.kapitelLage(b);
     if (kl && bl === 'klar') {
@@ -467,6 +473,8 @@
       andra(vy.id, function (k) { k.filer[bh[0]].forEach(function (x) { if (x.id === bf.id || (bf.delAv && x.delAv === bf.delAv)) delete x.osaker; }); }, true); ljud('klick'); render(false); return; }
     if (t.hasAttribute('data-samlad-dolj')) { andra(vy.id, function (k) { k.samladDold = true; }, true); ljud('mjuk'); render(false); return; }
     if (t.hasAttribute('data-samlad-visa')) { andra(vy.id, function (k) { delete k.samladDold; }, true); ljud('klick'); render(false); return; }
+    if (t.hasAttribute('data-kolagg')) { var ka = byggko[vy.id] || { poster: [] }; ka = { poster: (ka.poster || []).concat([{ typ: 'kapitel', nr: t.getAttribute('data-kolagg') }]) }; byggko[vy.id] = ka; db.doc('byggko/' + vy.id).set(ka).catch(function () { visaFel('Kön kunde inte sparas.'); }); render(false); return; }
+    if (t.hasAttribute('data-kobort')) { var kb_ = t.getAttribute('data-kobort').split(':'), kx = byggko[vy.id] || { poster: [] }; kx = { poster: (kx.poster || []).filter(function (p) { return !(p.typ === kb_[0] && String(p.nr) === kb_[1]); }) }; byggko[vy.id] = kx; db.doc('byggko/' + vy.id).set(kx).catch(function () {}); render(false); return; }
     if (t.hasAttribute('data-bygg')) { startaBygg(t.getAttribute('data-bygg'), t.hasAttribute('data-kapitel') ? t.getAttribute('data-kapitel').split(',') : null); return; }
     if (t.hasAttribute('data-bort')) { var b = t.getAttribute('data-bort').split('|'); taBort(b[0], Number(b[1])); return; }
     if (t.hasAttribute('data-avfard')) { var a = t.getAttribute('data-avfard').split('|'); laddar[a[0]] = (laddar[a[0]] || []).filter(function (x) { return x.tmp !== a[1]; }); render(false); return; }
@@ -522,6 +530,11 @@
       if (!db) { lage = 'saknas'; render(false); return; }
       // byggets inställningar (uppgiftens id och motorns länk) skrivs en gång när mallen kopplas på
       db.doc('installning/bygg').onSnapshot(function (s) { byggConf = (s.exists && s.data()) || null; if (byggConf && !byggConf.trigger) byggConf = null; render(false); }, function () {});
+      if (db.collection) db.collection('byggko').onSnapshot(function (snap) {
+        if (snap.metadata && snap.metadata.hasPendingWrites) return;
+        snap.docs.forEach(function (d) { byggko[d.id] = JSON.parse(JSON.stringify(d.data() || {})); });
+        if (vy.vy === 'kurs') render(false);
+      }, function () {});
       db.collection('bygg').onSnapshot(function (snap) {
         if (snap.metadata && snap.metadata.hasPendingWrites) return;
         snap.docs.forEach(function (d) { var ny = JSON.stringify(d.data() || {}); if (bygg[d.id] && JSON.stringify(bygg[d.id]) !== ny) byggSett[d.id] = Date.now(); bygg[d.id] = JSON.parse(ny); });

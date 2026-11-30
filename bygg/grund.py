@@ -526,11 +526,15 @@ def nasta_kapitel(upp, arbete=None):
     return None
 
 
-def ko_efter(ko, klar_post, lyckades):
+def ko_efter(ko, klar_post, lyckades, fler=None):
     """Kön (portal/byggko) när körningen är klar: lyckat = starta nästa, fel = pausa (BESLUT 2026-11-30).
+    fler = poster som lagts i kö i Mina kurser (byggko/<kurs>), läggs sist utan dubbletter.
     Ger (ny kö, posten att starta eller None)."""
     k = {'poster': list((ko or {}).get('poster') or []), 'pagar': (ko or {}).get('pagar'),
          'pausad': bool((ko or {}).get('pausad')), 'fel': (ko or {}).get('fel')}
+    for p in fler or []:
+        if (p.get('typ'), str(p.get('nr'))) not in [(x.get('typ'), str(x.get('nr'))) for x in k['poster'] + [k['pagar'] or {}]]:
+            k['poster'].append({'typ': p.get('typ'), 'nr': str(p.get('nr'))})
     if klar_post is not None:
         k['pagar'] = None
         if not lyckades:
@@ -806,9 +810,11 @@ if __name__ == '__main__':
         kapitel = json.load(open(gr[0]['fil']))['kapitel'] if gr else (kap or [])
         print(json.dumps({'kapitel': kapitel, 'avsnitt': avs or [], 'grupper': [{k: x[k] for k in ('namn', 'avsnitt', 'fil')} for x in gr]}, ensure_ascii=False))
         sys.exit(0)
-    if sys.argv[1:2] == ['ko-efter'] and len(sys.argv) == 5:
-        # ko-efter <kö som JSON, eller null> <indata som JSON> <ok|fel>: kön efter körningen och vad som startas härnäst
-        ko, nasta = ko_efter(json.loads(sys.argv[2]), indata_post(json.loads(sys.argv[3])), sys.argv[4] == 'ok')
+    if sys.argv[1:2] == ['ko-efter'] and len(sys.argv) in (5, 6):
+        # ko-efter <kö som JSON, eller null> <indata som JSON> <ok|fel> [<Mina kursers köposter som JSON>]:
+        # kön efter körningen och vad som startas härnäst
+        ko, nasta = ko_efter(json.loads(sys.argv[2]), indata_post(json.loads(sys.argv[3])), sys.argv[4] == 'ok',
+                             fler=json.loads(sys.argv[5]) if len(sys.argv) == 6 else None)
         print(json.dumps({'ko': ko, 'starta': nasta}, ensure_ascii=False))
         sys.exit(0)
     if sys.argv[1:2] == ['fyll'] and len(sys.argv) in (7, 8):

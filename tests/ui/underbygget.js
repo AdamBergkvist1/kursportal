@@ -83,20 +83,67 @@ const SKAL = (x) => '<!doctype html><html><head><meta charset=utf8><meta name=vi
   kolla(/Kapitel 2 av 2 · 1 av 2 tentor/.test(rad), 'radens detalj');
 
   // Knappen "Bygg kapitel N nu" i raden (PLAN 6.4, 2026-11-29): bara med kopplingen, två steg, Avbryt
-  kolla(await page.$('#byggrad [data-byggkap]') === null, 'utan kopplingen ingen byggknapp i raden');
+  kolla(await page.$('#byggrad [data-bygg]') === null, 'utan kopplingen ingen byggknapp i raden');
   await satt('installning/bygg', { trigger: 'trig_1', sida: 'mina-kurser', kurs: 'testkurs', motor: 'https://motor.example/' });
   await page.waitForTimeout(150);
   kolla(/Bygg kapitel 2 nu/.test(await page.innerText('#byggrad')), 'raden visar Bygg kapitel 2 nu');
-  await page.click('#byggrad [data-byggkap="2"]'); await page.waitForTimeout(100);
+  await page.click('#byggrad [data-bygg="k2"]'); await page.waitForTimeout(100);
   kolla(/Bekräfta: bygg kapitel 2/.test(await page.innerText('#byggrad')) && (await page.evaluate(() => window.__anrop.length)) === 0, 'första trycket ber om bekräftelse, inget startas');
-  await page.click('#byggrad [data-byggavbryt="2"]'); await page.waitForTimeout(100);
+  await page.click('#byggrad [data-byggavbryt="k2"]'); await page.waitForTimeout(100);
   kolla(/Bygg kapitel 2 nu/.test(await page.innerText('#byggrad')), 'Avbryt går tillbaka');
-  await page.click('#byggrad [data-byggkap="2"]'); await page.waitForTimeout(100);
-  await page.click('#byggrad [data-byggkap="2"]'); await page.waitForTimeout(150);
+  await page.click('#byggrad [data-bygg="k2"]'); await page.waitForTimeout(100);
+  await page.click('#byggrad [data-bygg="k2"]'); await page.waitForTimeout(150);
   const anr = await page.evaluate(() => window.__anrop);
   kolla(anr.length === 1 && anr[0].tool === 'fire_trigger' && anr[0].input.trigger_id === 'trig_1' && JSON.stringify(JSON.parse(anr[0].input.text).kapitel) === '["2"]', 'bekräftat: fire_trigger med kapitel 2');
-  kolla(/Bygget av kapitel 2 är startat/.test(await page.innerText('#byggrad')) && await page.$('#byggrad [data-byggkap]') === null, 'raden säger att bygget är startat');
+  kolla(/Bygger kapitel 2\./.test(await page.innerText('#byggrad')) && await page.$('#byggrad [data-bygg]') === null, 'raden säger att kapitel 2 byggs');
   kolla(sidfel.length === 0, 'inga sidfel efter byggknappen: ' + sidfel.join(' | '));
+
+  // Bygge per avsnitt, kö och notis (BESLUT 2026-11-30)
+  const KOTOM = { poster: [], pagar: null, pausad: false, fel: null };
+  const ko = () => page.evaluate(() => window.__db.doc('portal/byggko').get().then((s) => s.data()));
+  const horn = () => page.evaluate(() => (document.querySelector('.bnotis') || {}).textContent || '');
+  await satt('portal/byggko', KOTOM); await page.waitForTimeout(100);
+  await gaTill('#a-2.2');
+  let aruta = await page.innerText('.inlastruta');
+  kolla(/Avsnittet är inte inläst än/.test(aruta) && /Bygg avsnitt 2\.2 nu/.test(aruta) && /Hela kapitel 2/.test(aruta), 'avsnittssidan: rutan med båda knapparna');
+  kolla(await page.$$eval('.rutnat .ruta', (r) => r.length > 0 && r.every((x) => x.classList.contains('olast'))), 'olästa uppgiftsrutor är streckade');
+  await page.click('[data-bygg="a2.2"]'); await page.waitForTimeout(100);
+  aruta = await page.innerText('.inlastruta');
+  kolla(/Bekräfta: bygg avsnitt 2\.2/.test(aruta) && !/Hela kapitel 2/.test(aruta), 'bekräfta avsnittet, Hela kapitel göms');
+  let n0 = await page.evaluate(() => window.__anrop.length);
+  await page.click('[data-bygg="a2.2"]'); await page.waitForTimeout(150);
+  let ban = await page.evaluate(() => window.__anrop[window.__anrop.length - 1]), bpl = JSON.parse(ban.input.text);
+  kolla((await page.evaluate(() => window.__anrop.length)) === n0 + 1 && JSON.stringify(bpl.avsnitt) === '["2.2"]' && bpl.kapitel === undefined, 'fire_trigger med avsnitt 2.2');
+  kolla(JSON.stringify((await ko()).pagar) === JSON.stringify({ typ: 'avsnitt', nr: '2.2' }), 'kön: pågår avsnitt 2.2');
+  kolla(/Bygger avsnitt 2\.2\./.test(await page.innerText('#byggrad')), 'raden: Bygger avsnitt 2.2.');
+  await gaTill('#kap-2');
+  let m = await page.innerText('#main');
+  kolla(/0 av 3 avsnitt inlästa/.test(m) && /Bygg kapitel 2 · lägg i kö/.test(m), 'kapitelsidan: raden under rubriken, lägg i kö');
+  kolla(await page.$$eval('.avsrad .tagg.olast', (x) => x.length) === 3, 'tre avsnitt märkta Inte inläst');
+  await page.click('[data-bygg="a2.3"]'); await page.waitForTimeout(100);
+  kolla(/Bekräfta: lägg i kö/.test(await page.innerText('#main')), 'bekräfta: lägg i kö');
+  n0 = await page.evaluate(() => window.__anrop.length);
+  await page.click('[data-bygg="a2.3"]'); await page.waitForTimeout(150);
+  kolla((await page.evaluate(() => window.__anrop.length)) === n0 && JSON.stringify((await ko()).poster) === JSON.stringify([{ typ: 'avsnitt', nr: '2.3' }]), 'i kön, inget startat');
+  kolla(/I kö som nummer 1/.test(await page.innerText('#main')) && /1 i kö/.test(await page.innerText('#byggrad')), 'plats i kön och "1 i kö" i raden');
+  // körningen klar med 2.2 och startar 2.3 (BYGGKORNING steg 11)
+  await satt('portal/byggko', { poster: [], pagar: { typ: 'avsnitt', nr: '2.3' }, pausad: false, fel: null });
+  await satt('innehall/status', { klar: false, kapitel: [1, 2], tentor: [1, 2], blad: [0, 0], avsnitt: ['2.2'] }); await page.waitForTimeout(200);
+  kolla(/Avsnitt 2\.2 är inläst · \d+ uppgift/.test(await horn()) && await page.$('.bnotis.klar') !== null, 'grön notis: avsnitt 2.2 är inläst');
+  kolla(/1 av 3 avsnitt inlästa/.test(await page.innerText('#main')), 'kapitelsidan räknar avsnittet');
+  await page.click('[data-bvisa]'); await page.waitForTimeout(150);
+  kolla((await page.evaluate(() => location.hash)) === '#a-2.2' && await page.$('.inlastruta') === null && await page.$('.bnotis') === null, 'Visa går till avsnittet, rutan borta');
+  // fel: kön pausas, röd notis med Försök igen
+  await satt('portal/byggko', { poster: [], pagar: null, pausad: true, fel: { typ: 'avsnitt', nr: '2.3' } }); await page.waitForTimeout(150);
+  kolla(/Avsnitt 2\.3 blev inte klart\. Försök igen\./.test(await horn()) && await page.$('.bnotis.fel') !== null, 'röd notis vid fel');
+  kolla(/Kön pausad/.test(await page.innerText('#byggrad')), 'raden: Kön pausad');
+  n0 = await page.evaluate(() => window.__anrop.length);
+  await page.click('[data-bforsok]'); await page.waitForTimeout(150);
+  ban = await page.evaluate(() => window.__anrop[window.__anrop.length - 1]); bpl = JSON.parse(ban.input.text);
+  kolla((await page.evaluate(() => window.__anrop.length)) === n0 + 1 && JSON.stringify(bpl.avsnitt) === '["2.3"]' && (await ko()).pausad === false, 'Försök igen startar avsnitt 2.3 och släpper pausen');
+  kolla(sidfel.length === 0, 'inga sidfel i avsnittsbygget: ' + sidfel.join(' | '));
+  await satt('portal/byggko', KOTOM);
+  await satt('innehall/status', { klar: false, kapitel: [1, 2], tentor: [1, 2], blad: [0, 0] }); await page.waitForTimeout(150);
 
   // Uppgift som inte är inläst
   await gaTill('#u-1.4');
@@ -141,6 +188,9 @@ const SKAL = (x) => '<!doctype html><html><head><meta charset=utf8><meta name=vi
   await satt('innehall/status', { klar: true, kapitel: [2, 2], tentor: [2, 2], blad: [0, 0] });
   await page.waitForTimeout(150);
   kolla(!(await synlig('#byggrad')), 'raden försvinner när bygget är klart');
+  kolla(/Kapitel 2 är inläst · \d+ uppgift/.test(await page.evaluate(() => (document.querySelector('.bnotis') || {}).textContent || '')), 'grön notis: kapitel 2 är inläst');
+  await page.click('[data-bstang]'); await page.waitForTimeout(100);
+  kolla(await page.$('.bnotis') === null, 'notisen stängs');
   kolla(/kommer senare/.test(await page.innerText('nav .nl.spard')), 'Tentakärnan står som "kommer senare" när grunden är klar');
 
 

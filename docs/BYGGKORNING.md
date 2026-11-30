@@ -225,10 +225,12 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
 
 ### 11. kön (sist i varje `grund`-körning, även när den slutar med `fel`; BESLUT 2026-11-30)
 Ett bygge i taget. Portalen lägger byggen som väntar i `portal/byggko` och skriver `pagar` när den startar ett.
-- `ArtifactData` `get` `portal/byggko` och `installning/bygg` i portalen (`url` = `portal` ur statusen).
-- `python3 ~/motor/bygg/grund.py ko-efter '<kön som JSON, eller null>' '<indata som JSON>' <ok|fel>` (`fel` när
-  körningen slutar med status `fel`). En rad: `{"ko", "starta"}`.
-- Skriv `portal/byggko` = `ko` (med versionen). Vid `fel` pausas kön och portalen visar felet; inget startas.
+- `ArtifactData` `get` `portal/byggko` och `installning/bygg` i portalen (`url` = `portal` ur statusen), och
+  `byggko/<kurs>` i Mina kurser (köposter lagda där medan bygget pågick).
+- `python3 ~/motor/bygg/grund.py ko-efter '<kön som JSON, eller null>' '<indata som JSON>' <ok|fel> '<poster ur
+  byggko/<kurs>, eller []>'` (`fel` när körningen slutar med status `fel`). En rad: `{"ko", "starta"}`.
+- Skriv `portal/byggko` = `ko` (med versionen), och `byggko/<kurs>` i Mina kurser = `{"poster": []}` om den hade
+  poster. Vid `fel` pausas kön och portalen visar felet; inget startas.
 - `starta` inte `null`: `fire_trigger` med `trigger_id` = `trigger` ur `installning/bygg` och samma indata som den
   här körningen, men `kapitel` eller `avsnitt` = `[starta.nr]` (och inte det andra fältet). Logga "Startar nästa i
   kön: avsnitt 2.4." Går anropet inte: skriv kön igen med `pausad: true` och `fel` = `starta`.
