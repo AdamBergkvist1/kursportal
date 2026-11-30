@@ -393,15 +393,6 @@ test('opKapitel och opInlast', () => {
   assert.ok(L.opInlast(J.operationer.K1) && !L.opInlast(J.operationer.K2));
 });
 
-test('nastaKapitel: kapitlet som knappen i raden överst bygger', () => {
-  assert.strictEqual(L.nastaKapitel(null), null);
-  assert.strictEqual(L.nastaKapitel({ klar: true, kapitel: [1, 2] }), null, 'klart bygge: ingen knapp');
-  assert.strictEqual(L.nastaKapitel({ kapitel: [1, 2] }), '2');
-  assert.strictEqual(L.nastaKapitel({ kapitel: [0, 3] }), '1');
-  assert.strictEqual(L.nastaKapitel({ kapitel: [2, 2], tentor: [1, 4] }), null, 'kapitlen klara, tentor kvar');
-  assert.strictEqual(L.nastaKapitel({ tentor: [1, 4] }), null, 'ingen kapiteldel');
-  assert.strictEqual(L.nastaKapitel({ kapitel: [0, 0] }), null);
-});
 test('kapitelSaknas: knappen bara medan bygget pågår och kapitlet inte är läst', () => {
   assert.strictEqual(L.kapitelSaknas(null, '3'), false);
   assert.strictEqual(L.kapitelSaknas({ klar: true, kapitel: [2, 5] }, '3'), false);
@@ -580,4 +571,97 @@ test('videoSokKnapp', () => {
   assert.strictEqual(L.videoSokKnapp(i, '2.2'), 'Fler förslag', 'godkänt förslag');
   const j = L.index(L.fyllPa(E, [VDOC([FV('forslag0001', { avsnitt: ['2.3'] })])], {}));
   assert.strictEqual(L.videoSokKnapp(j, '2.3'), 'Hitta videor', 'obesvarat förslag räknas inte');
+});
+
+/* ---------- Bygge per avsnitt (BESLUT 2026-11-30) ---------- */
+const alla = (m) => Object.keys(m).sort();
+
+test('inlasta: inget bygge eller klart = allt; ny lista per avsnitt; gammal status per kapitel', () => {
+  assert.deepStrictEqual(alla(L.inlasta(I, null)), I.avsnittOrdning, 'inget bygge: allt inläst');
+  assert.deepStrictEqual(alla(L.inlasta(I, { klar: true, kapitel: [2, 2] })), I.avsnittOrdning);
+  assert.deepStrictEqual(alla(L.inlasta(I, { kapitel: [0, 2], avsnitt: ['2.2'] })), ['2.2'], 'bara listan');
+  assert.deepStrictEqual(alla(L.inlasta(I, { kapitel: [1, 2], kapitel_lista: [{ nr: '1', klar: false }, { nr: '2', klar: true }] })), ['2.1', '2.2', '2.3'], 'kapitel_lista avgör vilka kapitel');
+  assert.deepStrictEqual(alla(L.inlasta(I, { kapitel: [1, 2] })), ['1.1', '1.2'], 'gammal status utan lista: de första kapitlen');
+  assert.deepStrictEqual(alla(L.inlasta(I, { kapitel: [1, 2], avsnitt: ['2.3'] })), ['1.1', '1.2', '2.3'], 'båda');
+  assert.strictEqual(L.avsnittOlast(I, { kapitel: [1, 2] }, '2.1'), true);
+  assert.strictEqual(L.avsnittOlast(I, { kapitel: [1, 2] }, '1.2'), false);
+  assert.strictEqual(L.avsnittOlast(I, null, '2.1'), false);
+});
+
+test('kapitelLage och nastaKapitel: valfri ordning', () => {
+  const st = { kapitel: [0, 2], avsnitt: ['1.1', '2.2'] };
+  assert.deepStrictEqual(L.kapitelLage(I, st, '2'), { inlasta: 1, totalt: 3, saknas: ['2.1', '2.3'] });
+  assert.deepStrictEqual(L.kapitelLage(I, null, '2'), { inlasta: 3, totalt: 3, saknas: [] });
+  assert.strictEqual(L.kapitelOlast(I, st, '1'), true);
+  assert.strictEqual(L.kapitelOlast(I, { kapitel: [1, 2] }, '1'), false);
+  assert.strictEqual(L.nastaKapitel(I, st), '1', 'första kapitlet som inte är helt inläst');
+  assert.strictEqual(L.nastaKapitel(I, { kapitel: [0, 2], avsnitt: ['1.1', '1.2'] }), '2');
+  assert.strictEqual(L.nastaKapitel(I, { klar: true }), null);
+  assert.strictEqual(L.nastaKapitel(I, null), null);
+  assert.strictEqual(L.nastaKapitel(I, { kapitel: [2, 2], tentor: [1, 4] }), null, 'kapitlen klara, tentor kvar');
+});
+
+test('raden överst: halvbyggt kapitel, kön och pausad kö', () => {
+  const r = L.byggrad({ kapitel: [1, 2], tentor: [4, 4], avsnitt: ['2.1'] }, I);
+  assert.strictEqual(r.detalj, 'Kapitel 2: 1 av 3 avsnitt · 4 av 4 tentor');
+  assert.strictEqual(r.andel, (2 + 1 + 4) / (5 + 4), 'andelen räknas på avsnitt');
+  assert.strictEqual(L.byggrad({ kapitel: [1, 2] }, I).detalj, 'Kapitel 2 av 2', 'inget avsnitt i kapitlet: som förut');
+  const ko = { poster: [{ typ: 'avsnitt', nr: '2.2' }, { typ: 'avsnitt', nr: '2.3' }], pagar: { typ: 'avsnitt', nr: '2.1' } };
+  const rk = L.byggrad({ kapitel: [1, 2] }, I, ko);
+  assert.strictEqual(rk.rubrik, 'Bygger avsnitt 2.1.');
+  assert.strictEqual(rk.detalj, 'Kapitel 2 av 2 · 2 i kö');
+  const rp = L.byggrad({ kapitel: [1, 2] }, I, { poster: [{ typ: 'avsnitt', nr: '2.3' }], pausad: true, fel: { typ: 'avsnitt', nr: '2.2' } });
+  assert.strictEqual(rp.detalj, 'Kapitel 2 av 2 · Kön pausad · 1 i kö');
+  assert.strictEqual(L.byggrad({ klar: true }, I, ko), null, 'allt klart: ingen rad');
+  assert.strictEqual(L.byggrad({ kapitel: [1, 5], tentor: [3, 13], blad: [0, 8] }).detalj, 'Kapitel 2 av 5 · 3 av 13 tentor · 0 av 8 blad', 'utan I som förut');
+});
+
+test('kön: lägga till, ta bort, tömma', () => {
+  const tom = L.koTom();
+  assert.deepStrictEqual(tom, { poster: [], pagar: null, pausad: false, fel: null });
+  const a = { typ: 'avsnitt', nr: '2.2' }, k = { typ: 'kapitel', nr: '2' };
+  let ko = L.koLagg(tom, a);
+  ko = L.koLagg(ko, a);
+  assert.deepStrictEqual(ko.poster, [a], 'inga dubbletter');
+  ko = L.koLagg(Object.assign({}, ko, { pagar: k }), k);
+  assert.deepStrictEqual(ko.poster, [a], 'det som pågår läggs inte i kön');
+  assert.strictEqual(L.koPlats(ko, a), 1);
+  assert.strictEqual(L.koPlats(ko, k), 0);
+  assert.deepStrictEqual(L.koTaBort(ko, a).poster, []);
+  const fel = { poster: [a], pagar: null, pausad: true, fel: k };
+  assert.deepStrictEqual(L.koTom(fel), tom, 'Töm kön');
+  assert.strictEqual(L.koId(a), 'a2.2');
+  assert.strictEqual(L.koId(k), 'k2');
+  assert.strictEqual(L.koUpptagen(tom), false);
+  assert.strictEqual(L.koUpptagen({ poster: [], pagar: a }), true);
+  assert.strictEqual(L.koUpptagen(fel), true, 'pausad kö: nya hamnar i kön');
+  assert.strictEqual(L.koUpptagen(null), false);
+});
+
+test('knappLage: bygg, lägg i kö, i kö, pågår, ingen knapp', () => {
+  const st = { kapitel: [1, 2] }, a = { typ: 'avsnitt', nr: '2.2' }, k = { typ: 'kapitel', nr: '2' };
+  assert.strictEqual(L.knappLage(I, st, null, a), 'bygg');
+  assert.strictEqual(L.knappLage(I, st, null, { typ: 'avsnitt', nr: '1.1' }), null, 'inläst');
+  assert.strictEqual(L.knappLage(I, null, null, a), null, 'inget bygge');
+  assert.strictEqual(L.knappLage(I, { kapitel: [0, 2], avsnitt: ['2.1', '2.2', '2.3'] }, null, k), null, 'hela kapitlet inläst');
+  assert.strictEqual(L.knappLage(I, st, { poster: [], pagar: { typ: 'avsnitt', nr: '2.1' } }, a), 'ko');
+  assert.strictEqual(L.knappLage(I, st, { poster: [a], pagar: { typ: 'avsnitt', nr: '2.1' } }, a), 'iko');
+  assert.strictEqual(L.knappLage(I, st, { poster: [], pagar: a }, a), 'pagar');
+  assert.strictEqual(L.knappLage(I, st, { poster: [], pagar: k }, { typ: 'avsnitt', nr: '2.3' }), 'pagar', 'avsnitt i kapitlet som byggs');
+  assert.strictEqual(L.knappLage(I, st, { poster: [k], pagar: null, pausad: true }, a), 'iko', 'avsnitt i ett köat kapitel');
+});
+
+test('byggNotis: nya avsnitt, helt kapitel, fel', () => {
+  const fore = { kapitel: [1, 2] };
+  const n1 = L.byggNotis(I, fore, { kapitel: [1, 2], avsnitt: ['2.2'] });
+  assert.deepStrictEqual(n1, { typ: 'klar', text: 'Avsnitt 2.2 är inläst · 1 uppgift', mal: '#a-2.2' });
+  const n2 = L.byggNotis(I, fore, { kapitel: [2, 2], klar: true });
+  const antal = ['2.1', '2.2', '2.3'].reduce((s, n) => s + I.uppgifterIAvsnitt(n).length, 0);
+  assert.deepStrictEqual(n2, { typ: 'klar', text: 'Kapitel 2 är inläst · ' + antal + ' uppgifter', mal: '#kap-2' });
+  assert.strictEqual(L.byggNotis(I, fore, fore), null, 'inget nytt');
+  assert.strictEqual(L.byggNotis(I, null, null), null);
+  const nf = L.byggNotis(I, fore, fore, null, { poster: [], pausad: true, fel: { typ: 'avsnitt', nr: '2.2' } });
+  assert.deepStrictEqual(nf, { typ: 'fel', text: 'Avsnitt 2.2 blev inte klart. Försök igen.', post: { typ: 'avsnitt', nr: '2.2' } });
+  assert.strictEqual(L.byggNotis(I, fore, fore, { fel: { typ: 'avsnitt', nr: '2.2' } }, { fel: { typ: 'avsnitt', nr: '2.2' } }), null, 'samma fel: ingen ny notis');
+  assert.ok(!/\b(jag|mig)\b/i.test(JSON.stringify([n1, n2, nf])));
 });

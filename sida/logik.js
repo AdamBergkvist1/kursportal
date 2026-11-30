@@ -222,20 +222,83 @@
     });
     return N;
   }
-  // Raden överst medan bygget pågår. status = innehall/status: {klar, kapitel:[klara,totalt], tentor:[…], blad:[…]}.
-  function byggrad(st) {
+  /* Bygge per avsnitt (BESLUT 2026-11-30). status = innehall/status: {klar, kapitel:[klara,totalt], tentor, blad,
+     kapitel_lista:[{nr,klar}], avsnitt:[inlästa avsnitt]}. Gammal status utan listor: de första kapitlen är inlästa.
+     Inget bygge (null) eller klart = allt inläst. */
+  function inlasta(I, st) {
+    var ut = {}, allt = function (k) { (k.avsnitt || []).forEach(function (a) { ut[a.nr] = true; }); };
+    if (!st || st.klar) { I.kapitel.forEach(allt); return ut; }
+    if (st.kapitel_lista && st.kapitel_lista.length) st.kapitel_lista.forEach(function (x) { if (x.klar) I.kapitel.forEach(function (k) { if (String(k.nr) === String(x.nr)) allt(k); }); });
+    else if (st.kapitel && st.kapitel.length === 2) I.kapitel.slice(0, st.kapitel[0]).forEach(allt);
+    (st.avsnitt || []).forEach(function (nr) { if (I.avsnitt[nr]) ut[nr] = true; });
+    return ut;
+  }
+  function avsnittOlast(I, st, nr) { return !!I.avsnitt[nr] && !inlasta(I, st)[nr]; }
+  function kapitelLage(I, st, kap) {
+    var k = I.kapitel.filter(function (x) { return String(x.nr) === String(kap); })[0], m = inlasta(I, st), av = (k && k.avsnitt) || [];
+    var saknas = av.filter(function (a) { return !m[a.nr]; }).map(function (a) { return a.nr; });
+    return { inlasta: av.length - saknas.length, totalt: av.length, saknas: saknas };
+  }
+  function kapitelOlast(I, st, kap) { return kapitelLage(I, st, kap).saknas.length > 0; }
+  // Kapitlet som knappen i raden överst bygger: det första som inte är helt inläst, annars null.
+  function nastaKapitel(I, st) {
+    if (!st || st.klar) return null;
+    var k = I.kapitel.filter(function (x) { return kapitelOlast(I, st, x.nr); })[0];
+    return k ? String(k.nr) : null;
+  }
+  // Raden överst medan bygget pågår. Med I räknas kapitlen per avsnitt; med kön visas vad som byggs och vad som väntar.
+  function byggrad(st, I, ko) {
     if (!st || st.klar) return null;
     var del = function (k) { return (st[k] && st[k].length === 2) ? st[k] : [0, 0]; }, kap = del('kapitel'), ten = del('tentor'), bl = del('blad'), d = [];
-    if (kap[1]) d.push(kap[0] >= kap[1] ? 'Kapitlen klara' : 'Kapitel ' + (kap[0] + 1) + ' av ' + kap[1]);
+    var klara = kap[0], totalt = kap[1];
+    if (I && I.kapitel && kap[1]) {
+      var n = nastaKapitel(I, st), m = inlasta(I, st);
+      klara = Object.keys(m).length; totalt = I.avsnittOrdning.length;
+      if (!n) d.push('Kapitlen klara');
+      else { var l = kapitelLage(I, st, n); d.push(l.inlasta ? 'Kapitel ' + n + ': ' + l.inlasta + ' av ' + l.totalt + ' avsnitt' : 'Kapitel ' + n + ' av ' + kap[1]); }
+    } else if (kap[1]) d.push(kap[0] >= kap[1] ? 'Kapitlen klara' : 'Kapitel ' + (kap[0] + 1) + ' av ' + kap[1]);
     if (ten[1]) d.push(ten[0] + ' av ' + ten[1] + ' tentor');
     if (bl[1]) d.push(bl[0] + ' av ' + bl[1] + ' blad');
-    var tot = kap[1] + ten[1] + bl[1];
-    return { rubrik: 'Kursen läses in.', text: 'En del fungerar redan, resten blir tillgängligt så fort det är klart.', detalj: d.join(' · '), andel: tot ? (kap[0] + ten[0] + bl[0]) / tot : 0 };
+    if (ko && ko.pausad) d.push('Kön pausad');
+    if (ko && ko.poster && ko.poster.length) d.push(ko.poster.length + ' i kö');
+    var tot = totalt + ten[1] + bl[1];
+    return { rubrik: ko && ko.pagar ? 'Bygger ' + koNamn(ko.pagar) + '.' : 'Kursen läses in.', text: 'En del fungerar redan, resten blir tillgängligt så fort det är klart.', detalj: d.join(' · '), andel: tot ? (klara + ten[0] + bl[0]) / tot : 0 };
   }
-  // Kapitlet som knappen i raden överst bygger: nästa olästa medan bygget pågår, annars null.
-  function nastaKapitel(st) {
-    if (!st || st.klar || !st.kapitel || st.kapitel.length !== 2) return null;
-    return st.kapitel[0] < st.kapitel[1] ? String(st.kapitel[0] + 1) : null;
+  // Kön (portal/byggko): {poster:[{typ:'avsnitt'|'kapitel', nr}], pagar, pausad, fel}. Körningen startar nästa när den är klar.
+  function koTom() { return { poster: [], pagar: null, pausad: false, fel: null }; }
+  function koId(p) { return p ? (p.typ === 'kapitel' ? 'k' : 'a') + p.nr : ''; }
+  function koNamn(p) { return (p.typ === 'kapitel' ? 'kapitel ' : 'avsnitt ') + p.nr; }
+  function koNorm(ko) { return Object.assign(koTom(), ko || {}, { poster: ((ko && ko.poster) || []).slice() }); }
+  function koLagg(ko, p) {
+    var k = koNorm(ko);
+    if (koId(k.pagar) === koId(p) || k.poster.some(function (x) { return koId(x) === koId(p); })) return k;
+    k.poster.push({ typ: p.typ, nr: String(p.nr) });
+    return k;
+  }
+  function koTaBort(ko, p) { var k = koNorm(ko); k.poster = k.poster.filter(function (x) { return koId(x) !== koId(p); }); return k; }
+  function koPlats(ko, p) { var i = ((ko && ko.poster) || []).map(koId).indexOf(koId(p)); return i + 1; }
+  // Upptagen = ett nytt bygge hamnar i kön i stället för att starta (något pågår, väntar eller kön är pausad).
+  function koUpptagen(ko) { return !!(ko && (ko.pagar || ko.pausad || (ko.poster && ko.poster.length))); }
+  // Knappens läge för ett avsnitt eller kapitel: null (ingen knapp), 'bygg', 'ko' (lägg i kö), 'iko', 'pagar'.
+  function knappLage(I, st, ko, p) {
+    if (p.typ === 'kapitel' ? !kapitelOlast(I, st, p.nr) : !avsnittOlast(I, st, p.nr)) return null;
+    var kapAv = p.typ === 'avsnitt' && I.avsnitt[p.nr] ? String(I.avsnitt[p.nr].kapitel.nr) : null;
+    var traff = function (x) { return x && (koId(x) === koId(p) || (kapAv && x.typ === 'kapitel' && String(x.nr) === kapAv)); };
+    if (ko && traff(ko.pagar)) return 'pagar';
+    if (ko && (ko.poster || []).some(traff)) return 'iko';
+    return koUpptagen(ko) ? 'ko' : 'bygg';
+  }
+  // Notisen i hörnet efter en ändring av status eller kö: ett nytt fel, eller det som just blev inläst.
+  function byggNotis(I, fore, efter, koFore, koEfter) {
+    if (koEfter && koEfter.fel && !(koFore && koId(koFore.fel) === koId(koEfter.fel))) return { typ: 'fel', text: (koEfter.fel.typ === 'kapitel' ? 'Kapitel ' : 'Avsnitt ') + koEfter.fel.nr + ' blev inte klart. Försök igen.', post: koEfter.fel };
+    if (!efter) return null;
+    var f = inlasta(I, fore), e = inlasta(I, efter), nya = I.avsnittOrdning.filter(function (nr) { return e[nr] && !f[nr]; });
+    if (!nya.length) return null;
+    var antal = nya.reduce(function (s, nr) { return s + I.uppgifterIAvsnitt(nr).length; }, 0), upp = antal + (antal === 1 ? ' uppgift' : ' uppgifter');
+    var kap = String(I.avsnitt[nya[0]].kapitel.nr), helt = I.kapitel.filter(function (k) { return String(k.nr) === kap; })[0];
+    if (helt && nya.length === helt.avsnitt.length && nya.every(function (nr) { return String(I.avsnitt[nr].kapitel.nr) === kap; })) return { typ: 'klar', text: 'Kapitel ' + kap + ' är inläst · ' + upp, mal: '#kap-' + kap };
+    if (nya.length === 1) return { typ: 'klar', text: 'Avsnitt ' + nya[0] + ' är inläst · ' + upp, mal: '#a-' + nya[0] };
+    return { typ: 'klar', text: 'Avsnitt ' + nya.join(', ') + ' är inlästa · ' + upp, mal: '#a-' + nya[0] };
   }
   // Ska knappen "Bygg kapitel N nu" synas? Bara medan bygget pågår och kapitlet ännu inte är läst. Inget bygge (klart eller okänt) = ingen knapp.
   function kapitelSaknas(st, kap) {
@@ -542,6 +605,7 @@
     fortsatt: fortsatt, hashTitel: hashTitel, overblick: overblick, sekunder: sekunder, ytLank: ytLank, videorFor: videorFor, forslagFor: forslagFor, tomtSkal: tomtSkal, nyttBeslut: nyttBeslut, sokPagar: sokPagar, videoSokKnapp: videoSokKnapp, kanalText: kanalText, skalText: skalText, sokSteg: sokSteg, sokUtfall: sokUtfall, forslagIKapitel: forslagIKapitel,
     sokNorm: sokNorm, sokIndex: sokIndex, sok: sok, SOKRUBRIK: SOKRUBRIK,
     uppgiftsFraga: uppgiftsFraga, avsnittsFraga: avsnittsFraga, LEDTRAD: LEDTRAD, LOSNING: LOSNING, samtalDok: samtalDok,
-    tentaVikter: tentaVikter, opVikter: opVikter, karnaLista: karnaLista, kapitelSaknas: kapitelSaknas, nastaKapitel: nastaKapitel, opKapitel: opKapitel, opInlast: opInlast };
+    tentaVikter: tentaVikter, opVikter: opVikter, karnaLista: karnaLista, kapitelSaknas: kapitelSaknas, nastaKapitel: nastaKapitel, inlasta: inlasta, avsnittOlast: avsnittOlast, kapitelLage: kapitelLage, kapitelOlast: kapitelOlast,
+    koTom: koTom, koId: koId, koNamn: koNamn, koLagg: koLagg, koTaBort: koTaBort, koPlats: koPlats, koUpptagen: koUpptagen, knappLage: knappLage, byggNotis: byggNotis, opKapitel: opKapitel, opInlast: opInlast };
   if (typeof module !== 'undefined' && module.exports) module.exports = Logik; else root.Logik = Logik;
 })(this);

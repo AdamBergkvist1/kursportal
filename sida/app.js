@@ -597,7 +597,7 @@
     var r = L.byggrad(BYGG);
     if (!r) return '<div id="byggrad" hidden></div>';
     return '<div class="byggrad" id="byggrad" role="status"><span class="puls" aria-hidden="true"></span><span><b>' + esc(r.rubrik) + '</b> ' + esc(r.text) + (r.detalj ? ' <span class="liten">' + esc(r.detalj) + '</span>' : '') + '</span>' +
-      '<span class="stapel2" aria-hidden="true"><i style="width:' + Math.round(r.andel * 100) + '%"></i></span>' + byggKnapp(L.nastaKapitel(BYGG), true) + '</div>';
+      '<span class="stapel2" aria-hidden="true"><i style="width:' + Math.round(r.andel * 100) + '%"></i></span>' + byggKnapp(L.nastaKapitel(I, BYGG), true) + '</div>';
   }
   function visaNotis(t) { var e = document.createElement('div'); e.className = 'notis'; e.setAttribute('role', 'status'); e.textContent = t; document.body.appendChild(e); setTimeout(function () { e.remove(); }, 6000); }
   // Nytt innehåll medan portalen är öppen. Inget flyttar sig: en öppen uppgift som blir inläst får text,
