@@ -235,8 +235,13 @@ samlingen `innehall`, och portalen lägger dem över den inbyggda datan utan oml
 - `innehall/uppgifter-kap<N>` (och `uppgifter-blad-<nyckel>`):
   `{"typ": "uppgifter", "uppgifter": {"<nr>": {…som i uppgifter.json…}}}`.
 - `innehall/tenta-<id>`: `{"typ": "tenta", "tenta": {…en tenta som i tentor.json…}}`.
-- `innehall/status`: `{"klar": false, "kapitel": [klara, totalt], "tentor": [klara, totalt], "blad": [klara, totalt]}`.
-  Raden överst i portalen byggs ur den (`logik.byggrad`) och försvinner när `klar` är `true`.
+- `innehall/status`: `{"klar": false, "kapitel": [klara, totalt], "tentor": [klara, totalt], "blad": [klara, totalt],
+  "kapitel_lista": [{"nr", "klar"}], "avsnitt": ["2.3"]}`. `avsnitt` = inlästa avsnitt i kapitel som inte är klara
+  (bygge per avsnitt, BESLUT 2026-11-30; saknas när inget sådant finns). Raden överst i portalen byggs ur den
+  (`logik.byggrad`) och försvinner när `klar` är `true`. Vad som är inläst: `logik.inlasta`.
+- `portal/byggko` (portalens egen samling, skrivs av portalen och körningen):
+  `{"poster": [{"typ": "avsnitt"|"kapitel", "nr"}], "pagar": post|null, "pausad": false, "fel": post|null}`.
+  Ett bygge i taget; körningen startar nästa när den är klar, ett fel pausar kön (BYGGKORNING steg 11).
 
 Id:n ändras aldrig: uppgifternas nummer kommer ur boken och tentornas id ur filnamnen. Därför
 ligger status, stjärnor och samtal kvar när innehållet fylls på. När allt är klart publiceras

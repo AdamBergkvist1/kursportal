@@ -411,12 +411,18 @@ def underlag(arbete, kursmapp, kap, beslut_fil, ut_fil):
             for a in (v.get('avsnitt') or []) if mal is not None else []:
                 mal[a] = mal.get(a, 0) + 1
     kapitlet = next((k for k in struktur.get('kapitel') or [] if str(k.get('nr')) == kap), None)
+    bara = None
+    if kapitlet is None:
+        # ett avsnitts nummer: bara det avsnittet, i sitt kapitel (bygge per avsnitt, BESLUT 2026-11-30)
+        kapitlet = next((k for k in struktur.get('kapitel') or [] if any(str(a.get('nr')) == kap for a in k.get('avsnitt') or [])), None)
+        bara = kap
     if kapitlet is None:
         raise SystemExit('Kapitel %s finns inte i struktur.json' % kap)
+    kap = str(kapitlet['nr'])
     avsnitt = []
     for a in kapitlet.get('avsnitt') or []:
         g, o = godkanda.get(a['nr'], 0), obesvarade.get(a['nr'], 0)
-        avsnitt.append({'nr': a['nr'], 'titel': a.get('titel', ''), 'godkanda': g, 'obesvarade': o, 'sok': g + o < MAX_PER_AVSNITT})
+        avsnitt.append({'nr': a['nr'], 'titel': a.get('titel', ''), 'godkanda': g, 'obesvarade': o, 'sok': g + o < MAX_PER_AVSNITT and bara in (None, str(a['nr']))})
     kallor = [{'typ': 'kurs', 'url': u} for u in (upp.get('lankar') or {}).get('videor') or []]
     if ((upp.get('kurs') or {}).get('installningar') or {}).get('intuition'):
         kallor.append({'typ': 'intuition'})
@@ -768,6 +774,7 @@ def kor(arbete, kursmapp, kap, beslut_fil, sokord_fil=None):
     ut = {'kapitel': kap, 'katalog': katalog(arbete)}
     und_fil = os.path.join(arbete, 'videouppdrag.json')
     ut.update(underlag(arbete, km, kap, beslut_fil, und_fil))
+    kap = ut['kapitel']  # ett avsnitts nummer blir dess kapitel
     logg_fil = os.path.join(arbete, 'resultat', 'videologg.json')
     logg = _las(logg_fil, {}) or {}
     nya_ord = _las(sokord_fil, {}) if sokord_fil else {}

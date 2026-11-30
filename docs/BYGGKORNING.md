@@ -44,7 +44,10 @@ Ett `<routine-fire-payload>`-block med en rad JSON:
 valfria fält. Saknas blocket: svara "Väntar på uppgifter från Mina kurser." och sluta.
 
 - `kapitel`: lista med kapitel att bygga, till exempel `["2"]`. Utelämnat = nästa kapitel som inte
-  är byggt. Ett bygge gör alltid ett kapitel (BESLUT 2026-11-06), aldrig hela kursen på en gång.
+  är byggt. Aldrig hela kursen på en gång (BESLUT 2026-11-06).
+- `avsnitt`: lista med ett avsnitt att bygga, till exempel `["2.3"]`, i stället för `kapitel` (BESLUT 2026-11-30):
+  avsnittets bokuppgifter, tentornas svar till avsnittets tentauppgifter och videosöket för avsnittet. Bladen
+  följer med när kapitlets sista avsnitt byggs.
 - `del`: `"grund"` (kapitelbygget, hela den här filen) eller `"videor"` (bara videosöket för `kapitel`,
   startat med "Hitta videor" / "Fler förslag" i portalen). Se avsnittet **Videosöket** sist.
 
@@ -171,15 +174,17 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
 - Det skickas med nästa påfyllning.
 
 ### 6–8. AI-delarna (ett kapitel i taget, BESLUT 2026-11-06)
-- Ett anrop: `python3 ~/motor/bygg/grund.py grupper ~/arbete <metod> '<kapitel>'`, där `<kapitel>` är
-  indatats `kapitel` som JSON (`'["2"]'`). Utan `kapitel` i indata: utelämna argumentet, så väljs
-  nästa kapitel som inte är byggt. Skriptet skriver ut `{"kapitel", "grupper": [{namn, avsnitt, fil}]}`:
+- Ett anrop: `python3 ~/motor/bygg/grund.py grupper ~/arbete <metod> '<val>'`, där `<val>` är
+  `{"kapitel": <indatats kapitel>}` eller `{"avsnitt": <indatats avsnitt>}` som JSON (`'{"avsnitt": ["2.3"]}'`).
+  Utan båda i indata: utelämna argumentet, så väljs nästa kapitel som inte är byggt. Ett kapitel som redan
+  har byggda avsnitt byggs som sina återstående avsnitt (inget görs om). Skriptet skriver ut
+  `{"kapitel", "avsnitt", "grupper": [{namn, avsnitt, fil}]}` (`avsnitt` i en grupp = `A`, `B`, `D` eller `E`):
   - `A`: bokens uppgifter i kapitlet
   - `B`: uppgifterna i alla tentor som inte är gjorda (inte lösningarna), i grupper på högst 4
   - `E`: svar och lösningar för de tentauppgifter som hör till kapitlet (kommer först när B är klart)
   - `D`: bladen som hör till kapitlet
   - det som redan har resultat hoppas över
-- Logga vilket kapitel som byggs ("Bygger kapitel 2").
+- Logga vad som byggs ("Bygger kapitel 2" eller "Bygger avsnitt 2.3").
 - **Varje underagent får:**
   - sökvägen `~/motor/docs/BYGGKORNING-AGENTER.md` och sitt avsnitt (`A`, `B`, `D` eller `E`)
   - sin uppdragsfil (`fil`), med resultatfilernas sökvägar
@@ -202,7 +207,8 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
 
 ### 8b. videor (bara när `kurs.installningar.videosok` är på i `uppdrag.json`)
 - Sist i kapitelbygget, för kapitlet som byggdes: **Videosöket**, "I kapitelbygget" nedan. Lägg `videor` före
-  `portal` i `ordning`.
+  `portal` i `ordning`. I ett avsnittsbygge: ge avsnittets nummer i stället för kapitlets till `sokord-saknas` och
+  `kor` (`kor ~/arbete ~/kurs 2.3 …`), så söks bara avsnittet.
 
 ### 9. portal (slutsteget)
 1. Kör `fyll`. Ger den `fel`: rätta resultatfilerna, inte koden, och kör igen, högst tre gånger.
@@ -216,6 +222,16 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
 - **Sista status:** `status: "klar"`, plus `sammanfattning` = en mening om vad som byggdes och hur
   lång tid det tog. Skicka den i samma batch som `matning`.
 - Avsluta med samma mening som svar. Den blir en avisering.
+
+### 11. kön (sist i varje `grund`-körning, även när den slutar med `fel`; BESLUT 2026-11-30)
+Ett bygge i taget. Portalen lägger byggen som väntar i `portal/byggko` och skriver `pagar` när den startar ett.
+- `ArtifactData` `get` `portal/byggko` och `installning/bygg` i portalen (`url` = `portal` ur statusen).
+- `python3 ~/motor/bygg/grund.py ko-efter '<kön som JSON, eller null>' '<indata som JSON>' <ok|fel>` (`fel` när
+  körningen slutar med status `fel`). En rad: `{"ko", "starta"}`.
+- Skriv `portal/byggko` = `ko` (med versionen). Vid `fel` pausas kön och portalen visar felet; inget startas.
+- `starta` inte `null`: `fire_trigger` med `trigger_id` = `trigger` ur `installning/bygg` och samma indata som den
+  här körningen, men `kapitel` eller `avsnitt` = `[starta.nr]` (och inte det andra fältet). Logga "Startar nästa i
+  kön: avsnitt 2.4." Går anropet inte: skriv kön igen med `pausad: true` och `fel` = `starta`.
 
 ## Videosöket (PLAN 6.3, skriptsöket BESLUT 2026-11-29)
 

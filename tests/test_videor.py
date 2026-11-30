@@ -603,3 +603,11 @@ def test_natdiagnos_provar_alla_mal(monkeypatch):
     assert [p['status'] for p in r['prov']] == [200, 200, 200, 200, 404]
     assert r['proxy'] is True and 'losen' not in json.dumps(r)
     assert r['prov'][-1]['svar'] == 'nope'
+
+
+def test_underlag_ett_avsnitt(miljo):
+    # bygge per avsnitt (BESLUT 2026-11-30): kap = avsnittets nummer söker bara avsnittet, i dess kapitel
+    r, u = _underlag(miljo, kap='3.2')
+    assert u['kapitel'] == '3' and r['kapitel'] == '3'
+    assert [a['nr'] for a in u['avsnitt'] if a['sok']] == ['3.2']
+    assert r['avsnitt_sok'] == 1

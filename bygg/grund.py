@@ -338,6 +338,8 @@ def sammanstall(arbete, kursmapp):
         ai = {}
         for g in upp['uppgiftsgrupper']:
             ai.update(_las(g['resultat'], {}) or {})
+            for nr in sorted({u['avsnitt'] for u in g['uppgifter'] if u.get('avsnitt')}, key=_avsnr):
+                ai.update(_las(avs_resultat(g, nr), {}) or {})
         for nr, x in utk['uppgifter'].items():
             a = ai.get(nr) or {}
             f = x['facit']
@@ -422,12 +424,14 @@ def innehall(arbete, kursmapp, utmapp):
     klara_kap = 0
     kap_lista = []
     for g in upp['uppgiftsgrupper']:
-        klar_g = os.path.exists(g['resultat'])
+        klar_g = kapitel_klart(upp, arbete, g)
         kap_lista.append({'nr': str(g['kapitel']), 'klar': klar_g})
-        if not klar_g:
+        nr = set(_las(g['resultat'], {}) or {})
+        for a in {u['avsnitt'] for u in g['uppgifter'] if u.get('avsnitt')}:
+            nr |= set(_las(avs_resultat(g, a), {}) or {})
+        klara_kap += 1 if klar_g else 0
+        if not klar_g and not nr:
             continue
-        klara_kap += 1
-        nr = {n for n in (_las(g['resultat'], {}) or {})}
         docs['uppgifter-kap%s' % g['kapitel']] = {'typ': 'uppgifter', 'uppgifter': {n: u for n, u in uppg.items() if n in nr and u.get('inlast')}}
     klara_blad = 0
     for b in upp['blad']:
@@ -442,6 +446,11 @@ def innehall(arbete, kursmapp, utmapp):
     st = {'kapitel': [klara_kap, len(upp['uppgiftsgrupper'])], 'tentor': [len([t for t in tentor if t.get('inlast')]), n_ten], 'blad': [klara_blad, len(upp['blad'])]}
     st = dict({'klar': all(a >= b for a, b in st.values())}, **st)
     st['kapitel_lista'] = kap_lista
+    klara_kapnr = {x['nr'] for x in kap_lista if x['klar']}
+    kav = _kap_av(upp)
+    halv = sorted((nr for nr in avsnitt_klara(upp, arbete) if not any(nr in kav.get(k, []) for k in klara_kapnr)), key=_avsnr)
+    if halv:
+        st['avsnitt'] = halv  # inlästa avsnitt i kapitel som inte är klara (BESLUT 2026-11-30)
     docs['status'] = st
     ka = _las(os.path.join(kursmapp, 'karna.json'))
     if ka and ka.get('operationer'):
@@ -456,11 +465,90 @@ def innehall(arbete, kursmapp, utmapp):
     return sorted(docs)
 
 
-def nasta_kapitel(upp):
-    """Det första kapitlet vars uppgifter inte är byggda, eller None när alla är klara."""
+def _avsnr(nr):
+    return [int(x) if x.isdigit() else x for x in re.split(r'[.]', str(nr))]
+
+
+def avs_resultat(g, nr):
+    """Resultatfilen för ett avsnitts bokuppgifter (bygge per avsnitt, BESLUT 2026-11-30)."""
+    return re.sub(r'\.json$', '-avs%s.json' % nr, g['resultat'])
+
+
+def _kap_av(upp):
+    ut = {}
+    for a in (upp.get('bok') or {}).get('avsnitt') or []:
+        ut.setdefault(str(a['kapitel']), []).append(str(a['nr']))
+    return ut
+
+
+def _bestallda(arbete):
+    return _las(os.path.join(arbete, 'ai', 'avsnitt.json'), []) if arbete else []
+
+
+def _avsnitt_klart(upp, g, nr):
+    """Avsnittets bokuppgifter (A) och tentornas svar (E) finns."""
+    if any(u.get('avsnitt') == nr for u in g['uppgifter']) and not os.path.exists(avs_resultat(g, nr)):
+        return False
+    for t in upp['tentor']:
+        r = _las(t['resultat']) if os.path.exists(t['resultat']) else None
+        if not t.get('losningssidor') or not r:
+            continue
+        if any(nr in avsnittsnummer(x.get('avsnitt')) and not x.get('svar') for x in r.get('uppgifter') or []) \
+                and not os.path.exists(los_resultat(t, nr)) and not os.path.exists(los_resultat(t, g['kapitel'])):
+            return False
+    return True
+
+
+def avsnitt_klara(upp, arbete=None):
+    """Inlästa avsnitt: alla i ett kapitel med kapitelresultat, och beställda avsnitt vars A och E är klara."""
+    kav, best, ut = _kap_av(upp), _bestallda(arbete), set()
     for g in upp['uppgiftsgrupper']:
-        if not os.path.exists(g['resultat']):
+        av = kav.get(str(g['kapitel'])) or sorted({u['avsnitt'] for u in g['uppgifter']}, key=_avsnr)
+        if os.path.exists(g['resultat']):
+            ut.update(av)
+            continue
+        ut.update(nr for nr in av if nr in best and _avsnitt_klart(upp, g, nr))
+    return ut
+
+
+def kapitel_klart(upp, arbete, g):
+    if os.path.exists(g['resultat']):
+        return True
+    av = _kap_av(upp).get(str(g['kapitel'])) or []
+    return bool(av) and set(av) <= avsnitt_klara(upp, arbete)
+
+
+def nasta_kapitel(upp, arbete=None):
+    """Det första kapitlet som inte är helt byggt, eller None när alla är klara."""
+    for g in upp['uppgiftsgrupper']:
+        if not kapitel_klart(upp, arbete, g):
             return g['kapitel']
+    return None
+
+
+def ko_efter(ko, klar_post, lyckades):
+    """Kön (portal/byggko) när körningen är klar: lyckat = starta nästa, fel = pausa (BESLUT 2026-11-30).
+    Ger (ny kö, posten att starta eller None)."""
+    k = {'poster': list((ko or {}).get('poster') or []), 'pagar': (ko or {}).get('pagar'),
+         'pausad': bool((ko or {}).get('pausad')), 'fel': (ko or {}).get('fel')}
+    if klar_post is not None:
+        k['pagar'] = None
+        if not lyckades:
+            k['pausad'], k['fel'] = True, klar_post
+            return k, None
+    if k['pagar'] or k['pausad'] or not k['poster']:
+        return k, None
+    nasta = k['poster'].pop(0)
+    k['pagar'] = nasta
+    return k, nasta
+
+
+def indata_post(indata):
+    """Vad körningen bygger, som en post i kön: {'typ': 'avsnitt'|'kapitel', 'nr'} eller None."""
+    if indata.get('avsnitt'):
+        return {'typ': 'avsnitt', 'nr': str(indata['avsnitt'][0])}
+    if indata.get('kapitel'):
+        return {'typ': 'kapitel', 'nr': str(indata['kapitel'][0])}
     return None
 
 
@@ -468,7 +556,7 @@ def los_resultat(t, kap):
     return re.sub(r'\.json$', '-los-kap%s.json' % kap, t['resultat'])
 
 
-def grupper(arbete, metod='bild', max_uppgifter=40, max_tentor=4, kapitel=None):
+def grupper(arbete, metod='bild', max_uppgifter=40, max_tentor=4, kapitel=None, avsnitt=None):
     """Underagenternas uppdrag (BYGGKORNING steg 6–8), ett kapitel i taget (BESLUT 2026-11-06).
     kapitel = lista med kapitel att bygga; None = nästa kapitel som inte är byggt.
     - A: bokens uppgifter i kapitlen
@@ -478,29 +566,50 @@ def grupper(arbete, metod='bild', max_uppgifter=40, max_tentor=4, kapitel=None):
     - D: bladen som hör till kapitlen (blad utan känt kapitel följer med det första kapitlet)
     Skriver en fil per underagent i <arbete>/ai/grupper/ och ger [{namn, avsnitt, fil, resultat}].
     Tentorna granskas inte (BESLUT 2026-11-07; före: granskare C för tentorna, nivå B).
-    Det som redan har resultat hoppas över. Kör igen när B är klart, så kommer E med."""
+    Det som redan har resultat hoppas över. Kör igen när B är klart, så kommer E med.
+    avsnitt = lista med avsnitt att bygga (BESLUT 2026-11-30): A och E bara för avsnitten, bladen när kapitlet
+    blir komplett. Ett kapitel som redan har byggda avsnitt byggs som sina återstående avsnitt."""
     upp = _las(os.path.join(arbete, 'uppdrag.json'))
     mapp = os.path.join(arbete, 'ai', 'grupper')
     os.makedirs(mapp, exist_ok=True)
     avs = (upp.get('bok') or {}).get('avsnitt') or []
-    if kapitel is None:
-        n = nasta_kapitel(upp)
+    kav, best = _kap_av(upp), _bestallda(arbete)
+    klara = avsnitt_klara(upp, arbete)
+    avsnitt = [str(a) for a in avsnitt or []]
+    if kapitel is None and not avsnitt:
+        n = nasta_kapitel(upp, arbete)
         kapitel = [n] if n else []
-    kapitel = [str(k) for k in kapitel]
+    kapitel = [str(k) for k in kapitel or []]
+    gkap = {str(g['kapitel']): g for g in upp['uppgiftsgrupper']}
+    for k in list(kapitel):
+        if any(nr in best for nr in kav.get(k, [])) and not os.path.exists(gkap[k]['resultat'] if k in gkap else ''):
+            kapitel.remove(k)
+            avsnitt += [nr for nr in kav[k] if nr not in klara and nr not in avsnitt]
+    avs_kap = {nr: next((k for k, v in kav.items() if nr in v), nr.split('.')[0]) for nr in avsnitt}
+    if avsnitt:
+        _skriv(os.path.join(arbete, 'ai', 'avsnitt.json'), sorted(set(best) | set(avsnitt), key=_avsnr))
+    alla_kap = kapitel + [k for k in dict.fromkeys(avs_kap.values()) if k not in kapitel]
     forsta = upp['uppgiftsgrupper'][0]['kapitel'] if upp['uppgiftsgrupper'] else None
     ut = []
 
     def lagg(namn, avsnitt, data, resultat):
         fil = os.path.join(mapp, re.sub(r'[^\w.-]+', '_', namn) + '.json')
-        _skriv(fil, dict(data, avsnitt=avs, metod=metod, kapitel=kapitel))
+        _skriv(fil, dict(data, avsnitt=avs, metod=metod, kapitel=alla_kap))
         ut.append({'namn': namn, 'avsnitt': avsnitt, 'fil': fil, 'resultat': resultat})
 
     kvar = [g for g in upp['uppgiftsgrupper'] if g['kapitel'] in kapitel and not os.path.exists(g['resultat'])]
+    for nr in avsnitt:
+        g = gkap.get(avs_kap[nr])
+        if not g or os.path.exists(g['resultat']) or os.path.exists(avs_resultat(g, nr)):
+            continue
+        lista = [u for u in g['uppgifter'] if u.get('avsnitt') == nr]
+        if lista:
+            kvar.append(dict(g, uppgifter=lista, resultat=avs_resultat(g, nr), del_av=nr))
     grupp, n = [], 0
     for g in kvar + [None]:
         if g is None or (grupp and n + len(g['uppgifter']) > max_uppgifter):
             if grupp:
-                lagg('bok kap ' + ', '.join(x['kapitel'] for x in grupp), 'A', {'uppgiftsgrupper': grupp}, [x['resultat'] for x in grupp])
+                lagg('bok ' + ', '.join(('avs ' + x['del_av']) if x.get('del_av') else ('kap ' + x['kapitel']) for x in grupp), 'A', {'uppgiftsgrupper': grupp}, [x['resultat'] for x in grupp])
             grupp, n = [], 0
         if g is not None:
             if metod != 'text_bild':
@@ -525,11 +634,20 @@ def grupper(arbete, metod='bild', max_uppgifter=40, max_tentor=4, kapitel=None):
                 los.append({'id': t['id'], 'kapitel': kap, 'uppgifter': nr, 'losningssidor': t['losningssidor'],
                             'losning_textlager': t.get('losning_textlager'), 'positioner': {'losning': (t.get('positioner') or {}).get('losning') or {}},
                             'resultat': los_resultat(t, kap)})
+        for nr in avsnitt:
+            n = [str(x.get('nr')) for x in r.get('uppgifter') or []
+                 if nr in avsnittsnummer(x.get('avsnitt')) and not x.get('svar')]
+            if n and not os.path.exists(los_resultat(t, nr)) and not os.path.exists(los_resultat(t, avs_kap[nr])):
+                los.append({'id': t['id'], 'kapitel': nr, 'uppgifter': n, 'losningssidor': t['losningssidor'],
+                            'losning_textlager': t.get('losning_textlager'), 'positioner': {'losning': (t.get('positioner') or {}).get('losning') or {}},
+                            'resultat': los_resultat(t, nr)})
     for i in range(0, len(los), max_tentor):
         d = los[i:i + max_tentor]
         lagg('losningar ' + ', '.join('%s kap %s' % (t['id'], t['kapitel']) for t in d), 'E', {'tentor': d}, [t['resultat'] for t in d])
+    # bladen: kapitlen som byggs hela, och kapitel som blir kompletta med avsnitten i det här bygget
+    hela = list(kapitel) + [k for k in dict.fromkeys(avs_kap.values()) if set(kav.get(k, [])) <= klara | set(avsnitt)]
     blad = [b for b in upp['blad'] if not os.path.exists(b['resultat'])
-            and (b.get('kapitel') in kapitel or (b.get('kapitel') is None and forsta in kapitel))]
+            and (b.get('kapitel') in hela or (b.get('kapitel') is None and forsta in hela))]
     if blad:
         lagg('blad ' + ', '.join(b['nyckel'] for b in blad), 'D', {'blad': blad}, [b['resultat'] for b in blad])
     return ut
@@ -679,10 +797,19 @@ def koppling(utmapp, nu, trigger, sida, kurs, motor):
 if __name__ == '__main__':
     if sys.argv[1:2] == ['grupper'] and len(sys.argv) in (3, 4, 5):
         # grupper <arbete> [metod] [kapitel som JSON-lista, t.ex. '["1"]'; utelämnat = nästa kapitel]
+        # eller {"kapitel": [...]} / {"avsnitt": [...]} (bygge per avsnitt, BESLUT 2026-11-30)
         kap = json.loads(sys.argv[4]) if len(sys.argv) == 5 else None
-        gr = grupper(sys.argv[2], sys.argv[3] if len(sys.argv) >= 4 else 'bild', kapitel=kap)
+        avs = None
+        if isinstance(kap, dict):
+            kap, avs = kap.get('kapitel'), kap.get('avsnitt')
+        gr = grupper(sys.argv[2], sys.argv[3] if len(sys.argv) >= 4 else 'bild', kapitel=kap, avsnitt=avs)
         kapitel = json.load(open(gr[0]['fil']))['kapitel'] if gr else (kap or [])
-        print(json.dumps({'kapitel': kapitel, 'grupper': [{k: x[k] for k in ('namn', 'avsnitt', 'fil')} for x in gr]}, ensure_ascii=False))
+        print(json.dumps({'kapitel': kapitel, 'avsnitt': avs or [], 'grupper': [{k: x[k] for k in ('namn', 'avsnitt', 'fil')} for x in gr]}, ensure_ascii=False))
+        sys.exit(0)
+    if sys.argv[1:2] == ['ko-efter'] and len(sys.argv) == 5:
+        # ko-efter <kö som JSON, eller null> <indata som JSON> <ok|fel>: kön efter körningen och vad som startas härnäst
+        ko, nasta = ko_efter(json.loads(sys.argv[2]), indata_post(json.loads(sys.argv[3])), sys.argv[4] == 'ok')
+        print(json.dumps({'ko': ko, 'starta': nasta}, ensure_ascii=False))
         sys.exit(0)
     if sys.argv[1:2] == ['fyll'] and len(sys.argv) in (7, 8):
         r = fyll(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], json.loads(sys.argv[7]) if len(sys.argv) == 8 else None, kurs_id=sys.argv[6])

@@ -539,3 +539,105 @@ class KopplingSparrar(unittest.TestCase):
             self.assertFalse(os.path.exists(os.path.join(tmp, 'deklaration.json')))
         finally:
             shutil.rmtree(tmp)
+
+
+class Avsnittsbygge(unittest.TestCase):
+    """BESLUT 2026-11-30: ett bygge får vara ett avsnitt. Testboken: kap 1 = 1.1 (uppg 1.1, 1.2), 1.2 (uppg 1.3); kap 2 = 2.1."""
+
+    arbete = Grupper.arbete
+
+    def tentor_b(self, upp, avsnitt='1.2'):
+        for t in upp['tentor']:
+            json.dump({'id': t['id'], 'datum': t['datum'], 'uppgifter': [{'nr': '1', 'text': 'Beräkna.', 'avsnitt': [avsnitt], 'kontroll': {'auto': True, 'granskad': None}}]}, open(t['resultat'], 'w'))
+
+    def test_a_och_e_bara_for_avsnittet(self):
+        arb, upp = self.arbete()
+        self.tentor_b(upp, '1.2')
+        gr = grund.grupper(arb, 'bild', avsnitt=['1.2'])
+        a = [x for x in gr if x['avsnitt'] == 'A']
+        self.assertEqual(len(a), 1)
+        bok = json.load(open(a[0]['fil']))
+        self.assertEqual([u['nr'] for g in bok['uppgiftsgrupper'] for u in g['uppgifter']], ['1.3'], 'bara avsnittets uppgifter')
+        self.assertTrue(bok['uppgiftsgrupper'][0]['resultat'].endswith('uppgifter-kap1-avs1.2.json'))
+        e = [x for x in gr if x['avsnitt'] == 'E']
+        self.assertEqual(len(e), 1)
+        self.assertTrue(all(t['resultat'].endswith('-los-kap1.2.json') for t in json.load(open(e[0]['fil']))['tentor']))
+        self.assertNotIn('D', [x['avsnitt'] for x in gr], 'bladen väntar tills kapitlet är komplett')
+        self.assertNotIn('E', [x['avsnitt'] for x in grund.grupper(arb, 'bild', avsnitt=['1.1'])], 'inga tentauppgifter i 1.1')
+
+    def test_klart_avsnitt_status_och_innehall(self):
+        arb, upp = self.arbete()
+        grund.grupper(arb, 'bild', avsnitt=['1.2'])
+        self.assertEqual(grund.avsnitt_klara(upp, arb), set(), 'inget resultat än')
+        g1 = upp['uppgiftsgrupper'][0]
+        json.dump({'1.3': {'text': 'Vinkel.'}}, open(grund.avs_resultat(g1, '1.2'), 'w'))
+        self.assertEqual(grund.avsnitt_klara(upp, arb), {'1.2'})
+        self.assertFalse(grund.kapitel_klart(upp, arb, g1))
+        self.assertEqual(grund.nasta_kapitel(upp, arb), '1')
+        km = os.path.join(os.path.dirname(arb), 'kurs')
+        self.assertEqual(grund.sammanstall(arb, km), [])
+        u = json.load(open(os.path.join(km, 'uppgifter.json')))
+        self.assertEqual((u['1.3']['text'], u['1.3']['inlast'], u['1.1']['inlast']), ('Vinkel.', True, False))
+        ut = os.path.join(os.path.dirname(arb), 'innehall')
+        docs = grund.innehall(arb, km, ut)
+        self.assertEqual(sorted(json.load(open(os.path.join(ut, 'uppgifter-kap1.json')))['uppgifter']), ['1.3'])
+        st = json.load(open(os.path.join(ut, 'status.json')))
+        self.assertEqual((st['kapitel'], st['avsnitt'], st['kapitel_lista'][0]['klar']), ([0, 2], ['1.2'], False))
+        self.assertIn('status', docs)
+
+    def test_sista_avsnittet_ger_blad_och_klart_kapitel(self):
+        arb, upp = self.arbete()
+        g1 = upp['uppgiftsgrupper'][0]
+        grund.grupper(arb, 'bild', avsnitt=['1.2'])
+        json.dump({'1.3': {'text': 'Vinkel.'}}, open(grund.avs_resultat(g1, '1.2'), 'w'))
+        gr = grund.grupper(arb, 'bild', avsnitt=['1.1'])
+        self.assertIn('D', [x['avsnitt'] for x in gr], 'kapitlet blir komplett: bladen följer med')
+        json.dump({'1.1': {'text': 'A.'}, '1.2': {'text': 'B.'}}, open(grund.avs_resultat(g1, '1.1'), 'w'))
+        self.assertTrue(grund.kapitel_klart(upp, arb, g1))
+        self.assertEqual(grund.nasta_kapitel(upp, arb), '2')
+
+    def test_hela_kapitlet_efter_ett_avsnitt_bygger_bara_resten(self):
+        arb, upp = self.arbete()
+        g1 = upp['uppgiftsgrupper'][0]
+        grund.grupper(arb, 'bild', avsnitt=['1.2'])
+        json.dump({'1.3': {'text': 'Vinkel.'}}, open(grund.avs_resultat(g1, '1.2'), 'w'))
+        gr = grund.grupper(arb, 'bild', kapitel=['1'])
+        a = [x for x in gr if x['avsnitt'] == 'A']
+        self.assertEqual([u['nr'] for g in json.load(open(a[0]['fil']))['uppgiftsgrupper'] for u in g['uppgifter']], ['1.1', '1.2'], 'inget byggs om')
+        self.assertIn('D', [x['avsnitt'] for x in gr])
+
+    def test_gammalt_kapitelbygge_oforandrat(self):
+        arb, upp = self.arbete()
+        gr = grund.grupper(arb, 'bild', kapitel=['1'])
+        bok = json.load(open(gr[0]['fil']))
+        self.assertTrue(bok['uppgiftsgrupper'][0]['resultat'].endswith('uppgifter-kap1.json'))
+        open(upp['uppgiftsgrupper'][0]['resultat'], 'w').write('{}')
+        self.assertEqual(grund.avsnitt_klara(upp, arb), {'1.1', '1.2'}, 'helt kapitel: alla dess avsnitt')
+        self.assertTrue(grund.kapitel_klart(upp, arb, upp['uppgiftsgrupper'][0]))
+
+
+class Byggko(unittest.TestCase):
+    """Kön (portal/byggko): körningen startar nästa när den är klar; ett fel pausar kön (BESLUT 2026-11-30)."""
+
+    def test_klar_startar_nasta(self):
+        a, b = {'typ': 'avsnitt', 'nr': '2.2'}, {'typ': 'avsnitt', 'nr': '2.3'}
+        ko, nasta = grund.ko_efter({'poster': [b], 'pagar': a, 'pausad': False, 'fel': None}, a, True)
+        self.assertEqual(nasta, b)
+        self.assertEqual(ko, {'poster': [], 'pagar': b, 'pausad': False, 'fel': None})
+        ko, nasta = grund.ko_efter(ko, b, True)
+        self.assertEqual((ko, nasta), ({'poster': [], 'pagar': None, 'pausad': False, 'fel': None}, None))
+
+    def test_fel_pausar(self):
+        a, b = {'typ': 'avsnitt', 'nr': '2.2'}, {'typ': 'avsnitt', 'nr': '2.3'}
+        ko, nasta = grund.ko_efter({'poster': [b], 'pagar': a}, a, False)
+        self.assertIsNone(nasta)
+        self.assertEqual(ko, {'poster': [b], 'pagar': None, 'pausad': True, 'fel': a})
+        self.assertEqual(grund.ko_efter(ko, None, True), (ko, None), 'pausad kö: inget startas')
+
+    def test_tom_eller_saknad_ko(self):
+        self.assertEqual(grund.ko_efter(None, None, True), ({'poster': [], 'pagar': None, 'pausad': False, 'fel': None}, None))
+
+    def test_indata(self):
+        self.assertEqual(grund.indata_post({'kapitel': ['2']}), {'typ': 'kapitel', 'nr': '2'})
+        self.assertEqual(grund.indata_post({'avsnitt': ['2.3']}), {'typ': 'avsnitt', 'nr': '2.3'})
+        self.assertIsNone(grund.indata_post({}))
