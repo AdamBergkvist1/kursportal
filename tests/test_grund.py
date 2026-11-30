@@ -569,6 +569,7 @@ class Avsnittsbygge(unittest.TestCase):
         arb, upp = self.arbete()
         grund.grupper(arb, 'bild', avsnitt=['1.2'])
         self.assertEqual(grund.avsnitt_klara(upp, arb), set(), 'inget resultat än')
+        self.assertEqual(json.load(open(os.path.join(arb, 'resultat', 'bestallda-avsnitt.json'))), ['1.2'], 'beställningen sparas bland mellanresultaten')
         g1 = upp['uppgiftsgrupper'][0]
         json.dump({'1.3': {'text': 'Vinkel.'}}, open(grund.avs_resultat(g1, '1.2'), 'w'))
         self.assertEqual(grund.avsnitt_klara(upp, arb), {'1.2'})

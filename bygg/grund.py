@@ -482,7 +482,7 @@ def _kap_av(upp):
 
 
 def _bestallda(arbete):
-    return _las(os.path.join(arbete, 'ai', 'avsnitt.json'), []) if arbete else []
+    return _las(os.path.join(arbete, 'resultat', 'bestallda-avsnitt.json'), []) if arbete else []
 
 
 def _avsnitt_klart(upp, g, nr):
@@ -591,7 +591,7 @@ def grupper(arbete, metod='bild', max_uppgifter=40, max_tentor=4, kapitel=None, 
             avsnitt += [nr for nr in kav[k] if nr not in klara and nr not in avsnitt]
     avs_kap = {nr: next((k for k, v in kav.items() if nr in v), nr.split('.')[0]) for nr in avsnitt}
     if avsnitt:
-        _skriv(os.path.join(arbete, 'ai', 'avsnitt.json'), sorted(set(best) | set(avsnitt), key=_avsnr))
+        _skriv(os.path.join(arbete, 'resultat', 'bestallda-avsnitt.json'), sorted(set(best) | set(avsnitt), key=_avsnr))
     alla_kap = kapitel + [k for k in dict.fromkeys(avs_kap.values()) if k not in kapitel]
     forsta = upp['uppgiftsgrupper'][0]['kapitel'] if upp['uppgiftsgrupper'] else None
     ut = []
