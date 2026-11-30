@@ -661,7 +661,7 @@ test('byggNotis: nya avsnitt, helt kapitel, fel', () => {
   assert.strictEqual(L.byggNotis(I, fore, fore), null, 'inget nytt');
   assert.strictEqual(L.byggNotis(I, null, null), null);
   const nf = L.byggNotis(I, fore, fore, null, { poster: [], pausad: true, fel: { typ: 'avsnitt', nr: '2.2' } });
-  assert.deepStrictEqual(nf, { typ: 'fel', text: 'Avsnitt 2.2 blev inte klart. Försök igen.', post: { typ: 'avsnitt', nr: '2.2' } });
+  assert.deepStrictEqual(nf, { typ: 'fel', text: 'Avsnitt 2.2 blev inte klart.', post: { typ: 'avsnitt', nr: '2.2' } });
   assert.strictEqual(L.byggNotis(I, fore, fore, { fel: { typ: 'avsnitt', nr: '2.2' } }, { fel: { typ: 'avsnitt', nr: '2.2' } }), null, 'samma fel: ingen ny notis');
   assert.ok(!/\b(jag|mig)\b/i.test(JSON.stringify([n1, n2, nf])));
 });

@@ -135,7 +135,7 @@ const SKAL = (x) => '<!doctype html><html><head><meta charset=utf8><meta name=vi
   kolla((await page.evaluate(() => location.hash)) === '#a-2.2' && await page.$('.inlastruta') === null && await page.$('.bnotis') === null, 'Visa går till avsnittet, rutan borta');
   // fel: kön pausas, röd notis med Försök igen
   await satt('portal/byggko', { poster: [], pagar: null, pausad: true, fel: { typ: 'avsnitt', nr: '2.3' } }); await page.waitForTimeout(150);
-  kolla(/Avsnitt 2\.3 blev inte klart\. Försök igen\./.test(await horn()) && await page.$('.bnotis.fel') !== null, 'röd notis vid fel');
+  kolla(/Avsnitt 2\.3 blev inte klart\./.test(await horn()) && /Försök igen/.test(await horn()) && await page.$('.bnotis.fel') !== null, 'röd notis vid fel');
   kolla(/Kön pausad/.test(await page.innerText('#byggrad')), 'raden: Kön pausad');
   n0 = await page.evaluate(() => window.__anrop.length);
   await page.click('[data-bforsok]'); await page.waitForTimeout(150);

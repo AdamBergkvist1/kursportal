@@ -290,7 +290,7 @@
   }
   // Notisen i hörnet efter en ändring av status eller kö: ett nytt fel, eller det som just blev inläst.
   function byggNotis(I, fore, efter, koFore, koEfter) {
-    if (koEfter && koEfter.fel && !(koFore && koId(koFore.fel) === koId(koEfter.fel))) return { typ: 'fel', text: (koEfter.fel.typ === 'kapitel' ? 'Kapitel ' : 'Avsnitt ') + koEfter.fel.nr + ' blev inte klart. Försök igen.', post: koEfter.fel };
+    if (koEfter && koEfter.fel && !(koFore && koId(koFore.fel) === koId(koEfter.fel))) return { typ: 'fel', text: (koEfter.fel.typ === 'kapitel' ? 'Kapitel ' : 'Avsnitt ') + koEfter.fel.nr + ' blev inte klart.', post: koEfter.fel };
     if (!efter) return null;
     var f = inlasta(I, fore), e = inlasta(I, efter), nya = I.avsnittOrdning.filter(function (nr) { return e[nr] && !f[nr]; });
     if (!nya.length) return null;
