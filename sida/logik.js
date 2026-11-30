@@ -279,6 +279,8 @@
   function koPlats(ko, p) { var i = ((ko && ko.poster) || []).map(koId).indexOf(koId(p)); return i + 1; }
   // Upptagen = ett nytt bygge hamnar i kön i stället för att starta (något pågår, väntar eller kön är pausad).
   function koUpptagen(ko) { return !!(ko && (ko.pagar || ko.pausad || (ko.poster && ko.poster.length))); }
+  // Reserv när körningen inte kan starta nästa själv: portalen startar första posten när inget pågår och kön inte är pausad.
+  function koAutoStart(ko) { return ko && !ko.pagar && !ko.pausad && ko.poster && ko.poster.length ? ko.poster[0] : null; }
   // Knappens läge för ett avsnitt eller kapitel: null (ingen knapp), 'bygg', 'ko' (lägg i kö), 'iko', 'pagar'.
   function knappLage(I, st, ko, p) {
     if (p.typ === 'kapitel' ? !kapitelOlast(I, st, p.nr) : !avsnittOlast(I, st, p.nr)) return null;
@@ -606,6 +608,6 @@
     sokNorm: sokNorm, sokIndex: sokIndex, sok: sok, SOKRUBRIK: SOKRUBRIK,
     uppgiftsFraga: uppgiftsFraga, avsnittsFraga: avsnittsFraga, LEDTRAD: LEDTRAD, LOSNING: LOSNING, samtalDok: samtalDok,
     tentaVikter: tentaVikter, opVikter: opVikter, karnaLista: karnaLista, kapitelSaknas: kapitelSaknas, nastaKapitel: nastaKapitel, inlasta: inlasta, avsnittOlast: avsnittOlast, kapitelLage: kapitelLage, kapitelOlast: kapitelOlast,
-    koTom: koTom, koId: koId, koNamn: koNamn, koLagg: koLagg, koTaBort: koTaBort, koPlats: koPlats, koUpptagen: koUpptagen, knappLage: knappLage, byggNotis: byggNotis, opKapitel: opKapitel, opInlast: opInlast };
+    koTom: koTom, koId: koId, koNamn: koNamn, koLagg: koLagg, koTaBort: koTaBort, koPlats: koPlats, koUpptagen: koUpptagen, koAutoStart: koAutoStart, knappLage: knappLage, byggNotis: byggNotis, opKapitel: opKapitel, opInlast: opInlast };
   if (typeof module !== 'undefined' && module.exports) module.exports = Logik; else root.Logik = Logik;
 })(this);

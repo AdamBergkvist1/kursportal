@@ -141,6 +141,12 @@ const SKAL = (x) => '<!doctype html><html><head><meta charset=utf8><meta name=vi
   await page.click('[data-bforsok]'); await page.waitForTimeout(150);
   ban = await page.evaluate(() => window.__anrop[window.__anrop.length - 1]); bpl = JSON.parse(ban.input.text);
   kolla((await page.evaluate(() => window.__anrop.length)) === n0 + 1 && JSON.stringify(bpl.avsnitt) === '["2.3"]' && (await ko()).pausad === false, 'Försök igen startar avsnitt 2.3 och släpper pausen');
+  // reserv: körningen kunde inte starta nästa, kön står kvar opausad, portalen startar den själv
+  await page.click('[data-bstang]').catch(() => {});
+  n0 = await page.evaluate(() => window.__anrop.length);
+  await satt('portal/byggko', { poster: [{ typ: 'avsnitt', nr: '2.3' }], pagar: null, pausad: false, fel: null }); await page.waitForTimeout(200);
+  ban = await page.evaluate(() => window.__anrop[window.__anrop.length - 1]); bpl = JSON.parse(ban.input.text);
+  kolla((await page.evaluate(() => window.__anrop.length)) === n0 + 1 && JSON.stringify(bpl.avsnitt) === '["2.3"]' && JSON.stringify((await ko()).pagar) === JSON.stringify({ typ: 'avsnitt', nr: '2.3' }) && (await ko()).poster.length === 0, 'portalen startar nästa i kön själv när inget pågår');
   kolla(sidfel.length === 0, 'inga sidfel i avsnittsbygget: ' + sidfel.join(' | '));
   await satt('portal/byggko', KOTOM);
   await satt('innehall/status', { klar: false, kapitel: [1, 2], tentor: [1, 2], blad: [0, 0] }); await page.waitForTimeout(150);

@@ -665,3 +665,17 @@ test('byggNotis: nya avsnitt, helt kapitel, fel', () => {
   assert.strictEqual(L.byggNotis(I, fore, fore, { fel: { typ: 'avsnitt', nr: '2.2' } }, { fel: { typ: 'avsnitt', nr: '2.2' } }), null, 'samma fel: ingen ny notis');
   assert.ok(!/\b(jag|mig)\b/i.test(JSON.stringify([n1, n2, nf])));
 });
+
+test('koAutoStart: portalen startar nästa när inget pågår och kön inte är pausad (reserv, BESLUT 2026-11-30)', () => {
+  const a = { typ: 'avsnitt', nr: '2.2' }, b = { typ: 'avsnitt', nr: '2.3' };
+  assert.deepStrictEqual(L.koAutoStart({ poster: [a, b], pagar: null, pausad: false, fel: null }), a);
+  assert.strictEqual(L.koAutoStart({ poster: [a], pagar: b, pausad: false }), null, 'något pågår');
+  assert.strictEqual(L.koAutoStart({ poster: [a], pagar: null, pausad: true, fel: b }), null, 'pausad efter fel');
+  assert.strictEqual(L.koAutoStart({ poster: [], pagar: null }), null);
+  assert.strictEqual(L.koAutoStart(null), null);
+});
+
+test('byggNotis: ett fel som redan finns när sidan öppnas visas', () => {
+  const st = { kapitel: [1, 2] }, fel = { poster: [], pausad: true, fel: { typ: 'avsnitt', nr: '2.2' } };
+  assert.strictEqual(L.byggNotis(I, st, st, null, fel).typ, 'fel', 'första läsningen (koFore = null)');
+});

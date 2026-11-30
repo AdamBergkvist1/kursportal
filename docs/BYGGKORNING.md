@@ -233,8 +233,9 @@ Ett bygge i taget. Portalen lägger byggen som väntar i `portal/byggko` och skr
   poster. Vid `fel` pausas kön och portalen visar felet; inget startas.
 - `starta` inte `null`: `fire_trigger` med `trigger_id` = `trigger` ur `installning/bygg` och samma indata som den
   här körningen, men `kapitel` eller `avsnitt` = `[starta.nr]` (och inte det andra fältet). Logga "Startar nästa i
-  kön: avsnitt 2.4." Går anropet inte (körningen har inte alltid `fire_trigger`): skriv kön igen med `pagar: null`, `pausad: true` och
-  `fel` = `starta`, så visar portalen den röda rutan med Försök igen.
+  kön: avsnitt 2.4." Finns inte `fire_trigger` i körningen, eller går anropet inte: skriv kön igen med `pagar: null` och `starta`
+  först i `poster` (inte pausad). Portalen startar den då själv nästa gång den är öppen (`logik.koAutoStart`).
+  Logga "Nästa i kön (avsnitt 2.4) startas när portalen öppnas." Bara ett fel i själva bygget pausar kön.
 
 ## Videosöket (PLAN 6.3, skriptsöket BESLUT 2026-11-29)
 

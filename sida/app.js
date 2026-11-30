@@ -1043,8 +1043,11 @@
       db.doc('portal/byggko').onSnapshot(function (s) {
         if (s.metadata && s.metadata.hasPendingWrites) return;
         var nytt = (s.exists && s.data()) || null;
-        if (forraKO !== undefined) nyBnotis(L.byggNotis(I, BYGG, BYGG, forraKO, nytt));
+        // ett fel som redan finns när sidan öppnas visas också (forraKO undefined = första läsningen)
+        nyBnotis(L.byggNotis(I, BYGG, BYGG, forraKO || null, nytt));
         forraKO = nytt; KO = nytt;
+        var auto = mcp && byggConf ? L.koAutoStart(KO) : null;
+        if (auto) { KO = L.koTaBort(KO, auto); startaBygge(auto); return; }
         if (ui.bygg) Object.keys(ui.bygg).forEach(function (k) { if (ui.bygg[k] === 'startad' && !(KO && KO.pagar && L.koId(KO.pagar) === k)) delete ui.bygg[k]; });
         ritaOmBygg();
       }, function () {});
