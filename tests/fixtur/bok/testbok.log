@@ -1,7 +1,5 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023/Debian) (preloaded format=pdflatex 2026.11.19)  30 NOV 2026 17:09
+This is pdfTeX, Version 3.141592653-2.6-1.40.25 (TeX Live 2023/Debian) (preloaded format=pdflatex 2026.11.25)  1 DEC 2026 12:39
 entering extended mode
- restricted \write18 enabled.
- %&-line parsing enabled.
 **testbok.tex
 (./testbok.tex
 LaTeX2e <2023-11-01> patch level 1
@@ -216,16 +214,15 @@ Here is how much of TeX's memory you used:
  567825 words of font info for 54 fonts, out of 8000000 for 9000
  59 hyphenation exceptions out of 8191
  75i,5n,79p,249b,437s stack positions out of 10000i,1000n,20000p,200000b,200000s
- </root/.texlive2023/texmf-var/fonts/pk/ljfour/jknappen/ec/ecbx1440.600pk> </
-root/.texlive2023/texmf-var/fonts/pk/ljfour/jknappen/ec/ecbx2074.600pk> </root/
-.texlive2023/texmf-var/fonts/pk/ljfour/jknappen/ec/ecsl1095.600pk> </root/.texl
-ive2023/texmf-var/fonts/pk/ljfour/jknappen/ec/ecrm1095.600pk> </root/.texlive20
-23/texmf-var/fonts/pk/ljfour/jknappen/ec/ecbx1095.600pk> </root/.texlive2023/te
-xmf-var/fonts/pk/ljfour/jknappen/ec/ecbx2488.600pk></usr/share/texlive/texmf-di
-st/fonts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fon
-ts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type
-1/public/amsfonts/cm/cmr8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public
-/amsfonts/cm/cmsy10.pfb>
+ </var/lib/texmf/fonts/pk/ljfour/jknappen/ec/ecbx1440.600pk> </var/lib/texmf/
+fonts/pk/ljfour/jknappen/ec/ecbx2074.600pk> </var/lib/texmf/fonts/pk/ljfour/jkn
+appen/ec/ecsl1095.600pk> </var/lib/texmf/fonts/pk/ljfour/jknappen/ec/ecrm1095.6
+00pk> </var/lib/texmf/fonts/pk/ljfour/jknappen/ec/ecbx1095.600pk> </var/lib/tex
+mf/fonts/pk/ljfour/jknappen/ec/ecbx2488.600pk></usr/share/texlive/texmf-dist/fo
+nts/type1/public/amsfonts/cm/cmmi10.pfb></usr/share/texlive/texmf-dist/fonts/ty
+pe1/public/amsfonts/cm/cmr10.pfb></usr/share/texlive/texmf-dist/fonts/type1/pub
+lic/amsfonts/cm/cmr8.pfb></usr/share/texlive/texmf-dist/fonts/type1/public/amsf
+onts/cm/cmsy10.pfb>
 Output written on testbok.pdf (9 pages, 97013 bytes).
 PDF statistics:
  296 PDF objects out of 1000 (max. 8388607)

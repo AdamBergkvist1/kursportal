@@ -651,6 +651,13 @@ test('knappLage: bygg, lägg i kö, i kö, pågår, ingen knapp', () => {
   assert.strictEqual(L.knappLage(I, st, { poster: [k], pagar: null, pausad: true }, a), 'iko', 'avsnitt i ett köat kapitel');
 });
 
+test('pagar skrivet av körningen för ett bygge från Mina kurser (uppgiftskort 6.6/01)', () => {
+  const st = { kapitel: [1, 2] }, ko = { poster: [], pagar: { typ: 'kapitel', nr: '2', kalla: 'mina-kurser' }, pausad: false, fel: null };
+  assert.strictEqual(L.knappLage(I, st, ko, { typ: 'kapitel', nr: '2' }), 'pagar');
+  assert.strictEqual(L.knappLage(I, st, ko, { typ: 'avsnitt', nr: '2.2' }), 'pagar', 'avsnitten i kapitlet');
+  assert.strictEqual(L.byggrad({ kapitel: [1, 5] }, null, ko).rubrik, 'Bygger kapitel 2.');
+});
+
 test('byggNotis: nya avsnitt, helt kapitel, fel', () => {
   const fore = { kapitel: [1, 2] };
   const n1 = L.byggNotis(I, fore, { kapitel: [1, 2], avsnitt: ['2.2'] });

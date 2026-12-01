@@ -644,6 +644,54 @@ class Byggko(unittest.TestCase):
         self.assertIsNone(grund.indata_post({}))
 
 
+class ByggkoStart(unittest.TestCase):
+    """Uppgiftskort 6.6/01: ett bygge från Mina kurser syns i portalens kö direkt efter steg 2 (BESLUT 2026-12-01)."""
+    k2 = {'typ': 'kapitel', 'nr': '2'}
+
+    def test_tom_ko_far_pagar(self):
+        ko, skriv = grund.ko_start(None, {'kapitel': ['2']})
+        self.assertTrue(skriv)
+        self.assertEqual(ko, {'poster': [], 'pagar': {'typ': 'kapitel', 'nr': '2', 'kalla': 'mina-kurser'}, 'pausad': False, 'fel': None})
+
+    def test_avsnitt(self):
+        ko, skriv = grund.ko_start({'poster': [], 'pagar': None}, {'avsnitt': ['2.3']})
+        self.assertEqual((skriv, ko['pagar']), (True, {'typ': 'avsnitt', 'nr': '2.3', 'kalla': 'mina-kurser'}))
+
+    def test_portalen_startade_redan(self):
+        fore = {'poster': [], 'pagar': self.k2, 'pausad': False, 'fel': None}
+        self.assertEqual(grund.ko_start(fore, {'kapitel': ['2']}), (fore, False), 'portalen har redan skrivit pagar')
+        a = {'typ': 'avsnitt', 'nr': '3.1'}
+        fore = {'poster': [], 'pagar': a, 'pausad': False, 'fel': None}
+        self.assertEqual(grund.ko_start(fore, {'kapitel': ['2']}), (fore, False), 'annat pagar skrivs aldrig över')
+
+    def test_posten_tas_ur_kon(self):
+        k3 = {'typ': 'kapitel', 'nr': '3'}
+        ko, skriv = grund.ko_start({'poster': [self.k2, k3], 'pagar': None}, {'kapitel': ['2']})
+        self.assertTrue(skriv)
+        self.assertEqual(ko['poster'], [k3], 'annars startar portalen samma kapitel en gång till')
+
+    def test_pausad_ko_behaller_felet(self):
+        fore = {'poster': [], 'pagar': None, 'pausad': True, 'fel': self.k2}
+        ko, skriv = grund.ko_start(fore, {'kapitel': ['2']})
+        self.assertTrue(skriv)
+        self.assertEqual((ko['pausad'], ko['fel'], ko['pagar']['nr']), (True, self.k2, '2'))
+
+    def test_utan_kapitel_skrivs_inget(self):
+        self.assertEqual(grund.ko_start(None, {})[1], False, 'nästa kapitel är okänt före grupper')
+
+    def test_stads_av_ko_efter(self):
+        ko, _ = grund.ko_start(None, {'kapitel': ['2']})
+        ko, nasta = grund.ko_efter(ko, grund.indata_post({'kapitel': ['2']}), True)
+        self.assertEqual((ko['pagar'], nasta), (None, None))
+
+    def test_kommandot(self):
+        import subprocess
+        ut = subprocess.run([sys.executable, os.path.join(HAR, '..', 'bygg', 'grund.py'), 'ko-start', 'null', '{"kapitel": ["2"]}'],
+                            capture_output=True, text=True, check=True).stdout
+        r = json.loads(ut)
+        self.assertEqual((r['skriv'], r['ko']['pagar']['kalla']), (True, 'mina-kurser'))
+
+
 class ByggkoMinaKurser(unittest.TestCase):
     def test_fler_fran_mina_kurser(self):
         k3, k4 = {'typ': 'kapitel', 'nr': '3'}, {'typ': 'kapitel', 'nr': '4'}

@@ -547,6 +547,22 @@ def ko_efter(ko, klar_post, lyckades, fler=None):
     return k, nasta
 
 
+def ko_start(ko, indata):
+    """Kön (portal/byggko) när körningen börjar (efter steg 2, uppgiftskort 6.6/01, BESLUT 2026-12-01): ett bygge
+    som startats från Mina kurser skrivs som pagar, så att portalen visar "Bygger …" i stället för "Bygg … nu".
+    Skriver aldrig över ett pagar som redan finns (portalen startade bygget själv). Tar bort samma post ur poster.
+    Ger (ny kö, skriv): skriv = False betyder att inget ska skickas."""
+    post = indata_post(indata)
+    k = {'poster': list((ko or {}).get('poster') or []), 'pagar': (ko or {}).get('pagar'),
+         'pausad': bool((ko or {}).get('pausad')), 'fel': (ko or {}).get('fel')}
+    if post is None or k['pagar']:
+        return ko, False
+    nyckel = (post['typ'], post['nr'])
+    k['poster'] = [p for p in k['poster'] if (p.get('typ'), str(p.get('nr'))) != nyckel]
+    k['pagar'] = dict(post, kalla='mina-kurser')
+    return k, True
+
+
 def indata_post(indata):
     """Vad körningen bygger, som en post i kön: {'typ': 'avsnitt'|'kapitel', 'nr'} eller None."""
     if indata.get('avsnitt'):
@@ -816,6 +832,11 @@ if __name__ == '__main__':
         ko, nasta = ko_efter(json.loads(sys.argv[2]), indata_post(json.loads(sys.argv[3])), sys.argv[4] == 'ok',
                              fler=json.loads(sys.argv[5]) if len(sys.argv) == 6 else None)
         print(json.dumps({'ko': ko, 'starta': nasta}, ensure_ascii=False))
+        sys.exit(0)
+    if sys.argv[1:2] == ['ko-start'] and len(sys.argv) == 4:
+        # ko-start <kö som JSON, eller null> <indata som JSON>: pagar för ett bygge från Mina kurser (BYGGKORNING steg 2)
+        ko, skriv = ko_start(json.loads(sys.argv[2]), json.loads(sys.argv[3]))
+        print(json.dumps({'ko': ko, 'skriv': skriv}, ensure_ascii=False))
         sys.exit(0)
     if sys.argv[1:2] == ['fyll'] and len(sys.argv) in (7, 8):
         r = fyll(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], json.loads(sys.argv[7]) if len(sys.argv) == 8 else None, kurs_id=sys.argv[6])
