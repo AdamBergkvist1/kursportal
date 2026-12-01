@@ -87,7 +87,7 @@ test('inklistrad text och övrigt material räknas', () => {
 
 test('bygget: uppskattad tid och läge', () => {
   const u = U.uppskattning({ filer: { bok: [{ namn: 'k.pdf' }], tentor: [{ namn: '2024-01-05.pdf' }, { namn: '2024-01-05losn.pdf' }, { namn: '2024-03-11.pdf' }], lektioner: [{ namn: 'arbetsblad_1.pdf' }, { namn: 'arbetsblad_1_losningar.pdf' }, { namn: 'R3 (2).pdf' }] } });
-  assert.deepStrictEqual(u, { minuter: 8 + 20 + 10 + 4, tentor: 2, blad: 2, bok: true });
+  assert.deepStrictEqual(u, { minuter: 4 + 1 + 1, tentor: 2, blad: 2, bok: true });
   assert.strictEqual(U.tidText(42), 'ca 40 minuter');
   assert.strictEqual(U.tidText(95), 'ca 1,5 timmar');
   const nu = Date.parse('2026-11-03T10:00:00Z');
@@ -220,9 +220,18 @@ test('bygget: delarRader', () => {
 });
 
 test('bygget: uppskattning för ett kapitel efter det första', () => {
-  assert.deepStrictEqual(U.uppskattning({ filer: { bok: [{ namn: 'k.pdf' }] } }, true).minuter, 15);
-  assert.strictEqual(U.uppskattning({ filer: { bok: [{ namn: 'k.pdf' }] } }, false).minuter, 28);
-  assert.strictEqual(U.uppskattning({ filer: { bok: [{ namn: 'k.pdf' }] } }).minuter, 28);
+  assert.deepStrictEqual(U.uppskattning({ filer: { bok: [{ namn: 'k.pdf' }] } }, true).minuter, 4);
+  assert.strictEqual(U.uppskattning({ filer: { bok: [{ namn: 'k.pdf' }] } }, false).minuter, 4);
+  assert.strictEqual(U.uppskattning({ filer: { bok: [{ namn: 'k.pdf' }] } }).minuter, 4);
+  assert.strictEqual(U.uppskattning({ filer: { bok: [{ namn: 'k.pdf' }] }, installningar: { videosok: true } }, true).minuter, 5);
+});
+
+test('bygget: uppskattningen kalibrerad mot provkursen 2026-12-01 (5 tentor, 3 blad, videosök: 6,5 min)', () => {
+  const t = ['2026-01-12', '2025-08-20', '2025-01-14', 'Provtenta', '2024-10-28'].map(n => ({ namn: n + '.pdf' }));
+  const k = { filer: { bok: [{ namn: 'k.pdf' }], tentor: t, lektioner: [1, 2, 3].map(i => ({ namn: 'arbetsblad_' + i + '.pdf' })) }, installningar: { videosok: true } };
+  assert.strictEqual(U.uppskattning(k).minuter, 9);
+  assert.strictEqual(U.tidText(U.uppskattning(k).minuter), 'ca 10 minuter');
+  assert.strictEqual(U.tidText(U.uppskattning(k, true).minuter), 'ca 5 minuter');
 });
 
 test('videoRad: raden "Videoförslag till kapitel N" när förslag finns och bygget inte pågår', () => {

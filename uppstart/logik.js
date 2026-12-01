@@ -109,11 +109,13 @@
   var BYGGORDNING = ['motor', 'hamta', 'forbered', 'grundportal', 'avgransning', 'uppgifter', 'tentor', 'blad', 'portal'];
   var LOSN_RE = /[\s_\-]*(l[oö]sn(ing(ar|sförslag)?)?|losningar|solutions?|sol|facit|svar)$/i;
   // Grov uppskattning av byggtiden i minuter. Kalibreras mot verkliga byggen (BESLUT 2026-11-01).
+  // Kalibrerad 2026-12-01: tentor och blad skrivs parallellt. Provkursen (5 tentor, 3 blad, videosök) tog
+  // 6,5 minuter, kapitelbyggen 4–4,3; videosöket ~1,5. Före: 8 + 20 (bok) + 5/tenta + 2/blad (≈ 9 gånger för högt).
   function uppskattning(s, foljande) {
     var f = (s && s.filer) || {}, utan = function (l) { return (l || []).filter(function (x) { return !LOSN_RE.test(String(x.namn).replace(/\.[a-z0-9]+$/i, '').replace(/\s*\(\d+\)$/, '')); }).length; };
-    if (foljande) return { minuter: 15, tentor: utan(f.tentor), blad: utan(f.lektioner), bok: !!(f.bok || []).length };
-    var bok = (f.bok || []).length ? 20 : 0, tentor = utan(f.tentor), blad = utan(f.lektioner);
-    return { minuter: 8 + bok + 5 * tentor + 2 * blad, tentor: tentor, blad: blad, bok: !!bok };
+    var tentor = utan(f.tentor), blad = utan(f.lektioner), video = (s && s.installningar && s.installningar.videosok) ? 1 : 0;
+    var min = foljande ? 4 + video : 4 + 0.5 * tentor + 0.5 * blad + video;
+    return { minuter: min, tentor: tentor, blad: blad, bok: !!(f.bok || []).length };
   }
   // Kapitlens läge ur statusdokumentets delar (grund.py innehall): {lista, klara, totalt, nasta} eller null.
   function kapitelLage(b) {
