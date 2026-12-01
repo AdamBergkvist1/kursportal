@@ -59,6 +59,11 @@ KAPITEL = [
             ('Definition', '3.5', 'Determinant av ordning 2', 'För en $2 \\times 2$-matris är $\\det A = a_{11} a_{22} - a_{12} a_{21}$.'),
             ('Sats', '3.6', 'Inverterbarhet', '$A$ är inverterbar om och endast om $\\det A \\neq 0$.'),
         ]),
+        # avsnitt utan uppgifter: avsnittssidan ska peka vidare (PLAN 6.5)
+        ('3.4', 'Determinant av ordning 3', [
+            ('Definition', '3.7', 'Determinant av ordning 3', 'En $3 \\times 3$-determinant utvecklas efter första raden i tre $2 \\times 2$-determinanter.'),
+            ('Sats', '3.8', 'Radbyte', 'Byter två rader plats byter determinanten tecken.'),
+        ]),
     ]),
 ]
 
@@ -92,7 +97,10 @@ UPPGIFTER = [
     ('3.6', '3.3', 'Beräkna $\\det$ [[3, -2], [4, 1]].', '$11$'),
     ('3.7', '3.3', 'För vilka $t$ är [[t, 2], [3, t - 1]] inverterbar?', '$t \\neq 3$ och $t \\neq -2$'),
     ('3.8', '3.3', 'Beräkna $\\det(2A)$ om $A$ är en $2 \\times 2$-matris med $\\det A = \\frac{1}{2}$.', '$2$'),
+    ('3.9', '3.3', 'Beräkna $\\det$ [[1, 2], [3, 4]].', '$10$'),
 ]
+# Tryckfel i bokens facit (PLAN 6.5): svaret skrivs av som det står, och felet rapporteras som bokfel.
+BOKFEL = {'3.9': 'Facit säger 10, rätt är $1 \\cdot 4 - 2 \\cdot 3 = -2$.'}
 
 # ---------------------------------------------------------------- tentor
 TENTOR = [
@@ -111,6 +119,11 @@ TENTOR = [
         ('1', 5, ['1.3'], 'Beräkna $(1, 0, 0) \\times (0, 1, 0)$.', '$(0, 0, 1)$ enligt högerhandsregeln.', '$(0, 0, 1)$'),
         ('2', 5, ['3.3'], 'Bestäm $\\det$ [[1, 2], [2, 4]] och avgör om matrisen är inverterbar.', '$4 - 4 = 0$, så matrisen är inte inverterbar.', '$0$, inte inverterbar'),
     ]},
+    # provtentan laddas upp med rutan Provtenta ikryssad (PLAN 6.5)
+    {'fil': 'Provtenta', 'id': 'provtenta', 'datum': None, 'kurs': KOD, 'losning': 'maskin', 'sprak': 'sv', 'provtenta': True, 'uppgifter': [
+        ('1', 5, ['3.2'], 'Bestäm inversen till $A =$ [[1, 1], [1, 2]].', '$\\det A = 2 - 1 = 1$, så $A^{-1} =$ [[2, -1], [-1, 1]].', '[[2, -1], [-1, 1]]'),
+        ('2', 5, ['2.2'], 'Avgör om systemet $x + y = 2$, $x + y = 3$ har någon lösning.', 'Ekvationerna har samma vänsterled men olika högerled, så systemet saknar lösning.', 'Ingen lösning'),
+    ]},
     {'fil': '2024-10-28', 'id': '24-10-28', 'datum': '2024-10-28', 'kurs': KOD, 'losning': None, 'sprak': 'sv', 'uppgifter': [
         ('1', 5, ['1.1'], 'Beräkna $3(1, 2, -1) - (2, 0, 1)$.', None, '$(1, 6, -4)$'),
         ('2', 5, ['2.1'], 'Lös systemet $2x + y = 4$, $x - y = 2$.', None, '$x = 2$, $y = 0$'),
@@ -128,6 +141,12 @@ BLAD = [
     {'fil': 'arbetsblad_2', 'samling': 'Arbetsblad 2', 'prefix': 'A2.', 'losning': False, 'uppgifter': [
         ('1', '3.1', 'Beräkna $AB$ där $A =$ [[1, 0], [2, 1]] och $B =$ [[1, 1], [0, 1]].', None),
         ('2', '3.3', 'Beräkna $\\det$ [[4, 1], [2, 3]].', None),
+    ]},
+    # inskannat blad med lösningar: inget textlager, så kapitlet kan inte gissas ur texten (PLAN 6.5)
+    {'fil': 'arbetsblad_3', 'samling': 'Arbetsblad 3', 'prefix': 'A3.', 'losning': True, 'skannad': True, 'uppgifter': [
+        ('1', '2.2', 'Lös systemet $x - y + z = 0$, $y - z = 1$.', '$x = 1$, $y = 1 + t$, $z = t$'),
+        ('2', '3.2', 'Bestäm inversen till [[3, 1], [2, 1]].', '[[1, -1], [-2, 3]]'),
+        ('3', '3.3', 'Beräkna $\\det$ [[5, 2], [3, 2]].', '$4$'),
     ]},
 ]
 
@@ -160,6 +179,21 @@ Vektorprodukten (avsnitt 1.3) ingår inte i kursen.
 
 Examination
 Skriftlig tentamen, 5 hp. Betyg: 3, 4 eller 5."""
+
+SCHEMA = """Schema för Provkurs i linjär algebra (PK101), läsperiod 2
+
+Föreläsningar
+F1 mån 2 nov: Vektorer i rummet (1.1)
+F2 ons 4 nov: Skalärprodukt (1.2)
+F3 mån 9 nov: Gausselimination (2.1)
+F4 ons 11 nov: Lösningsmängder (2.2)
+F5 mån 16 nov: Matrisräkning (3.1)
+F6 ons 18 nov: Invers (3.2)
+F7 mån 23 nov: Determinant (3.3 och 3.4)
+F8 ons 25 nov: Repetition
+
+Lektioner torsdagar: Arbetsblad 1, 2 och 3.
+Tentamen fredag 15 januari 2027 kl 8–13."""
 
 OVRIGT = """Tillämpning: datorgrafik
 
@@ -227,6 +261,8 @@ def bok_tex():
         k.append('\\section*{Uppgifter}\\addcontentsline{toc}{section}{Uppgifter}')
         k.append('\\noindent Uppgifter till Kapitel %s\n' % knr)
         for anr, _, _ in avsnitt:
+            if not any(a == anr for _, a, _, _ in UPPGIFTER):
+                continue
             k.append('\\noindent Avsnitt %s\n' % anr)
             for nr, a, text, _ in UPPGIFTER:
                 if a == anr:
@@ -234,6 +270,8 @@ def bok_tex():
     k.append('\\chapter{Lösningar och svar}')
     for knr, _, avsnitt in KAPITEL:
         for anr, _, _ in avsnitt:
+            if not any(a == anr and f for _, a, _, f in UPPGIFTER):
+                continue
             k.append('\\noindent Avsnitt %s\n' % anr)
             for nr, a, _, facit in UPPGIFTER:
                 if a == anr and facit:
@@ -272,7 +310,8 @@ def gor(utmapp):
     bok_sidor = len(r.pages)
     # tentor och lösningar
     for t in TENTOR:
-        rub = '\\section*{Tentamen i %s (%s), %s}' % (KURS, t['kurs'], t['datum'])
+        rub = ('\\section*{Provtentamen i %s (%s)}' % (KURS, t['kurs'])) if t.get('provtenta') else \
+            '\\section*{Tentamen i %s (%s), %s}' % (KURS, t['kurs'], t['datum'])
         if t['sprak'] == 'sv+en':
             rub += '\n\\noindent\\textit{Exam in Linear algebra (%s), %s. Swedish version first, English version below.}\n' % (t['kurs'], t['datum'])
         k = [rub, 'Skrivtid 5 timmar. Inga hjälpmedel. Varje uppgift ger högst 5 poäng.\n']
@@ -284,7 +323,7 @@ def gor(utmapp):
                 k.append('\\noindent %s. %s \\hfill(%dp)\n' % (nr, tex(ENGELSKA[nr]), p))
         _pdf(t['fil'], '\n'.join(k), filer)
         if t['losning']:
-            k = ['\\section*{Lösningar till tentamen %s}' % t['datum']]
+            k = ['\\section*{Lösningar till %s}' % ('provtentamen' if t.get('provtenta') else 'tentamen ' + t['datum'])]
             for nr, _, _, _, los, svar in t['uppgifter']:
                 k.append('\\noindent %s. %s\n\n\\noindent Svar: %s\n' % (nr, tex(los), tex(svar)))
             p = _pdf(t['fil'] + ' lösning', '\n'.join(k), filer)
@@ -294,14 +333,19 @@ def gor(utmapp):
         k = ['\\section*{%s}' % b['samling']]
         for nr, _, text, _ in b['uppgifter']:
             k.append('\\noindent %s. %s\n' % (nr, tex(text)))
-        _pdf(b['fil'], '\n'.join(k), filer)
+        p = _pdf(b['fil'], '\n'.join(k), filer)
+        if b.get('skannad'):
+            _skanna(p, p, seed=b['fil'])
         if b['losning']:
             k = ['\\section*{Lösningar till %s}' % b['samling'].lower()]
             for nr, _, _, svar in b['uppgifter']:
                 k.append('\\noindent %s. %s\n' % (nr, tex(svar)))
-            _pdf(b['fil'] + '_losningar', '\n'.join(k), filer)
+            p = _pdf(b['fil'] + '_losningar', '\n'.join(k), filer)
+            if b.get('skannad'):
+                _skanna(p, p, seed=b['fil'] + '_losningar')
     _pdf('Kursplan PK101', tex(KURSPLAN).replace('\n\n\\noindent ', '\n\n'), filer)
     _pdf('Tillämpning datorgrafik', tex(OVRIGT), filer)
+    _pdf('Schema PK101', tex(SCHEMA).replace('\n\n\\noindent ', '\n\n'), filer)
     os.remove(hel)
     # facit: det portalen borde innehålla
     def svar_och_typ(f):
@@ -313,7 +357,7 @@ def gor(utmapp):
     uppg = {}
     for nr, a, text, f in UPPGIFTER:
         s, typ = svar_och_typ(f)
-        uppg[nr] = {'avsnitt': a, 'text': text, 'svar': s, 'facit_typ': typ, 'facit_text': f}
+        uppg[nr] = {'avsnitt': a, 'text': text, 'svar': s, 'facit_typ': typ, 'facit_text': f, 'bokfel': BOKFEL.get(nr)}
     for b in BLAD:
         for nr, a, text, svar in b['uppgifter']:
             uppg[b['prefix'] + nr] = {'avsnitt': a, 'samling': b['samling'], 'text': text, 'svar': svar if b['losning'] else None}
@@ -325,9 +369,10 @@ def gor(utmapp):
         'bok': {'sidor': bok_sidor, 'kapitel': [{'nr': k, 'titel': t, 'avsnitt': [{'nr': a, 'titel': at} for a, at, _ in av]} for k, t, av in KAPITEL],
                 'rutor': ['%s %s' % (typ, nr) for _, _, av in KAPITEL for _, _, rr in av for typ, nr, _, _ in rr]},
         'uppgifter': uppg,
-        'tentor': {t['id']: {'datum': t['datum'], 'kurs': t['kurs'], 'losning': t['losning'], 'sprak': t['sprak'],
+        'tentor': {t['id']: {'datum': t['datum'], 'kurs': t['kurs'], 'losning': t['losning'], 'sprak': t['sprak'], 'provtenta': bool(t.get('provtenta')),
                              'uppgifter': [{'nr': nr, 'poang': p, 'avsnitt': av, 'text': text, 'losning': los, 'svar': svar} for nr, p, av, text, los, svar in t['uppgifter']]}
                    for t in TENTOR},
+        'provtentor': [t['id'] for t in TENTOR if t.get('provtenta')],
         'varningar': ['Tentan 25-01-14 är från PK099, inte PK101'],
     }
     with open(os.path.join(utmapp, 'facit.json'), 'w', encoding='utf-8') as f:
@@ -337,12 +382,12 @@ def gor(utmapp):
         return dict({'namn': namn}, **x)
     post = {'namn': KURS, 'kod': KOD, 'larosate': 'Provuniversitetet', 'tentadatum': None,
             'filer': {'bok': delar,
-                      'tentor': [fil(t['fil'] + '.pdf') for t in TENTOR] + [fil(t['fil'] + ' lösning.pdf') for t in TENTOR if t['losning']],
+                      'tentor': [fil(t['fil'] + '.pdf', **({'provtenta': True} if t.get('provtenta') else {})) for t in TENTOR] + [fil(t['fil'] + ' lösning.pdf') for t in TENTOR if t['losning']],
                       'lektioner': [fil(b['fil'] + '.pdf') for b in BLAD] + [fil(b['fil'] + '_losningar.pdf') for b in BLAD if b['losning']],
-                      'kursplan': [fil('Kursplan PK101.pdf')], 'schema': [], 'info': [], 'ovrigt': [fil('Tillämpning datorgrafik.pdf')]},
+                      'kursplan': [fil('Kursplan PK101.pdf')], 'schema': [fil('Schema PK101.pdf')], 'info': [], 'ovrigt': [fil('Tillämpning datorgrafik.pdf')]},
             'text': {'info': INFO}, 'lankar': {'videor': []},
-            'installningar': {'figur': 'platta', 'ledtrad': True, 'plan': True, 'videosok': False, 'intuition': False, 'canvas': False},
-            'hoppat': {'videor': True, 'schema': True}, 'besokt': {'val': True, 'klart': True}}
+            'installningar': {'figur': 'platta', 'ledtrad': True, 'plan': True, 'videosok': True, 'intuition': False, 'canvas': False},
+            'hoppat': {'videor': True}, 'besokt': {'val': True, 'klart': True}}
     with open(os.path.join(utmapp, 'kurspost.json'), 'w', encoding='utf-8') as f:
         json.dump(post, f, ensure_ascii=False, indent=1)
     return facit

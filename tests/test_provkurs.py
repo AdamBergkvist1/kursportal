@@ -35,7 +35,8 @@ class Provkurs(unittest.TestCase):
             res = {}
             for x in g['uppgifter']:
                 f = F['uppgifter'][x['nr']]
-                res[x['nr']] = {'text': f['text'], 'svar': f['svar'], 'facit_typ': f['facit_typ'] or 'svar', 'facit_text': f['facit_text'], 'bokfel': None}
+                res[x['nr']] = {'text': f['text'], 'svar': f['svar'], 'facit_typ': f['facit_typ'] or 'svar', 'facit_text': f['facit_text'],
+                                'bokfel': 'Facit säger 10, rätt är -2.' if f.get('bokfel') else None}
             json.dump(res, open(g['resultat'], 'w'), ensure_ascii=False)
         for t in cls.u['tentor']:
             f = F['tentor'][t['id']]
@@ -60,17 +61,30 @@ class Provkurs(unittest.TestCase):
     def test_materialet_tacker_alla_delar(self):
         u = self.u
         self.assertEqual(u['bok']['saknas'], [], 'boken i två delar får sin struktur')
-        self.assertEqual(len(u['bok']['avsnitt']), 8)
-        self.assertEqual(sum(len(g['uppgifter']) for g in u['uppgiftsgrupper']), 25)
+        self.assertEqual(len(u['bok']['avsnitt']), 9)
+        self.assertEqual(sum(len(g['uppgifter']) for g in u['uppgiftsgrupper']), 26)
         t = {x['id']: x for x in u['tentor']}
-        self.assertEqual(sorted(t), ['24-10-28', '25-01-14', '25-08-20', '26-01-12'])
+        self.assertEqual(sorted(t), ['24-10-28', '25-01-14', '25-08-20', '26-01-12', 'provtenta'])
         self.assertFalse(t['25-08-20']['losning_textlager'], 'den inskannade lösningen har inget textlager')
         self.assertIsNone(t['24-10-28']['losning_textlager'], 'tentan utan lösning')
-        self.assertEqual([b['samling'] for b in u['blad']], ['Arbetsblad 1', 'Arbetsblad 2'])
+        self.assertTrue(t['provtenta']['provtenta'], 'provtentan är markerad i kursposten')
+        self.assertFalse(t['26-01-12']['provtenta'])
+        self.assertEqual([b['samling'] for b in u['blad']], ['Arbetsblad 1', 'Arbetsblad 2', 'Arbetsblad 3'])
         self.assertEqual(u['blad'][1]['losningssidor'], [])
-        self.assertEqual(len(u['kursplan']), 1); self.assertEqual(len(u['ovrigt']), 1)
+        self.assertIsNone(u['blad'][2]['kapitel'], 'det inskannade bladet har ingen text att gissa kapitel ur')
+        self.assertEqual(len(u['kursplan']), 1); self.assertEqual(len(u['ovrigt']), 1); self.assertEqual(len(u['schema']), 1)
         self.assertEqual(len(self.post['filer']['bok']), 2)
         self.assertTrue(self.post['filer']['bok'][0]['bokmarken'])
+        self.assertTrue(self.post['installningar']['videosok'], 'videosteget på (PLAN 6.5)')
+
+    def test_avsnitt_utan_uppgifter(self):
+        self.assertIn('3.4', [a['nr'] for a in self.u['bok']['avsnitt']])
+        self.assertNotIn('3.4', [x['avsnitt'] for g in self.u['uppgiftsgrupper'] for x in g['uppgifter']])
+
+    def test_tryckfel_i_facit(self):
+        f = self.F['uppgifter']['3.9']
+        self.assertTrue(f['bokfel'])
+        self.assertEqual(f['svar'], '$10$', 'svaret skrivs av som det står i boken')
 
     def test_perfekt_bygge_ger_allt_ratt(self):
         self.assertEqual(self.fel, [])
@@ -94,6 +108,17 @@ class Provkurs(unittest.TestCase):
         self.assertEqual(fel[('1.1', 'text')], ['text'])
         self.assertEqual(fel[('3.8', 'text')], ['saknas'])
         self.assertEqual(r['delar']['tenta-text']['fel'].get('saknas'), 3, 'den inskannade tentans tre uppgifter saknas')
+
+    def test_rattningen_hittar_tryckfel_och_provtenta(self):
+        D = copy.deepcopy(ratta.las_portal(self.km))
+        D['uppgifter']['3.9']['bokfel'] = None
+        D['uppgifter']['1.2']['bokfel'] = 'Facit är fel.'
+        D['tentor']['provtentor'] = []
+        r = ratta.ratta(D, self.F)
+        fel = {(f['id'], f.get('falt')): f['fel'] for f in r['fel']}
+        self.assertEqual(fel[('3.9', 'bokfel')], ['saknas'])
+        self.assertEqual(fel[('1.2', 'bokfel')], ['tryckfel som inte finns'])
+        self.assertEqual(fel[('provtenta', 'provtenta')], ['saknas'])
 
     def test_normalisering(self):
         self.assertEqual(ratta.norm('$\\frac12$'), ratta.norm('$\\frac{1}{2}$'))

@@ -8,7 +8,7 @@ Jämför det portalen innehåller med det den borde innehålla och räknar fel p
   tecken    bara ett minustecken skiljer
   struktur  en matris har fel antal rader eller kolumner, eller ett bråk är fel uppställt
   text      orden skiljer (talen stämmer)
-Plus koppling till avsnitt, examination, avgränsning och varningar.
+Plus koppling till avsnitt, examination, avgränsning, varningar, tryckfel i bokens facit och provtentor.
 """
 import difflib, json, os, re, sys
 
@@ -121,6 +121,16 @@ def ratta(D, F):
         bokfor(namn + '-avsnitt', nr, f['avsnitt'], u.get('avsnitt'), 'avsnitt')
         if u.get('inlast') is False:
             r['fel'].append({'del': namn, 'id': nr, 'falt': 'inlast', 'fel': ['inte inläst']})
+        # tryckfel i bokens facit: ska rapporteras där boken har ett, och bara där
+        if f.get('bokfel'):
+            d = del_('bok-bokfel'); d['antal'] += 1
+            if u.get('bokfel'):
+                d['ratt'] += 1
+            else:
+                d['fel']['saknas'] = d['fel'].get('saknas', 0) + 1
+                r['fel'].append({'del': 'bok-bokfel', 'id': nr, 'falt': 'bokfel', 'fel': ['saknas'], 'facit': f['bokfel'], 'fatt': None})
+        elif u.get('bokfel'):
+            r['fel'].append({'del': 'bok-bokfel', 'id': nr, 'falt': 'bokfel', 'fel': ['tryckfel som inte finns'], 'fatt': u.get('bokfel')})
     for nr in U:
         if nr not in F['uppgifter']:
             r['fel'].append({'del': 'uppgifter', 'id': nr, 'falt': 'extra', 'fel': ['finns inte i facit']})
@@ -151,6 +161,13 @@ def ratta(D, F):
                 r['fel'].append({'del': 'tenta-sprak', 'id': '%s/%s' % (tid, x['nr']), 'fel': ['engelsk text']})
             if u and x['losning'] is None and u.get('losning') and not u.get('egen_losning'):
                 r['fel'].append({'del': 'tenta-losning', 'id': '%s/%s' % (tid, x['nr']), 'fel': ['lösning utan källa (ska vara egen_losning)']})
+    # provtentor: märkta i portalen precis som i kursposten
+    prov = set((D.get('tentor') or {}).get('provtentor') or [])
+    for tid, f in F['tentor'].items():
+        if f.get('provtenta'):
+            bokfor('tenta-provtenta', tid, 'ja', 'ja' if tid in prov else None, 'provtenta')
+        elif tid in prov:
+            r['fel'].append({'del': 'tenta-provtenta', 'id': tid, 'falt': 'provtenta', 'fel': ['markerad men inte provtenta']})
     # kursen: examination, avgränsning, varningar
     K = D.get('kurs') or {}
     bokfor('kurs', 'tentadatum', F['kurs']['tentadatum'], K.get('tentadatum'), 'tentadatum')
