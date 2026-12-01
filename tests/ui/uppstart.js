@@ -197,6 +197,7 @@ async function storPdf() {
   kolla((await page.evaluate(() => window.__anrop.length)) === antal + 1 && JSON.stringify(pk.kapitel) === '["2"]' && pk.modell_skriv === 'sonnet', 'klicket startar kapitel 2 med modell_skriv sonnet');
   const sp = await page.evaluate((x) => window.__lager['bygg/' + x], id1);
   kolla(sp.status === 'startar' && JSON.stringify(sp.kapitel) === '["2"]' && sp.delar && sp.delar.kapitel_lista.length === 2, 'startstatusen sparas med kapitel och delar kvar');
+  kolla(sp.steg && Object.keys(sp.steg).length === 0 && !/✓/.test(await page.innerText('.byggruta .byggsteg')), 'startstatusen nollställer stegen: inga gamla bockar (kort 6.6/03)');
   // Kön medan bygget pågår (BESLUT 2026-11-30): nästa kapitel läggs i byggko/<kurs>, inget startas
   const l3 = [{ nr: '1', klar: true }, { nr: '2', klar: false }, { nr: '3', klar: false }];
   await page.evaluate(({ x, l3 }) => window.__skriv('bygg/' + x, { status: 'kör', del: 'grund', kapitel: ['2'], startad: new Date().toISOString(), uppdaterad: new Date().toISOString(), ordning: ['motor'], steg: { motor: { lage: 'kor', text: '' } }, logg: [], portal: 'https://claude.ai/artifact/portal', delar: { kapitel: [1, 3], kapitel_lista: l3 } }), { x: id1, l3 }); await vanta(300);

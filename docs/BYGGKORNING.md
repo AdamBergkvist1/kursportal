@@ -109,6 +109,14 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
 - Kontrollera verktygen i ett anrop:
   `python3 -c "import pypdf, pdfplumber, PIL, sympy" && pdftoppm -v && pdftotext -v && node -v`.
   Saknas något: `pip install --break-system-packages <paket>`.
+- **Statusdokumentet** (den enda läsningen, se Status i Mina kurser): `ArtifactData` `get` `bygg/<kurs>` i Mina kurser,
+  direkt efter verktygskontrollen. Ur det behövs `portal` här och versionen till Status 1.
+- **Kön i portalen** (uppgiftskort 6.6/01, flyttad hit före filhämtningen i 6.6/03, BESLUT 2026-12-01), bara när
+  statusdokumentet har `portal` och indata har `kapitel` eller `avsnitt`: `ArtifactData` `get` `portal/byggko` i portalen, sedan
+  `python3 ~/motor/bygg/grund.py ko-start '<kön som JSON, eller null>' '<indata som JSON>'`. En rad: `{"ko", "skriv"}`.
+  `skriv` = `true`: skriv `portal/byggko` = `ko` (med versionen; finns dokumentet inte: `set`). Då visar portalen
+  "Bygger kapitel N" även när bygget startades från Mina kurser. `skriv` = `false` (portalen startade bygget själv):
+  skicka ingenting. Går det inte: logga det och fortsätt. Steg 11 städar `pagar` som vanligt.
 - `ArtifactData` `get` `kurser/<kurs>` och `installning/bygg` i Mina kurser. Spara `kurser/<kurs>`:s `data`
   som `~/in/kurspost.json`; ur `installning/bygg` behövs `trigger` (steg 4). Hämta
   varje fil med `Artifact` `read`, `url` = sida, `path` = filens `id`, `out_dir` = `~/in/filer`. Det
@@ -117,12 +125,6 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
   `data` till `~/arbete/resultat/<id>.json` och bildkartan till `~/arbete/bilder.json` med ett
   skript. Notera versionerna i `~/ut/versioner.json`.
 - **Status 1:** `status: "kör"`, steg `motor`, `hamta` klara, `startad`, `ko_portal: null`.
-- **Kön i portalen** (uppgiftskort 6.6/01, BESLUT 2026-12-01), bara när statusdokumentet redan har `portal` och
-  indata har `kapitel` eller `avsnitt`: `ArtifactData` `get` `portal/byggko` i portalen, sedan
-  `python3 ~/motor/bygg/grund.py ko-start '<kön som JSON, eller null>' '<indata som JSON>'`. En rad: `{"ko", "skriv"}`.
-  `skriv` = `true`: skriv `portal/byggko` = `ko` (med versionen; finns dokumentet inte: `set`). Då visar portalen
-  "Bygger kapitel N" även när bygget startades från Mina kurser. `skriv` = `false` (portalen startade bygget själv):
-  skicka ingenting. Går det inte: logga det och fortsätt. Steg 11 städar `pagar` som vanligt.
 
 ### 3. forbered
 - `python3 ~/motor/bygg/grund.py forbered ~/in ~/arbete <sida>` (`sida` ur indata, så att portalens meny
