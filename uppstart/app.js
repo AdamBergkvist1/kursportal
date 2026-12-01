@@ -190,7 +190,7 @@
       return '<li class="' + esc(l) + '"><span class="bi" aria-hidden="true">' + (l === 'kor' ? '<i class="snurr"></i>' : ikon[l] || '') + '</span><span><b>' + esc(U.BYGGSTEG[id] || id) + '</b>' + (x.text ? '<span class="liten dampad"> · ' + esc(x.text) + '</span>' : '') + '</span></li>';
     }).join('') + '</ol>';
     var logg = (b.logg || []).slice(-4).reverse();
-    if (logg.length) h += '<details class="om"><summary>Senaste händelserna</summary><ul class="bygglogg">' + logg.map(function (r) { return '<li><span class="mono liten svag">' + esc(String(r.t || '').slice(11, 16)) + '</span> ' + esc(r.text) + '</li>'; }).join('') + '</ul></details>';
+    if (logg.length) h += '<details class="om"><summary>Senaste händelserna</summary><ul class="bygglogg">' + logg.map(function (r) { return '<li><span class="mono liten svag">' + esc(U.klocka(r.t)) + '</span> ' + esc(r.text) + '</li>'; }).join('') + '</ul></details>';
     if (b.startad && bl !== 'klar') h += '<span class="liten svag">Startade ' + esc(new Date(b.startad).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' })) + '</span>';
     return h;
   }

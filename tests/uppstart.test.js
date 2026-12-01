@@ -255,3 +255,13 @@ test('koKapitel: vilket kapitel "Lägg i kö" lägger till medan ett bygge påg�
   assert.strictEqual(U.koKapitel({ kapitel: null, delar: { kapitel_lista: lista } }, null), '3', 'utan kapitel byggs det första olästa');
   assert.strictEqual(U.koKapitel({ kapitel: ['3'], delar: { kapitel_lista: lista.slice(0, 3) } }, { poster: [{ typ: 'kapitel', nr: '2' }] }), null, 'inget kvar');
 });
+
+test('bygget: loggens klockslag i lokal tid, inte UTC (Adam 2026-12-01: en timme fel)', () => {
+  const tz = process.env.TZ; process.env.TZ = 'Europe/Stockholm';
+  try {
+    assert.strictEqual(U.klocka('2026-12-01T12:21:00Z'), '13:21');
+    assert.strictEqual(U.klocka('2026-07-01T12:21:00.500Z'), '14:21');
+    assert.strictEqual(U.klocka(''), '');
+    assert.strictEqual(U.klocka('inte en tid'), '');
+  } finally { if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; }
+});
