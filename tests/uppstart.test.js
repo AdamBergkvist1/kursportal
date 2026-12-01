@@ -265,3 +265,18 @@ test('bygget: loggens klockslag i lokal tid, inte UTC (Adam 2026-12-01: en timme
     assert.strictEqual(U.klocka('inte en tid'), '');
   } finally { if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz; }
 });
+
+test('kort 6.6/02: nästa i portalens kö står på tur (BESLUT 2026-12-01, variant B)', () => {
+  const nu = Date.parse('2026-12-01T13:30:00Z'), k3 = { typ: 'kapitel', nr: '3' };
+  const b = { status: 'klar', portal: 'https://p', ko_portal: [k3, { typ: 'kapitel', nr: '4' }], delar: { kapitel_lista: [{ nr: '1', klar: true }, { nr: '2', klar: true }, { nr: '3', klar: false }] } };
+  assert.strictEqual(U.byggLage(b, nu), 'vantar');
+  assert.strictEqual(U.byggLage(Object.assign({}, b, { ko_portal: [] }), nu), 'klar', 'tom kö: klar som förut');
+  assert.strictEqual(U.byggLage(Object.assign({}, b, { status: 'fel' }), nu), 'fel', 'fel går före');
+  assert.strictEqual(U.byggLage(Object.assign({}, b, { status: 'kör', uppdaterad: '2026-12-01T13:29:00Z' }), nu), 'kor', 'nästa körning har börjat');
+  assert.strictEqual(U.byggVal(b, 'vantar'), null, 'ingen Bygg-knapp medan något står på tur');
+  assert.strictEqual(U.videoRad(Object.assign({ videoforslag: { kapitel: '2', antal: 3 } }, b), 'vantar'), null);
+  assert.deepStrictEqual(U.paTur(b), { rubrik: 'Kapitel 3 står på tur', kapitel: '3' });
+  assert.deepStrictEqual(U.paTur({ ko_portal: [{ typ: 'avsnitt', nr: '2.4' }] }), { rubrik: 'Avsnitt 2.4 står på tur', kapitel: '2' });
+  assert.strictEqual(U.paTur({ ko_portal: [] }), null);
+  assert.strictEqual(U.paTur(null), null);
+});

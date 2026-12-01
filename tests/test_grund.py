@@ -692,6 +692,27 @@ class ByggkoStart(unittest.TestCase):
         self.assertEqual((r['skriv'], r['ko']['pagar']['kalla']), (True, 'mina-kurser'))
 
 
+class KoPortal(unittest.TestCase):
+    """Uppgiftskort 6.6/02: vad som väntar i portalens kö, för Mina kursers status (BESLUT 2026-12-01)."""
+
+    def test_vantande(self):
+        k3, k4 = {'typ': 'kapitel', 'nr': '3'}, {'typ': 'kapitel', 'nr': '4'}
+        self.assertEqual(grund.ko_portal({'poster': [k3, k4], 'pagar': None, 'pausad': False}), [k3, k4])
+        self.assertEqual(grund.ko_portal({'poster': [k4], 'pagar': dict(k3, kalla='mina-kurser'), 'pausad': False}), [k3, k4],
+                         'startat av körningen: först, utan kalla')
+        self.assertEqual(grund.ko_portal({'poster': [k3], 'pagar': None, 'pausad': True}), [], 'pausad kö: inget står på tur')
+        self.assertEqual(grund.ko_portal(None), [])
+
+    def test_kommandot_ko_efter(self):
+        import subprocess
+        k3 = {'typ': 'kapitel', 'nr': '3'}
+        ko = {'poster': [k3], 'pagar': {'typ': 'kapitel', 'nr': '2'}, 'pausad': False, 'fel': None}
+        ut = subprocess.run([sys.executable, os.path.join(HAR, '..', 'bygg', 'grund.py'), 'ko-efter', json.dumps(ko), '{"kapitel": ["2"]}', 'ok'],
+                            capture_output=True, text=True, check=True).stdout
+        r = json.loads(ut)
+        self.assertEqual((r['starta'], r['ko_portal']), (k3, [k3]))
+
+
 class ByggkoMinaKurser(unittest.TestCase):
     def test_fler_fran_mina_kurser(self):
         k3, k4 = {'typ': 'kapitel', 'nr': '3'}, {'typ': 'kapitel', 'nr': '4'}

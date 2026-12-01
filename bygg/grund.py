@@ -563,6 +563,15 @@ def ko_start(ko, indata):
     return k, True
 
 
+def ko_portal(ko):
+    """Det som väntar i portalens kö, för Mina kursers status (`ko_portal`, uppgiftskort 6.6/02, BESLUT 2026-12-01):
+    pagar först, sedan poster. Pausad kö = tom lista (portalen visar felet, inget står på tur)."""
+    if not ko or ko.get('pausad'):
+        return []
+    ut = [ko['pagar']] if ko.get('pagar') else []
+    return [{'typ': p.get('typ'), 'nr': str(p.get('nr'))} for p in ut + list(ko.get('poster') or [])]
+
+
 def indata_post(indata):
     """Vad körningen bygger, som en post i kön: {'typ': 'avsnitt'|'kapitel', 'nr'} eller None."""
     if indata.get('avsnitt'):
@@ -831,7 +840,7 @@ if __name__ == '__main__':
         # kön efter körningen och vad som startas härnäst
         ko, nasta = ko_efter(json.loads(sys.argv[2]), indata_post(json.loads(sys.argv[3])), sys.argv[4] == 'ok',
                              fler=json.loads(sys.argv[5]) if len(sys.argv) == 6 else None)
-        print(json.dumps({'ko': ko, 'starta': nasta}, ensure_ascii=False))
+        print(json.dumps({'ko': ko, 'starta': nasta, 'ko_portal': ko_portal(ko)}, ensure_ascii=False))
         sys.exit(0)
     if sys.argv[1:2] == ['ko-start'] and len(sys.argv) == 4:
         # ko-start <kö som JSON, eller null> <indata som JSON>: pagar för ett bygge från Mina kurser (BYGGKORNING steg 2)

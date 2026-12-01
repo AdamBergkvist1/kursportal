@@ -140,6 +140,12 @@ details.om p{margin-top:6px;font-size:14px;color:var(--dampad)}
 .byggruta .videorad{font-size:.92em;color:var(--dampad,#555)}
 .byggruta .kapmarken{display:flex;gap:6px;flex-wrap:wrap}
 .byggruta .kapmarke{padding:2px 9px;border-radius:999px;border:1px solid var(--linje);background:var(--yta);font-size:.85em;color:var(--dampad,#555)}
+.byggruta .kapmarke.patur{background:var(--accent-yta);border-color:var(--accent-kant);color:var(--accent-mork)}
+.byggruta .paturrad{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:10px;background:var(--accent-yta);border:1px solid #D6DDF3}
+.byggruta .paturrad b{display:block}
+.puls2{flex:none;width:10px;height:10px;border-radius:5px;background:var(--accent);margin-top:7px;animation:paturpuls 1.4s ease-in-out infinite}
+@keyframes paturpuls{50%{opacity:.3;transform:scale(.8)}}
+@media (prefers-reduced-motion:reduce){.puls2{animation:none}}
 .byggruta .kapmarke.klar{background:var(--gron-ljus);border-color:var(--gron-kant);color:#14522F}
 .byggruta{display:flex;flex-direction:column;gap:10px;padding:18px;border-radius:14px;background:var(--yta2);border:1px solid var(--linje)}
 .ut{animation:ut 160ms ease-in forwards}

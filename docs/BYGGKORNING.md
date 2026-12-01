@@ -65,7 +65,7 @@ Valfria fält som alltid gäller:
 {"status": "kör", "del": "grund", "startad": "<ISO>", "uppdaterad": "<ISO>",
  "ordning": ["motor", "hamta", "forbered", "grundportal", "avgransning", "uppgifter", "tentor", "blad", "portal"],
  "steg": {"<id>": {"lage": "vantar|kor|klar|fel|hoppad", "text": "kort rad"}},
- "logg": [{"t": "<ISO>", "text": "…"}], "portal": null, "fel": null, "sammanfattning": null,
+ "logg": [{"t": "<ISO>", "text": "…"}], "portal": null, "fel": null, "sammanfattning": null, "ko_portal": null,
  "kapitel": ["2"], "delar": {"klar": false, "kapitel": [1, 5], "tentor": [13, 13], "blad": [2, 8], "kapitel_lista": [{"nr": "1", "klar": true}]}}
 ```
 
@@ -116,7 +116,7 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
 - Hämta mellanresultaten: `ArtifactData` `list` `bygg/<kurs>/resultat` med `out_dir`. Packa upp varje
   `data` till `~/arbete/resultat/<id>.json` och bildkartan till `~/arbete/bilder.json` med ett
   skript. Notera versionerna i `~/ut/versioner.json`.
-- **Status 1:** `status: "kör"`, steg `motor`, `hamta` klara, `startad`.
+- **Status 1:** `status: "kör"`, steg `motor`, `hamta` klara, `startad`, `ko_portal: null`.
 - **Kön i portalen** (uppgiftskort 6.6/01, BESLUT 2026-12-01), bara när statusdokumentet redan har `portal` och
   indata har `kapitel` eller `avsnitt`: `ArtifactData` `get` `portal/byggko` i portalen, sedan
   `python3 ~/motor/bygg/grund.py ko-start '<kön som JSON, eller null>' '<indata som JSON>'`. En rad: `{"ko", "skriv"}`.
@@ -234,9 +234,11 @@ Ett bygge i taget. Portalen lägger byggen som väntar i `portal/byggko` och skr
 - `ArtifactData` `get` `portal/byggko` och `installning/bygg` i portalen (`url` = `portal` ur statusen), och
   `byggko/<kurs>` i Mina kurser (köposter lagda där medan bygget pågick).
 - `python3 ~/motor/bygg/grund.py ko-efter '<kön som JSON, eller null>' '<indata som JSON>' <ok|fel> '<poster ur
-  byggko/<kurs>, eller []>'` (`fel` när körningen slutar med status `fel`). En rad: `{"ko", "starta"}`.
-- Skriv `portal/byggko` = `ko` (med versionen), och `byggko/<kurs>` i Mina kurser = `{"poster": []}` om den hade
-  poster. Vid `fel` pausas kön och portalen visar felet; inget startas.
+  byggko/<kurs>, eller []>'` (`fel` när körningen slutar med status `fel`). En rad: `{"ko", "starta", "ko_portal"}`.
+- Skriv `portal/byggko` = `ko` (med versionen), och i Mina kurser i **ett** `batch`: `byggko/<kurs>` = `{"poster": []}` om
+  den hade poster, och en `update` av statusdokumentet med `ko_portal` = `ko_portal` ur raden (uppgiftskort 6.6/02,
+  BESLUT 2026-12-01; även när listan är tom). Står något där visar Mina kurser "Kapitel N står på tur" i stället för
+  "Byggd" och "Bygg kapitel N", tills nästa körnings Status 1. Vid `fel` pausas kön och portalen visar felet; inget startas.
 - `starta` inte `null`: `fire_trigger` med `trigger_id` = `trigger` ur `installning/bygg` och samma indata som den
   här körningen, men `kapitel` eller `avsnitt` = `[starta.nr]` (och inte det andra fältet). Logga "Startar nästa i
   kön: avsnitt 2.4." Finns inte `fire_trigger` i körningen, eller går anropet inte: skriv kön igen med `pagar: null` och `starta`

@@ -136,9 +136,17 @@
     var x = kl.lista.filter(function (k) { return !k.klar && upptagna.indexOf(String(k.nr)) < 0; })[0];
     return x ? String(x.nr) : null;
   }
+  // Det som står på tur i portalens kö (statusens ko_portal, skriven av körningens steg 11; uppgiftskort 6.6/02, BESLUT
+  // 2026-12-01): {rubrik, kapitel} eller null. Portalen startar det när den är öppen och kan inte skriva här.
+  function paTur(b) {
+    var p = b && b.ko_portal && b.ko_portal[0];
+    if (!p) return null;
+    var nr = String(p.nr);
+    return { rubrik: (p.typ === 'avsnitt' ? 'Avsnitt ' : 'Kapitel ') + nr + ' står på tur', kapitel: nr.split('.')[0] };
+  }
   // Vad startknappen gör: {text, kapitel} eller null medan bygget pågår eller när allt är byggt.
   function byggVal(b, bl) {
-    if (bl === 'kor' || bl === 'startar') return null;
+    if (bl === 'kor' || bl === 'startar' || bl === 'vantar') return null;
     if (bl === 'ingen' || !b || !b.portal) return { text: 'Bygg grunden', kapitel: null };
     if (bl === 'fel' || bl === 'tyst') return { text: 'Fortsätt bygget', kapitel: b.kapitel || null };
     var kl = kapitelLage(b);
@@ -148,7 +156,7 @@
   // Raden "Videoförslag till kapitel N" i byggrutan (spec 6.3); null utan förslag eller medan bygget pågår.
   function videoRad(b, bl) {
     var v = b && b.videoforslag;
-    if (!v || !v.kapitel || !(v.antal > 0) || bl === 'kor' || bl === 'startar') return null;
+    if (!v || !v.kapitel || !(v.antal > 0) || bl === 'kor' || bl === 'startar' || bl === 'vantar') return null;
     return { text: 'Videoförslag till kapitel ' + v.kapitel, hash: '#kap-' + v.kapitel };
   }
   // Rader som 'Kapitel 2 av 5' ur delar.kapitel/tentor/blad (par [klara, totalt]); delar utan totalt hoppas över.
@@ -171,7 +179,7 @@
   function byggLage(b, nu, sett) {
     if (!b || !b.status) return 'ingen';
     var senast = Math.max(Date.parse(b.uppdaterad || b.startad || 0) || 0, sett || 0), tyst = (nu || Date.now()) - senast;
-    if (b.status === 'klar') return 'klar';
+    if (b.status === 'klar') return b.ko_portal && b.ko_portal.length ? 'vantar' : 'klar';
     if (b.status === 'fel') return 'fel';
     if (b.status === 'startar') return tyst > 10 * 60000 ? 'tyst' : 'startar';
     return tyst > 25 * 60000 ? 'tyst' : 'kor';
@@ -252,7 +260,7 @@
     return tot + (tot === 1 ? ' fil: ' : ' filer: ') + delar.join(', ');
   }
 
-  var Uppstart = { gissaGrupp: gissaGrupp, HJUL: HJUL, hjulVinklar: hjulVinklar, hjulTraff: hjulTraff, hjulSektor: hjulSektor, sorteringsrad: sorteringsrad, STEG: STEG, BYGGSTEG: BYGGSTEG, BYGGORDNING: BYGGORDNING, uppskattning: uppskattning, klocka: klocka, kapitelLage: kapitelLage, koKapitel: koKapitel, byggVal: byggVal, videoRad: videoRad, delarRader: delarRader, tidText: tidText, byggLage: byggLage, GRUPPER: GRUPPER, MAXTEXT: MAXTEXT, MAX: MAX, filtyp: filtyp, delaPlan: delaPlan, storlek: storlek, lage: lage, sammanfattning: sammanfattning, kanBygga: kanBygga,
+  var Uppstart = { gissaGrupp: gissaGrupp, HJUL: HJUL, hjulVinklar: hjulVinklar, hjulTraff: hjulTraff, hjulSektor: hjulSektor, sorteringsrad: sorteringsrad, STEG: STEG, BYGGSTEG: BYGGSTEG, BYGGORDNING: BYGGORDNING, uppskattning: uppskattning, klocka: klocka, kapitelLage: kapitelLage, paTur: paTur, koKapitel: koKapitel, byggVal: byggVal, videoRad: videoRad, delarRader: delarRader, tidText: tidText, byggLage: byggLage, GRUPPER: GRUPPER, MAXTEXT: MAXTEXT, MAX: MAX, filtyp: filtyp, delaPlan: delaPlan, storlek: storlek, lage: lage, sammanfattning: sammanfattning, kanBygga: kanBygga,
     videolankar: videolankar, giltigtDatum: giltigtDatum, kursJson: kursJson, nyttId: nyttId, dagarKvar: dagarKvar };
   if (typeof module !== 'undefined' && module.exports) module.exports = Uppstart; else root.Uppstart = Uppstart;
 })(this);
