@@ -156,7 +156,9 @@
   function byggRuta(k) {
     var id = vy.id, b = bygg[id], bl = U.byggLage(b, Date.now(), byggSett[id]), u = U.uppskattning(k, !!(b && b.portal));
     if (bl === 'vantar') return byggRutaPaTur(b);
-    var h = '<div class="byggruta" id="byggruta"><div class="rubrikrad"><b>Bygga portalen</b>' + (b && b.portal ? '<a class="knapp sek liten" href="' + esc(b.portal) + '" target="_blank" rel="noopener">Öppna portalen</a>' : '') + '</div>';
+    // Klart: Öppna kursen blir huvudknappen längst ner, så länken uppe till höger behövs inte (kort 6.7/04).
+    var oppna = bl === 'klar' && b && b.portal ? '<a class="knapp prim" href="' + esc(b.portal) + '" target="_blank" rel="noopener">Öppna kursen</a>' : '';
+    var h = '<div class="byggruta" id="byggruta"><div class="rubrikrad"><b>Bygga portalen</b>' + (b && b.portal && !oppna ? '<a class="knapp sek liten" href="' + esc(b.portal) + '" target="_blank" rel="noopener">Öppna portalen</a>' : '') + '</div>';
     var vr = U.videoRad(b, bl);
     if (vr && b.portal) h += '<div class="videorad"><span>' + esc(vr.text) + '</span> · <a href="' + esc(b.portal + vr.hash) + '" target="_blank" rel="noopener">Öppna portalen</a></div>';
     if (bl === 'kor' || bl === 'startar' || ((bl === 'fel' || bl === 'tyst' || bl === 'klar') && b && b.steg && Object.keys(b.steg).length)) h += byggSteg(b, bl);
@@ -176,11 +178,11 @@
       h += '<div class="kapmarken" aria-label="Kapitel">' + kl.lista.map(function (x) { return '<span class="kapmarke' + (x.klar ? ' klar' : '') + '">' + (x.klar ? '✓ ' : '') + esc(x.nr) + '</span>'; }).join('') + '</div>';
       var dr = U.delarRader(b.delar);
       if (dr.length) h += '<span class="liten dampad">' + dr.map(esc).join(' · ') + '</span>';
-      if (!val) return h + '<span class="liten svag">Alla kapitel är byggda.</span></div>';
+      if (!val) return h + '<span class="liten svag">Alla kapitel är byggda.</span>' + (oppna ? '<div class="rad">' + oppna + '</div>' : '') + '</div>';
     }
     var text = esc(val ? val.text : 'Bygg grunden');
     return h + (bl === 'ingen' ? '<span class="liten dampad">Grunden: kapitel, avsnitt, satser och definitioner med sida, boksidorna, bokens uppgifter med facit, ' + (u.tentor ? u.tentor + (u.tentor === 1 ? ' tenta' : ' tentor') + ' med lösningar, ' : '') + (u.blad ? u.blad + ' blad, ' : '') + 'avgränsning mot kursplanen och examinationen. Tentakärnan byggs sedan ett kapitel i taget.</span>' : '') +
-      '<div class="rad"><button type="button" class="knapp prim" data-bygg="grund"' + (val && val.kapitel ? ' data-kapitel="' + esc(val.kapitel.join(',')) + '"' : '') + (U.kanBygga(k) ? '' : ' disabled') + '>' + text + '</button><span class="liten dampad">Uppskattad tid: ' + U.tidText(u.minuter) + '</span></div>' +
+      '<div class="rad">' + oppna + '<button type="button" class="knapp ' + (oppna ? 'sek' : 'prim') + '" data-bygg="grund"' + (val && val.kapitel ? ' data-kapitel="' + esc(val.kapitel.join(',')) + '"' : '') + (U.kanBygga(k) ? '' : ' disabled') + '>' + text + '</button><span class="liten dampad">Uppskattad tid: ' + U.tidText(u.minuter) + '</span></div>' +
       '<span class="liten svag">Använder din Claude-användning. Bygget körs i molnet; sidan kan stängas under tiden.</span></div>';
   }
   // Mellan två köade byggen (uppgiftskort 6.6/02, BESLUT 2026-12-01, variant B): nästa står på tur i portalens kö och

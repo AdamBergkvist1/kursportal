@@ -191,6 +191,8 @@ async function storPdf() {
   await klarMed({ kapitel: [1, 2], tentor: [13, 13], blad: [0, 0], kapitel_lista: [{ nr: '1', klar: true }, { nr: '2', klar: false }] }); await vanta(300);
   bt = await page.innerText('.byggruta');
   kolla(/Bygg kapitel 2/.test(bt) && /Kapitel 1 av 2 · Tentor 13 av 13/.test(bt) && await page.$$eval('.byggruta .klar', (n) => n.length) >= 1 && await page.$('.byggruta [data-kapitel="2"]') !== null, 'klar med delar: Bygg kapitel 2, delarrad och märke för klart kapitel');
+  kolla(/Öppna kursen/.test(await page.evaluate(() => { const a = document.querySelector('.byggruta a.knapp.prim'); return a ? a.textContent : ''; })) && await page.$('.byggruta [data-bygg].knapp.sek') !== null && (await page.$$('.byggruta a[href="https://claude.ai/artifact/portal"]')).length === 1, 'klar: Öppna kursen är huvudknappen, Bygg kapitel 2 bredvid, bara en länk (kort 6.7/04)');
+  if (process.env.SKARMBILD) await (await page.$('.byggruta')).screenshot({ path: process.env.SKARMBILD + '-klar.png' });
   const antal = await page.evaluate(() => window.__anrop.length);
   await page.click('[data-bygg="grund"]'); await vanta(400);
   const ak = await page.evaluate(() => window.__anrop[window.__anrop.length - 1]), pk = ak && JSON.parse(ak.input.text);
