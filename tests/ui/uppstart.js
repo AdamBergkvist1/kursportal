@@ -138,8 +138,17 @@ async function storPdf() {
   kolla(await page.$('#canvaslank') !== null, 'Canvas-länken visas när Canvas väljs');
   await page.click('[data-nasta="info"]'); await vanta(500);
   // val
-  await page.click('[data-figur="3d"]'); await vanta(100);
-  kolla((await page.getAttribute('[data-figur="3d"]', 'aria-checked')) === 'true', '3D väljs');
+  if (process.env.SKARMBILD) { await page.click('[data-figur="3d"]'); await vanta(900); await (await page.$('#kortinre')).screenshot({ path: process.env.SKARMBILD + '-val.png' }); const vp = page.viewportSize(); await page.setViewportSize({ width: 390, height: 844 }); await vanta(300); await (await page.$('#kortinre')).screenshot({ path: process.env.SKARMBILD + '-val-390.png' }); await page.setViewportSize(vp); await page.click('[data-figur="platta"]'); await vanta(100); }
+  kolla((await page.$$('.val .figbild canvas')).length === 2, 'båda figurvalen visar en figur (kort 6.7/03)');
+  kolla(/Dra för att vrida/.test(await page.innerText('[data-figur="3d"]')), '3D-valet säger att figuren går att dra');
+  {
+    const r = await (await page.$('[data-figur="3d"] canvas')).boundingBox();
+    await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await page.mouse.down();
+    await page.mouse.move(r.x + r.width / 2 + 60, r.y + r.height / 2 + 10, { steps: 6 }); await page.mouse.up(); await vanta(150);
+    kolla((await page.getAttribute('[data-figur="3d"]', 'aria-checked')) === 'false', 'ett drag i 3D-figuren vrider utan att byta val');
+  }
+  await page.click('[data-figur="3d"] canvas'); await vanta(100);
+  kolla((await page.getAttribute('[data-figur="3d"]', 'aria-checked')) === 'true', '3D väljs, även med klick i figuren');
   await page.click('[data-vaxel="ledtrad"]'); await vanta(100);
   await page.click('[data-nasta="val"]'); await vanta(600);
   const t = await text();

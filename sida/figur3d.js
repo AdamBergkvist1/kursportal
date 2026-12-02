@@ -36,19 +36,25 @@
     var d = 8 / (8 + y2);
     return [mitt[0] + x1 * skala * d, mitt[1] - z2 * skala * d, y2];
   }
+  // Vinkeln när figuren vickar av sig själv (uppstartens figurval, kort 6.7/03): sinus runt grundvinkeln.
+  function vickaYaw(bas, ms) { return bas + Math.sin(ms / 1400) * 0.55; }
   function ren(t) { return String(t || '').replace(/\$/g, '').replace(/\\vek\{(\w+)\}|\\mathbf\{(\w+)\}/g, '$1$2').replace(/\\pi/g, 'π').replace(/\\/g, ''); }
 
   var FARG = { plan: ['rgba(47,91,211,0.13)', '#2F5BD3'], vektor: ['#B45309', '#1F7A4D', '#7C3AED', '#A3262A'], linje: '#1F2328', punkt: '#1F2328', axel: '#B9B9B1' };
 
   // Ritar figuren i elementet och gör den vridbar. Returnerar en funktion som ritar om.
-  function montera(el, f) {
+  // opt (valfritt): hojd (fast höjd i px), last (går inte att vrida), vicka (vickar tills den dras i),
+  // tyst (ingen egen tabbstopp, för en figur inuti en knapp), vinkel ([yaw, pitch]), skala (andel av höjden).
+  function montera(el, f, opt) {
+    opt = opt || {};
     var cv = document.createElement('canvas'), cx = cv.getContext('2d');
-    cv.className = 'figur3d'; cv.tabIndex = 0;
-    cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'Figur i 3D. Dra eller använd piltangenterna för att vrida.');
+    cv.className = 'figur3d' + (opt.last ? ' last' : '');
+    if (opt.tyst) cv.setAttribute('aria-hidden', 'true');
+    else { cv.tabIndex = 0; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'Figur i 3D. Dra eller använd piltangenterna för att vrida.'); }
     el.appendChild(cv);
-    var yaw = 0.65, pitch = 0.4, drar = null, R = omfang(f), dpr = Math.min(window.devicePixelRatio || 1, 2);
-    function storlek() { var w = el.clientWidth || 400, h = Math.round(Math.min(360, Math.max(240, w * 0.62))); cv.width = w * dpr; cv.height = h * dpr; cv.style.height = h + 'px'; }
-    function P(p) { return projicera(p, yaw, pitch, Math.min(cv.width, cv.height) * 0.36 / R, [cv.width / 2, cv.height / 2]); }
+    var yaw = opt.vinkel ? opt.vinkel[0] : 0.65, pitch = opt.vinkel ? opt.vinkel[1] : 0.4, drar = null, flytt = 0, raf = 0, R = omfang(f), dpr = Math.min(window.devicePixelRatio || 1, 2);
+    function storlek() { var w = el.clientWidth || 400, h = opt.hojd || Math.round(Math.min(360, Math.max(240, w * 0.62))); cv.width = w * dpr; cv.height = h * dpr; cv.style.height = h + 'px'; }
+    function P(p) { return projicera(p, yaw, pitch, Math.min(cv.width, cv.height) * (opt.skala || 0.36) / R, [cv.width / 2, cv.height / 2]); }
     function linje(a, b, farg, bredd, streck) { var p = P(a), q = P(b); cx.beginPath(); cx.setLineDash((streck || []).map(function (x) { return x * dpr; })); cx.moveTo(p[0], p[1]); cx.lineTo(q[0], q[1]); cx.strokeStyle = farg; cx.lineWidth = bredd * dpr; cx.stroke(); cx.setLineDash([]); }
     function text(p, t, farg) { cx.font = '600 ' + 15 * dpr + 'px "Public Sans", system-ui, sans-serif'; cx.fillStyle = farg; cx.fillText(ren(t), p[0] + 7 * dpr, p[1] - 6 * dpr); }
     function rita() {
@@ -80,17 +86,27 @@
         });
       });
     }
-    cv.addEventListener('pointerdown', function (e) { drar = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); });
-    cv.addEventListener('pointermove', function (e) { if (!drar) return; yaw += (e.clientX - drar[0]) * 0.01; pitch = Math.max(-1.45, Math.min(1.45, pitch + (e.clientY - drar[1]) * 0.01)); drar = [e.clientX, e.clientY]; rita(); });
-    cv.addEventListener('pointerup', function () { drar = null; });
-    cv.addEventListener('keydown', function (e) {
-      var d = { ArrowLeft: [-0.12, 0], ArrowRight: [0.12, 0], ArrowUp: [0, -0.12], ArrowDown: [0, 0.12] }[e.key];
-      if (!d) return; e.preventDefault(); e.stopPropagation(); yaw += d[0]; pitch = Math.max(-1.45, Math.min(1.45, pitch + d[1])); rita();
-    });
+    function stoppaVick() { if (raf) { cancelAnimationFrame(raf); raf = 0; el.classList.add('vriden'); } }
+    if (!opt.last) {
+      cv.addEventListener('pointerdown', function (e) { drar = [e.clientX, e.clientY]; flytt = 0; cv.setPointerCapture(e.pointerId); });
+      cv.addEventListener('pointermove', function (e) { if (!drar) return; flytt += Math.abs(e.clientX - drar[0]) + Math.abs(e.clientY - drar[1]); if (flytt > 3) stoppaVick(); yaw += (e.clientX - drar[0]) * 0.01; pitch = Math.max(-1.45, Math.min(1.45, pitch + (e.clientY - drar[1]) * 0.01)); drar = [e.clientX, e.clientY]; rita(); });
+      cv.addEventListener('pointerup', function () { drar = null; });
+      // Ett drag ska inte räknas som klick på det som omger figuren (figurvalet i uppstarten); ett rent klick gör det.
+      cv.addEventListener('click', function (e) { if (flytt > 3) { e.stopPropagation(); e.preventDefault(); } });
+      cv.addEventListener('keydown', function (e) {
+        var d = { ArrowLeft: [-0.12, 0], ArrowRight: [0.12, 0], ArrowUp: [0, -0.12], ArrowDown: [0, 0.12] }[e.key];
+        if (!d) return; e.preventDefault(); e.stopPropagation(); stoppaVick(); yaw += d[0]; pitch = Math.max(-1.45, Math.min(1.45, pitch + d[1])); rita();
+      });
+    }
     storlek(); rita();
+    var lugn = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (opt.vicka && !opt.last && !lugn) {
+      var bas = yaw, t0 = performance.now();
+      (function steg(ts) { if (!cv.isConnected && ts - t0 > 1000) { raf = 0; return; } yaw = vickaYaw(bas, ts - t0); rita(); raf = requestAnimationFrame(steg); })(t0);
+    }
     return function () { storlek(); rita(); };
   }
 
-  var Figur3D = { planHorn: planHorn, projicera: projicera, omfang: omfang, ren: ren, montera: montera };
+  var Figur3D = { vickaYaw: vickaYaw, planHorn: planHorn, projicera: projicera, omfang: omfang, ren: ren, montera: montera };
   if (typeof module !== 'undefined' && module.exports) module.exports = Figur3D; else root.Figur3D = Figur3D;
 })(this);

@@ -138,8 +138,8 @@
     if (s.id === 'val') {
       var fig = I.figur === '3d' ? '3d' : 'platta';
       return '<div class="falt"><span class="etikett">Figurer</span><div class="tva" role="radiogroup" aria-label="Figurer">' +
-        '<button type="button" class="val" role="radio" aria-checked="' + (fig === 'platta') + '" data-figur="platta"><b>Platta</b><span>Ritas från en vinkel. Snabbast att bygga.</span></button>' +
-        '<button type="button" class="val" role="radio" aria-checked="' + (fig === '3d') + '" data-figur="3d"><b>3D, går att vrida</b><span>För rummet: plan, linjer, ytor. Lite mer arbete vid bygget.</span></button></div></div>' +
+        '<button type="button" class="val" role="radio" aria-checked="' + (fig === 'platta') + '" data-figur="platta"><span class="figbild" data-figbild="platta"></span><b>Platta</b><span>Ritas från en vinkel. Snabbast att bygga.</span></button>' +
+        '<button type="button" class="val" role="radio" aria-checked="' + (fig === '3d') + '" data-figur="3d"><span class="figbild" data-figbild="3d"><span class="tips">Dra för att vrida</span></span><b>3D, går att vrida</b><span>För rummet: plan, linjer, ytor. Lite mer arbete vid bygget.</span></button></div></div>' +
         '<div class="vaxlar">' + vaxel('ledtrad', 'Ledtrådsknapp i uppgifterna', 'En knapp som ger nästa lilla steg, inte svaret.') +
         vaxel('plan', 'Nedräkning till tentan', 'Dagar kvar och hur stor del av kursen du kan, på Start.' + (U.giltigtDatum(k.tentadatum) ? '' : ' Kräver tentadatum.')) + '</div>';
     }
@@ -258,6 +258,7 @@
     vy = las(location.hash);
     var fokus = document.activeElement && document.activeElement.id, pos = fokus && document.activeElement.selectionStart;
     mainEl.innerHTML = vy.vy === 'kurs' ? renderKurs() : renderLista();
+    figurbilder();
     document.title = vy.vy === 'kurs' && kurser[vy.id] ? (kurser[vy.id].namn || 'Ny kurs') + ' · Mina kurser' : 'Mina kurser';
     if (bytte) {
       var k = document.getElementById('kortinre') || mainEl;
@@ -266,6 +267,16 @@
       window.scrollTo(0, 0);
       var forsta = mainEl.querySelector('#kortinre input[type=text]'); if (forsta && !forsta.value) forsta.focus();
     } else if (fokus) { var e = document.getElementById(fokus); if (e) { e.focus(); try { if (pos != null) e.setSelectionRange(pos, pos); } catch (x) { /* datum */ } } }
+  }
+  // Figurvalet visar samma exempelfigur i båda korten: låst i det platta, vickande och vridbar i 3D (kort 6.7/03).
+  var EXEMPELFIGUR = { axlar: true, objekt: [{ typ: 'plan', normal: [0.5, -0.8, 1], punkt: [0, 0, 0], etikett: 'π' },
+    { typ: 'linje', punkt: [0, 0, 0], riktning: [1, -0.6, 1.1], etikett: 'L' }, { typ: 'punkt', p: [0, 0, 0], etikett: 'P' }] };
+  function figurbilder() {
+    if (!window.Figur3D) return;
+    mainEl.querySelectorAll('[data-figbild]').forEach(function (el) {
+      var tre = el.getAttribute('data-figbild') === '3d';
+      try { window.Figur3D.montera(el, EXEMPELFIGUR, { hojd: 150, skala: 0.3, vinkel: [0.6, 0.7], last: !tre, vicka: tre, tyst: true }); } catch (e) { el.remove(); }
+    });
   }
   function gaTill(steg, rikt) {
     var k = document.getElementById('kortinre');

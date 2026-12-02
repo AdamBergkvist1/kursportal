@@ -111,6 +111,11 @@ textarea.lang{min-height:150px;font-family:var(--sans);font-size:15px}
 .val{display:flex;flex-direction:column;gap:3px;padding:14px 16px;border:1.5px solid var(--linje);border-radius:12px;background:var(--yta);cursor:pointer;text-align:left;transition:border-color 150ms ease-out,background 150ms ease-out,transform 120ms ease-out}
 .val[aria-checked="true"]{border-color:var(--accent);background:var(--accent-yta)}
 .val b{font-weight:600}.val span{font-size:14px;color:var(--dampad)}
+.figbild{position:relative;margin:-4px -6px 8px;border-radius:9px;background:var(--yta2);overflow:hidden}
+.val[aria-checked="true"] .figbild{background:var(--yta)}
+.figbild canvas{display:block;width:100%}.figbild canvas:not(.last){cursor:grab;touch-action:none}.figbild canvas:not(.last):active{cursor:grabbing}
+.val .figbild .tips{position:absolute;right:8px;bottom:6px;font-size:12px;color:var(--svag);background:rgba(255,255,255,.88);padding:1px 7px;border-radius:999px;pointer-events:none;transition:opacity 300ms ease-out}
+.figbild.vriden .tips{opacity:0}
 .varning{padding:12px 14px;border-radius:12px;background:var(--orange-ljus);border:1px solid var(--orange-kant);color:#7A3A06;font-size:15px}
 details.om summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--dampad)}
 details.om p{margin-top:6px;font-size:14px;color:var(--dampad)}
@@ -201,4 +206,5 @@ details.om p{margin-top:6px;font-size:14px;color:var(--dampad)}
 
 <script>{{LOGIK_JS}}</script>
 <script>{{PDFSTRUKTUR_JS}}</script>
+<script>{{FIGUR3D_JS}}</script>
 <script>{{APP_JS}}</script>

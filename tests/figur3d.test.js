@@ -29,3 +29,11 @@ test('omfång och etiketter', () => {
   assert.strictEqual(F.ren('$\\vek{n}$'), 'n');
   assert.strictEqual(F.ren('$\\pi$'), 'π');
 });
+
+test('vickning: börjar i grundvinkeln, stannar inom ±0,55 och rör sig', () => {
+  assert.strictEqual(F.vickaYaw(0.6, 0), 0.6);
+  const v = [];
+  for (let t = 0; t < 10000; t += 50) v.push(F.vickaYaw(0.6, t));
+  v.forEach((y) => assert.ok(Math.abs(y - 0.6) <= 0.55 + 1e-9));
+  assert.ok(Math.max(...v) - Math.min(...v) > 0.9, 'svänger fram och tillbaka');
+});
