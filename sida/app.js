@@ -172,7 +172,7 @@
   var CHEV = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
   function vatgard(a) {
     var k = '';
-    if (a.typ === 'datum') k = '<button type="button" class="knapp prim liten" data-vdatum="' + esc(a.schemat) + '">Använd ' + esc(L.datumText(a.schemat)) + '</button><button type="button" class="knapp sek liten" data-vdatum="' + esc(a.minakurser) + '">Behåll ' + esc(L.datumText(a.minakurser)) + '</button>';
+    if (a.typ === 'datum') k = '<button type="button" class="knapp sek liten" data-vdatum="' + esc(a.schemat) + '">Använd ' + esc(L.datumText(a.schemat)) + '</button><button type="button" class="knapp sek liten" data-vdatum="' + esc(a.minakurser) + '">Behåll ' + esc(L.datumText(a.minakurser)) + '</button>';
     else if (a.typ === 'minakurser') k = '<a class="knapp sek liten" href="' + esc(a.lank) + '" target="_top">' + (a.steg === 'info' ? 'Lägg till kursinformation' : 'Ändra i Mina kurser') + ' ↗</a><span class="liten svag">Uppdateras vid nästa bygge.</span>';
     else k = '<span class="liten dampad">Rättas i Mina kurser → ' + esc(a.stegNamn) + '</span>';
     return '<div class="vpost"><p>' + esc(a.text) + '</p><div class="vknappar">' + k + '</div></div>';
