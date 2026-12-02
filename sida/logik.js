@@ -602,6 +602,32 @@
   }
   function opInlast(o) { return (o.steg || []).length > 0; }
 
+  // Kort 6.7/05 (BESLUT 2026-12-02): varningarna på Start. Varning med känt steg = åtgärd (räknas i raden),
+  // utan steg = upplysning ("Om kursen"); upplysning om en viss tenta visas i Gamla tentor, inte här.
+  var VSTEG = { schema: 'Tentadatum', info: 'Kursinformation', kursplan: 'Kursplan', tentor: 'Gamla tentor' };
+  function oppnaLista(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' och ' + a[a.length - 1]; }
+  var MANAD = ['januari', 'februari', 'mars', 'april', 'maj', 'juni', 'juli', 'augusti', 'september', 'oktober', 'november', 'december'];
+  function datumText(d) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || '')); return m && MANAD[+m[2] - 1] ? +m[3] + ' ' + MANAD[+m[2] - 1] : String(d || ''); }
+  function varningsLage(lista, val, lage) {
+    lage = lage || {}; val = val || {};
+    var atgarder = [], upplysningar = [], amnen = [];
+    (lista || []).forEach(function (v) {
+      if (typeof v === 'string') v = { text: v };
+      if (!v || !v.text) return;
+      if (!VSTEG[v.steg]) { if (!v.tenta) upplysningar.push(String(v.text)); return; }
+      var d = v.tentadatum;
+      if (d && val.tentadatum && val.tentadatum.datum) return;
+      var a = { text: String(v.text), steg: v.steg, stegNamn: VSTEG[v.steg], amne: v.amne || VSTEG[v.steg].toLowerCase() };
+      if (d && d.schemat && d.minakurser && lage.db) { a.typ = 'datum'; a.schemat = d.schemat; a.minakurser = d.minakurser; }
+      else if (lage.kurs && lage.minakurser) { a.typ = 'minakurser'; a.lank = lage.minakurser + '#k-' + lage.kurs + '/' + v.steg; }
+      else a.typ = 'reserv';
+      atgarder.push(a);
+      if (amnen.indexOf(a.amne) < 0) amnen.push(a.amne);
+    });
+    var n = atgarder.length;
+    return { rad: n ? n + (n === 1 ? ' sak' : ' saker') + ' att kontrollera: ' + oppnaLista(amnen) : null, atgarder: atgarder, upplysningar: upplysningar };
+  }
+
   var Logik = { naturligt: naturligt, index: index, fyllPa: fyllPa, byggrad: byggrad, tentaNyckel: tentaNyckel, lasHash: lasHash, STATUS: STATUS, statusFor: statusFor, sattStatus: sattStatus,
     markeraHjalp: markeraHjalp, hjalpTagen: hjalpTagen, osakra: osakra, kapitelRakning: kapitelRakning, oppetKapitel: oppetKapitel, vaxlaKapitel: vaxlaKapitel,
     grannar: grannar, flikar: flikar, tillbakaLagg: tillbakaLagg, tentaGrannar: tentaGrannar, synligaSteg: synligaSteg, stjarnmarkt: stjarnmarkt, videoLista: videoLista, kallor: kallor, utdrag: utdrag,
@@ -610,6 +636,6 @@
     sokNorm: sokNorm, sokIndex: sokIndex, sok: sok, SOKRUBRIK: SOKRUBRIK,
     uppgiftsFraga: uppgiftsFraga, avsnittsFraga: avsnittsFraga, LEDTRAD: LEDTRAD, LOSNING: LOSNING, samtalDok: samtalDok,
     tentaVikter: tentaVikter, opVikter: opVikter, karnaLista: karnaLista, kapitelSaknas: kapitelSaknas, nastaKapitel: nastaKapitel, inlasta: inlasta, avsnittOlast: avsnittOlast, kapitelLage: kapitelLage, kapitelOlast: kapitelOlast,
-    koTom: koTom, koId: koId, koNamn: koNamn, koLagg: koLagg, koTaBort: koTaBort, koPlats: koPlats, koUpptagen: koUpptagen, koAutoStart: koAutoStart, knappLage: knappLage, byggNotis: byggNotis, opKapitel: opKapitel, opInlast: opInlast };
+    koTom: koTom, koId: koId, koNamn: koNamn, koLagg: koLagg, koTaBort: koTaBort, koPlats: koPlats, koUpptagen: koUpptagen, koAutoStart: koAutoStart, knappLage: knappLage, byggNotis: byggNotis, opKapitel: opKapitel, opInlast: opInlast, varningsLage: varningsLage, datumText: datumText, VSTEG: VSTEG };
   if (typeof module !== 'undefined' && module.exports) module.exports = Logik; else root.Logik = Logik;
 })(this);

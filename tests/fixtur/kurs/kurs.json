@@ -8,5 +8,10 @@
   "examination": {"uppgifter": 2, "poang_per_uppgift": 5, "granser": {"3": 4, "4": 6, "5": 8}, "kalla": {"sida": 1}},
   "underlag": {"tentor": "tillagt", "bok": "tillagt", "videor": "tillagt", "kursplan": "overhoppat", "schema": "tillagt", "info": "overhoppat"},
   "installningar": {"figur": "platta", "ledtrad": true, "plan": false, "videosok": false, "intuition": false},
-  "varningar": ["Testkursen är påhittad."]
+  "varningar": [
+    "Testkursen är påhittad.",
+    {"text": "Schemat anger tentamen fredag 15 januari 2027, men tentadatumet i Mina kurser är 2027-02-13. Kontrollera datumet.", "steg": "schema", "amne": "tentadatum", "tentadatum": {"schemat": "2027-01-15", "minakurser": "2027-02-13"}},
+    {"text": "Kursplanen anger inte antal uppgifter, poäng eller betygsgränser för tentamen.", "steg": "info", "amne": "tentans upplägg"},
+    {"text": "Tentan 26-01-15 är från en annan kurs.", "tenta": "26-01-15"}
+  ]
 }

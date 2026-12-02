@@ -13,6 +13,7 @@
   var ST = {}, db = null, ref = null, sampleFn = null, dbLage = 'laddar', mcp = null, byggConf = null;
   var mainEl = document.getElementById('main'), menyEl = document.getElementById('meny');
   var vy = L.lasHash(location.hash), forraVy = null;
+  var VAL = {}; // portal/val: Adams val i portalen (tentadatum), kort 6.7/05
   var ui = { filter: 'alla', oppna: {}, flik: 'steg', exVisade: {}, exLage: {}, sokQ: '', oppetKap: null, facitBild: false };
 
   /* ---------- Val som sparas i webbläsaren (bara bekvämlighet) ---------- */
@@ -166,11 +167,27 @@
   }
 
   /* ---------- Start ---------- */
+  // Varningarna (kort 6.7/05, BESLUT 2026-12-02): en hopfälld rad under Fortsätt, utfälld bara i minnet.
+  function varningar() { return L.varningsLage(KURS.varningar, VAL, { db: !!db, kurs: byggConf && byggConf.kurs, minakurser: KURS.minakurser }); }
+  var CHEV = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+  function vatgard(a) {
+    var k = '';
+    if (a.typ === 'datum') k = '<button type="button" class="knapp prim liten" data-vdatum="' + esc(a.schemat) + '">Använd ' + esc(L.datumText(a.schemat)) + '</button><button type="button" class="knapp sek liten" data-vdatum="' + esc(a.minakurser) + '">Behåll ' + esc(L.datumText(a.minakurser)) + '</button>';
+    else if (a.typ === 'minakurser') k = '<a class="knapp sek liten" href="' + esc(a.lank) + '" target="_top">' + (a.steg === 'info' ? 'Lägg till kursinformation' : 'Ändra i Mina kurser') + ' ↗</a><span class="liten svag">Uppdateras vid nästa bygge.</span>';
+    else k = '<span class="liten dampad">Rättas i Mina kurser → ' + esc(a.stegNamn) + '</span>';
+    return '<div class="vpost"><p>' + esc(a.text) + '</p><div class="vknappar">' + k + '</div></div>';
+  }
+  function vradHtml(vl) {
+    var o = !!ui.vradOppen;
+    return '<section class="vrad' + (o ? ' oppen' : '') + '" data-tur="varningar"><button type="button" class="vradhuv" data-vrad aria-expanded="' + o + '" aria-controls="vpanel"><span class="vradtext">' + esc(vl.rad) + '</span><span class="vchev">' + CHEV + '</span></button>' +
+      '<div class="vpanel" id="vpanel"><div class="vinre">' + vl.atgarder.map(vatgard).join('') + '</div></div></section>';
+  }
   function renderStart() {
     var fo = L.fortsatt(I, ST);
     var h = '<header><h1>Start</h1></header>';
     if (fo) h += '<section class="kort fortsatt" data-tur="fortsatt"><div><div class="liten dampad">' + (fo.ny ? 'Börja här' : 'Fortsätt där du var') + '</div><div class="t">' + esc(fo.titel) + '</div></div><a class="knapp prim" href="' + esc(fo.hash) + '">Fortsätt →</a></section>';
-    (KURS.varningar || []).forEach(function (v) { h += '<div class="varning">' + esc(v) + '</div>'; });
+    var vl = varningar();
+    if (vl.rad) h += vradHtml(vl);
     var os_ = L.osakra(I, ST);
     if (os_.length) h += '<section class="kort" data-tur="repetera"><div class="rubrikrad"><h2>Att repetera</h2><span class="liten svag">Avsnitt markerade Osäker</span></div><div class="rad">' +
       os_.map(function (x) { return '<a class="chip" href="#a-' + esc(x.nr) + '"><span class="prick osaker" aria-hidden="true"></span>' + esc(x.nr) + ' ' + esc(x.titel) + '</a>'; }).join('') + '</div></section>';
@@ -194,7 +211,7 @@
           (oppen ? '<div class="rutnat">' + r.rutor.map(function (x) { return ruta(x.nr, x.nyckel, x.hash); }).join('') + '</div>' : '') + '</div>';
       }).join('') + '</div>';
     }
-    return h + '</section>';
+    return h + '</section>' + (vl.upplysningar.length ? '<details class="omkursen"><summary>Om kursen</summary><ul>' + vl.upplysningar.map(function (u) { return '<li>' + esc(u) + '</li>'; }).join('') + '</ul></details>' : '');
   }
 
   /* ---------- Tentakärnan ---------- */
@@ -947,7 +964,7 @@
     var ny = location.hash || '#start';
     if (!gickTillbaka) { bakat = L.tillbakaLagg(bakat, aktuellHash, ny); sparaBakat(); }
     gickTillbaka = false; aktuellHash = ny;
-    var nv = L.lasHash(location.hash); if (nv.vy !== 'karna' || nv.id !== vy.id) ui.flik = 'steg'; ui.facitBild = false; ui.oppetKap = null; if (chatt.abort) chatt.abort.abort(); stangSida(); avslutaTur(); render(true); });
+    var nv = L.lasHash(location.hash); if (nv.vy !== 'karna' || nv.id !== vy.id) ui.flik = 'steg'; ui.vradOppen = false; ui.facitBild = false; ui.oppetKap = null; if (chatt.abort) chatt.abort.abort(); stangSida(); avslutaTur(); render(true); });
 
   /* ---------- Händelser ---------- */
   document.addEventListener('click', function (e) {
@@ -972,6 +989,7 @@
     }
     if (t.id === 'hjalp') { startaTur(); return; }
     if (t.hasAttribute('data-stj')) { ljud('klick'); sattST(L.vaxlaStjarna(ST, t.getAttribute('data-stj'), idag())); if (!visare.hidden && visadSida != null) oppnaSida(visadSida); else if (!(/^(uppgift|tenta)$/.test(vy.vy) && uppdateraUppgiftsstatus())) render(false); return; }
+    if (t.hasAttribute('data-vrad')) { ljud('mjuk'); ui.vradOppen = !ui.vradOppen; var vr = t.closest('.vrad'); vr.classList.toggle('oppen', ui.vradOppen); t.setAttribute('aria-expanded', String(ui.vradOppen)); return; }
     if (t.hasAttribute('data-filter')) { ljud('klick'); ui.filter = t.getAttribute('data-filter'); ui.oppna = {}; render(false); return; }
     if (t.hasAttribute('data-oppna')) { ljud('mjuk'); var r = t.getAttribute('data-oppna'); ui.oppna[r] = t.getAttribute('aria-expanded') !== 'true'; render(false); return; }
     if (t.hasAttribute('data-karnaordning')) { ljud('klick'); lsSkriv('kursportal-karna-ordning', t.getAttribute('data-karnaordning')); render(false); return; }

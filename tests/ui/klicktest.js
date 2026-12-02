@@ -308,6 +308,31 @@ const LATSAS = `
     kolla(bred <= 1, 'ingen sidledes scroll på telefon i ' + h + ' (' + bred + ' px)');
   }
 
+  // Varningarna på Start (kort 6.7/05): utan koppling, hopfälld rad och reservtext
+  await gaTill('#start');
+  kolla(await page.$eval('.vradhuv', (b) => b.getAttribute('aria-expanded')) === 'false', 'varningsraden hopfälld från början');
+  kolla(/2 saker att kontrollera: tentadatum och tentans upplägg/.test(await page.innerText('.vradhuv')), 'raden säger antal och ämnen');
+  kolla(!(await page.isVisible('.vpost')), 'varningarna dolda när raden är hopfälld');
+  await page.click('.vradtext'); await page.waitForTimeout(300);
+  kolla(await page.$eval('.vradhuv', (b) => b.getAttribute('aria-expanded')) === 'true' && await page.isVisible('.vpost'), 'raden fälls ut vid tryck på texten');
+  kolla(/Rättas i Mina kurser → Kursinformation/.test(await page.innerText('.vrad')), 'utan koppling: reservtext för kursinformationen');
+  kolla(!/från en annan kurs/.test(await text().then((x) => x.split('Om kursen')[0])), 'upplysning om en tenta visas inte på Start');
+  kolla(await page.$eval('.omkursen', (d) => !d.open) && /Testkursen är påhittad/.test(await page.$eval('.omkursen', (d) => d.textContent)), 'Om kursen hopfälld med upplysningen');
+  kolla((await page.$$('.varning')).length === 0, 'inga gamla gula rutor på Start');
+  await gaTill('#a-1.1'); await gaTill('#start');
+  kolla(await page.$eval('.vradhuv', (b) => b.getAttribute('aria-expanded')) === 'false', 'raden hopfälld igen efter att ha lämnat Start');
+
+  // Med koppling: knapp till rätt steg i Mina kurser
+  const p3 = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  p3.on('pageerror', (e) => sidfel.push('koppling: ' + e));
+  await p3.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+  await p3.addInitScript(() => { if (!sessionStorage.getItem('__lager')) sessionStorage.setItem('__lager', JSON.stringify({ 'installning/bygg': { trigger: 'trig_x', sida: 'https://claude.ai/artifact/MinaKurserTest1', kurs: 'kurs-ab1', motor: 'm' } })); });
+  await p3.goto(bas + '#start'); await p3.waitForTimeout(500);
+  await p3.click('.vradhuv'); await p3.waitForTimeout(300);
+  const lank = await p3.$eval('.vpost a.knapp', (a) => [a.getAttribute('href'), a.getAttribute('target'), a.textContent]);
+  kolla(lank[0] === 'https://claude.ai/artifact/MinaKurserTest1#k-kurs-ab1/info' && lank[1] === '_top' && /Lägg till kursinformation/.test(lank[2]), 'knappen öppnar Kursinformation i Mina kurser: ' + lank.join(' '));
+  kolla(await p3.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'smal skärm: inget skärs av');
+
   // Utan claude: sidan fungerar ändå
   const p2 = await browser.newPage();
   p2.on('pageerror', (e) => sidfel.push('utan claude: ' + e));

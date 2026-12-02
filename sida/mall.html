@@ -89,6 +89,18 @@ main{flex:999 1 560px;min-width:0;padding:36px max(16px,env(safe-area-inset-righ
 .stj[aria-pressed="true"]{color:#D99A00}
 .tagg{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:6px;background:var(--yta2);color:var(--dampad)}
 .tagg.ny{background:var(--accent-ljus);color:var(--accent-mork)}.tagg.knyt{background:var(--hjalp-ljus);color:#8A3E05}.tagg.sam{background:var(--yta2);color:var(--dampad)}
+.vrad{border-radius:12px;background:var(--hjalp-ljus);border:1px solid var(--hjalp-kant);color:#7A3A06}
+.vradhuv{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:8px 10px 8px 16px;border:0;background:none;color:inherit;font:inherit;font-size:15px;font-weight:600;text-align:left;cursor:pointer;border-radius:12px}
+.vradhuv:hover{background:rgba(180,83,9,.05)}.vradtext{flex:1;min-width:0}
+.vchev{flex:none;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:8px;background:#fff;border:1px solid var(--hjalp-kant);transition:transform 200ms ease-out}
+.vrad.oppen .vchev{transform:rotate(180deg)}
+.vpanel{display:grid;grid-template-rows:0fr;transition:grid-template-rows 220ms ease-out}.vrad.oppen .vpanel{grid-template-rows:1fr}
+.vinre{overflow:hidden;min-height:0;visibility:hidden;transition:visibility 0s 220ms}.vrad.oppen .vinre{visibility:visible;transition:visibility 0s}
+.vpost{margin:0 16px;padding:12px 0;border-top:1px solid var(--hjalp-kant);font-size:14px}.vpost:last-child{margin-bottom:4px}.vpost p{margin:0 0 10px}
+.vknappar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.omkursen{border:1px solid var(--linje);border-radius:12px;background:var(--yta);font-size:14px}
+.omkursen summary{padding:12px 16px;cursor:pointer;font-weight:600;color:var(--dampad)}
+.omkursen ul{margin:0;padding:0 16px 14px 34px;display:flex;flex-direction:column;gap:6px}
 .varning{padding:10px 14px;border-radius:10px;background:var(--hjalp-ljus);border:1px solid var(--hjalp-kant);color:#7A3A06;font-size:14px}
 
 /* Start */

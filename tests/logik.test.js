@@ -690,3 +690,41 @@ test('byggNotis: ett fel som redan finns när sidan öppnas visas', () => {
   const st = { kapitel: [1, 2] }, fel = { poster: [], pausad: true, fel: { typ: 'avsnitt', nr: '2.2' } };
   assert.strictEqual(L.byggNotis(I, st, st, null, fel).typ, 'fel', 'första läsningen (koFore = null)');
 });
+
+// Kort 6.7/05: varningarna på Start som en rad med åtgärder (BESLUT 2026-12-02)
+const DATUMV = { text: 'Schemat anger tentamen 15 januari, men Mina kurser har 13 februari.', steg: 'schema', amne: 'tentadatum', tentadatum: { schemat: '2027-01-15', minakurser: '2027-02-13' } };
+const INFOV = { text: 'Kursplanen anger inte poäng eller betygsgränser.', steg: 'info', amne: 'tentans upplägg' };
+const KOPPLAD = { kurs: 'kurs-ab1', minakurser: 'https://claude.ai/artifact/MK', db: true };
+
+test('varningsLage: raden räknar åtgärder och säger vad de gäller', () => {
+  const v = L.varningsLage([DATUMV, INFOV], {}, KOPPLAD);
+  assert.strictEqual(v.rad, '2 saker att kontrollera: tentadatum och tentans upplägg');
+  assert.strictEqual(v.atgarder.length, 2);
+  assert.strictEqual(L.varningsLage([INFOV], {}, KOPPLAD).rad, '1 sak att kontrollera: tentans upplägg');
+  const tre = L.varningsLage([DATUMV, INFOV, { text: 'x', steg: 'kursplan' }], {}, KOPPLAD);
+  assert.strictEqual(tre.rad, '3 saker att kontrollera: tentadatum, tentans upplägg och kursplan', 'ämne saknas = stegets namn');
+  assert.strictEqual(L.varningsLage([INFOV, { text: 'y', steg: 'info', amne: 'tentans upplägg' }], {}, KOPPLAD).rad, '2 saker att kontrollera: tentans upplägg', 'samma ämne en gång');
+});
+
+test('varningsLage: knappar till rätt steg i Mina kurser, reserv utan koppling', () => {
+  const a = L.varningsLage([INFOV], {}, KOPPLAD).atgarder[0];
+  assert.deepStrictEqual([a.typ, a.lank, a.stegNamn], ['minakurser', 'https://claude.ai/artifact/MK#k-kurs-ab1/info', 'Kursinformation']);
+  const r = L.varningsLage([INFOV], {}, { db: true }).atgarder[0];
+  assert.deepStrictEqual([r.typ, r.stegNamn, r.lank], ['reserv', 'Kursinformation', undefined]);
+  assert.strictEqual(L.varningsLage([{ text: 'z', steg: 'tentor' }], {}, KOPPLAD).atgarder[0].stegNamn, 'Gamla tentor');
+});
+
+test('varningsLage: upplysningar räknas inte, tenta-upplysningar visas inte, gamla textvarningar är upplysningar', () => {
+  const v = L.varningsLage(['Testkursen är påhittad.', { text: 'Tentan 25-01-14 är från PK099', tenta: '25-01-14' }, { text: 'Okänt steg', steg: 'bok' }, INFOV], {}, KOPPLAD);
+  assert.strictEqual(v.atgarder.length, 1);
+  assert.deepStrictEqual(v.upplysningar, ['Testkursen är påhittad.', 'Okänt steg']);
+  const tom = L.varningsLage(['Bara en upplysning'], {}, KOPPLAD);
+  assert.strictEqual(tom.rad, null, 'ingen rad när inget finns att åtgärda');
+  assert.deepStrictEqual(L.varningsLage(undefined, null, null), { rad: null, atgarder: [], upplysningar: [] });
+});
+
+test('datumText: svenskt datum utan år', () => {
+  assert.strictEqual(L.datumText('2027-01-15'), '15 januari');
+  assert.strictEqual(L.datumText('2027-02-03'), '3 februari');
+  assert.strictEqual(L.datumText('trasigt'), 'trasigt');
+});

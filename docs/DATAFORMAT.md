@@ -47,7 +47,10 @@ kurs/
   "examination": {"uppgifter": 8, "poang_per_uppgift": 5, "granser": {"3": 18, "4": 25, "5": 32}, "kalla": {"sida": 2}},
   "underlag": {"tentor": "tillagt", "bok": "tillagt", "videor": "tillagt", "kursplan": "overhoppat", "schema": "tillagt", "info": "overhoppat"},
   "installningar": {"figur": "platta", "ledtrad": true, "plan": false, "videosok": true, "intuition": false, "canvas": false},
-  "varningar": ["Tentorna är från föregångarkursen 1MA025"]
+  "varningar": [
+    {"text": "Kursplanen anger inte poäng eller betygsgränser för tentamen.", "steg": "info", "amne": "tentans upplägg"},
+    {"text": "Tentorna är från föregångarkursen 1MA025", "tenta": "23-01-10"}
+  ]
 }
 ```
 `minakurser` (valfri) är länken till Mina kurser. Menyn visar då raden "‹ Mina kurser" ovanför kursnamnet.
@@ -263,3 +266,16 @@ knapparna finns bara inte.
 Båda skrivs av byggkörningen (BYGGKORNING steg 4.6, `grund.py koppling`): det som saknas eller är fel
 rättas vid varje grundbygge, och det som redan är rätt lämnas orört. Mina kurser har ett eget
 `installning/bygg` med `trigger`, `sida` och `motor` men utan `kurs`.
+
+### Varningar (kort 6.7/05, BESLUT 2026-12-02)
+
+Varje post i `kurs.varningar` är ett objekt; ren text är fortfarande tillåten och visas som upplysning.
+
+| Fält | Betydelse |
+|---|---|
+| `text` | Visas ordagrant. |
+| `steg` | Steget i Mina kurser där det rättas: `schema`, `info`, `kursplan` eller `tentor`. Saknas = upplysning (räknas inte i raden på Start, visas under "Om kursen"). Andra värden behandlas som saknade. |
+| `amne` | Kort ord i raden ("tentadatum", "tentans upplägg"). Saknas = stegets namn. |
+| `tenta` | Bara upplysningar om en viss tenta; visas inte på Start (Gamla tentor märker tentan). |
+| `tentadatum` | Bara varningen om tentadatumet: `{"schemat", "minakurser"}` (ÅÅÅÅ-MM-DD). Ger knapparna "Använd …" / "Behåll …" i portalen. |
+
