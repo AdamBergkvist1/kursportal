@@ -117,6 +117,10 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
   `skriv` = `true`: skriv `portal/byggko` = `ko` (med versionen; finns dokumentet inte: `set`). Då visar portalen
   "Bygger kapitel N" även när bygget startades från Mina kurser. `skriv` = `false` (portalen startade bygget själv):
   skicka ingenting. Går det inte: logga det och fortsätt. Steg 11 städar `pagar` som vanligt.
+- **Adams val i portalen** (kort 6.7/05), när statusdokumentet har `portal`: `ArtifactData` `get` `portal/val` i
+  portalen, i samma anrop som `portal/byggko` om det görs. Finns dokumentet: spara `data` som `~/arbete/portalval.json`
+  (skapa mappen vid behov). Sammanställningen låter valt tentadatum gälla och `fyll` lägger en `update` av
+  `kurser/<kurs>` (`tentadatum`) i `minakurser-batch.json`, en gång. Finns det inte eller går det inte: fortsätt.
 - `ArtifactData` `get` `kurser/<kurs>` och `installning/bygg` i Mina kurser. Spara `kurser/<kurs>`:s `data`
   som `~/in/kurspost.json`; ur `installning/bygg` behövs `trigger` (steg 4). Hämta
   varje fil med `Artifact` `read`, `url` = sida, `path` = filens `id`, `out_dir` = `~/in/filer`. Det
@@ -177,6 +181,15 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
   `uppdrag.kursplan`, `uppdrag.schema` och `uppdrag.info`.
 - Skriv `uppdrag.resultat.avgransning`:
   `{"tentadatum", "examination": {"uppgifter", "poang_per_uppgift", "granser", "kalla"}, "bonus", "upplagg", "extra": [avsnitt], "varningar": []}`.
+- **Varningarna** (kort 6.7/05, BESLUT 2026-12-02; form i DATAFORMAT "Varningar"): varje varning är ett objekt
+  `{"text", "steg", "amne"}`. `steg` = steget i Mina kurser där det rättas, bara `schema` (tentadatum, schema),
+  `info` (kursinformation: examination, poäng, gränser, bonus), `kursplan` eller `tentor`. Osäkert steg: utelämna
+  `steg` (blir en upplysning). `amne` = två–tre ord till raden på Start ("tentadatum", "tentans upplägg").
+  - Skiljer sig schemats tentadatum från kursens (`uppdrag.kurs.tentadatum`): `steg: "schema"`, `amne: "tentadatum"`
+    och `"tentadatum": {"schemat": "ÅÅÅÅ-MM-DD", "minakurser": "ÅÅÅÅ-MM-DD"}`. Skriv bara när båda datumen är säkra.
+  - En upplysning om en viss tenta (från en annan kurs): `{"text", "tenta": "<tentans id>"}`, utan `steg`.
+  - Har Adam redan valt tentadatum i portalen (`~/arbete/portalval.json` finns med `tentadatum`): ingen
+    varning om datumet. Skriptet tar bort den ändå.
 - `extra` = avsnitt som kursplanen eller läsanvisningen inte tar upp. Osäkert = inte extra.
 - Gissa aldrig ett datum eller en gräns. Saknas något: utelämna fältet.
 - Det skickas med nästa påfyllning.

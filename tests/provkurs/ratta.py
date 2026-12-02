@@ -177,7 +177,7 @@ def ratta(D, F):
     extra = sorted(a['nr'] for a in avs.values() if a.get('extra'))
     bokfor('kurs', 'extra', ','.join(F['kurs']['extra']), ','.join(extra), 'extra')
     bokfor('kurs', 'bonus', 'ja', 'ja' if K.get('bonus') else None, 'bonus')
-    varn = ' '.join(K.get('varningar') or []) + ' ' + ' '.join(str(t.get('kurs')) for t in T.values())
+    varn = ' '.join(v if isinstance(v, str) else v.get('text', '') for v in K.get('varningar') or []) + ' ' + ' '.join(str(t.get('kurs')) for t in T.values())
     bokfor('kurs', 'annan kurs', 'PK099', 'PK099' if 'PK099' in varn else None, 'varning')
     # summa
     for namn, d in r['delar'].items():

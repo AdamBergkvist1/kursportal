@@ -294,6 +294,28 @@ def prefix(samling):
     return (m.group(1).upper() + m.group(2) + '.') if m else re.sub(r'\W+', '', samling)[:3].upper() + '.'
 
 
+VARNINGSSTEG = ('schema', 'info', 'kursplan', 'tentor')  # stegen i Mina kurser (kort 6.7/05)
+
+
+def varningar_ut(kursens, avgransningens, val):
+    """Varningarna i kurs.json (BESLUT 2026-12-02): text blir {"text"}, dubbletter (samma text) och steg
+    utanför VARNINGSSTEG tas bort (säkert reservläge: upplysning utan knapp). Har Adam valt tentadatum i
+    portalen (portal/val) tas varningen om tentadatumet bort."""
+    valt = bool(((val or {}).get('tentadatum') or {}).get('datum'))
+    ut, sedda = [], set()
+    for v in list(kursens or []) + list(avgransningens or []):
+        v = {'text': v} if isinstance(v, str) else dict(v or {})
+        if not v.get('text') or v['text'] in sedda:
+            continue
+        if v.get('steg') not in VARNINGSSTEG:
+            v.pop('steg', None)
+        if valt and v.get('tentadatum'):
+            continue
+        sedda.add(v['text'])
+        ut.append(v)
+    return ut
+
+
 def sammanstall(arbete, kursmapp):
     """Dataformatets filer ur utkastet och AI-stegens resultat. Saknade resultat ger tomma delar, inte fel."""
     upp = _las(os.path.join(arbete, 'uppdrag.json'))
@@ -301,9 +323,13 @@ def sammanstall(arbete, kursmapp):
     avg = _las(upp['resultat']['avgransning'], {}) or {}
     os.makedirs(kursmapp, exist_ok=True)
     kurs = dict(upp['kurs'])
-    for k in ['tentadatum', 'examination', 'bonus', 'upplagg', 'varningar']:
+    for k in ['tentadatum', 'examination', 'bonus', 'upplagg']:
         if avg.get(k):
-            kurs[k] = avg[k] if k != 'varningar' else (kurs.get('varningar') or []) + [v for v in avg[k] if v not in (kurs.get('varningar') or [])]
+            kurs[k] = avg[k]
+    val = _las(os.path.join(arbete, 'portalval.json'), {}) or {}  # portal/val, sparad av körningen (kort 6.7/05)
+    if (val.get('tentadatum') or {}).get('datum'):
+        kurs['tentadatum'] = val['tentadatum']['datum']
+    kurs['varningar'] = varningar_ut(kurs.get('varningar'), avg.get('varningar'), val)
     _skriv(os.path.join(kursmapp, 'kurs.json'), kurs)
     extra = set(avg.get('extra') or [])
     # struktur och sidbilder
@@ -724,6 +750,11 @@ def fyll(arbete, kursmapp, utmapp, karta, versioner=None, kurs_id='<kurs>'):
         w = skrivning('resultat/' + namn, namn, ut, 'bygg/%s/resultat' % kurs_id)
         if w:
             mk.append(w)
+    # Adams val av tentadatum i portalen skrivs till kursens post i Mina kurser, en gång (kort 6.7/05)
+    td = ((_las(os.path.join(arbete, 'portalval.json'), {}) or {}).get('tentadatum') or {}).get('datum')
+    if td and skickat.get('val/tentadatum') != td:
+        skickat['val/tentadatum'] = td
+        mk.append({'op': 'update', 'collection': 'kurser', 'doc_id': kurs_id, 'data': {'tentadatum': td}})
     _skriv(os.path.join(utmapp, 'portal-batch.json'), portal)
     _skriv(os.path.join(utmapp, 'minakurser-batch.json'), mk)
     _skriv(skickat_fil, skickat)

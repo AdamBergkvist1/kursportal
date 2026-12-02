@@ -279,6 +279,51 @@ class Fyll(unittest.TestCase):
             shutil.rmtree(tmp)
 
 
+class Varningar(unittest.TestCase):
+    """Kort 6.7/05 (BESLUT 2026-12-02): varningar som objekt med steg, och Adams val av tentadatum i portalen."""
+    DATUM = {'text': 'Schemat anger 15 januari, Mina kurser 13 februari.', 'steg': 'schema', 'amne': 'tentadatum',
+             'tentadatum': {'schemat': '2027-01-15', 'minakurser': '2027-02-13'}}
+
+    def test_text_blir_objekt_dubbletter_och_okanda_steg_bort(self):
+        v = grund.varningar_ut(['Inga gamla tentor.'], ['Inga gamla tentor.', {'text': 'A', 'steg': 'bok', 'amne': 'x'},
+                               {'text': 'B', 'steg': 'info'}, {'text': 'B', 'steg': 'info'}, '', None], {})
+        self.assertEqual(v, [{'text': 'Inga gamla tentor.'}, {'text': 'A', 'amne': 'x'}, {'text': 'B', 'steg': 'info'}])
+
+    def test_valt_tentadatum_tar_bort_datumvarningen(self):
+        val = {'tentadatum': {'datum': '2027-01-15', 'valt': '2026-12-02T10:00:00Z'}}
+        self.assertEqual(grund.varningar_ut([], [self.DATUM, {'text': 'B', 'steg': 'info'}], val), [{'text': 'B', 'steg': 'info'}])
+        self.assertEqual(len(grund.varningar_ut([], [self.DATUM], {})), 1, 'utan val ligger den kvar')
+
+    def test_sammanstall_och_fyll_med_valet(self):
+        tmp = tempfile.mkdtemp()
+        try:
+            arb = os.path.join(tmp, 'arbete')
+            g = Grund; Grund.setUpClass.__func__(g)
+            shutil.copytree(g.arbete, arb)
+            upp = json.loads(open(os.path.join(arb, 'uppdrag.json')).read().replace(g.arbete, arb))
+            json.dump(upp, open(os.path.join(arb, 'uppdrag.json'), 'w'))
+            json.dump({'tentadatum': '2027-01-15', 'varningar': [self.DATUM, {'text': 'Inga poänggränser.', 'steg': 'info', 'amne': 'tentans upplägg'}]},
+                      open(upp['resultat']['avgransning'], 'w'))
+            km, ut = os.path.join(tmp, 'kurs'), os.path.join(tmp, 'ut')
+            self.assertEqual(grund.sammanstall(arb, km), [])
+            k = json.load(open(os.path.join(km, 'kurs.json')))
+            self.assertEqual(len(k['varningar']), 2, 'utan val: båda varningarna')
+            # Adam väljer 13 februari i portalen; körningen sparar portal/val som portalval.json
+            json.dump({'tentadatum': {'datum': '2027-02-13', 'valt': '2026-12-02T10:00:00Z'}}, open(os.path.join(arb, 'portalval.json'), 'w'))
+            self.assertEqual(grund.sammanstall(arb, km), [])
+            k = json.load(open(os.path.join(km, 'kurs.json')))
+            self.assertEqual(k['tentadatum'], '2027-02-13', 'valet vinner över schemat')
+            self.assertEqual([v['amne'] for v in k['varningar']], ['tentans upplägg'])
+            r = grund.fyll(arb, km, ut, os.path.join(arb, 'bilder.json'), kurs_id='kurs-ab1')
+            mk = json.load(open(os.path.join(ut, 'minakurser-batch.json')))
+            self.assertIn({'op': 'update', 'collection': 'kurser', 'doc_id': 'kurs-ab1', 'data': {'tentadatum': '2027-02-13'}}, mk)
+            grund.fyll(arb, km, ut, os.path.join(arb, 'bilder.json'), kurs_id='kurs-ab1')
+            mk2 = json.load(open(os.path.join(ut, 'minakurser-batch.json')))
+            self.assertFalse([w for w in mk2 if w.get('collection') == 'kurser'], 'datumet skickas en gång')
+        finally:
+            shutil.rmtree(tmp)
+
+
 class Grupper(unittest.TestCase):
     """grund.py grupper: underagenternas uppdrag (samlat), färdiga filer så att huvudkörningen inte läser uppdrag.json."""
 
