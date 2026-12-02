@@ -728,3 +728,13 @@ test('datumText: svenskt datum utan år', () => {
   assert.strictEqual(L.datumText('2027-02-03'), '3 februari');
   assert.strictEqual(L.datumText('trasigt'), 'trasigt');
 });
+
+test('varningsLage: tentadatumet väljs i portalen', () => {
+  const a = L.varningsLage([DATUMV, INFOV], {}, KOPPLAD).atgarder[0];
+  assert.deepStrictEqual([a.typ, a.schemat, a.minakurser], ['datum', '2027-01-15', '2027-02-13']);
+  const efter = L.varningsLage([DATUMV, INFOV], { tentadatum: { datum: '2027-01-15', valt: '2026-12-02T10:00:00Z' } }, KOPPLAD);
+  assert.strictEqual(efter.rad, '1 sak att kontrollera: tentans upplägg', 'valt datum tar bort varningen och raden räknar ner');
+  assert.strictEqual(L.varningsLage([DATUMV], { tentadatum: { datum: '2027-02-13' } }, KOPPLAD).rad, null, 'inget kvar = ingen rad');
+  const utanDb = L.varningsLage([DATUMV], {}, { kurs: 'kurs-ab1', minakurser: 'https://claude.ai/artifact/MK' }).atgarder[0];
+  assert.deepStrictEqual([utanDb.typ, utanDb.stegNamn], ['reserv', 'Tentadatum'], 'utan databas: reservtext, ingen knapp till Mina kurser');
+});

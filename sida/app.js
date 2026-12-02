@@ -990,6 +990,13 @@
     if (t.id === 'hjalp') { startaTur(); return; }
     if (t.hasAttribute('data-stj')) { ljud('klick'); sattST(L.vaxlaStjarna(ST, t.getAttribute('data-stj'), idag())); if (!visare.hidden && visadSida != null) oppnaSida(visadSida); else if (!(/^(uppgift|tenta)$/.test(vy.vy) && uppdateraUppgiftsstatus())) render(false); return; }
     if (t.hasAttribute('data-vrad')) { ljud('mjuk'); ui.vradOppen = !ui.vradOppen; var vr = t.closest('.vrad'); vr.classList.toggle('oppen', ui.vradOppen); t.setAttribute('aria-expanded', String(ui.vradOppen)); return; }
+    if (t.hasAttribute('data-vdatum')) {
+      // Adams val av tentadatum (kort 6.7/05): sparas i portalen, nästa bygge skriver det till Mina kurser
+      ljud('klick'); var fore = VAL, nyVal = Object.assign({}, VAL, { tentadatum: { datum: t.getAttribute('data-vdatum'), valt: new Date().toISOString() } });
+      VAL = nyVal; render(false);
+      if (db) db.doc('portal/val').set(nyVal).catch(function () { VAL = fore; render(false); visaFel('Det gick inte att spara. Försök igen om en stund.'); });
+      return;
+    }
     if (t.hasAttribute('data-filter')) { ljud('klick'); ui.filter = t.getAttribute('data-filter'); ui.oppna = {}; render(false); return; }
     if (t.hasAttribute('data-oppna')) { ljud('mjuk'); var r = t.getAttribute('data-oppna'); ui.oppna[r] = t.getAttribute('aria-expanded') !== 'true'; render(false); return; }
     if (t.hasAttribute('data-karnaordning')) { ljud('klick'); lsSkriv('kursportal-karna-ordning', t.getAttribute('data-karnaordning')); render(false); return; }
@@ -1057,6 +1064,7 @@
       ref = db.doc('portal/status');
       // byggets inställningar (uppgiftens id, Mina kurser, motorn, kursens id) skrivs en gång när portalen kopplas på
       db.doc('installning/bygg').onSnapshot(function (s) { var c = (s.exists && s.data()) || null; byggConf = c && c.trigger && c.sida && c.kurs ? c : null; uppdateraByggrad(); }, function () {});
+      db.doc('portal/val').onSnapshot(function (s) { if (s.metadata && s.metadata.hasPendingWrites) return; VAL = (s.exists && s.data()) || {}; if (vy.vy === 'start') render(false); }, function () {});
       db.doc('portal/videor').onSnapshot(function (s) { VB = (s.exists && s.data()) || {}; fyllPaNu(senasteDocs); }, function () {});
       db.doc('portal/byggko').onSnapshot(function (s) {
         if (s.metadata && s.metadata.hasPendingWrites) return;

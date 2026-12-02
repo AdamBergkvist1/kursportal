@@ -333,6 +333,19 @@ const LATSAS = `
   kolla(lank[0] === 'https://claude.ai/artifact/MinaKurserTest1#k-kurs-ab1/info' && lank[1] === '_top' && /Lägg till kursinformation/.test(lank[2]), 'knappen öppnar Kursinformation i Mina kurser: ' + lank.join(' '));
   kolla(await p3.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'smal skärm: inget skärs av');
 
+  // Tentadatumet väljs i portalen (ticket 02): först ett misslyckat sparande, sedan ett lyckat
+  kolla(/Använd 15 januari/.test(await p3.innerText('.vrad')) && /Behåll 13 februari/.test(await p3.innerText('.vrad')), 'datumvarningen har Använd/Behåll');
+  await p3.evaluate(() => window.claude.use('db').then((db) => { const o = db.doc; db.doc = (x) => { const d = o(x); if (x === 'portal/val') d.set = () => Promise.reject(new Error('nej')); return d; }; window.__aterstall = () => { db.doc = o; }; }));
+  await p3.click('[data-vdatum="2027-01-15"]'); await p3.waitForTimeout(200);
+  kolla(/Det gick inte att spara/.test(await p3.innerText('body')) && /2 saker/.test(await p3.innerText('.vradhuv')), 'misslyckat sparande: felmeddelande och varningen kvar');
+  await p3.evaluate(() => window.__aterstall());
+  await p3.click('[data-vdatum="2027-01-15"]'); await p3.waitForTimeout(200);
+  kolla(/^1 sak att kontrollera: tentans upplägg/.test(await p3.innerText('.vradhuv')), 'valt datum: raden räknar ner');
+  kolla(await p3.evaluate(() => window.__lager['portal/val'].tentadatum.datum) === '2027-01-15', 'valet sparat i portal/val');
+  kolla(await p3.$eval('.vradhuv', (b) => b.getAttribute('aria-expanded')) === 'true', 'raden förblir utfälld efter valet');
+  await p3.reload(); await p3.waitForTimeout(500);
+  kolla(/^1 sak/.test(await p3.innerText('.vradhuv')), 'valet gäller efter omladdning');
+
   // Utan claude: sidan fungerar ändå
   const p2 = await browser.newPage();
   p2.on('pageerror', (e) => sidfel.push('utan claude: ' + e));

@@ -619,7 +619,7 @@
       if (d && val.tentadatum && val.tentadatum.datum) return;
       var a = { text: String(v.text), steg: v.steg, stegNamn: VSTEG[v.steg], amne: v.amne || VSTEG[v.steg].toLowerCase() };
       if (d && d.schemat && d.minakurser && lage.db) { a.typ = 'datum'; a.schemat = d.schemat; a.minakurser = d.minakurser; }
-      else if (lage.kurs && lage.minakurser) { a.typ = 'minakurser'; a.lank = lage.minakurser + '#k-' + lage.kurs + '/' + v.steg; }
+      else if (!d && lage.kurs && lage.minakurser) { a.typ = 'minakurser'; a.lank = lage.minakurser + '#k-' + lage.kurs + '/' + v.steg; }
       else a.typ = 'reserv';
       atgarder.push(a);
       if (amnen.indexOf(a.amne) < 0) amnen.push(a.amne);
