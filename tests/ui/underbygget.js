@@ -79,14 +79,16 @@ const SKAL = (x) => '<!doctype html><html><head><meta charset=utf8><meta name=vi
   await page.waitForTimeout(150);
   kolla(await synlig('#byggrad'), 'raden överst syns');
   const rad = await page.innerText('#byggrad');
-  kolla(/Kursen läses in\./.test(rad) && /resten blir tillgängligt så fort det är klart/.test(rad), 'radens text');
-  kolla(/Kapitel 2 av 2 · 1 av 2 tentor/.test(rad), 'radens detalj');
+  kolla(/Kursen är delvis inläst\./.test(rad) && /Det som är inläst går att använda\./.test(rad), 'radens text');
+  kolla(/1 av 2 kapitel inlästa · 1 av 2 tentor/.test(rad), 'radens detalj');
+  kolla(await page.$('#byggrad .puls, #byggrad .snurr') === null, 'inget bygge pågår: ingen puls eller snurra (kort 6.7/06)');
 
   // Knappen "Bygg kapitel N nu" i raden (PLAN 6.4, 2026-11-29): bara med kopplingen, två steg, Avbryt
   kolla(await page.$('#byggrad [data-bygg]') === null, 'utan kopplingen ingen byggknapp i raden');
   await satt('installning/bygg', { trigger: 'trig_1', sida: 'mina-kurser', kurs: 'testkurs', motor: 'https://motor.example/' });
   await page.waitForTimeout(150);
   kolla(/Bygg kapitel 2 nu/.test(await page.innerText('#byggrad')), 'raden visar Bygg kapitel 2 nu');
+  if (process.env.SKARMBILD) await page.locator('#byggrad').screenshot({ path: process.env.SKARMBILD + '-vilar.png' });
   await page.click('#byggrad [data-bygg="k2"]'); await page.waitForTimeout(100);
   kolla(/Bekräfta: bygg kapitel 2/.test(await page.innerText('#byggrad')) && (await page.evaluate(() => window.__anrop.length)) === 0, 'första trycket ber om bekräftelse, inget startas');
   await page.click('#byggrad [data-byggavbryt="k2"]'); await page.waitForTimeout(100);
@@ -96,6 +98,8 @@ const SKAL = (x) => '<!doctype html><html><head><meta charset=utf8><meta name=vi
   const anr = await page.evaluate(() => window.__anrop);
   kolla(anr.length === 1 && anr[0].tool === 'fire_trigger' && anr[0].input.trigger_id === 'trig_1' && JSON.stringify(JSON.parse(anr[0].input.text).kapitel) === '["2"]', 'bekräftat: fire_trigger med kapitel 2');
   kolla(/Bygger kapitel 2\./.test(await page.innerText('#byggrad')) && await page.$('#byggrad [data-bygg]') === null, 'raden säger att kapitel 2 byggs');
+  kolla(await page.$('#byggrad .snurr') !== null, 'bygge pågår: snurran syns');
+  if (process.env.SKARMBILD) await page.locator('#byggrad').screenshot({ path: process.env.SKARMBILD + '-bygger.png' });
   kolla(sidfel.length === 0, 'inga sidfel efter byggknappen: ' + sidfel.join(' | '));
 
   // Bygge per avsnitt, kö och notis (BESLUT 2026-11-30)

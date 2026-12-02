@@ -636,7 +636,7 @@
     var r = L.byggrad(BYGG, I, KO);
     if (!r) return '<div id="byggrad" hidden></div>';
     var nk = L.nastaKapitel(I, BYGG);
-    return '<div class="byggrad" id="byggrad" role="status">' + (KO && KO.pagar ? '<span class="snurr" aria-hidden="true"></span>' : '<span class="puls" aria-hidden="true"></span>') + '<span><b>' + esc(r.rubrik) + '</b> ' + esc(r.text) + (r.detalj ? ' <span class="liten">' + esc(r.detalj) + '</span>' : '') + '</span>' +
+    return '<div class="byggrad" id="byggrad" role="status">' + (r.pagar ? '<span class="snurr" aria-hidden="true"></span>' : '') + '<span><b>' + esc(r.rubrik) + '</b> ' + esc(r.text) + (r.detalj ? ' <span class="liten">' + esc(r.detalj) + '</span>' : '') + '</span>' +
       '<span class="stapel2" aria-hidden="true"><i style="width:' + Math.round(r.andel * 100) + '%"></i></span>' + (KO && KO.pagar ? '' : byggRad([byggKnapp(byggPost('kapitel', nk), 'Bygg kapitel ' + nk + ' nu')])) + '</div>';
   }
   function visaNotis(t) { var e = document.createElement('div'); e.className = 'notis'; e.setAttribute('role', 'status'); e.textContent = t; document.body.appendChild(e); setTimeout(function () { e.remove(); }, 6000); }

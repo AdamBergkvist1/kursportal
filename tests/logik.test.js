@@ -326,9 +326,10 @@ test('raden överst under bygget', () => {
   assert.strictEqual(L.byggrad(null), null);
   assert.strictEqual(L.byggrad({ klar: true, kapitel: [5, 5] }), null);
   const r = L.byggrad({ kapitel: [1, 5], tentor: [3, 13], blad: [0, 8] });
-  assert.strictEqual(r.rubrik, 'Kursen läses in.');
-  assert.strictEqual(r.text, 'En del fungerar redan, resten blir tillgängligt så fort det är klart.');
-  assert.strictEqual(r.detalj, 'Kapitel 2 av 5 · 3 av 13 tentor · 0 av 8 blad');
+  assert.strictEqual(r.rubrik, 'Kursen är delvis inläst.', 'inget bygge pågår: säger inte att något läses in (kort 6.7/06)');
+  assert.strictEqual(r.text, 'Det som är inläst går att använda.');
+  assert.strictEqual(r.pagar, false);
+  assert.strictEqual(r.detalj, '1 av 5 kapitel inlästa · 3 av 13 tentor · 0 av 8 blad', 'räknar klara kapitel, inte nästa');
   assert.strictEqual(r.andel, (1 + 3 + 0) / (5 + 13 + 8));
   assert.strictEqual(L.byggrad({ kapitel: [5, 5], tentor: [0, 0] }).detalj, 'Kapitlen klara', 'inga tentor: nämns inte');
   assert.strictEqual(L.byggrad({ kapitel: [0, 0], tentor: [2, 4] }).detalj, '2 av 4 tentor');
@@ -603,17 +604,20 @@ test('kapitelLage och nastaKapitel: valfri ordning', () => {
 
 test('raden överst: halvbyggt kapitel, kön och pausad kö', () => {
   const r = L.byggrad({ kapitel: [1, 2], tentor: [4, 4], avsnitt: ['2.1'] }, I);
-  assert.strictEqual(r.detalj, 'Kapitel 2: 1 av 3 avsnitt · 4 av 4 tentor');
+  assert.strictEqual(r.detalj, '1 av 2 kapitel inlästa · kapitel 2: 1 av 3 avsnitt · 4 av 4 tentor');
   assert.strictEqual(r.andel, (2 + 1 + 4) / (5 + 4), 'andelen räknas på avsnitt');
-  assert.strictEqual(L.byggrad({ kapitel: [1, 2] }, I).detalj, 'Kapitel 2 av 2', 'inget avsnitt i kapitlet: som förut');
+  assert.strictEqual(L.byggrad({ kapitel: [1, 2] }, I).detalj, '1 av 2 kapitel inlästa', 'inget avsnitt i kapitlet');
   const ko = { poster: [{ typ: 'avsnitt', nr: '2.2' }, { typ: 'avsnitt', nr: '2.3' }], pagar: { typ: 'avsnitt', nr: '2.1' } };
   const rk = L.byggrad({ kapitel: [1, 2] }, I, ko);
   assert.strictEqual(rk.rubrik, 'Bygger avsnitt 2.1.');
-  assert.strictEqual(rk.detalj, 'Kapitel 2 av 2 · 2 i kö');
+  assert.strictEqual(rk.text, 'Det som är inläst går att använda under tiden.');
+  assert.strictEqual(rk.pagar, true);
+  assert.strictEqual(rk.detalj, '1 av 2 kapitel inlästa · 2 i kö');
   const rp = L.byggrad({ kapitel: [1, 2] }, I, { poster: [{ typ: 'avsnitt', nr: '2.3' }], pausad: true, fel: { typ: 'avsnitt', nr: '2.2' } });
-  assert.strictEqual(rp.detalj, 'Kapitel 2 av 2 · Kön pausad · 1 i kö');
+  assert.strictEqual(rp.detalj, '1 av 2 kapitel inlästa · Kön pausad · 1 i kö');
+  assert.strictEqual(rp.pagar, false);
   assert.strictEqual(L.byggrad({ klar: true }, I, ko), null, 'allt klart: ingen rad');
-  assert.strictEqual(L.byggrad({ kapitel: [1, 5], tentor: [3, 13], blad: [0, 8] }).detalj, 'Kapitel 2 av 5 · 3 av 13 tentor · 0 av 8 blad', 'utan I som förut');
+  assert.strictEqual(L.byggrad({ kapitel: [1, 5], tentor: [3, 13], blad: [0, 8] }).detalj, '1 av 5 kapitel inlästa · 3 av 13 tentor · 0 av 8 blad', 'utan I');
 });
 
 test('kön: lägga till, ta bort, tömma', () => {

@@ -255,14 +255,16 @@
       var n = nastaKapitel(I, st), m = inlasta(I, st);
       klara = Object.keys(m).length; totalt = I.avsnittOrdning.length;
       if (!n) d.push('Kapitlen klara');
-      else { var l = kapitelLage(I, st, n); d.push(l.inlasta ? 'Kapitel ' + n + ': ' + l.inlasta + ' av ' + l.totalt + ' avsnitt' : 'Kapitel ' + n + ' av ' + kap[1]); }
-    } else if (kap[1]) d.push(kap[0] >= kap[1] ? 'Kapitlen klara' : 'Kapitel ' + (kap[0] + 1) + ' av ' + kap[1]);
+      else { var l = kapitelLage(I, st, n); d.push(kap[0] + ' av ' + kap[1] + ' kapitel inlästa'); if (l.inlasta) d.push('kapitel ' + n + ': ' + l.inlasta + ' av ' + l.totalt + ' avsnitt'); }
+    } else if (kap[1]) d.push(kap[0] >= kap[1] ? 'Kapitlen klara' : kap[0] + ' av ' + kap[1] + ' kapitel inlästa');
     if (ten[1]) d.push(ten[0] + ' av ' + ten[1] + ' tentor');
     if (bl[1]) d.push(bl[0] + ' av ' + bl[1] + ' blad');
     if (ko && ko.pausad) d.push('Kön pausad');
     if (ko && ko.poster && ko.poster.length) d.push(ko.poster.length + ' i kö');
     var tot = totalt + ten[1] + bl[1];
-    return { rubrik: ko && ko.pagar ? 'Bygger ' + koNamn(ko.pagar) + '.' : 'Kursen läses in.', text: 'En del fungerar redan, resten blir tillgängligt så fort det är klart.', detalj: d.join(' · '), andel: tot ? (klara + ten[0] + bl[0]) / tot : 0 };
+    // Bara ett bygge som pågår (kons pagar) får säga att något händer (kort 6.7/06).
+    var pagar = !!(ko && ko.pagar);
+    return { pagar: pagar, rubrik: pagar ? 'Bygger ' + koNamn(ko.pagar) + '.' : 'Kursen är delvis inläst.', text: pagar ? 'Det som är inläst går att använda under tiden.' : 'Det som är inläst går att använda.', detalj: d.join(' · '), andel: tot ? (klara + ten[0] + bl[0]) / tot : 0 };
   }
   // Kön (portal/byggko): {poster:[{typ:'avsnitt'|'kapitel', nr}], pagar, pausad, fel}. Körningen startar nästa när den är klar.
   function koTom() { return { poster: [], pagar: null, pausad: false, fel: null }; }
