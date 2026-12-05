@@ -9,7 +9,7 @@ const MAPP = path.join(__dirname, 'fixtur', 'kurs');
 const las = (n) => JSON.parse(fs.readFileSync(path.join(MAPP, n), 'utf8'));
 const D = {
   kurs: las('kurs.json'), struktur: las('struktur.json'), uppgifter: las('uppgifter.json'), tentor: las('tentor.json'),
-  karna: las('karna.json'), begrepp: las('begrepp.json'), karta: las('karta.json'), videor: las('videor.json'), kurstext: las('kurstext.json')
+  karna: las('karna.json'), karta: las('karta.json'), videor: las('videor.json'), kurstext: las('kurstext.json')
 };
 const I = L.index(D);
 
@@ -35,6 +35,7 @@ test('lasHash för alla vyer', () => {
   assert.deepStrictEqual(L.lasHash('#tentor'), { vy: 'tentor' });
   assert.deepStrictEqual(L.lasHash('#t-26-01-15-2'), { vy: 'tenta', tenta: '26-01-15', nr: '2' });
   assert.deepStrictEqual(L.lasHash('#kap-2'), { vy: 'kapitel', nr: '2' });
+  assert.deepStrictEqual(L.lasHash('#kap-1/b-skalar'), { vy: 'kapitel', nr: '1' }, 'gamla begreppslänkar går till kapitlet');
   assert.deepStrictEqual(L.lasHash('#a-2.1'), { vy: 'avsnitt', nr: '2.1' });
   assert.deepStrictEqual(L.lasHash('#u-1.4'), { vy: 'uppgift', nr: '1.4' });
   assert.deepStrictEqual(L.lasHash('#sok'), { vy: 'sok' });
@@ -95,11 +96,11 @@ test('användningslogg: inga dubbletter i rad, högst 500', () => {
   assert.strictEqual(st.logg.length, 500);
 });
 
-test('sök hittar avsnitt, operationer, begrepp, uppgifter och tentauppgifter', () => {
+test('sök hittar avsnitt, operationer, uppgifter och tentauppgifter', () => {
   const ix = L.sokIndex(I);
   const r = L.sok(ix, 'skalärprodukt');
   const grupper = r.map((g) => g.typ);
-  assert.ok(grupper.includes('avsnitt')); assert.ok(grupper.includes('operation')); assert.ok(grupper.includes('begrepp'));
+  assert.ok(grupper.includes('avsnitt')); assert.ok(grupper.includes('operation')); assert.ok(!grupper.includes('begrepp'), 'begrepp finns inte längre');
   assert.ok(L.sok(ix, 'gauss').some((g) => g.traffar.some((t) => t.hash === '#a-2.1')));
   assert.deepStrictEqual(L.sok(ix, ''), []);
   assert.ok(L.sok(ix, 'SKALARPRODUKT').length > 0, 'versaler och å, ä, ö spelar ingen roll');
@@ -754,4 +755,28 @@ test('PLAN 2.5 del 1 (kort 6.7/02 ticket 03): nedräkning till tentan', () => {
   assert.strictEqual(L.valtTentadatum({ tentadatum: '2027-02-13' }, {}), '2027-02-13');
   assert.strictEqual(L.valtTentadatum({}, null), null);
   assert.strictEqual(L.idagLokal(new Date(2027, 0, 5, 23, 30)), '2027-01-05', 'lokalt datum, inte UTC');
+});
+
+// Kartan som en rad (B1x, BESLUT 2026-12-05)
+test('kartaRad: typ, mening, knyter ihop, bygger på och används i', () => {
+  const k = L.kartaRad(D, '2.2');
+  assert.deepStrictEqual(k, { typ: 'knyt', forklaring: 'När antalet lösningar beror på en parameter.', knyter: ['1.1', '2.1'], byggerPa: ['1.1', '2.1'], anvandsI: [] });
+  const a = L.kartaRad(D, '1.2');
+  assert.strictEqual(a.typ, 'ny'); assert.deepStrictEqual(a.knyter, [], 'bara knyt-avsnitt knyter ihop');
+  assert.deepStrictEqual(a.byggerPa, ['1.1']); assert.deepStrictEqual(a.anvandsI, ['2.1']);
+  assert.deepStrictEqual(L.kartaRad(D, '1.1').anvandsI, ['1.2', '2.2'], 'sorterat på nummer');
+});
+test('kartaRad: utan karta, okänt avsnitt eller okänd typ blir null', () => {
+  assert.strictEqual(L.kartaRad({}, '1.1'), null);
+  assert.strictEqual(L.kartaRad(D, '9.9'), null);
+  assert.strictEqual(L.kartaRad({ karta: { avsnitt: { '1.1': { typ: 'okand', forklaring: 'x' } } } }, '1.1'), null);
+});
+test('kartaRad: dubbla kopplingar räknas en gång', () => {
+  const D2 = { karta: { avsnitt: { '1.2': { typ: 'knyt', forklaring: '' } }, kopplingar: [{ fran: '1.10', till: '1.2' }, { fran: '1.1', till: '1.2' }, { fran: '1.1', till: '1.2', sort: 'samma_ide' }] } };
+  assert.deepStrictEqual(L.kartaRad(D2, '1.2').knyter, ['1.1', '1.10']);
+});
+test('harKarta: bara när något avsnitt i kapitlet har en rad', () => {
+  assert.ok(L.harKarta(D, I.kapitel[0]));
+  assert.ok(!L.harKarta({}, I.kapitel[0]));
+  assert.ok(!L.harKarta({ karta: { avsnitt: { '2.1': { typ: 'ny', forklaring: 'x' } } } }, I.kapitel[0]));
 });

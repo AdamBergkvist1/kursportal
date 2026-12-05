@@ -4,7 +4,7 @@ Körs:  python3 bygg/validera.py <kursmapp>     (exit 0 = inga fel)
 Som modul: validera(mapp) -> lista med feltexter på svenska.
 
 Kontrollerar form och kopplingar: att filerna går att läsa, att id:n är unika, att varje
-hänvisning (avsnitt, uppgift, tenta, operation, begrepp, video, ruta) pekar på något som finns,
+hänvisning (avsnitt, uppgift, tenta, operation, video, ruta) pekar på något som finns,
 att källor finns där de krävs, och att Tentakärnan är granskad. Tentorna granskas inte
 (BESLUT 2026-11-07; före: kontrollnivå B krävde granskade tentor också).
 Matematiken räknas om av kontrollskripten i kontroll/, inte här.
@@ -12,7 +12,7 @@ Matematiken räknas om av kontrollskripten i kontroll/, inte här.
 import json, os, re, sys
 
 KRAVS = ['kurs.json', 'struktur.json', 'uppgifter.json']
-VALFRIA = ['tentor.json', 'karna.json', 'begrepp.json', 'karta.json', 'videor.json', 'kurstext.json']
+VALFRIA = ['tentor.json', 'karna.json', 'karta.json', 'videor.json', 'kurstext.json']
 
 
 def _las(mapp, namn, fel):
@@ -260,30 +260,14 @@ def validera(mapp):
                 else:
                     _pos(o, '%s: %s' % (var, falt), fel)
 
-    # ---- begrepp ----
-    if d['begrepp']:
-        sedda = []
-        alla = [b.get('id') for k in (d['begrepp'].get('kapitel') or {}).values() for b in (k.get('begrepp') or [])]
-        for knr, k in (d['begrepp'].get('kapitel') or {}).items():
-            for b in k.get('begrepp') or []:
-                bid = b.get('id')
-                for x in b.get('bygger_pa') or []:
-                    if x not in alla:
-                        fel.append('begrepp.json: %s bygger på %s som inte finns' % (bid, x))
-                    elif x not in sedda:
-                        fel.append('begrepp.json: %s bygger på %s som kommer senare' % (bid, x))
-                for oid in b.get('operationer') or []:
-                    if d['karna'] and oid not in operationer:
-                        fel.append('begrepp.json: %s pekar på operation %s som inte finns' % (bid, oid))
-                if b.get('exakt'):
-                    kalla_ok(b['exakt'].get('kalla'), 'begrepp.json: %s' % bid)
-                sedda.append(bid)
-
     # ---- karta ----
     if d['karta']:
         for nr in (d['karta'].get('avsnitt') or {}):
             if nr not in avsnitt:
                 fel.append('karta.json: avsnitt %s finns inte' % nr)
+            typ = ((d['karta'].get('avsnitt') or {}).get(nr) or {}).get('typ')
+            if typ not in ('ny', 'sam', 'knyt'):
+                fel.append('karta.json: avsnitt %s har typen %r (ska vara ny, sam eller knyt)' % (nr, typ))
         for x in d['karta'].get('kopplingar') or []:
             for a in (x.get('fran'), x.get('till')):
                 if a not in avsnitt:

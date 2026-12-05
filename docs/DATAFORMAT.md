@@ -16,8 +16,8 @@ Ingen kursdata får ligga i det här repot.
    (BESLUT 2026-11-07; före: nivå B, `granskad` krävdes även för `tentor.json`).
 3. **Matte skrivs som LaTeX** mellan `$…$`. Vektorer `\vek{u}`. Matriskedjor och sidoräkningar
    har egna fält (mattetillägget, nedan). All text normaliseras till NFC.
-4. **Id:n är stabila.** Avsnitt `"2.7"`, uppgift `"2.13"`, tenta `"24-03-12"`, operation `"K7"`,
-   begrepp `"b-span"`. Status och stjärnor pekar på id:n, så de byts aldrig.
+4. **Id:n är stabila.** Avsnitt `"2.7"`, uppgift `"2.13"`, tenta `"24-03-12"`, operation `"K7"`.
+   Status och stjärnor pekar på id:n, så de byts aldrig.
 5. **En fil per sort**, inte per kapitel. Delas upp per kapitel först om en fil blir för stor.
 
 ## Filerna
@@ -32,7 +32,6 @@ kurs/
   uppgifter.json   bokens uppgifter med facit
   tentor.json      gamla tentor
   karna.json       Tentakärnan: ~20 operationer + räkneregler
-  begrepp.json     begrepp per kapitel + "kapitlet på en bild"
   karta.json       avsnittens typ, förklaring och kopplingar
   videor.json      serier, videor, nedslag
   kurstext.json    bokens text per avsnitt, med [s. N]-markeringar (för chatten; aldrig synlig som helhet)
@@ -154,21 +153,16 @@ om tentan kommer från en annan kurs. `kurs` är bara koden som står tryckt på
 Ersätter både metodboken och tentakarna.json. `ova` = bokens uppgifter för fliken Öva,
 `tentor` = fliken Tenta, `videor` = fliken Titta, avsnitten = fliken Läs.
 
-### begrepp.json
-```json
-{"kapitel": {"5": {"pa_en_bild": {"rubrik": "…", "rader": []},
-  "begrepp": [{"id": "b-span", "namn": "Span", "med_ord": "…",
-    "exakt": {"text": "…", "kalla": {"ruta": "Definition 5.3"}},
-    "blanda_ihop": ["…"], "testa": {"uppgift": "…", "losning": ["…"]},
-    "bygger_pa": ["b-linjarkomb"], "operationer": ["K13"]}]}}}
-```
-
 ### karta.json
 ```json
-{"avsnitt": {"5.2": {"typ": "ny|sam|knyt", "forklaring": "…", "viktigt": ["Definition 5.3"]}},
+{"avsnitt": {"5.2": {"typ": "ny|sam|knyt", "forklaring": "…"}},
  "kopplingar": [{"fran": "5.2", "till": "5.3", "sort": "boken|samma_ide", "kalla": {"sida": 166}}]}
 ```
-Bara `sort: "boken"` räknas som fakta och kontrolleras mot bokens text.
+Bara `sort: "boken"` räknas som fakta och kontrolleras mot bokens text. Kapitelsidan visar en rad per avsnitt
+(typprick, titel, `forklaring` på högst ~110 tecken); ett `knyt`-avsnitt visar "knyter ihop" + kopplingarna in.
+Avsnittssidan visar "Bygger på" (kopplingar med `till` = avsnittet) och "Används i" (`fran` = avsnittet).
+Utan karta för kapitlet: bara listan (BESLUT 2026-12-05, B1x). Fälten `viktigt` och filen `begrepp.json` är borttagna
+(samma beslut; en gammal `begrepp.json` ignoreras).
 
 ### videor.json
 ```json

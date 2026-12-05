@@ -1,6 +1,6 @@
 // Portalens logik: index över kursen, hash-vägar, status, uppgiftsöverblick, sök och chattens
 // frågor. Rena funktioner utan DOM, testade i tests/logik.test.js. D = kursens data enligt
-// docs/DATAFORMAT.md (kurs, struktur, uppgifter, tentor, karna, begrepp, karta, videor, kurstext).
+// docs/DATAFORMAT.md (kurs, struktur, uppgifter, tentor, karna, karta, videor, kurstext).
 (function (root) {
   'use strict';
 
@@ -22,7 +22,7 @@
   function index(D) {
     var I = { D: D, kurs: D.kurs || {}, kapitel: (D.struktur && D.struktur.kapitel) || [], avsnitt: {}, avsnittOrdning: [],
       rutor: (D.struktur && D.struktur.rutor) || [], uppgifter: {}, tentor: [], tentauppgifter: [], tenta: {},
-      operationer: {}, opOrdning: [], begrepp: {}, videor: {}, sidbilder: (D.struktur && D.struktur.sidbilder) || {} };
+      operationer: {}, opOrdning: [], videor: {}, sidbilder: (D.struktur && D.struktur.sidbilder) || {} };
     I.kapitel.forEach(function (k) {
       (k.avsnitt || []).forEach(function (a) { I.avsnitt[a.nr] = { nr: a.nr, titel: a.titel, sidor: a.sidor, extra: !!a.extra, har_uppgifter: a.har_uppgifter !== false, kapitel: k }; I.avsnittOrdning.push(a.nr); });
     });
@@ -42,8 +42,6 @@
     I.grupper = ((D.karna && D.karna.grupper) || []).map(function (g) { return { rubrik: g.rubrik, operationer: g.operationer.filter(function (id) { return I.operationer[id]; }) }; });
     I.grupper.forEach(function (g) { g.operationer.forEach(function (id) { I.opOrdning.push(id); }); });
     I.regler = (D.karna && D.karna.regler) || [];
-    var bk = (D.begrepp && D.begrepp.kapitel) || {};
-    Object.keys(bk).forEach(function (knr) { (bk[knr].begrepp || []).forEach(function (b) { I.begrepp[b.id] = { b: b, kapitel: knr }; }); });
     ((D.videor && D.videor.videor) || []).forEach(function (v) { I.videor[v.id] = v; });
     I.serier = (D.videor && D.videor.serier) || [];
     I.tommaSkal = (D.videor && D.videor.tomma_skal) || {};
@@ -78,7 +76,7 @@
     if ((m = /^k-(.+)$/.exec(h))) return { vy: 'karna', id: m[1] };
     if (h === 'tentor') return { vy: 'tentor' };
     if ((m = /^t-(.+)-(\d+[a-z]?)$/.exec(h))) return { vy: 'tenta', tenta: m[1], nr: m[2] };
-    if ((m = /^kap-(.+)$/.exec(h))) return { vy: 'kapitel', nr: m[1] };
+    if ((m = /^kap-([^/]+)/.exec(h))) return { vy: 'kapitel', nr: m[1] }; // resten (gamla begreppslänkar) ignoreras
     if ((m = /^a-(.+)$/.exec(h))) return { vy: 'avsnitt', nr: m[1] };
     if ((m = /^u-(.+)$/.exec(h))) return { vy: 'uppgift', nr: m[1] };
     if (h === 'sok') return { vy: 'sok' };
@@ -432,12 +430,11 @@
 
   /* ---------- Sök ---------- */
   function sokNorm(s) { return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[$\\{}]/g, ' '); }
-  var SOKRUBRIK = { avsnitt: 'Avsnitt', operation: 'Tentakärnan', begrepp: 'Begrepp', ruta: 'Satser och definitioner', uppgift: 'Uppgifter', tenta: 'Tentauppgifter', video: 'Videor', text: 'Kursbokens text' };
+  var SOKRUBRIK = { avsnitt: 'Avsnitt', operation: 'Tentakärnan', ruta: 'Satser och definitioner', uppgift: 'Uppgifter', tenta: 'Tentauppgifter', video: 'Videor', text: 'Kursbokens text' };
   function sokIndex(I) {
     var e = [], lagg = function (typ, titel, text, hash) { e.push({ typ: typ, titel: titel, hash: hash, n: sokNorm(titel), t: sokNorm(text) }); };
     I.avsnittOrdning.forEach(function (nr) { lagg('avsnitt', nr + ' ' + I.avsnitt[nr].titel, '', '#a-' + nr); });
     I.opOrdning.forEach(function (id) { var o = I.operationer[id]; lagg('operation', id + ' ' + o.namn, [o.nar, o.givet, o.sokt].concat(o.steg || []).join(' '), '#k-' + id); });
-    Object.keys(I.begrepp).forEach(function (id) { var b = I.begrepp[id].b; lagg('begrepp', b.namn, b.med_ord, '#kap-' + I.begrepp[id].kapitel + '/' + id); });
     I.rutor.forEach(function (r) { lagg('ruta', r.typ + ' ' + r.nr + ' ' + (r.namn || ''), '', '#a-' + r.avsnitt); });
     Object.keys(I.uppgifter).forEach(function (nr) { lagg('uppgift', 'Uppgift ' + nr, I.uppgifter[nr].text, '#u-' + nr); });
     I.tentauppgifter.forEach(function (x) { lagg('tenta', 'Tenta ' + x.tenta + ' · ' + x.nr + (x.u.typ ? ' · ' + x.u.typ : ''), x.u.text, '#' + x.nyckel); });
@@ -642,7 +639,25 @@
     return { rad: n ? n + (n === 1 ? ' sak' : ' saker') + ' att kontrollera: ' + oppnaLista(amnen) : null, atgarder: atgarder, upplysningar: upplysningar };
   }
 
-  var Logik = { naturligt: naturligt, index: index, fyllPa: fyllPa, byggrad: byggrad, tentaNyckel: tentaNyckel, lasHash: lasHash, STATUS: STATUS, statusFor: statusFor, sattStatus: sattStatus,
+
+  /* ---------- Kartan (karta.json): en rad per avsnitt, B1x (BESLUT 2026-12-05) ---------- */
+  var KARTTYP = { ny: 'Ny idé', sam: 'Känd idé', knyt: 'Knyter ihop' };
+  // Avsnittets rad: {typ, forklaring, knyter, byggerPa, anvandsI} eller null utan karta eller med okänd typ.
+  // byggerPa = kopplingar in (till = nr), anvandsI = kopplingar ut (fran = nr); knyter = byggerPa för knyt-avsnitt.
+  function kartaRad(D, nr) {
+    var ka = D && D.karta, a = ka && ka.avsnitt && ka.avsnitt[nr];
+    if (!a || !KARTTYP[a.typ]) return null;
+    var in_ = [], ut = [];
+    (ka.kopplingar || []).forEach(function (x) {
+      if (x.till === nr && x.fran && in_.indexOf(x.fran) < 0) in_.push(x.fran);
+      if (x.fran === nr && x.till && ut.indexOf(x.till) < 0) ut.push(x.till);
+    });
+    in_.sort(naturligt); ut.sort(naturligt);
+    return { typ: a.typ, forklaring: a.forklaring || '', knyter: a.typ === 'knyt' ? in_.slice() : [], byggerPa: in_, anvandsI: ut };
+  }
+  function harKarta(D, k) { return ((k && k.avsnitt) || []).some(function (a) { return !!kartaRad(D, a.nr); }); }
+
+  var Logik = { kartaRad: kartaRad, harKarta: harKarta, KARTTYP: KARTTYP, naturligt: naturligt, index: index, fyllPa: fyllPa, byggrad: byggrad, tentaNyckel: tentaNyckel, lasHash: lasHash, STATUS: STATUS, statusFor: statusFor, sattStatus: sattStatus,
     markeraHjalp: markeraHjalp, hjalpTagen: hjalpTagen, osakra: osakra, kapitelRakning: kapitelRakning, oppetKapitel: oppetKapitel, vaxlaKapitel: vaxlaKapitel,
     grannar: grannar, flikar: flikar, tillbakaLagg: tillbakaLagg, tentaGrannar: tentaGrannar, synligaSteg: synligaSteg, stjarnmarkt: stjarnmarkt, videoLista: videoLista, kallor: kallor, utdrag: utdrag,
     lost: lost, sattLost: sattLost, taBortLost: taBortLost, harStjarna: harStjarna, vaxlaStjarna: vaxlaStjarna, loggaVy: loggaVy,

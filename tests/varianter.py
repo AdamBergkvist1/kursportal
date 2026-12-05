@@ -46,14 +46,6 @@ def byt_kallor(x, test, ny):
 
 def utan_tentor(m):
     ta_bort(m, 'tentor', 'karna')
-    b = las(m, 'begrepp')
-    for k in b['kapitel'].values():
-        for x in k['begrepp']:
-            x['operationer'] = []
-        if k.get('pa_en_bild'):
-            for r in k['pa_en_bild'].get('rader') or []:
-                r['operationer'] = []
-    skriv(m, 'begrepp', b)
     k = las(m, 'kurs'); k['underlag']['tentor'] = 'overhoppat'; skriv(m, 'kurs', k)
 
 
@@ -69,7 +61,7 @@ def utan_bok(m):
     ta_bort(m, 'kurstext')
     shutil.rmtree(os.path.join(m, 'sidor'))
     # utan bok finns inga sidor att hänvisa till: källorna blir tentor och egna exempel
-    for n in ['karna', 'begrepp', 'karta']:
+    for n in ['karna', 'karta']:
         d = las(m, n)
         byt_kallor(d, lambda k: 'ruta' in k or 'sida' in k, lambda k: {'egen': True})
         if n == 'karna':
@@ -93,7 +85,7 @@ def utan_videor(m):
 
 def bara_bok(m):
     utan_tentor(m); utan_videor_om_finns(m)
-    ta_bort(m, 'begrepp', 'karta')
+    ta_bort(m, 'karta')
 
 
 def utan_videor_om_finns(m):
@@ -103,11 +95,11 @@ def utan_videor_om_finns(m):
 
 def bara_tentor(m):
     utan_bok(m); utan_videor(m)
-    ta_bort(m, 'begrepp', 'karta')
+    ta_bort(m, 'karta')
 
 
 def minimal(m):
-    for n in ['tentor', 'karna', 'begrepp', 'karta', 'videor', 'kurstext']:
+    for n in ['tentor', 'karna', 'karta', 'videor', 'kurstext']:
         ta_bort(m, n)
     shutil.rmtree(os.path.join(m, 'sidor')); shutil.rmtree(os.path.join(m, 'tentor'))
     st = las(m, 'struktur'); st['rutor'] = []; st['sidbilder'] = {}

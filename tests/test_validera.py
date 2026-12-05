@@ -47,7 +47,7 @@ class Validera(unittest.TestCase):
         self.har_fel('kurs.json')
 
     def test_valfria_filer_far_saknas(self):
-        for f in ['begrepp.json', 'karta.json', 'videor.json', 'kurstext.json', 'tentor.json', 'karna.json']:
+        for f in ['karta.json', 'videor.json', 'kurstext.json', 'tentor.json', 'karna.json']:
             os.remove(os.path.join(self.mapp, f))
         self.assertEqual(self.fel(), [])
 
@@ -147,19 +147,18 @@ class Validera(unittest.TestCase):
         t = self.las('tentor.json'); t['provtentor'] = ['99-01-01']; self.skriv('tentor.json', t)
         self.har_fel('99-01-01')
 
-    # ---- begrepp ----
-    def test_begrepp_bygger_pa_okant(self):
-        b = self.las('begrepp.json'); b['kapitel']['1']['begrepp'][1]['bygger_pa'] = ['b-finns-inte']; self.skriv('begrepp.json', b)
-        self.har_fel('b-skalar', 'b-finns-inte')
-
-    def test_begrepp_bygger_bara_pa_tidigare(self):
-        b = self.las('begrepp.json'); b['kapitel']['1']['begrepp'][0]['bygger_pa'] = ['b-skalar']; self.skriv('begrepp.json', b)
-        self.har_fel('b-vektor', 'b-skalar')
-
     # ---- karta ----
     def test_koppling_boken_kraver_kalla(self):
         k = self.las('karta.json'); k['kopplingar'][0]['kalla'] = {'egen': True}; self.skriv('karta.json', k)
         self.har_fel('1.1', '1.2', 'boken')
+
+    def test_karta_okand_typ(self):
+        k = self.las('karta.json'); k['avsnitt']['1.1']['typ'] = 'viktig'; self.skriv('karta.json', k)
+        self.har_fel('1.1', 'viktig')
+
+    def test_begrepp_json_ignoreras(self):
+        open(os.path.join(self.mapp, 'begrepp.json'), 'w').write('{inte json')
+        self.assertEqual(self.fel(), [])
 
     def test_koppling_okant_avsnitt(self):
         k = self.las('karta.json'); k['kopplingar'][0]['till'] = '8.8'; self.skriv('karta.json', k)

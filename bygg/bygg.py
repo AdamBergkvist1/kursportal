@@ -14,7 +14,7 @@ SIDA = os.path.join(ROT, 'sida')
 sys.path.insert(0, HAR)
 import validera  # noqa: E402
 
-FILER = ['kurs', 'struktur', 'uppgifter', 'tentor', 'karna', 'begrepp', 'karta', 'videor', 'kurstext']
+FILER = ['kurs', 'struktur', 'uppgifter', 'tentor', 'karna', 'karta', 'videor', 'kurstext']
 
 
 def _las(p):

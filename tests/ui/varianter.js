@@ -24,7 +24,7 @@ const FORVANTAT = {
   utan_bok: [['#a-1.1', (t) => !/^Läs$/m.test(t) && !/^Räkna$/m.test(t)], ['#start', /Gamla tentor/], ['#sok', null]],
   utan_videor: [['#a-1.2', (t) => !/^Titta$/m.test(t)], ['#k-K1', /Räkna vinkeln/]],
   utan_sidbilder: [['#u-1.3', /s\. 6/], ['#t-26-01-15-1', (t) => !/i originalet/.test(t)]],
-  bara_bok: [['#kap-1', (t) => !/Begrepp/.test(t)], ['#start', (t, nav) => !/Tentakärnan|Gamla tentor/.test(nav)]],
+  bara_bok: [['#kap-1', (t) => /^Avsnitt/m.test(t) && !/Ny idé|Knyter ihop/.test(t)], ['#a-1.2', (t) => !/Bygger på|Används i/.test(t)], ['#start', (t, nav) => !/Tentakärnan|Gamla tentor/.test(nav)]],
   bara_tentor: [['#start', /Gamla tentor/], ['#tentor', /Uppgift 1/]],
   minimal: [['#start', (t, nav) => /Inga uppgifter inlästa/.test(t) && !/Tentakärnan|Gamla tentor/.test(nav)], ['#a-1.1', (t) => !/^(Läs|Titta|Räkna|Tentakärnan)$/m.test(t)]],
   andra_val: [['#start', /\d+ dagar till tentan · mån 1 jun/], ['#u-1.4', (t) => !/Ledtråd/.test(t)], ['#t-26-01-15-1', (t) => !/Ledtråd/.test(t)], ['#k-K1', (t, nav, harCanvas) => harCanvas]],

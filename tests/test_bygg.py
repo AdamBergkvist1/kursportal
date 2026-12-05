@@ -35,7 +35,7 @@ class Bygg(unittest.TestCase):
         self.assertIn('26-01-15-1.png', str(e.exception))
 
     def test_bara_de_tre_krav_filerna(self):
-        for n in ['tentor', 'karna', 'begrepp', 'karta', 'videor', 'kurstext']:
+        for n in ['tentor', 'karna', 'karta', 'videor', 'kurstext']:
             os.remove(os.path.join(self.kurs, n + '.json'))
         p = bygg.bygg(self.kurs, self.ut)
         self.assertTrue(os.path.isfile(p))

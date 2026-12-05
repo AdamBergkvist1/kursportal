@@ -105,17 +105,24 @@ const LATSAS = `
   kolla(await page.evaluate(() => { const a = document.querySelector('nav .tillkurser'), m = document.querySelector('nav .marke'); return !!a && !!m && a.getAttribute('href') === 'https://claude.ai/artifact/MinaKurserTest1' && a.target === '_top' && /Mina kurser/.test(a.textContent) && a.getBoundingClientRect().bottom <= m.getBoundingClientRect().top + 1; }), 'raden Mina kurser står ovanför kursnamnet och leder till Mina kurser');
   kolla(await page.evaluate(() => { const m = document.querySelector('nav a.marke'); return !!m && m.getAttribute('href') === '#start'; }), 'kursnamnet leder till Start');
 
-  // Kapitel med begrepp
+  // Kapitel med kartan som en rad per avsnitt (B1x)
   await gaTill('#kap-1');
   t = await text();
-  kolla(/Kapitel 1 på en bild/.test(t) && /Begrepp/.test(t) && /Skalärprodukt/.test(t), 'kapitlet med bild och begrepp');
+  kolla(/^Avsnitt/m.test(t) && /Knyter ihop tidigare avsnitt/.test(t) && /Skalärprodukten och vinklar\./.test(t) && !/på en bild|Begrepp/.test(t), 'kapitlet: rubriken Avsnitt, teckenförklaring och meningar, inga begrepp');
+  kolla(await page.$$eval('.kartlista .avsrad .typprick', (x) => x.length) === 2, 'en typprick per avsnitt');
+  await gaTill('#kap-2');
+  t = await text();
+  kolla(/knyter ihop 1\.1 \+ 2\.1/.test(t), 'knyt-raden namnger avsnitten');
+  await page.click('.knytord a[href="#a-1.1"]'); await page.waitForTimeout(120);
+  kolla((await page.evaluate(() => location.hash)) === '#a-1.1', 'länken i knyt-raden går till avsnittet, inte till raden');
   await gaTill('#kap-1/b-skalar');
-  kolla(await page.$('#b-skalar.markerad'), 'länk till ett begrepp markerar kortet');
+  kolla(/Kapitel 1 · /.test(await text()), 'gammal begreppslänk öppnar kapitlet');
 
   // Avsnitt: status, sidvisare, chatt
   await gaTill('#a-1.2');
   t = await text();
   kolla(/Skalärprodukt/.test(t) && /Läs/.test(t) && /Titta/.test(t) && /Räkna/.test(t), 'avsnittet');
+  kolla(/Ny idé · Skalärprodukten och vinklar\./.test(t) && /Bygger på 1\.1 · Används i 2\.1/.test(t), 'avsnittets rad: typ, mening, bygger på, används i');
   kolla(/1:30 Formeln/.test(t) && !/Overifierad/.test(t), 'bara verifierade videotider');
   await page.click('[data-status="osaker"]'); await page.waitForTimeout(80);
   kolla(await page.$('nav .prick.osaker'), 'status syns i menyn');
@@ -167,7 +174,7 @@ const LATSAS = `
   await page.keyboard.press('/'); await page.waitForTimeout(150);
   await page.fill('#sokfalt', 'skalär'); await page.waitForTimeout(100);
   t = await text();
-  kolla(/Tentakärnan/.test(t) && /Begrepp/.test(t), 'sök hittar i flera grupper');
+  kolla(/Tentakärnan/.test(t) && /^Avsnitt$/m.test(t) && !/Begrepp|begrepp/.test(t), 'sök hittar i flera grupper, utan begrepp');
 
   // Funktioner från 1MA350 (docs/FUNKTIONER.md)
   await page.keyboard.press('Escape');

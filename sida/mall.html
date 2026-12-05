@@ -89,7 +89,6 @@ main{flex:999 1 560px;min-width:0;padding:36px max(16px,env(safe-area-inset-righ
 .stj{border:0;background:none;cursor:pointer;font-size:20px;line-height:1;color:#B8B8B0;padding:4px}
 .stj[aria-pressed="true"]{color:#D99A00}
 .tagg{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:6px;background:var(--yta2);color:var(--dampad)}
-.tagg.ny{background:var(--accent-ljus);color:var(--accent-mork)}.tagg.knyt{background:var(--hjalp-ljus);color:#8A3E05}.tagg.sam{background:var(--yta2);color:var(--dampad)}
 .vrad{border-radius:12px;background:var(--hjalp-ljus);border:1px solid var(--hjalp-kant);color:#7A3A06}
 .vradhuv{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:8px 10px 8px 16px;border:0;background:none;color:inherit;font:inherit;font-size:15px;font-weight:600;text-align:left;cursor:pointer;border-radius:12px}
 .vradhuv:hover{background:rgba(180,83,9,.05)}.vradtext{flex:1;min-width:0}
@@ -235,9 +234,18 @@ details.original .bokbild{margin-top:6px}
 .radlank:hover .radmal{color:var(--accent-mork)}
 .radlank:hover,.radlank:hover+.avsrad{border-top-color:transparent}
 @media (hover:none){.radlank::before{opacity:.55;transform:translate(0,-50%);color:var(--svag)}.radlank:active{background:var(--yta2)}}
-.begrepp{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
-.begrepp .kort{gap:8px}
-.begrepp .kort:target,.begrepp .kort.markerad{border-color:var(--accent);box-shadow:0 0 0 3px rgba(47,91,211,.12)}
+/* Kartan som en rad per avsnitt (B1x, BESLUT 2026-12-05) */
+.kortrub{display:flex;justify-content:space-between;align-items:baseline;gap:6px 12px;flex-wrap:wrap}
+.kartlista .avsrad.radlank{padding-top:7px;padding-bottom:7px}
+.typprick{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:middle;flex:none}
+.typprick.ny{background:var(--accent)}.typprick.sam{background:#B8B8B0}.typprick.knyt{background:var(--hjalp)}
+.etf{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--svag);font-weight:400}
+.r1{display:flex;align-items:baseline;gap:10px;min-width:0}.r1 b{flex:none}.r1 .tagg{flex:none}
+.r1 .fk1{color:var(--svag);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.knytord{color:#8A3E05;font-size:14px;font-weight:600;flex:none}.knytord a{color:inherit;position:relative;z-index:1}
+@media(max-width:600px){.r1{flex-wrap:wrap;gap:2px 10px}.r1 .fk1{white-space:normal}}
+.avsmeta{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:-4px 0 14px}
+.avsmeta a{color:inherit}
 details>summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--dampad)}
 details[open]>summary{margin-bottom:6px}
 .status{display:inline-grid;grid-template-columns:repeat(3,auto);gap:4px;padding:4px;border-radius:10px;background:#EEF0F4}

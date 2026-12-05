@@ -370,33 +370,33 @@
 
   /* ---------- Kursen: kapitel och avsnitt ---------- */
   function renderKapitel() {
-    var delar = vy.nr.split('/'), k = I.kapitel.filter(function (x) { return x.nr === delar[0]; })[0];
+    var k = I.kapitel.filter(function (x) { return x.nr === vy.nr; })[0];
     if (!k) return '<div class="tom">Kapitlet finns inte.</div>';
-    var KA = (D.karta && D.karta.avsnitt) || {}, BK = ((D.begrepp && D.begrepp.kapitel) || {})[k.nr] || {};
     var h = '<div class="brod"><a href="#start">Start</a><span>/</span><span>Kapitel ' + esc(k.nr) + '</span></div><header><h1>Kapitel ' + esc(k.nr) + ' · ' + esc(k.titel) + '</h1></header>';
-    var kl = L.kapitelLage(I, BYGG, k.nr), olast = L.inlasta(I, BYGG);
+    var kl = L.kapitelLage(I, BYGG, k.nr), olast = L.inlasta(I, BYGG), karta = L.harKarta(D, k);
     if (kl.saknas.length) h += '<div class="byggknapprad" style="margin-top:0"><span class="liten dampad">' + kl.inlasta + ' av ' + kl.totalt + ' avsnitt inlästa.</span>' + byggKnapp(byggPost('kapitel', k.nr), kl.inlasta ? 'Bygg resten av kapitel ' + k.nr : 'Bygg kapitel ' + k.nr + ' nu') + '</div>';
-    var pb = BK.pa_en_bild;
-    h += '<section class="kort"><h2>' + esc((pb && pb.rubrik) || 'Kapitlet på en bild') + '</h2>' + (pb && pb.ingress ? '<p>' + f(pb.ingress) + '</p>' : '');
+    // Kartan som en rad per avsnitt (B1x, BESLUT 2026-12-05); utan karta bara listan.
+    var etf = karta ? '<span class="etf" aria-label="Vad prickarna betyder"><span><span class="typprick ny"></span>Ny idé</span><span><span class="typprick sam"></span>Känd idé</span><span><span class="typprick knyt"></span>Knyter ihop tidigare avsnitt</span></span>' : '';
+    h += '<section class="kort' + (karta ? ' kartlista' : '') + '"><div class="kortrub"><h2>Avsnitt</h2>' + etf + '</div>';
     h += (k.avsnitt || []).map(function (a) {
-      var ka = KA[a.nr] || {}, typ = { ny: 'Ny idé', sam: 'Känd idé', knyt: 'Knyter ihop' }[ka.typ];
-      var in_ = ((D.karta && D.karta.kopplingar) || []).filter(function (x) { return x.till === a.nr; }).map(function (x) { return '<a href="#a-' + esc(x.fran) + '">' + esc(x.fran) + '</a>' + (x.sort === 'samma_ide' ? ' (samma idé)' : ''); });
-      var ol = !olast[a.nr], bk = ol ? byggKnapp(byggPost('avsnitt', a.nr), 'Bygg nu', true) : '';
-      return '<div class="avsrad radlank"><span class="mono">' + esc(a.nr) + '</span><span><a class="radmal" href="#a-' + esc(a.nr) + '"><b>' + esc(a.titel) + '</b></a>' + (a.extra ? ' <span class="tagg">Extra</span>' : '') + (ol ? ' <span class="tagg olast">Inte inläst</span>' : '') + (ka.forklaring ? '<br><span class="dampad">' + f(ka.forklaring) + '</span>' : '') + (in_.length ? '<br><span class="liten svag">Bygger på ' + in_.join(', ') + '</span>' : '') + '</span><span>' + (bk ? byggRad([bk], 'margin-top:0') : typ ? '<span class="tagg ' + esc(ka.typ) + '">' + typ + '</span>' : '') + '</span></div>';
+      var r = L.kartaRad(D, a.nr), ol = !olast[a.nr], bk = ol ? byggKnapp(byggPost('avsnitt', a.nr), 'Bygg nu', true) : '';
+      var tg = (a.extra ? ' <span class="tagg">Extra</span>' : '') + (ol ? ' <span class="tagg olast">Inte inläst</span>' : '');
+      var mitt = r ? '<span class="r1"><a class="radmal" href="#a-' + esc(a.nr) + '" title="' + esc(L.KARTTYP[r.typ]) + '"><span class="typprick ' + esc(r.typ) + '"></span><b>' + esc(a.titel) + '</b></a>' + tg +
+          (r.knyter.length ? '<span class="knytord">knyter ihop ' + r.knyter.map(avsLank).join(' + ') + '</span>' : '') +
+          (r.forklaring ? '<span class="fk1">' + f(r.forklaring) + '</span>' : '') + '</span>'
+        : '<span><a class="radmal" href="#a-' + esc(a.nr) + '"><b>' + esc(a.titel) + '</b></a>' + tg + '</span>';
+      return '<div class="avsrad radlank"><span class="mono">' + esc(a.nr) + '</span>' + mitt + '<span>' + (bk ? byggRad([bk], 'margin-top:0') : '') + '</span></div>';
     }).join('') + '</section>';
-    if (pb && pb.rader && pb.rader.length) h += '<section class="kort"><h3>Frågor och vad du använder</h3>' + pb.rader.map(function (r) { return '<div class="avsrad" style="grid-template-columns:minmax(0,1fr) auto"><span>' + f(r.fraga) + '</span><span class="liten">' + (r.operationer || []).map(function (id) { return '<a href="#k-' + esc(id) + '">' + esc(id) + '</a>'; }).join(' ') + '</span></div>'; }).join('') + '</section>';
-    var bl = BK.begrepp || [];
-    if (bl.length) {
-      h += '<h2>Begrepp</h2><div class="begrepp">' + bl.map(function (b) {
-        return '<article class="kort' + (delar[1] === b.id ? ' markerad' : '') + '" id="' + esc(b.id) + '"><h3>' + esc(b.namn) + '</h3><p>' + f(b.med_ord || '') + '</p>' +
-          (b.exakt ? '<details><summary>Exakt, som i boken</summary><div>' + f(b.exakt.text) + ' ' + kallaKnapp(b.exakt.kalla) + '</div></details>' : '') +
-          ((b.blanda_ihop || []).length ? '<details><summary>Lätt att blanda ihop</summary><ul>' + b.blanda_ihop.map(function (x) { return '<li>' + f(x) + '</li>'; }).join('') + '</ul></details>' : '') +
-          (b.testa ? '<details><summary>Testa själv</summary><div>' + f(b.testa.uppgift) + '</div><details><summary>Visa lösning</summary>' + (b.testa.losning || []).map(function (x) { return '<div>' + f(x) + '</div>'; }).join('') + '</details></details>' : '') +
-          (((b.bygger_pa || []).length || (b.operationer || []).length) ? '<div class="liten svag">' + ((b.bygger_pa || []).length ? 'Bygger på ' + b.bygger_pa.map(function (x) { var y = I.begrepp[x]; return y ? '<a href="#kap-' + esc(y.kapitel) + '/' + esc(x) + '">' + esc(y.b.namn) + '</a>' : ''; }).join(', ') + '. ' : '') +
-            ((b.operationer || []).length ? 'Räknas med ' + b.operationer.map(function (id) { return '<a href="#k-' + esc(id) + '">' + esc(id) + '</a>'; }).join(', ') + '.' : '') + '</div>' : '') + '</article>';
-      }).join('') + '</div>';
-    }
     return h;
+  }
+  function avsLank(nr) { return '<a href="#a-' + esc(nr) + '">' + esc(nr) + '</a>'; }
+  // Avsnittets rad under rubriken (B1x): typ, mening, Bygger på, Används i. Ingen rad utan karta.
+  function avsnittKarta(nr) {
+    var r = L.kartaRad(D, nr);
+    if (!r) return '';
+    var lankar = [r.byggerPa.length ? 'Bygger på ' + r.byggerPa.map(avsLank).join(', ') : '', r.anvandsI.length ? 'Används i ' + r.anvandsI.map(avsLank).join(', ') : ''].filter(Boolean);
+    return '<div class="avsmeta"><span class="dampad"><span class="typprick ' + esc(r.typ) + '"></span>' + esc(L.KARTTYP[r.typ]) + (r.forklaring ? ' · ' + f(r.forklaring) : '') + '</span>' +
+      (lankar.length ? '<span class="liten svag">' + lankar.join(' · ') + '</span>' : '') + '</div>';
   }
   // Videoförslag under Titta: en rad per förslag, och raden för ett beslut under besöket (ui.vbNyss) tills vyn byts.
   function forslagRader(nr) {
@@ -518,6 +518,7 @@
     var h = '<div class="brod"><a href="#kap-' + esc(a.kapitel.nr) + '">Kapitel ' + esc(a.kapitel.nr) + ' · ' + esc(a.kapitel.titel) + '</a></div>' +
       '<header class="rubrikrad"><h1>' + esc(a.nr) + ' ' + esc(a.titel) + '</h1><div class="status" role="group" aria-label="Hur det går" data-tur="statusval">' +
       ['ej', 'osaker', 'kan'].map(function (x) { return '<button type="button" data-status="' + x + '" aria-pressed="' + (s === x) + '">' + L.STATUS[x] + '</button>'; }).join('') + '</div></header>';
+    h += avsnittKarta(a.nr);
     var aOlast = L.avsnittOlast(I, BYGG, a.nr);
     if (aOlast) {
       var pa = byggPost('avsnitt', a.nr), pk = byggPost('kapitel', a.kapitel.nr), ia = L.koId(pa), ik = L.koId(pk), b = ui.bygg || {};
@@ -676,7 +677,7 @@
 
   /* ---------- Sök ---------- */
   function renderSok() {
-    return '<header><h1>Sök</h1></header><div class="sok"><label for="sokfalt" class="liten dampad">Avsnitt, operationer, begrepp, satser, uppgifter, tentor, videor' + (D.kurstext ? ' och kursbokens text' : '') + '</label><input id="sokfalt" type="search" autocomplete="off" value="' + esc(ui.sokQ) + '" placeholder="Sök i kursen"></div><div id="sokres" style="display:flex;flex-direction:column;gap:12px">' + sokRes() + '</div>';
+    return '<header><h1>Sök</h1></header><div class="sok"><label for="sokfalt" class="liten dampad">Avsnitt, operationer, satser, uppgifter, tentor, videor' + (D.kurstext ? ' och kursbokens text' : '') + '</label><input id="sokfalt" type="search" autocomplete="off" value="' + esc(ui.sokQ) + '" placeholder="Sök i kursen"></div><div id="sokres" style="display:flex;flex-direction:column;gap:12px">' + sokRes() + '</div>';
   }
   function sokRes() {
     if (!ui.sokQ.trim()) return '';
@@ -954,7 +955,6 @@
       var el = document.getElementById('inre');
       if (el && el.animate && !lugn()) el.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'cubic-bezier(0.22, 0.8, 0.24, 1)' });
       if (vy.vy === 'sok') { var s = document.getElementById('sokfalt'); if (s) s.focus(); }
-      if (vy.vy === 'kapitel' && vy.nr.indexOf('/') > 0) { var b = document.getElementById(vy.nr.split('/')[1]); if (b) b.scrollIntoView({ block: 'center' }); }
       var h1 = mainEl.querySelector('h1'); if (h1 && vy.vy !== 'sok') { h1.setAttribute('tabindex', '-1'); h1.focus({ preventScroll: true }); }
       // användningslogg och "fortsätt där du var"
       var ny = L.loggaVy(ST, location.hash || '#start', new Date().toISOString());
