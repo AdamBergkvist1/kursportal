@@ -104,7 +104,7 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
    karta: …". Småfel lagar skriptet själv ("ok, 2 rättelser"). Kapitlet utan karta är reservläget, inte ett fel: rätta inte resultatfilen och starta inte om underagenten.
 6. Har raden `karna`: logga den en gång med "Tentakärnan: " före, till exempel "Tentakärnan: ok: 21 operationer, 58 av
    64 tentauppgifter kopplade" eller "Tentakärnan: utan överblick: …". Utan överblick är reservläget, inte ett fel:
-   rätta inte filerna och starta inte om `T` eller `GT`.
+   rätta inte filerna och starta inte om `karna-skriv` eller `karna-granska`.
 
 ## Stegen
 
@@ -205,29 +205,31 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
   `{"kapitel": <indatats kapitel>}` eller `{"avsnitt": <indatats avsnitt>}` som JSON (`'{"avsnitt": ["2.3"]}'`).
   Utan båda i indata: utelämna argumentet, så väljs nästa kapitel som inte är byggt. Ett kapitel som redan
   har byggda avsnitt byggs som sina återstående avsnitt (inget görs om). Skriptet skriver ut
-  `{"kapitel", "avsnitt", "grupper": [{namn, avsnitt, fil}]}` (`avsnitt` i en grupp = `A`, `B`, `D` eller `E`):
-  - `A`: bokens uppgifter i kapitlet
-  - `B`: uppgifterna i alla tentor som inte är gjorda (inte lösningarna), i grupper på högst 4
-  - `E`: svar och lösningar för de tentauppgifter som hör till kapitlet (kommer först när B är klart)
-  - `D`: bladen som hör till kapitlet
-  - `K`: kapitlets karta (typ, mening och kopplingar per avsnitt; kort karta-b1x/02). Bara när ett helt kapitel
+  `{"kapitel", "avsnitt", "grupper": [{namn, avsnitt, fil}]}` (`avsnitt` i en grupp = uppdragets namn, ett av nedanstående; före 2026-12-05 bokstäverna A, B, D, E, K, T, GT):
+  - `bokuppgifter`: bokens uppgifter i kapitlet
+  - `tentauppgifter`: uppgifterna i alla tentor som inte är gjorda (inte lösningarna), i grupper på högst 4
+  - `tentasvar`: svar och lösningar för de tentauppgifter som hör till kapitlet (kommer först när `tentauppgifter` är klart)
+  - `arbetsblad`: bladen som hör till kapitlet
+  - `karta`: kapitlets karta (typ, mening och kopplingar per avsnitt; kort karta-b1x/02). Bara när ett helt kapitel
     byggs (`kapitel` eller inget av fälten), aldrig i ett avsnittsbygge, och bara med en kursbok. Underlaget är
     kapitlets text ur uppdragsfilen, inte bilder och inte hela boken. Modell enligt `modell_skriv`, som skrivarna:
     kontrollerna i `fyll` fångar fel, och utan godkänd karta blir kapitlet bara listan.
-  - `T`: Tentakärnans överblick (kort karna-korning/01), **en gång**: när alla tentors uppgifter är inlästa (alla `B`
-    klara) och `resultat/karna.json` saknas. Även i ett avsnittsbygge. Modell enligt `modell_skriv`.
-  - `GT`: granskaren av överblicken, när `T` är klar. **Alltid körningens egen modell**, aldrig `modell_skriv`.
+  - `karna-skriv`: Tentakärnans överblick (kort karna-korning/01), **en gång**: när alla tentors uppgifter är inlästa
+    (alla `tentauppgifter` klara) och `resultat/karna.json` saknas. Även i ett avsnittsbygge. Modell enligt `modell_skriv`.
+  - `karna-granska`: granskaren av överblicken, när `karna-skriv` är klar. **Alltid körningens egen modell**, aldrig `modell_skriv`.
   - det som redan har resultat hoppas över
 - Logga vad som byggs ("Bygger kapitel 2" eller "Bygger avsnitt 2.3").
 - **Varje underagent får:**
-  - sökvägen `~/motor/docs/BYGGKORNING-AGENTER.md` och sitt avsnitt (`A`, `B`, `D`, `E`, `K`, `T` eller `GT`)
+  - sökvägen `~/motor/docs/BYGGKORNING-AGENTER.md` och avsnittet med uppdragets namn (till exempel `karta`)
   - sin uppdragsfil (`fil`), med resultatfilernas sökvägar
-  - modellen enligt `modell_skriv` (utom `GT`: körningens egen modell)
+  - modellen enligt `modell_skriv` (utom `karna-granska`: körningens egen modell)
 - **Starta alla i samma meddelande.** Tentorna granskas inte (BESLUT 2026-11-07; före: en granskare,
   avsnitt C, efter varje tentaskrivare).
-- **När alla B är klara:** kör `grupper` igen med samma kapitel. Nu kommer `E` (och `T`, första gången) med.
+- **När alla `tentauppgifter` är klara:** kör `grupper` igen med samma kapitel. Nu kommer `tentasvar` (och
+  `karna-skriv`, första gången) med.
   Starta dem på samma sätt.
-- **När `T` är klar:** kör `grupper` igen. Nu kommer `GT` med; starta den. Ger `grupper` inget `GT` (`T` skrev
+- **När `karna-skriv` är klar:** kör `grupper` igen. Nu kommer `karna-granska` med; starta den. Ger `grupper` inget
+  `karna-granska` (`karna-skriv` skrev
   ingen fil): gå vidare, kursen blir utan överblick tills vidare.
 - Efter varje underagent som blir klar: **Påfyllning** (ett `fyll`-anrop och två batchar). Statusen
   visar till exempel "Kapitel 2 klart" eller "Tentornas uppgifter: 13 av 13 klara".
@@ -235,14 +237,14 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
 
 ### Tentakärnan (överblicken byggs av körningen sedan kort karna-korning/01)
 - **Överblicken** (BESLUT 2026-12-05 "Tentakärnan i körningen"; före: byggdes bara i chatt, BESLUT 2026-11-12):
-  `T` skriver utkastet `resultat/karna-utkast.json`, `GT` granskar det oberoende och skriver
-  `resultat/karna-granskning-T.json`. `fyll` kontrollerar utkastet (utan AI: id:n, kända avsnitt och tentauppgifter,
+  `karna-skriv` skriver utkastet `resultat/karna-utkast.json`, `karna-granska` granskar det oberoende och skriver
+  `resultat/karna-granskning.json`. `fyll` kontrollerar utkastet (utan AI: id:n, kända avsnitt och tentauppgifter,
   en grupp per operation, När/Givet/Sökt), tar bort det granskaren underkänt och skriver `resultat/karna.json` med
-  `kontroll.granskad` på det godkända. Utfallet står i `resultat/karna-kontroll-T.json` och på `fyll`-raden (`karna`).
+  `kontroll.granskad` på det godkända. Utfallet står i `resultat/karna-kontroll.json` och på `fyll`-raden (`karna`).
 - **Ingen andra chans:** finns utkastet och granskningen byggs ingen ny överblick, även om ingen blev godkänd. Det
   kostar en körning; ett nytt försök görs bara när Adam tar bort `karna-utkast` i Mina kurser.
 - Överblicken som byggts i chatt (LA2) ligger som mellanresultatet `karna` och behålls: finns `resultat/karna.json`
-  ger `grupper` aldrig `T`.
+  ger `grupper` aldrig `karna-skriv`.
 - `hamta` packar upp den till `~/arbete/resultat/karna.json` som alla andra mellanresultat. Sammanställningen
   för den vidare till kursmappen, tar bort kopplingar till tentauppgifter och avsnitt som inte finns, och
   sätter `operationer` på tentauppgifterna. `fyll` skickar den till portalen som dokumentet `innehall/karna`.

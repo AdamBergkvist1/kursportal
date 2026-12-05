@@ -503,7 +503,7 @@ def sammanstall(arbete, kursmapp):
         org = {'uppgift': _original(t['uppgiftssidor'], kursmapp, tid, 'u'), 'losning': _original(t['losningssidor'], kursmapp, tid, 'l')}
         r = _las(t['resultat'])
         if r:
-            # svar och lösningar per kapitel (E); ingen granskning av tentorna (BESLUT 2026-11-07)
+            # svar och lösningar per kapitel (tentasvar); ingen granskning av tentorna (BESLUT 2026-11-07)
             mapp_r = os.path.dirname(t['resultat']); bas = os.path.basename(t['resultat'])[:-5] + '-los-kap'
             for f in sorted(os.listdir(mapp_r)):
                 if f.startswith(bas) and f.endswith('.json'):
@@ -629,7 +629,7 @@ def _bestallda(arbete):
 
 
 def _avsnitt_klart(upp, g, nr):
-    """Avsnittets bokuppgifter (A) och tentornas svar (E) finns."""
+    """Avsnittets bokuppgifter och tentornas svar (uppdragen bokuppgifter och tentasvar) finns."""
     if any(u.get('avsnitt') == nr for u in g['uppgifter']) and not os.path.exists(avs_resultat(g, nr)):
         return False
     for t in upp['tentor']:
@@ -782,7 +782,7 @@ def grupper(arbete, metod='bild', max_uppgifter=40, max_tentor=4, kapitel=None, 
     for g in kvar + [None]:
         if g is None or (grupp and n + len(g['uppgifter']) > max_uppgifter):
             if grupp:
-                lagg('bok ' + ', '.join(('avs ' + x['del_av']) if x.get('del_av') else ('kap ' + x['kapitel']) for x in grupp), 'A', {'uppgiftsgrupper': grupp}, [x['resultat'] for x in grupp])
+                lagg('bok ' + ', '.join(('avs ' + x['del_av']) if x.get('del_av') else ('kap ' + x['kapitel']) for x in grupp), 'bokuppgifter', {'uppgiftsgrupper': grupp}, [x['resultat'] for x in grupp])
             grupp, n = [], 0
         if g is not None:
             if metod != 'text_bild':
@@ -792,7 +792,7 @@ def grupper(arbete, metod='bild', max_uppgifter=40, max_tentor=4, kapitel=None, 
     tentor = [{k: v for k, v in t.items() if k not in ('losningssidor',)} for t in upp['tentor'] if t.get('uppgiftssidor') and not os.path.exists(t['resultat'])]
     for i in range(0, len(tentor), max_tentor):
         d = tentor[i:i + max_tentor]
-        lagg('tentor ' + ', '.join(t['id'] for t in d), 'B', {'tentor': d}, [t['resultat'] for t in d])
+        lagg('tentor ' + ', '.join(t['id'] for t in d), 'tentauppgifter', {'tentor': d}, [t['resultat'] for t in d])
     # E: svar och lösningar för kapitlens tentauppgifter
     los = []
     for t in upp['tentor']:
@@ -816,13 +816,13 @@ def grupper(arbete, metod='bild', max_uppgifter=40, max_tentor=4, kapitel=None, 
                             'resultat': los_resultat(t, nr)})
     for i in range(0, len(los), max_tentor):
         d = los[i:i + max_tentor]
-        lagg('losningar ' + ', '.join('%s kap %s' % (t['id'], t['kapitel']) for t in d), 'E', {'tentor': d}, [t['resultat'] for t in d])
+        lagg('losningar ' + ', '.join('%s kap %s' % (t['id'], t['kapitel']) for t in d), 'tentasvar', {'tentor': d}, [t['resultat'] for t in d])
     # bladen: kapitlen som byggs hela, och kapitel som blir kompletta med avsnitten i det här bygget
     hela = list(kapitel) + [k for k in dict.fromkeys(avs_kap.values()) if set(kav.get(k, [])) <= klara | set(avsnitt)]
     blad = [b for b in upp['blad'] if not os.path.exists(b['resultat'])
             and (b.get('kapitel') in hela or (b.get('kapitel') is None and forsta in hela))]
     if blad:
-        lagg('blad ' + ', '.join(b['nyckel'] for b in blad), 'D', {'blad': blad}, [b['resultat'] for b in blad])
+        lagg('blad ' + ', '.join(b['nyckel'] for b in blad), 'arbetsblad', {'blad': blad}, [b['resultat'] for b in blad])
     # K: kapitlets karta (typ, mening, kopplingar) ur kapitlets text, ett uppdrag per kapitel
     utk = _las(os.path.join(arbete, 'utkast_bok.json'))
     if utk:
@@ -831,7 +831,7 @@ def grupper(arbete, metod='bild', max_uppgifter=40, max_tentor=4, kapitel=None, 
             nr_k = [a['nr'] for a in k['avsnitt']]
             res = os.path.join(arbete, 'resultat', 'karta-kap%s.json' % k['nr'])
             if str(k['nr']) in kartkap and not os.path.exists(res):
-                lagg('karta kap ' + str(k['nr']), 'K', {'karta': {
+                lagg('karta kap ' + str(k['nr']), 'karta', {'karta': {
                     'kapitel': str(k['nr']), 'titel': k['titel'],
                     'avsnitt_kapitlet': [{'nr': a['nr'], 'titel': a['titel'], 'text': text.get(a['nr'], '')} for a in k['avsnitt']],
                     'tidigare': list(tidigare),
@@ -839,16 +839,16 @@ def grupper(arbete, metod='bild', max_uppgifter=40, max_tentor=4, kapitel=None, 
                               if r.get('avsnitt') in nr_k or r.get('avsnitt') in {a['nr'] for a in tidigare}],
                     'resultat': res}}, [res])
             tidigare += [{'nr': a['nr'], 'titel': a['titel']} for a in k['avsnitt']]
-    # T och GT: Tentakärnans överblick, en gång, när alla tentors uppgifter är inlästa (kort karna-korning/01)
+    # karna-skriv och karna-granska: Tentakärnans överblick, en gång, när alla tentors uppgifter är inlästa (kort karna-korning/01)
     k = karna_uppdrag(arbete, upp, utk)
     if k:
         lagg(k[0], k[1], {'karna': k[2]}, [k[2]['resultat']])
     return ut
 
 
-KARNA_UTKAST, KARNA_GRANSKNING, KARNA_KONTROLL = 'karna-utkast.json', 'karna-granskning-T.json', 'karna-kontroll-T.json'
+KARNA_UTKAST, KARNA_GRANSKNING, KARNA_KONTROLL = 'karna-utkast.json', 'karna-granskning.json', 'karna-kontroll.json'
 KARNA_ID = re.compile(r'^K\d+$')
-KURSPLAN_TECKEN = 8000  # kursplanens text i T:s underlag (lärandemålen), mer behövs inte
+KURSPLAN_TECKEN = 8000  # kursplanens text i karna-skrivs underlag (lärandemålen), mer behövs inte
 
 
 def _tentauppgifter(upp):
@@ -863,8 +863,8 @@ def _tentauppgifter(upp):
 
 
 def karna_uppdrag(arbete, upp, utk):
-    """Uppdraget T (skriv överblicken) eller GT (granska den), eller None. T när alla tentor med uppgifter har sitt
-    B-resultat och överblicken saknas; GT när utkastet finns men inte granskningen. Finns resultat/karna.json (LA2,
+    """Uppdraget karna-skriv (skriv överblicken) eller karna-granska (granska den), eller None. karna-skriv när alla
+    tentor med uppgifter har sitt resultat från tentauppgifter och överblicken saknas; karna-granska när utkastet finns men inte granskningen. Finns resultat/karna.json (LA2,
     byggd i chatt) eller både utkast och granskning görs inget: ingen andra chans (spec karna-korning)."""
     rm = os.path.join(arbete, 'resultat')
     if os.path.exists(os.path.join(rm, 'karna.json')):
@@ -890,9 +890,9 @@ def karna_uppdrag(arbete, upp, utk):
             'kursplan': '\n\n'.join(x for x in plan if x.strip())[:KURSPLAN_TECKEN]}
     utkast, gransk = os.path.join(rm, KARNA_UTKAST), os.path.join(rm, KARNA_GRANSKNING)
     if not os.path.exists(utkast):
-        return 'karna T', 'T', dict(data, resultat=utkast)
+        return 'karna skriv', 'karna-skriv', dict(data, resultat=utkast)
     if not os.path.exists(gransk):
-        return 'karna GT', 'GT', dict(data, utkast=utkast, resultat=gransk)
+        return 'karna granska', 'karna-granska', dict(data, utkast=utkast, resultat=gransk)
     return None
 
 
@@ -961,7 +961,7 @@ def karna_kontroll(r, avsnitt, tentauppgifter):
 
 
 def karna_granskning(k, g, datum):
-    """Granskaren GT:s utfall på den kontrollerade överblicken. g = {"operationer": [{"id", "godkand", "skal",
+    """Granskaren karna-granskas utfall på den kontrollerade överblicken. g = {"operationer": [{"id", "godkand", "skal",
     "kopplingar_bort": [{"tenta", "nr", "skal"}]}]}. Underkänd koppling bort; underkänd eller ej bedömd operation
     bort (dess tentauppgifter blir okopplade). kontroll.granskad = datum på det godkända. Ingen kvar: None."""
     if not k or not isinstance(g, dict) or not isinstance(g.get('operationer'), list):
@@ -989,8 +989,8 @@ def karna_granskning(k, g, datum):
 
 
 def karna_ut(arbete, upp):
-    """Överblicken resultat/karna.json ur utkastet (T), kontrollen och granskningen (GT), en gång: finns den redan
-    görs inget (LA2). Utfallet sparas som resultat/karna-kontroll-T.json."""
+    """Överblicken resultat/karna.json ur utkastet (karna-skriv), kontrollen och granskningen (karna-granska), en gång: finns den redan
+    görs inget (LA2). Utfallet sparas som resultat/karna-kontroll.json."""
     rm = os.path.join(arbete, 'resultat')
     p = os.path.join(rm, 'karna.json')
     u, g = os.path.join(rm, KARNA_UTKAST), os.path.join(rm, KARNA_GRANSKNING)
