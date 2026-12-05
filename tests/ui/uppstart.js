@@ -175,6 +175,13 @@ async function storPdf() {
   await page.click('[data-ny]'); await vanta(400); await page.fill('#namn', 'Utan tentor');
   await oppna('bok'); await page.setInputFiles('input[data-fil="bok"]', [{ name: 'bok.pdf', mimeType: 'application/pdf', buffer: liten }]); await vanta(500);
   kolla(await page.$('#del-tentor.oppen') !== null && /Utan tentor/.test(await page.innerText('#del-tentor .varning')), 'varningen när filer finns men inga tentor');
+  // kort 01 (ticket 02): två kursboksfiler ger frågan; Ja slår ihop dem i namnordning
+  await page.setInputFiles('input[data-fil="bok"]', [{ name: 'Kompendium del 2.pdf', mimeType: 'application/pdf', buffer: liten }]); await vanta(600);
+  kolla(/Hör de till samma bok\?/.test(await page.innerText('#del-bok')) && /1 fråga/.test(await page.innerText('[data-delrad="bok"]')) && await page.$('#del-bok .delrad .m.kolla') !== null, 'frågan syns och räknas i delen');
+  await page.click('[data-bokja]'); await vanta(900);
+  const kb = await page.evaluate(() => Object.values(window.__lager).find((x) => x && x.namn === 'Utan tentor').filer.bok);
+  kolla(kb.length === 2 && kb[0].delAv && kb[0].delAv === kb[1].delAv && kb[0].namn === 'bok.pdf' && kb[1].namn === 'Kompendium del 2.pdf', 'Ja ger samma delAv i namnordning');
+  kolla(!/Hör de till samma bok/.test(await page.innerText('#del-bok')) && /2 filer som en bok/.test(await page.innerText('#del-bok')) && /1 kursbok/.test(await page.innerText('[data-delrad="bok"]')), 'en rad, en bok, ingen fråga');
 
   // bygget: inte påkopplat, sedan påkopplat, start, framsteg och klart
   await page.setViewportSize({ width: 1280, height: 900 });

@@ -324,3 +324,24 @@ test('kort 6.7/02: filer släppta men inga tentor: Gamla tentor fälls ut med va
   const d = U.delar({ namn: 'X', filer: { bok: [{ namn: 'bok.pdf' }] } });
   assert.deepStrictEqual(d.filter((x) => x.oppen).map((x) => x.id), ['tentor']);
 });
+
+test('kort 6.7/02 ticket 02: "Hör de till samma bok?" när flera kursböcker ligger utan svar', () => {
+  const f = (namn, extra) => Object.assign({ id: namn, namn: namn }, extra || {});
+  assert.strictEqual(U.bokFraga({ filer: { bok: [f('a.pdf')] } }), null, 'en bok: ingen fråga');
+  assert.strictEqual(U.bokFraga({ filer: { bok: [f('a.pdf', { delAv: 'x' }), f('a.pdf', { delAv: 'x' })] } }), null, 'en delad PDF är en bok');
+  assert.deepStrictEqual(U.bokFraga({ filer: { bok: [f('del2.pdf'), f('del1.pdf')] } }), { antal: 2 });
+  assert.deepStrictEqual(U.bokFraga({ filer: { bok: [f('b.pdf'), f('a.pdf', { delAv: 'x' }), f('a.pdf', { delAv: 'x' })] } }), { antal: 2 }, 'delad PDF + en fil = två böcker');
+  assert.strictEqual(U.bokFraga({ bokSvar: { flera: 2 }, filer: { bok: [f('a.pdf'), f('b.pdf')] } }), null, 'Två böcker: ingen fråga igen');
+  assert.deepStrictEqual(U.bokFraga({ bokSvar: { flera: 2 }, filer: { bok: [f('a.pdf'), f('b.pdf'), f('c.pdf')] } }), { antal: 3 }, 'en bok till: frågan kommer tillbaka');
+  // frågan syns i delen och räknas
+  const d = U.delar({ namn: 'X', filer: { tentor: [f('t.pdf')], bok: [f('a.pdf'), f('b.pdf')] } }).find((x) => x.id === 'bok');
+  assert.strictEqual(d.lage, 'kolla'); assert.strictEqual(d.oppen, true); assert.deepStrictEqual(d.fragor, [{ typ: 'bok', antal: 2 }]);
+  // Ja, samma bok: gemensamt delAv, i namnordning (naturlig), delade PDF:er behåller sin inbördes ordning
+  const ihop = U.slaIhopBocker([f('Kompendium del 10.pdf'), f('Kompendium del 2.pdf', { delAv: 'x', sidor: [1, 5] }), f('Kompendium del 2.pdf', { delAv: 'x', sidor: [6, 9] }), f('Kompendium del 1.pdf')], 'bok-1');
+  assert.deepStrictEqual(ihop.map((x) => x.namn + (x.sidor ? x.sidor[0] : '')), ['Kompendium del 1.pdf', 'Kompendium del 2.pdf1', 'Kompendium del 2.pdf6', 'Kompendium del 10.pdf']);
+  assert.ok(ihop.every((x) => x.delAv === 'bok-1' && x.ihop));
+  // bokmärken och sidnummer gällde en fil; ihopslagna med en annan skulle de peka fel, så de tas bort (säkert reservläge)
+  const bm = U.slaIhopBocker([f('b.pdf'), f('a.pdf', { delAv: 'x', bokmarken: [[0, '1', 2]], sidnummer: [1] })], 'y');
+  assert.ok(bm.every((x) => !x.bokmarken && !x.sidnummer));
+  assert.strictEqual(U.bokFraga({ filer: { bok: ihop } }), null, 'efter Ja: en bok, ingen fråga');
+});

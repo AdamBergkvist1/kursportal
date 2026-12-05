@@ -103,8 +103,20 @@
     if (!d.length) return DELAR.filter(function (x) { return x.id === id; })[0].tom;
     var r = d.join(', '); return r.charAt(0).toUpperCase() + r.slice(1);
   }
-  // Frågor som kräver ett svar i en del (kort 01); fylls på i ticket 02.
-  function fragor(s, id) { return []; }
+  // Frågor som kräver ett svar i en del (kort 01). Bara fall som setts i riktigt material (CLAUDE.md):
+  // ett kompendium i två filer blev två kursböcker i 6.7.
+  function bokEnheter(filer) { var ut = [], per = {}; filer.forEach(function (f) { if (f.delAv) { if (!per[f.delAv]) { per[f.delAv] = []; ut.push(per[f.delAv]); } per[f.delAv].push(f); } else ut.push([f]); }); return ut; }
+  function bokFraga(s) {
+    s = s || {}; var n = bokEnheter((s.filer || {}).bok || []).length;
+    return n >= 2 && !(s.bokSvar && s.bokSvar.flera === n) ? { antal: n } : null; // svaret gäller så många böcker; fler eller färre frågar igen
+  }
+  // "Ja, samma bok": alla filer får samma delAv i namnordning (siffror som tal); en delad PDF behåller sin ordning.
+  function slaIhopBocker(filer, delAv) {
+    var e = bokEnheter(filer);
+    e.sort(function (a, b) { return String(a[0].namn).localeCompare(String(b[0].namn), 'sv', { numeric: true }); });
+    return [].concat.apply([], e).map(function (f) { var x = Object.assign({}, f); x.delAv = delAv; x.ihop = true; if (e.length > 1) { delete x.bokmarken; delete x.sidnummer; } return x; });
+  }
+  function fragor(s, id) { var b = id === 'bok' ? bokFraga(s) : null; return b ? [{ typ: 'bok', antal: b.antal }] : []; }
   function delar(s) {
     s = s || {};
     return DELAR.map(function (x) {
@@ -309,7 +321,7 @@
     return tot + (tot === 1 ? ' fil: ' : ' filer: ') + delar.join(', ');
   }
 
-  var Uppstart = { gissaGrupp: gissaGrupp, HJUL: HJUL, hjulVinklar: hjulVinklar, hjulTraff: hjulTraff, hjulSektor: hjulSektor, sorteringsrad: sorteringsrad, STEG: STEG, BYGGSTEG: BYGGSTEG, BYGGORDNING: BYGGORDNING, uppskattning: uppskattning, klocka: klocka, kapitelLage: kapitelLage, paTur: paTur, koKapitel: koKapitel, byggVal: byggVal, videoRad: videoRad, delarRader: delarRader, tidText: tidText, byggLage: byggLage, GRUPPER: GRUPPER, MAXTEXT: MAXTEXT, MAX: MAX, filtyp: filtyp, delaPlan: delaPlan, storlek: storlek, lage: lage, sammanfattning: sammanfattning, kanBygga: kanBygga, DELAR: DELAR, delForSteg: delForSteg, delar: delar, fragor: fragor,
+  var Uppstart = { gissaGrupp: gissaGrupp, HJUL: HJUL, hjulVinklar: hjulVinklar, hjulTraff: hjulTraff, hjulSektor: hjulSektor, sorteringsrad: sorteringsrad, STEG: STEG, BYGGSTEG: BYGGSTEG, BYGGORDNING: BYGGORDNING, uppskattning: uppskattning, klocka: klocka, kapitelLage: kapitelLage, paTur: paTur, koKapitel: koKapitel, byggVal: byggVal, videoRad: videoRad, delarRader: delarRader, tidText: tidText, byggLage: byggLage, GRUPPER: GRUPPER, MAXTEXT: MAXTEXT, MAX: MAX, filtyp: filtyp, delaPlan: delaPlan, storlek: storlek, lage: lage, sammanfattning: sammanfattning, kanBygga: kanBygga, DELAR: DELAR, delForSteg: delForSteg, delar: delar, fragor: fragor, bokFraga: bokFraga, slaIhopBocker: slaIhopBocker,
     videolankar: videolankar, giltigtDatum: giltigtDatum, kursJson: kursJson, nyttId: nyttId, dagarKvar: dagarKvar };
   if (typeof module !== 'undefined' && module.exports) module.exports = Uppstart; else root.Uppstart = Uppstart;
 })(this);

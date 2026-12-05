@@ -86,7 +86,7 @@
       ((filer.length || pag.length) ? '<ul class="filer">' + filer.map(function (f, i) {
         if (f.delAv && i > 0 && filer[i - 1].delAv === f.delAv) return '';
         var delar = f.delAv ? filer.filter(function (x) { return x.delAv === f.delAv; }) : [f], tot = delar.reduce(function (a, x) { return a + (x.storlek || 0); }, 0);
-        return '<li class="fil"><span class="ikon">' + esc((f.namn.split('.').pop() || '').slice(0, 4)) + '</span><span class="namn"><b>' + esc(f.namn) + '</b><span>' + U.storlek(tot) + (delar.length > 1 ? ' · delad i ' + delar.length + ' delar (' + delar.map(function (x) { return esc(x.sidor); }).join(', ') + ')' : '') + '</span></span>' +
+        return '<li class="fil"><span class="ikon">' + esc((f.namn.split('.').pop() || '').slice(0, 4)) + '</span><span class="namn"><b>' + esc(f.namn) + '</b><span>' + U.storlek(tot) + (delar.length > 1 && f.ihop ? ' · ' + delar.length + ' filer som en bok (' + delar.map(function (x) { return esc(x.namn); }).filter(function (n, j, l) { return l.indexOf(n) === j; }).join(', ') + ')' : delar.length > 1 ? ' · delad i ' + delar.length + ' delar (' + delar.map(function (x) { return esc(x.sidor); }).join(', ') + ')' : '') + '</span></span>' +
           (f.osaker ? '<span class="osaker" title="Gissad grupp, inte säker">Osäker</span><button type="button" class="knapp sek liten behall" data-behall="' + grupp + '|' + i + '">Behåll här</button>' : '') +
           (grupp === 'tentor' ? '<label class="prov"><input type="checkbox" data-prov="' + i + '"' + (f.provtenta ? ' checked' : '') + '> Provtenta</label>' : '') +
           '<select class="flytta" data-flytta="' + grupp + '|' + i + '" aria-label="Flytta ' + esc(f.namn) + ' till ett annat steg" title="Flytta till"><option value="">Flytta …</option>' + U.GRUPPER.filter(function (g) { return g[0] !== grupp; }).map(function (g) { return '<option value="' + g[0] + '">' + esc(g[1]) + '</option>'; }).join('') + '</select>' +
@@ -232,6 +232,12 @@
     if (o[d.id] === undefined && d.oppen) o[d.id] = true;
     return o[d.id] !== undefined ? o[d.id] : d.oppen;
   }
+  // Frågor i en del (kort 01): bara när det finns ett riktigt val.
+  function fragaHtml(f) {
+    if (f.typ === 'bok') return '<div class="kontroll" role="group" aria-label="Kursböcker"><span><b>' + f.antal + ' filer ligger som kursböcker.</b> Hör de till samma bok?</span>' +
+      '<button type="button" class="knapp sek liten" data-bokja>Ja, samma bok</button><button type="button" class="knapp sek liten" data-bokflera="' + f.antal + '">Olika böcker</button></div>';
+    return '';
+  }
   function delHtml(k, d) {
     var o = delOppen(vy.id, d), inre = d.steg.map(function (st) {
       var s = STEG[stegIndex(st)];
@@ -240,7 +246,7 @@
     return '<section class="kdel' + (o ? ' oppen' : '') + '" id="del-' + d.id + '"><button type="button" class="delrad" data-kdel="' + d.id + '" aria-expanded="' + o + '" aria-controls="delinre-' + d.id + '">' +
       '<span class="m ' + d.lage + '" aria-hidden="true">' + (d.lage === 'klart' ? '✓' : d.lage === 'kolla' ? '!' : '') + '</span>' +
       '<span class="t"><b>' + esc(d.namn) + '</b><span data-delrad="' + d.id + '">' + esc((d.fragor.length ? d.fragor.length + (d.fragor.length === 1 ? ' fråga · ' : ' frågor · ') : '') + d.rad) + '</span></span><span class="pil" aria-hidden="true">›</span></button>' +
-      '<div class="delinre" id="delinre-' + d.id + '">' + d.fragor.join('') + inre + '</div></section>';
+      '<div class="delinre" id="delinre-' + d.id + '">' + d.fragor.map(fragaHtml).join('') + inre + '</div></section>';
   }
   function renderKurs() {
     var k = kurser[vy.id];
@@ -483,6 +489,8 @@
     var t = e.target.closest('button,a'); if (!t) return;
     if (t.hasAttribute('data-ny')) { if (!db) { visaFel('Sidan behöver vara öppen i Claude.'); return; } nyKurs(); return; }
     if (t.hasAttribute('data-ga')) { ljud('mjuk'); gaTill(t.getAttribute('data-ga')); return; }
+    if (t.hasAttribute('data-bokja')) { andra(vy.id, function (k) { k.filer.bok = U.slaIhopBocker(k.filer.bok || [], U.nyttId('bok')); delete k.bokSvar; }, true); ljud('klar'); render(false); return; }
+    if (t.hasAttribute('data-bokflera')) { var bn = Number(t.getAttribute('data-bokflera')); andra(vy.id, function (k) { k.bokSvar = { flera: bn }; }, true); ljud('klick'); render(false); return; }
     if (t.hasAttribute('data-kdel')) {
       var did = t.getAttribute('data-kdel'), sek = t.closest('.kdel'), ar = !sek.classList.contains('oppen');
       oppenNu[vy.id] = oppenNu[vy.id] || {}; oppenNu[vy.id][did] = ar;
