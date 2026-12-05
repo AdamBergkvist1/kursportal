@@ -280,3 +280,47 @@ test('kort 6.6/02: nästa i portalens kö står på tur (BESLUT 2026-12-01, vari
   assert.strictEqual(U.paTur({ ko_portal: [] }), null);
   assert.strictEqual(U.paTur(null), null);
 });
+
+test('kort 6.7/02: Ny kurs på en sida, fem delar med de gamla stegen inuti', () => {
+  assert.deepStrictEqual(U.DELAR.map((d) => d.id), ['tentor', 'bok', 'videor', 'ovrigt', 'val']);
+  assert.deepStrictEqual(U.DELAR.find((d) => d.id === 'ovrigt').steg, ['kursplan', 'schema', 'info']);
+  // gamla länkar #k-<kurs>/<steg> leder till rätt del
+  assert.strictEqual(U.delForSteg('schema'), 'ovrigt');
+  assert.strictEqual(U.delForSteg('info'), 'ovrigt');
+  assert.strictEqual(U.delForSteg('val'), 'val');
+  assert.strictEqual(U.delForSteg('tentor'), 'tentor');
+  assert.strictEqual(U.delForSteg('klart'), 'bygg');
+  assert.strictEqual(U.delForSteg('kurs'), null);
+  assert.strictEqual(U.delForSteg('okänt'), null);
+  assert.ok(!/\b(jag|mig)\b/i.test(JSON.stringify(U.DELAR)), 'opersonlig ton');
+});
+
+test('kort 6.7/02: delarnas läge och korta rad', () => {
+  const tom = { namn: 'X' };
+  const d0 = U.delar(tom);
+  assert.deepStrictEqual(d0.map((d) => d.lage), ['tomt', 'tomt', 'tomt', 'tomt', 'klart'], 'Inställningar har alltid standardvärden');
+  assert.deepStrictEqual(d0.filter((d) => d.oppen).map((d) => d.id), ['tentor'], 'före släpp: Gamla tentor utfälld');
+  d0.forEach((d) => assert.ok(d.rad.length > 3 && d.rad.length < 60, 'kort rad: ' + d.rad));
+  const k = { namn: 'X', tentadatum: '2027-01-15',
+    filer: { tentor: [{ namn: 'tenta-2024-06-03.pdf' }, { namn: 'tenta-2024-06-03-losning.pdf' }, { namn: 'Provtenta.pdf', provtenta: true }],
+      bok: [{ namn: 'kompendium.pdf' }], lektioner: [{ namn: 'l1.pdf' }, { namn: 'l2.pdf' }], kursplan: [{ namn: 'kp.pdf' }], ovrigt: [{ namn: 'anteckningar.txt' }] },
+    installningar: { videosok: true, figur: '3d', ledtrad: true, plan: true } };
+  const d = U.delar(k), rad = (id) => d.find((x) => x.id === id).rad;
+  assert.deepStrictEqual(d.map((x) => x.lage), ['klart', 'klart', 'klart', 'klart', 'klart']);
+  assert.deepStrictEqual(d.filter((x) => x.oppen).map((x) => x.id), [], 'efter släpp: inget utfällt utan fråga');
+  assert.strictEqual(rad('tentor'), '2 tentor, 1 lösning, varav 1 provtenta');
+  assert.strictEqual(rad('bok'), '1 kursbok, 2 blad');
+  assert.strictEqual(rad('videor'), 'Sök per avsnitt');
+  assert.strictEqual(rad('ovrigt'), 'Kursplan, tenta 15 jan, 1 övrig fil');
+  assert.strictEqual(rad('val'), '3D-figurer, ledtråd, nedräkning');
+  // en stor PDF som delats räknas som en bok
+  assert.strictEqual(U.delar({ filer: { bok: [{ namn: 'b (del 1).pdf', delAv: 'a' }, { namn: 'b (del 2).pdf', delAv: 'a' }] } })[1].rad, '1 kursbok');
+  // videor: länk räcker, ett reglage räcker
+  assert.strictEqual(U.delar({ lankar: { videor: ['https://youtu.be/x'] } })[2].lage, 'klart');
+  assert.strictEqual(U.delar({ installningar: { intuition: true } })[2].rad, 'Intuitionsserie');
+});
+
+test('kort 6.7/02: filer släppta men inga tentor: Gamla tentor fälls ut med varningen', () => {
+  const d = U.delar({ namn: 'X', filer: { bok: [{ namn: 'bok.pdf' }] } });
+  assert.deepStrictEqual(d.filter((x) => x.oppen).map((x) => x.id), ['tentor']);
+});

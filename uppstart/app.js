@@ -57,8 +57,8 @@
     if (bl === 'kor' || bl === 'startar' || bl === 'vantar') return ['redo', 'Bygger …'];
     if (b && b.portal) return ['byggd', bl === 'fel' ? 'Byggd, senaste bygget avbröts' : 'Byggd'];
     if (bl === 'fel' || bl === 'tyst') return ['upp', 'Bygget avbröts'];
-    var s = U.sammanfattning(k), klara = s.filter(function (x) { return x.lage !== 'tomt'; }).length;
-    return klara === s.length && (k.besokt || {}).klart ? ['redo', 'Redo att bygga'] : ['upp', 'Uppstart'];
+    // Redo när kursen har namn och kursbok eller tentor (Ny kurs på en sida, kort 6.7/02). Före: alla nio steg besökta.
+    return U.kanBygga(k) && (U.lage(k, 'tentor') === 'klart' || U.lage(k, 'bok') === 'klart') ? ['redo', 'Redo att bygga'] : ['upp', 'Uppstart'];
   }
   function renderLista() {
     var ids = Object.keys(kurser).sort(function (a, b) { return String(kurser[b].uppdaterad || '').localeCompare(String(kurser[a].uppdaterad || '')); });
@@ -78,7 +78,6 @@
 
   /* ---------- Uppstarten ---------- */
   function stegIndex(id) { for (var i = 0; i < STEG.length; i++) if (STEG[i].id === id) return i; return 0; }
-  function forstaOgjorda(k) { for (var i = 0; i < STEG.length; i++) if (U.lage(k, STEG[i].id) === 'tomt') return STEG[i].id; return 'klart'; }
   function filzon(grupp, rubrik, under, flera) {
     var k = kurser[vy.id], filer = (k.filer || {})[grupp] || [], pag = laddar[grupp] || [];
     return '<div class="falt"><span class="etikett">' + esc(rubrik) + '</span>' +
@@ -107,7 +106,8 @@
     var v = (kurser[vy.id].text || {})[n] || '';
     return '<div class="falt"><label for="text-' + n + '">' + esc(rubrik) + '</label><textarea id="text-' + n + '" class="lang" data-textfalt="' + n + '" maxlength="' + U.MAXTEXT + '" placeholder="' + esc(under) + '">' + esc(v) + '</textarea><span class="hj" id="textinfo-' + n + '">' + (v ? antalTecken(v.length) : 'Markera allt på sidan (Cmd+A), kopiera och klistra in. Menyer och annat brus gör inget.') + '</span></div>';
   }
-  function format(text) { return '<div class="format"><span aria-hidden="true">ⓘ</span><span>' + text + '</span></div>'; }
+  // Ny kurs på en sida har en kort rad per del i stället för formatrutorna (Adam 2026-12-05, kort 6.7/02).
+  function format() { return ''; }
   function stegInnehall(s, k) {
     var L = k.lankar || {}, I = k.installningar || {};
     if (s.id === 'kurs') return '<div class="falt"><label for="namn">Kursnamn</label><input id="namn" type="text" data-text="namn" autocomplete="off" value="' + esc(k.namn) + '" placeholder="Till exempel Linjär algebra II"></div>' +
@@ -116,7 +116,7 @@
     if (s.id === 'tentor') return format('<b>Bäst:</b> en PDF per tenta, med lösningar om de finns. Gärna flera år. Bilder (foto eller skärmbild) fungerar också. Word-filer sparas som PDF först.') +
       filzon('tentor', 'Tentor och lösningar', 'PDF eller bilder, högst 20 MB per fil. Större PDF:er delas automatiskt.', true) +
       '<p class="liten dampad">Markera provtentor: de sparas till sist och används aldrig i exemplen, så att de går att göra som en riktig tenta.</p>' +
-      (U.lage(k, 'tentor') === 'hoppat' ? '<div class="varning"><b>Utan tentor</b> byggs ingen Tentakärna och inga Gamla tentor. Provtentor, gamla duggor eller examinatorns beskrivning av tentan fungerar också, och kan läggas till här.</div>' : '');
+      (U.lage(k, 'tentor') !== 'klart' && U.GRUPPER.some(function (g) { return ((k.filer || {})[g[0]] || []).length; }) ? '<div class="varning"><b>Utan tentor</b> byggs ingen Tentakärna och inga Gamla tentor. Provtentor, gamla duggor eller examinatorns beskrivning av tentan fungerar också, och kan läggas till här.</div>' : '');
     if (s.id === 'bok') return format('<b>Bäst:</b> kursboken eller kompendiet som PDF med text (inte inskannad), med facit. Stora filer delas automatiskt. Lektionsblad och övningsblad blir egna uppgifter i portalen, med samma status och chatt som bokens.') +
       filzon('bok', 'Kursbok eller kompendium', 'PDF, gärna med facit i samma fil', true) + filzon('lektioner', 'Lektionsblad och övningsblad (valfritt)', 'PDF eller bilder', true);
     if (s.id === 'videor') return format('<b>Bäst:</b> länkar till kursens egna videor eller spellistor på YouTube, en per rad. Saknas sådana går det att låta portalen leta upp videor per avsnitt; förslagen godkänns innan de läggs in.') +
@@ -130,16 +130,14 @@
       filzon('schema', 'Schema (valfritt)', 'PDF eller skärmbild av schemat', false);
     if (s.id === 'info') return format('<b>Två sätt:</b> kopiera texten från kurssidan och klistra in den nedan, eller spara sidan som PDF (Skriv ut → Spara som PDF) och ladda upp den. Bygget plockar ut tentadatum, poänggränser, bonusregler, upplägget och lärandemålen.') +
       textfalt('info', 'Klistra in text från kurssidan', 'Kursinformation, upplägg, examination') +
-      '<div class="vaxlar">' + vaxel('canvas', 'Hämta från Canvas', 'Meddelanden, filer och inlämningar hämtas från kursens Canvas-sida via din dator när den är vaken.') + '</div>' +
-      (I.canvas ? '<div class="falt"><label for="canvaslank">Kursens Canvas-sida</label><input id="canvaslank" type="url" data-lank="canvas" value="' + esc(L.canvas) + '" placeholder="https://uppsala.instructure.com/courses/…"><span class="hj">Hämtningen kopplas på i ett senare steg av mallen.</span></div>' : '') +
       filzon('info', 'Kursinformation som filer', 'Kurs-PM, föreläsningsplan, instruktioner', true) +
       '<div class="falt"><label for="infolank">Länk till kurssidan</label><input id="infolank" type="url" data-lank="info" value="' + esc(L.info) + '" placeholder="https://"></div>' +
       filzon('ovrigt', 'Övrigt material', 'Allt som inte passar något annat steg: tillämpningar, ordlistor, föreläsningsanteckningar, formelsamlingar. Bygget avgör hur varje fil används.', true);
     if (s.id === 'val') {
       var fig = I.figur === '3d' ? '3d' : 'platta';
       return '<div class="falt"><span class="etikett">Figurer</span><div class="tva" role="radiogroup" aria-label="Figurer">' +
-        '<button type="button" class="val" role="radio" aria-checked="' + (fig === 'platta') + '" data-figur="platta"><span class="figbild" data-figbild="platta"></span><b>Platta</b><span>Ritas från en vinkel. Snabbast att bygga.</span></button>' +
-        '<button type="button" class="val" role="radio" aria-checked="' + (fig === '3d') + '" data-figur="3d"><span class="figbild" data-figbild="3d"><span class="tips">Dra för att vrida</span></span><b>3D, går att vrida</b><span>För rummet: plan, linjer, ytor. Lite mer arbete vid bygget.</span></button></div></div>' +
+        '<button type="button" class="val" role="radio" aria-checked="' + (fig === 'platta') + '" data-figur="platta"><span class="figbild" data-figbild="platta"></span><b>Platta</b><span>Figurerna ritas från en vinkel.</span></button>' +
+        '<button type="button" class="val" role="radio" aria-checked="' + (fig === '3d') + '" data-figur="3d"><span class="figbild" data-figbild="3d"><span class="tips">Dra för att vrida</span></span><b>3D, går att vrida</b><span>För rummet: plan, linjer och ytor går att vrida.</span></button></div></div>' +
         '<div class="vaxlar">' + vaxel('ledtrad', 'Ledtrådsknapp i uppgifterna', 'En knapp som ger nästa lilla steg, inte svaret.') +
         vaxel('plan', 'Nedräkning till tentan', 'Dagar kvar och hur stor del av kursen du kan, på Start.' + (U.giltigtDatum(k.tentadatum) ? '' : ' Kräver tentadatum.')) + '</div>';
     }
@@ -224,34 +222,49 @@
       ljud('av'); visaFel(t); render(false);
     });
   }
-  function navHtml(k, i) {
-    return '<nav class="stegnav" aria-label="Steg">' + STEG.map(function (x, j) {
-      var l = U.lage(k, x.id), akt = j === i;
-      return '<button type="button" class="rad ' + l + '" data-ga="' + x.id + '"' + (akt ? ' aria-current="step"' : '') + '><span class="cirkel" data-cirkel="' + x.id + '">' + (l === 'klart' ? '✓' : l === 'hoppat' ? '–' : j + 1) + '</span><span class="t"><b>' + esc(x.etikett) + '</b><span>' +
-        (l === 'klart' ? 'Klart' : l === 'hoppat' ? 'Överhoppat' : (x.tagg === 'Viktigast' || x.tagg === 'Mycket viktig') ? x.tagg : '') + '</span></span></button>';
-    }).join('') + '</nav>';
+  // Ny kurs på en sida (kort 6.7/02, BESLUT 2026-12-05): namn, släppzon, fem delar som fälls ut på plats och byggrutan.
+  // Utfällda delar per kurs, bara under besöket. En del som visats utfälld står kvar så tills man fäller ihop den eller
+  // släpper filer i den samlade zonen, så att Gamla tentor inte stängs mitt i en uppladdning.
+  var oppenNu = {}, hashTillampad = null;
+  var UNDERRUBRIK = { kursplan: 'Kursplan', schema: 'Tentadatum och schema', info: 'Kursinformation och övrigt material' };
+  function delOppen(id, d) {
+    var o = oppenNu[id] = oppenNu[id] || {};
+    if (o[d.id] === undefined && d.oppen) o[d.id] = true;
+    return o[d.id] !== undefined ? o[d.id] : d.oppen;
   }
-  // Stegens läge i menyn och Fortsätt-knappen, utan att rita om fälten (fokus och markör ligger kvar).
-  function uppdateraNav() {
-    var n = document.querySelector('.stegnav'), k = kurser[vy.id]; if (!n || !k || !aktuelltSteg) return;
-    var t = document.createElement('div'); t.innerHTML = navHtml(k, stegIndex(aktuelltSteg)); n.replaceWith(t.firstChild);
-    kollaFortsatt();
+  function delHtml(k, d) {
+    var o = delOppen(vy.id, d), inre = d.steg.map(function (st) {
+      var s = STEG[stegIndex(st)];
+      return '<div class="delgrupp">' + (d.steg.length > 1 ? '<h3>' + esc(UNDERRUBRIK[st]) + '</h3>' : '') + stegInnehall(s, k) + '</div>';
+    }).join('');
+    return '<section class="kdel' + (o ? ' oppen' : '') + '" id="del-' + d.id + '"><button type="button" class="delrad" data-kdel="' + d.id + '" aria-expanded="' + o + '" aria-controls="delinre-' + d.id + '">' +
+      '<span class="m ' + d.lage + '" aria-hidden="true">' + (d.lage === 'klart' ? '✓' : d.lage === 'kolla' ? '!' : '') + '</span>' +
+      '<span class="t"><b>' + esc(d.namn) + '</b><span data-delrad="' + d.id + '">' + esc((d.fragor.length ? d.fragor.length + (d.fragor.length === 1 ? ' fråga · ' : ' frågor · ') : '') + d.rad) + '</span></span><span class="pil" aria-hidden="true">›</span></button>' +
+      '<div class="delinre" id="delinre-' + d.id + '">' + d.fragor.join('') + inre + '</div></section>';
   }
   function renderKurs() {
     var k = kurser[vy.id];
     if (!k) return lage === 'laddar' ? '<p class="dampad">Laddar …</p>' : '<div class="tom"><b>Kursen finns inte.</b><a class="knapp sek" href="#">Till Mina kurser</a></div>';
-    var steg = vy.steg || forstaOgjorda(k), i = stegIndex(steg), s = STEG[i];
-    aktuelltSteg = s.id;
-    var nav = navHtml(k, i);
-    var lageNu = U.lage(k, s.id), kanFortsatta = s.id !== 'kurs' || lageNu === 'klart';
-    var knappar = '<div class="knapprad">' + (i > 0 ? '<button type="button" class="knapp sek" data-ga="' + STEG[i - 1].id + '" data-rikt="-1">← Tillbaka</button>' : '<a class="knapp sek" href="#">Avbryt</a>') + '<div class="h">' +
-      (s.skip && lageNu !== 'klart' ? '<button type="button" class="knapp sek" data-hoppa="' + s.id + '">Hoppa över</button>' : '') +
-      (s.id === 'klart' ? '<a class="knapp prim" href="#">Till Mina kurser</a>' : '<button type="button" class="knapp prim" data-nasta="' + s.id + '"' + (kanFortsatta && (lageNu !== 'tomt' || !s.skip) ? '' : ' disabled') + '>Fortsätt →</button>') + '</div></div>';
-    return '<div class="upp">' + nav + '<section class="kortyta"><div class="framsteg"><i style="width:' + Math.round(100 * i / (STEG.length - 1)) + '%"></i></div><div class="kortinre" id="kortinre">' +
-      '<div class="mobilsteg"><span>Steg ' + (i + 1) + ' av ' + STEG.length + '</span><a href="#" class="liten">Mina kurser</a></div>' +
-      '<div class="stegtopp"><div class="rad0"><span class="mono liten svag">' + (i + 1) + ' / ' + STEG.length + '</span><span class="vikt' + (s.tagg === 'Viktigast' || s.tagg === 'Mycket viktig' ? ' hog' : '') + '">' + esc(s.tagg) + '</span></div><h1 tabindex="-1">' + esc(s.titel) + '</h1><p>' + esc(s.varfor) + '</p></div>' +
-      stegInnehall(s, k) + (s.skip ? '<details class="om"><summary>Om steget hoppas över</summary><p>' + esc(s.skip) + '</p></details>' : '') + knappar + '</div></section></div>';
+    aktuelltSteg = null;
+    var mal = vy.steg ? U.delForSteg(vy.steg) : null;
+    if (mal && mal !== 'bygg' && hashTillampad !== location.hash) { oppenNu[vy.id] = oppenNu[vy.id] || {}; oppenNu[vy.id][mal] = true; }
+    hashTillampad = location.hash;
+    return '<div class="ensida"><a class="liten tillbaka" href="#">← Mina kurser</a><section class="kortyta"><div class="kortinre" id="kortinre">' +
+      '<h1 tabindex="-1">' + esc(k.namn || 'Ny kurs') + '</h1>' + stegInnehall(STEG[0], k) +
+      '<div class="dellista">' + U.delar(k).map(function (d) { return delHtml(k, d); }).join('') + '</div>' +
+      byggRuta(k) + '</div></section></div>';
   }
+  // Delarnas markering och rad utan att rita om fälten (fokus och markör ligger kvar).
+  function uppdateraNav() {
+    var k = kurser[vy.id]; if (!k || vy.vy !== 'kurs') return;
+    U.delar(k).forEach(function (d) {
+      var r = document.querySelector('[data-delrad="' + d.id + '"]'), m = document.querySelector('#del-' + d.id + ' .m');
+      if (r) r.textContent = (d.fragor.length ? d.fragor.length + (d.fragor.length === 1 ? ' fråga · ' : ' frågor · ') : '') + d.rad;
+      if (m) { m.className = 'm ' + d.lage; m.textContent = d.lage === 'klart' ? '✓' : d.lage === 'kolla' ? '!' : ''; }
+    });
+    var b = document.querySelector('[data-bygg]'); if (b && !b.hasAttribute('data-kapitel')) b.disabled = !U.kanBygga(k);
+  }
+  function kollaFortsatt() {}
 
   /* ---------- Rita ---------- */
   function render(bytte, rikt) {
@@ -262,10 +275,10 @@
     document.title = vy.vy === 'kurs' && kurser[vy.id] ? (kurser[vy.id].namn || 'Ny kurs') + ' · Mina kurser' : 'Mina kurser';
     if (bytte) {
       var k = document.getElementById('kortinre') || mainEl;
-      if (!lugn() && k) { k.style.setProperty('--rikt', rikt || 1); k.classList.add('in'); }
       var h1 = mainEl.querySelector('h1'); if (h1) h1.focus({ preventScroll: true });
-      window.scrollTo(0, 0);
-      var forsta = mainEl.querySelector('#kortinre input[type=text]'); if (forsta && !forsta.value) forsta.focus();
+      var mal = vy.vy === 'kurs' && vy.steg ? U.delForSteg(vy.steg) : null, mEl = mal && document.getElementById(mal === 'bygg' ? 'byggruta' : 'del-' + mal);
+      if (mEl) mEl.scrollIntoView({ block: 'start', behavior: lugn() ? 'auto' : 'smooth' }); else window.scrollTo(0, 0);
+      var forsta = mainEl.querySelector('#kortinre input[type=text]'); if (forsta && !forsta.value && !mEl) forsta.focus();
     } else if (fokus) { var e = document.getElementById(fokus); if (e) { e.focus(); try { if (pos != null) e.setSelectionRange(pos, pos); } catch (x) { /* datum */ } } }
   }
   // Figurvalet visar samma exempelfigur i båda korten: låst i det platta, vickande och vridbar i 3D (kort 6.7/03).
@@ -278,10 +291,9 @@
       try { window.Figur3D.montera(el, EXEMPELFIGUR, { hojd: 150, skala: 0.3, vinkel: [0.6, 0.7], last: !tre, vicka: tre, tyst: true }); } catch (e) { el.remove(); }
     });
   }
-  function gaTill(steg, rikt) {
-    var k = document.getElementById('kortinre');
-    var fortsatt = function () { var ny = '#k-' + vy.id + '/' + steg; if (location.hash === ny) render(true, rikt); else { pendingRikt = rikt; location.hash = ny; } };
-    if (k && !lugn()) { k.style.setProperty('--rikt', rikt || 1); k.classList.add('ut'); setTimeout(fortsatt, 150); } else fortsatt();
+  function gaTill(steg) {
+    var ny = '#k-' + vy.id + '/' + steg;
+    if (location.hash === ny) { hashTillampad = null; render(true); } else location.hash = ny;
   }
   var pendingRikt = 1;
   window.addEventListener('hashchange', function () { render(true, pendingRikt); pendingRikt = 1; });
@@ -398,7 +410,7 @@
     if (!assets || !filer.length) return;
     var id = vy.id, ej = filer.filter(function (f) { return !U.filtyp(f.name).ok; }).map(function (f) { return f.name; });
     var ok = filer.filter(function (f) { return U.filtyp(f.name).ok; });
-    sorterat[id] = { text: 'Sorterar ' + ok.length + (ok.length === 1 ? ' fil …' : ' filer …'), ej: ej }; render(false);
+    sorterat[id] = { text: 'Sorterar ' + ok.length + (ok.length === 1 ? ' fil …' : ' filer …'), ej: ej }; oppenNu[id] = {}; render(false);
     Promise.all(ok.map(gissa)).then(function (gs) {
       var per = {}, osakra = 0, grupper = {};
       gs.forEach(function (g, i) { var n = g.grupp + (g.osaker ? '|o' : ''); (grupper[n] = grupper[n] || []).push(ok[i]); per[g.grupp] = (per[g.grupp] || 0) + 1; if (g.osaker) osakra++; });
@@ -470,21 +482,13 @@
   document.addEventListener('click', function (e) {
     var t = e.target.closest('button,a'); if (!t) return;
     if (t.hasAttribute('data-ny')) { if (!db) { visaFel('Sidan behöver vara öppen i Claude.'); return; } nyKurs(); return; }
-    if (t.hasAttribute('data-ga')) { var mal = t.getAttribute('data-ga'), r = Number(t.getAttribute('data-rikt')) || (stegIndex(mal) < stegIndex(aktuelltSteg) ? -1 : 1); ljud('mjuk'); gaTill(mal, r); return; }
-    if (t.hasAttribute('data-nasta')) {
-      var sid = t.getAttribute('data-nasta'), i = stegIndex(sid);
-      andra(vy.id, function (k) { k.besokt = k.besokt || {}; k.besokt[sid] = true; if (sid === 'val') k.besokt.val = true; }, true);
-      ljud('klar'); var c = document.querySelector('[data-cirkel="' + sid + '"]'); if (c) c.classList.add('pop');
-      gaTill(STEG[Math.min(i + 1, STEG.length - 1)].id, 1);
-      if (STEG[i + 1] && STEG[i + 1].id === 'klart') andra(vy.id, function (k) { k.besokt.klart = true; }, true);
+    if (t.hasAttribute('data-ga')) { ljud('mjuk'); gaTill(t.getAttribute('data-ga')); return; }
+    if (t.hasAttribute('data-kdel')) {
+      var did = t.getAttribute('data-kdel'), sek = t.closest('.kdel'), ar = !sek.classList.contains('oppen');
+      oppenNu[vy.id] = oppenNu[vy.id] || {}; oppenNu[vy.id][did] = ar;
+      sek.classList.toggle('oppen', ar); t.setAttribute('aria-expanded', ar); ljud(ar ? 'mjuk' : 'av');
+      if (ar && did === 'val') { sek.querySelectorAll('[data-figbild]').forEach(function (el) { el.querySelectorAll('canvas').forEach(function (c) { c.remove(); }); }); figurbilder(); }
       return;
-    }
-    if (t.hasAttribute('data-hoppa')) {
-      var hid = t.getAttribute('data-hoppa');
-      andra(vy.id, function (k) { k.hoppat = k.hoppat || {}; k.hoppat[hid] = true; }, true);
-      ljud('mjuk');
-      if (hid === 'tentor' && !lugn()) { render(false); var v = document.querySelector('.varning'); if (v) { v.scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(function () { gaTill(STEG[stegIndex(hid) + 1].id, 1); }, 2200); return; } }
-      gaTill(STEG[stegIndex(hid) + 1].id, 1); return;
     }
     if (t.hasAttribute('data-vaxel')) {
       var n = t.getAttribute('data-vaxel');
@@ -516,7 +520,7 @@
     if (t.hasAttribute('data-text') && t.type !== 'date') {
       var f = t.getAttribute('data-text'), v = t.value;
       andra(id, function (k) { k[f] = v; });
-      if (f === 'namn') { var knapp = document.querySelector('[data-nasta="kurs"]'); if (knapp) knapp.disabled = !v.trim(); uppdateraNav(); }
+      if (f === 'namn') { var h1n = mainEl.querySelector('h1'); if (h1n) h1n.textContent = v.trim() || 'Ny kurs'; uppdateraNav(); }
       return;
     }
     if (t.hasAttribute('data-textfalt')) {
@@ -533,7 +537,6 @@
       uppdateraNav();
     }
   });
-  function kollaFortsatt() { var b = document.querySelector('[data-nasta]'); if (b && aktuelltSteg && aktuelltSteg !== 'kurs') b.disabled = U.lage(kurser[vy.id], aktuelltSteg) === 'tomt' && !!STEG[stegIndex(aktuelltSteg)].skip; }
   // Dra och släpp på filzonerna
   ['dragenter', 'dragover'].forEach(function (ev) { document.addEventListener(ev, function (e) { var z = e.target.closest && e.target.closest('[data-slapp]'); if (z) { e.preventDefault(); z.classList.add('over'); } }); });
   ['dragleave', 'drop'].forEach(function (ev) { document.addEventListener(ev, function (e) { var z = e.target.closest && e.target.closest('[data-slapp]'); if (z) z.classList.remove('over'); }); });

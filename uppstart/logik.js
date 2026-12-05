@@ -64,6 +64,55 @@
   function sammanfattning(s) {
     return STEG.filter(function (x) { return x.id !== 'klart' && x.id !== 'val'; }).map(function (x) { var l = lage(s, x.id); return { id: x.id, etikett: x.etikett, lage: l, foljd: l === 'klart' ? '' : x.skip }; });
   }
+  // Ny kurs på en sida (kort 6.7/02, BESLUT 2026-12-05): fem delar som fälls ut på plats, med de gamla stegen inuti.
+  var DELAR = [
+    { id: 'tentor', namn: 'Gamla tentor', steg: ['tentor'], tom: 'Viktigast: visar vad som testas' },
+    { id: 'bok', namn: 'Kursbok och blad', steg: ['bok'], tom: 'Avsnitt, uppgifter och facit' },
+    { id: 'videor', namn: 'Videor', steg: ['videor'], tom: 'Valfritt' },
+    { id: 'ovrigt', namn: 'Övrigt om kursen', steg: ['kursplan', 'schema', 'info'], tom: 'Kursplan, tentadatum och kursinformation' },
+    { id: 'val', namn: 'Inställningar', steg: ['val'], tom: '' }
+  ];
+  function delForSteg(steg) {
+    if (steg === 'klart') return 'bygg';
+    var d = DELAR.filter(function (x) { return x.steg.indexOf(steg) >= 0; })[0];
+    return d ? d.id : null;
+  }
+  var MAN = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+  function kortDatum(d) { return Number(d.slice(8, 10)) + ' ' + MAN[Number(d.slice(5, 7)) - 1]; }
+  function antal(n, en, flera) { return n + ' ' + (n === 1 ? en : flera); }
+  function arLosning(namn) { return LOSN_RE.test(String(namn || '').replace(/\.[a-z0-9]+$/i, '')); }
+  function antalBocker(filer) { var sedda = {}, n = 0; filer.forEach(function (f) { if (f.delAv) { if (!sedda[f.delAv]) { sedda[f.delAv] = 1; n++; } } else n++; }); return n; }
+  function delRad(s, id) {
+    var f = s.filer || {}, inst = s.installningar || {}, d = [];
+    if (id === 'tentor') {
+      var t = f.tentor || [], l = t.filter(function (x) { return arLosning(x.namn); }).length, p = t.filter(function (x) { return x.provtenta; }).length;
+      if (t.length) { d.push(antal(t.length - l, 'tenta', 'tentor')); if (l) d.push(antal(l, 'lösning', 'lösningar')); return d.join(', ') + (p ? ', varav ' + p + ' provtenta' : ''); }
+    } else if (id === 'bok') {
+      var b = antalBocker(f.bok || []), bl = (f.lektioner || []).length;
+      if (b) d.push(antal(b, 'kursbok', 'kursböcker')); if (bl) d.push(antal(bl, 'blad', 'blad'));
+    } else if (id === 'videor') {
+      if (((s.lankar || {}).videor || []).length) d.push('egna länkar'); if (inst.videosok) d.push('sök per avsnitt'); if (inst.intuition) d.push('intuitionsserie');
+    } else if (id === 'ovrigt') {
+      if (lage(s, 'kursplan') === 'klart') d.push('kursplan');
+      if (giltigtDatum(s.tentadatum)) d.push('tenta ' + kortDatum(s.tentadatum));
+      if (harFiler(s, 'info') || harText(s, 'info') || (s.lankar || {}).info) d.push('kursinformation');
+      if (harFiler(s, 'ovrigt')) d.push(antal(f.ovrigt.length, 'övrig fil', 'övriga filer'));
+    } else if (id === 'val') {
+      d.push(inst.figur === '3d' ? '3D-figurer' : 'platta figurer'); if (inst.ledtrad !== false) d.push('ledtråd'); if (inst.plan) d.push('nedräkning');
+    }
+    if (!d.length) return DELAR.filter(function (x) { return x.id === id; })[0].tom;
+    var r = d.join(', '); return r.charAt(0).toUpperCase() + r.slice(1);
+  }
+  // Frågor som kräver ett svar i en del (kort 01); fylls på i ticket 02.
+  function fragor(s, id) { return []; }
+  function delar(s) {
+    s = s || {};
+    return DELAR.map(function (x) {
+      var fr = fragor(s, x.id), klar = x.id === 'val' || x.steg.some(function (st) { return lage(s, st) === 'klart'; });
+      var l = fr.length ? 'kolla' : klar ? 'klart' : 'tomt';
+      return { id: x.id, namn: x.namn, steg: x.steg, lage: l, rad: delRad(s, x.id), fragor: fr, oppen: fr.length > 0 || (x.id === 'tentor' && l === 'tomt') };
+    });
+  }
   function kanBygga(s) { return lage(s, 'kurs') === 'klart'; }
 
   // Videolänkar: en per rad, bara YouTube (videor, spellistor, kanaler). Ger rena länkar och de som inte gick att läsa.
@@ -260,7 +309,7 @@
     return tot + (tot === 1 ? ' fil: ' : ' filer: ') + delar.join(', ');
   }
 
-  var Uppstart = { gissaGrupp: gissaGrupp, HJUL: HJUL, hjulVinklar: hjulVinklar, hjulTraff: hjulTraff, hjulSektor: hjulSektor, sorteringsrad: sorteringsrad, STEG: STEG, BYGGSTEG: BYGGSTEG, BYGGORDNING: BYGGORDNING, uppskattning: uppskattning, klocka: klocka, kapitelLage: kapitelLage, paTur: paTur, koKapitel: koKapitel, byggVal: byggVal, videoRad: videoRad, delarRader: delarRader, tidText: tidText, byggLage: byggLage, GRUPPER: GRUPPER, MAXTEXT: MAXTEXT, MAX: MAX, filtyp: filtyp, delaPlan: delaPlan, storlek: storlek, lage: lage, sammanfattning: sammanfattning, kanBygga: kanBygga,
+  var Uppstart = { gissaGrupp: gissaGrupp, HJUL: HJUL, hjulVinklar: hjulVinklar, hjulTraff: hjulTraff, hjulSektor: hjulSektor, sorteringsrad: sorteringsrad, STEG: STEG, BYGGSTEG: BYGGSTEG, BYGGORDNING: BYGGORDNING, uppskattning: uppskattning, klocka: klocka, kapitelLage: kapitelLage, paTur: paTur, koKapitel: koKapitel, byggVal: byggVal, videoRad: videoRad, delarRader: delarRader, tidText: tidText, byggLage: byggLage, GRUPPER: GRUPPER, MAXTEXT: MAXTEXT, MAX: MAX, filtyp: filtyp, delaPlan: delaPlan, storlek: storlek, lage: lage, sammanfattning: sammanfattning, kanBygga: kanBygga, DELAR: DELAR, delForSteg: delForSteg, delar: delar, fragor: fragor,
     videolankar: videolankar, giltigtDatum: giltigtDatum, kursJson: kursJson, nyttId: nyttId, dagarKvar: dagarKvar };
   if (typeof module !== 'undefined' && module.exports) module.exports = Uppstart; else root.Uppstart = Uppstart;
 })(this);

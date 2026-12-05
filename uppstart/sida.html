@@ -150,6 +150,23 @@ details.om p{margin-top:6px;font-size:14px;color:var(--dampad)}
 .byggruta .paturrad b{display:block}
 .puls2{flex:none;width:10px;height:10px;border-radius:5px;background:var(--accent);margin-top:7px;animation:paturpuls 1.4s ease-in-out infinite}
 @keyframes paturpuls{50%{opacity:.3;transform:scale(.8)}}
+/* Ny kurs på en sida (kort 6.7/02, BESLUT 2026-12-05) */
+.ensida{max-width:760px;margin:0 auto;width:100%;display:flex;flex-direction:column;gap:12px}
+.ensida .tillbaka{color:var(--dampad);text-decoration:none;align-self:flex-start}.ensida .tillbaka:hover{color:var(--text)}
+.dellista{display:flex;flex-direction:column;border:1px solid var(--linje);border-radius:14px;overflow:hidden}
+.kdel{border-top:1px solid var(--linje2)}.kdel:first-child{border-top:0}
+.delrad{display:flex;align-items:center;gap:14px;width:100%;padding:16px 18px;border:0;background:none;text-align:left;cursor:pointer;transition:background 150ms ease-out}
+.delrad:hover{background:var(--yta2)}
+.delrad .m{flex:none;width:22px;height:22px;border-radius:11px;border:1.5px solid #CFCFC8;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff}
+.delrad .m.klart{background:var(--gron);border-color:var(--gron)}.delrad .m.kolla{background:var(--orange);border-color:var(--orange)}
+.delrad .t{flex:1;min-width:0;display:flex;flex-direction:column}.delrad .t>span{font-size:14px;color:var(--svag)}
+.delrad .pil{color:var(--svag);transition:transform 180ms ease-out}.kdel.oppen .delrad .pil{transform:rotate(90deg)}
+.delinre{display:none;padding:4px 18px 22px 54px;flex-direction:column;gap:18px}.kdel.oppen .delinre{display:flex}
+.delgrupp{display:flex;flex-direction:column;gap:14px}.delgrupp+.delgrupp{padding-top:18px;border-top:1px solid var(--linje2)}
+.delgrupp h3{font-family:var(--sans);font-size:15px}
+.kontroll{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--orange-kant);background:var(--orange-ljus);border-radius:10px;font-size:14px}
+.kontroll>span{flex:1 1 220px}
+@media (prefers-reduced-motion:reduce){.delrad .pil{transition:none}}
 @media (prefers-reduced-motion:reduce){.puls2{animation:none}}
 .byggruta .kapmarke.klar{background:var(--gron-ljus);border-color:var(--gron-kant);color:#14522F}
 .byggruta{display:flex;flex-direction:column;gap:10px;padding:18px;border-radius:14px;background:var(--yta2);border:1px solid var(--linje)}
@@ -162,6 +179,7 @@ details.om p{margin-top:6px;font-size:14px;color:var(--dampad)}
 @media (max-width:760px){.fil select.flytta{order:4;max-width:none}
   .stegnav{display:none}.mobilsteg{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--dampad)}
   .kortinre{padding:22px 18px 22px}h1{font-size:27px}
+  .delinre{padding-left:18px}
   .fil{flex-wrap:wrap}.fil label.prov{order:3;margin-left:46px}
 }
 /* Samlad släppzon och hjulet (glas efter dragshift/glass.py) */

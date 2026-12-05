@@ -75,13 +75,20 @@ async function storPdf() {
   await page.goto(bas + '/'); await vanta(400);
   kolla(/Inga kurser än/.test(await text()), 'tom lista');
   await page.click('[data-ny]'); await vanta(400);
-  kolla(/Vilken kurs\?/.test(await text()), 'uppstarten börjar med kursen');
-  kolla(await page.isDisabled('[data-nasta="kurs"]'), 'Fortsätt kräver kursnamn');
-  kolla(await page.$('[data-hoppa="kurs"]') === null, 'kursen kan inte hoppas över');
+  // Ny kurs på en sida (kort 6.7/02): namn, släppzon, fem delar, byggrutan
+  const oppna = async (id) => { if (!(await page.$('#del-' + id + '.oppen'))) { await page.click('[data-kdel="' + id + '"]'); await vanta(150); } };
+  kolla(/Ny kurs/.test(await page.innerText('h1')) && await page.$('.stegnav') === null && await page.$('[data-nasta]') === null, 'en sida utan steg');
+  kolla(JSON.stringify(await page.$$eval('.delrad b', (n) => n.map((x) => x.textContent))) === JSON.stringify(['Gamla tentor', 'Kursbok och blad', 'Videor', 'Övrigt om kursen', 'Inställningar']), 'fem delar i ordning');
+  kolla(JSON.stringify(await page.$$eval('.kdel.oppen', (n) => n.map((x) => x.id))) === JSON.stringify(['del-tentor']), 'före släpp är bara Gamla tentor utfälld');
+  kolla(await page.$('[data-bygg="grund"]:not([disabled])') === null, 'Bygg kräver kursnamn');
+  kolla(await page.$('[data-vaxel="canvas"]') === null && await page.$('#canvaslank') === null, 'Canvas visas inte (PLAN 3.5)');
+  kolla(!/Snabbast att bygga|Lite mer arbete/.test(await text()), 'figurvalet lovar inget om bygget');
   await page.fill('#namn', 'Linjär algebra II'); await page.fill('#kod', '1MA351'); await vanta(100);
-  kolla(!(await page.isDisabled('[data-nasta="kurs"]')), 'Fortsätt med namn');
-  await page.click('[data-nasta="kurs"]'); await vanta(500);
-  kolla(/Gamla tentor/.test(await text()) && /Viktigast/i.test(await text()), 'tentorna kommer sedan, märkta viktigast');
+  kolla(/Linjär algebra II/.test(await page.innerText('h1')), 'rubriken följer namnet');
+  await page.click('[data-kdel="videor"]'); await vanta(150);
+  kolla(await page.$('#del-videor.oppen') !== null && (await page.getAttribute('[data-kdel="videor"]', 'aria-expanded')) === 'true', 'en del fälls ut på plats');
+  await page.click('[data-kdel="videor"]'); await vanta(150);
+  kolla(await page.$('#del-videor.oppen') === null, 'och fälls ihop');
 
   // tentor: en PDF, en Word-fil
   const liten = Buffer.from(await (await PDFDocument.create()).save());
@@ -91,53 +98,49 @@ async function storPdf() {
   kolla(/Spara som PDF/.test(await page.innerText('.fil.felrad')), 'Word-filen får ett tips om PDF');
   await page.check('[data-prov="0"]'); await vanta(900);
   kolla((await page.evaluate(() => Object.values(window.__lager)[0].filer.tentor[0].provtenta)) === true, 'provtentan markeras');
-  kolla(await page.$('.rad.klart[data-ga="tentor"]') !== null, 'steget blir klart i listan');
-  await page.click('[data-nasta="tentor"]'); await vanta(500);
+  kolla(await page.$('#del-tentor .delrad .m.klart') !== null && /1 tenta, varav 1 provtenta/.test(await page.innerText('[data-delrad="tentor"]')), 'delen blir klar och raden räknar');
 
   // bok: en stor PDF som delas
+  await oppna('bok');
   const stor = await storPdf();
   kolla(stor.length > 21 * 1048576, 'testfilen är över gränsen (' + Math.round(stor.length / 1048576) + ' MB)');
   await page.setInputFiles('input[data-fil="bok"]', [{ name: 'kompendium.pdf', mimeType: 'application/pdf', buffer: stor }]);
-  await page.waitForSelector('.fil:not(.laddar):not(.felrad)', { timeout: 60000 }); await vanta(600);
+  await page.waitForSelector('#del-bok .fil:not(.laddar):not(.felrad)', { timeout: 60000 }); await vanta(600);
   const upp = await page.evaluate(() => window.__uppladdat);
   const delar = upp.filter((x) => x.typ === 'application/pdf').slice(1);
   kolla(delar.length >= 2 && delar.every((x) => x.storlek <= 20 * 1048576), 'stor PDF delas i delar under 20 MB (' + delar.map((x) => Math.round(x.storlek / 1048576) + ' MB').join(', ') + ')');
   const post0 = await page.evaluate(() => { const k = Object.values(window.__lager).find((x) => x && x.filer && x.filer.bok && x.filer.bok.length); return k && k.filer.bok; });
   kolla(post0 && JSON.stringify(post0[0].bokmarken) === JSON.stringify([[0, '1 Vektorer', 2]]) && JSON.stringify(post0[0].sidnummer) === JSON.stringify([11, 12, 13, 14, 15, 16, 17, 18]) && !post0[1].bokmarken, 'bokmärken och sidnummer sparas på första delen');
-  kolla(/delad i \d delar/.test(await text()) && /s\. 1–/.test(await text()) && (await page.$$('ul.filer .fil')).length === 1, 'delarna visas som en fil med sidintervall');
+  kolla(/delad i \d delar/.test(await text()) && /s\. 1–/.test(await text()) && (await page.$$('#del-bok ul.filer .fil')).length === 1, 'delarna visas som en fil med sidintervall');
+  kolla(/1 kursbok/.test(await page.innerText('[data-delrad="bok"]')), 'den delade boken räknas som en bok');
   await page.click('[data-bort="bok|0"]'); await vanta(300);
   kolla((await page.evaluate(() => window.__borttaget.length)) === delar.length, 'alla delar tas bort ur lagret');
-  await page.click('[data-hoppa="bok"]'); await vanta(500);
 
   // videor
-  kolla(/Videor/.test(await text()), 'videosteget');
+  await oppna('videor');
   await page.fill('#videolankar', 'https://www.youtube.com/playlist?list=PLabc\nhttps://vimeo.com/123'); await vanta(100);
   kolla(/vimeo/.test(await page.innerText('#videofel')), 'länk som inte är YouTube visas');
   await page.click('[data-vaxel="videosok"]'); await vanta(100);
   kolla((await page.getAttribute('[data-vaxel="videosok"]', 'aria-checked')) === 'true', 'videosök slås på');
-  await page.click('[data-nasta="videor"]'); await vanta(500);
-  await page.click('[data-hoppa="kursplan"]'); await vanta(500);
-  // tentadatum
-  // skriva datumet siffra för siffra: fältet får inte ritas om under tiden (Adam 2026-11-03)
+  kolla(/Egna länkar, sök per avsnitt/.test(await page.innerText('[data-delrad="videor"]')), 'raden säger vad som valts');
+  // tentadatum (skriva siffra för siffra: fältet får inte ritas om under tiden, Adam 2026-11-03)
+  await oppna('ovrigt');
   await page.evaluate(() => { window.__datumfalt = document.getElementById('tentadatum'); });
   await page.click('#tentadatum'); await page.keyboard.type('03152027', { delay: 60 }); await vanta(300);
   kolla(await page.evaluate(() => document.getElementById('tentadatum') === window.__datumfalt && document.activeElement === window.__datumfalt), 'datumfältet ritas inte om medan man skriver');
   kolla((await page.inputValue('#tentadatum')) === '2027-03-15', 'datumet skrivs in siffra för siffra (' + (await page.inputValue('#tentadatum')) + ')');
-  kolla(await page.$('.rad.klart[data-ga="schema"]') !== null, 'steget blir klart i menyn');
+  kolla(/tenta 15 mar/i.test(await page.innerText('[data-delrad="ovrigt"]')) && await page.$('#del-ovrigt .delrad .m.klart') !== null, 'Övrigt om kursen blir klar och visar datumet (' + await page.innerText('[data-delrad="ovrigt"]') + ')');
   await page.fill('#tentadatum', '2027-03-15'); await page.dispatchEvent('#tentadatum', 'change'); await vanta(200);
-  await page.click('[data-nasta="schema"]'); await vanta(500);
-  // kursinfo med Canvas
-  kolla(await page.$('#text-info') !== null && /Skriv ut → Spara som PDF/.test(await text()), 'kurssidan kan klistras in eller laddas upp som PDF');
+  // kursinfo
+  kolla(await page.$('#text-info') !== null && /Kursplan/.test(await page.innerText('#del-ovrigt')) && /Tentadatum och schema/.test(await page.innerText('#del-ovrigt')), 'kursplan, datum och kursinfo i samma del');
   await page.fill('#text-info', 'Tentan kommer att äga rum den 12:e januari 2027. Högst 40 poäng.'); await vanta(900);
   kolla(/\d+ tecken/.test(await page.innerText('#textinfo-info')), 'antal tecken visas');
   await page.setInputFiles('input[data-fil="info"]', [{ name: 'PageRank.pdf', mimeType: 'application/pdf', buffer: liten }]); await vanta(400);
   await page.selectOption('select[data-flytta="info|0"]', 'ovrigt'); await vanta(900);
   const flyttad = await page.evaluate(() => Object.values(window.__lager)[0].filer);
   kolla(flyttad.info.length === 0 && flyttad.ovrigt.length === 1 && flyttad.ovrigt[0].namn === 'PageRank.pdf', 'filen flyttas till Övrigt material');
-  await page.click('[data-vaxel="canvas"]'); await vanta(150);
-  kolla(await page.$('#canvaslank') !== null, 'Canvas-länken visas när Canvas väljs');
-  await page.click('[data-nasta="info"]'); await vanta(500);
   // val
+  await oppna('val');
   if (process.env.SKARMBILD) { await page.click('[data-figur="3d"]'); await vanta(900); await (await page.$('#kortinre')).screenshot({ path: process.env.SKARMBILD + '-val.png' }); const vp = page.viewportSize(); await page.setViewportSize({ width: 390, height: 844 }); await vanta(300); await (await page.$('#kortinre')).screenshot({ path: process.env.SKARMBILD + '-val-390.png' }); await page.setViewportSize(vp); await page.click('[data-figur="platta"]'); await vanta(100); }
   kolla((await page.$$('.val .figbild canvas')).length === 2, 'båda figurvalen visar en figur (kort 6.7/03)');
   kolla(/Dra för att vrida/.test(await page.innerText('[data-figur="3d"]')), '3D-valet säger att figuren går att dra');
@@ -150,33 +153,28 @@ async function storPdf() {
   await page.click('[data-figur="3d"] canvas'); await vanta(100);
   kolla((await page.getAttribute('[data-figur="3d"]', 'aria-checked')) === 'true', '3D väljs, även med klick i figuren');
   await page.click('[data-vaxel="ledtrad"]'); await vanta(100);
-  await page.click('[data-nasta="val"]'); await vanta(600);
-  const t = await text();
-  kolla(/Sammanfattning/.test(t) && /Överhoppat/.test(t) && /Inga boksidor/.test(t), 'sammanfattningen visar överhoppat och följden');
+  kolla(await page.$('#del-val.oppen') !== null && await page.$('#del-ovrigt.oppen') !== null, 'utfällda delar står kvar när sidan ritas om');
   kolla(await page.isDisabled('.byggruta .knapp'), 'Bygg är inaktiv tills byggkörningen finns');
-  await page.click('.summarad[data-ga="videor"]'); await vanta(500);
-  kolla(/Videor/.test(await page.innerText('h1')), 'en rad i sammanfattningen går direkt till steget');
-  await page.click('[data-nasta="videor"]'); await vanta(400); await page.click('[data-ga="klart"]'); await vanta(500);
+  // länkar till ett gammalt steg (portalens knappar) fäller ut rätt del
+  await page.evaluate(() => { location.hash = location.hash.replace(/\/.*$/, '') + '/schema'; }); await vanta(500);
+  kolla(await page.$('#del-ovrigt.oppen') !== null, '#k-<kurs>/schema fäller ut Övrigt om kursen');
   await vanta(900);
   const k = await page.evaluate(() => Object.values(window.__lager)[0]);
   kolla(k.namn === 'Linjär algebra II' && k.kod === '1MA351' && k.tentadatum === '2027-03-15', 'kursen sparad');
-  kolla(k.installningar.figur === '3d' && k.installningar.ledtrad === false && k.installningar.canvas && k.installningar.videosok, 'valen sparade');
-  kolla(k.hoppat.bok && k.hoppat.kursplan && k.lankar.videor.length === 1, 'överhoppat och länkar sparade');
+  kolla(k.installningar.figur === '3d' && k.installningar.ledtrad === false && k.installningar.videosok, 'valen sparade');
+  kolla(k.lankar.videor.length === 1, 'länkar sparade');
   kolla(/12:e januari 2027/.test(k.text.info), 'inklistrad text sparad');
 
   // listan
-  await page.click('a.knapp.prim[href="#"]'); await vanta(500);
+  await page.click('a.tillbaka'); await vanta(500);
   kolla(/Linjär algebra II/.test(await text()) && /1MA351/.test(await text()), 'kursen i listan');
-  kolla((await page.$$('.prickar i.klart')).length >= 5 && (await page.$$('.prickar i.hoppat')).length === 2, 'stegen som prickar');
-  kolla(/Redo att bygga/i.test(await text()), 'läget Redo att bygga');
-  // sparat efter omladdning, och tentor överhoppade i en ny kurs ger varningen
+  kolla(/Redo att bygga/i.test(await text()), 'läget Redo att bygga (namn och tentor)');
+  // sparat efter omladdning, och en ny kurs med filer men utan tentor ger varningen
   await page.reload(); await vanta(500);
   kolla(/Linjär algebra II/.test(await text()), 'kursen finns kvar efter omladdning');
-  await page.click('[data-ny]'); await vanta(400); await page.fill('#namn', 'Utan tentor'); await page.click('[data-nasta="kurs"]'); await vanta(500);
-  await page.click('[data-hoppa="tentor"]'); await vanta(400);
-  kolla(/Utan tentor/.test(await page.innerText('.varning')), 'varningen när tentor hoppas över');
-  await vanta(2600);
-  kolla(/Kursbok eller kompendium/.test(await text()), 'går vidare efter varningen');
+  await page.click('[data-ny]'); await vanta(400); await page.fill('#namn', 'Utan tentor');
+  await oppna('bok'); await page.setInputFiles('input[data-fil="bok"]', [{ name: 'bok.pdf', mimeType: 'application/pdf', buffer: liten }]); await vanta(500);
+  kolla(await page.$('#del-tentor.oppen') !== null && /Utan tentor/.test(await page.innerText('#del-tentor .varning')), 'varningen när filer finns men inga tentor');
 
   // bygget: inte påkopplat, sedan påkopplat, start, framsteg och klart
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -275,7 +273,7 @@ async function storPdf() {
   kolla(/Osäker/i.test(await page.innerText('.fil')) || (await page.$$('.fil .osaker')).length === 1, 'den osäkra filen är märkt i steget');
   await page.click('[data-behall]'); await vanta(900);
   kolla(!(await k1()).filer.ovrigt[0].osaker && (await page.$$('.fil .osaker')).length === 0, 'Behåll här tar bort märket');
-  await page.click('[data-ga="kurs"]'); await vanta(400); await page.reload(); await vanta(600);
+  await page.reload(); await vanta(600);
   kolla(await page.$('.sortrad') === null, 'raden försvinner när de osäkra är granskade');
   r1 = await sl(['noter.pdf', 'mer.pdf'], 1); await vanta(900);
   f1 = (await k1()).filer;
@@ -295,7 +293,7 @@ async function storPdf() {
     const b = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     kolla(b <= 1, 'ingen sidledes scroll på telefon ' + (h || 'listan') + ' (' + b + ' px)');
   }
-  kolla(/Steg 2 av 9/.test(await page.evaluate(async () => { location.hash = location.hash.replace(/\/[a-z]+$/, '/tentor'); await new Promise((r) => setTimeout(r, 400)); return document.getElementById('main').innerText; })), 'stegräkning på telefon');
+  kolla(await page.evaluate(async () => { location.hash = location.hash.replace(/\/[a-z]+$/, '/videor'); await new Promise((r) => setTimeout(r, 500)); return !!document.querySelector('#del-videor.oppen'); }), 'en länk till en del fäller ut den på telefon');
 
   // utan claude
   const p2 = await browser.newPage(); p2.on('pageerror', (e) => sidfel.push('utan claude: ' + e)); await p2.route(/fonts/, (r) => r.abort());
