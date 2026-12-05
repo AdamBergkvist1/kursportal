@@ -526,7 +526,7 @@
       var kb = (b[ia] || !/^(bygg|ko)$/.test(la || '')) ? '' : byggKnapp(pk, 'Hela kapitel ' + a.kapitel.nr);
       h += '<div class="inlastruta"><b>Avsnittet är inte inläst än.</b><span class="dampad">Boksidorna fungerar redan. Uppgifternas text, tentornas svar och videoförslagen kommer när avsnittet är byggt.</span>' + byggRad([ka_, kb]) + '</div>';
     }
-    if (a.extra) h += '<div class="varning">Extra-avsnitt. Kan hoppas över om det inte förekommer på tentorna.</div>';
+    if (a.extra) h += '<div class="varning">Extra-avsnitt: tas inte upp i kursplanen eller läsanvisningen. Kan hoppas över.</div>';
     if (a.sidor || rutor.length) h += '<section class="kort" data-tur="las"><h2>Läs</h2><div class="rad">' + (a.sidor && I.harSida(a.sidor[0]) ? '<button type="button" class="knapp sek liten" data-sida="' + a.sidor[0] + '">Kursboken ' + sidor(a.sidor) + '</button>' : (a.sidor ? '<span class="dampad">Kursboken ' + sidor(a.sidor) + '</span>' : '')) + '</div>' +
       (rutor.length ? '<div class="rad">' + rutor.map(function (r) { return I.harSida(r.sida) ? '<button type="button" class="chip" data-sida="' + r.sida + '"' + posAttr(r.pos) + '>' + esc(r.typ + ' ' + r.nr) + (r.namn ? ' · ' + esc(r.namn) : '') + '</button>' : '<span class="chip">' + esc(r.typ + ' ' + r.nr) + '</span>'; }).join('') + '</div>' : '') + '</section>';
     var vfRader = forslagRader(a.nr), vsok = videoSokRad(a);

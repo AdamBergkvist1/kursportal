@@ -118,6 +118,11 @@ const LATSAS = `
   await gaTill('#kap-1/b-skalar');
   kolla(/Kapitel 1 · /.test(await text()), 'gammal begreppslänk öppnar kapitlet');
 
+  // Extra-avsnitt: rutan ger skälet (kursplanen), inte tentorna
+  await gaTill('#a-2.3');
+  t = await text();
+  kolla(/tas inte upp i kursplanen eller läsanvisningen/.test(t) && !/förekommer på tentorna/.test(t), 'extra-avsnittets ruta säger varför');
+
   // Avsnitt: status, sidvisare, chatt
   await gaTill('#a-1.2');
   t = await text();
