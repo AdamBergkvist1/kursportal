@@ -796,7 +796,6 @@ class Karta(unittest.TestCase):
 
     def test_okand_typ_lang_mening_eller_saknat_avsnitt_ger_ingen_karta(self):
         for andra in [lambda r: r['avsnitt']['2.1'].update(typ='viktig'),
-                      lambda r: r['avsnitt']['2.1'].update(forklaring='x' * 111),
                       lambda r: r['avsnitt']['2.1'].update(forklaring=''),
                       lambda r: r['avsnitt'].pop('2.2'),
                       lambda r: r['avsnitt'].update({'3.1': {'typ': 'ny', 'forklaring': 'Fel kapitel.'}})]:
@@ -807,11 +806,21 @@ class Karta(unittest.TestCase):
         self.assertEqual(self.kontroll(None), (None, ['karta saknas eller har fel form']))
         self.assertEqual(self.kontroll({'avsnitt': []})[0], None)
 
-    def test_knyt_kraver_tva_kopplingar_in(self):
+    def test_knyt_med_en_koppling_in_blir_kand_ide(self):
         r = self.bra(); r['kopplingar'] = [x for x in r['kopplingar'] if x['fran'] != '1.2']
         k, skal = self.kontroll(r)
-        self.assertIsNone(k)
+        self.assertEqual(k['avsnitt']['2.3']['typ'], 'sam', 'skriptet lagar: kartan behålls')
         self.assertIn('2.3', ' '.join(skal))
+
+    def test_for_lang_mening_kortas_vid_ett_ord(self):
+        r = self.bra()
+        r['avsnitt']['2.1']['forklaring'] = 'Lösa system ' + 'med radoperationer ' * 5 + 'och $\\det(A) \\neq 0$ som villkor för en entydig lösning.'
+        k, skal = self.kontroll(r)
+        m = k['avsnitt']['2.1']['forklaring']
+        self.assertLessEqual(len(m), 110)
+        self.assertTrue(m.endswith('…'))
+        self.assertEqual(m.count('$') % 2, 0, 'en formel delas aldrig')
+        self.assertEqual(skal, ['avsnitt 2.1: meningen kortad'])
 
     def test_overifierad_bokkoppling_tas_bort(self):
         r = self.bra()
@@ -857,7 +866,7 @@ class Karta(unittest.TestCase):
         rm = os.path.join(arb, 'resultat'); os.makedirs(rm, exist_ok=True)
         json.dump({'avsnitt': {'1.1': {'typ': 'ny', 'forklaring': 'Vektorer som talpar.'}, '1.2': {'typ': 'ny', 'forklaring': 'Vinklar.'}},
                    'kopplingar': [{'fran': '1.1', 'till': '1.2', 'sort': 'samma_ide'}]}, open(os.path.join(rm, 'karta-kap1.json'), 'w'))
-        json.dump({'avsnitt': {'2.1': {'typ': 'knyt', 'forklaring': 'För få kopplingar in.'}}, 'kopplingar': []}, open(os.path.join(rm, 'karta-kap2.json'), 'w'))
+        json.dump({'avsnitt': {'2.1': {'typ': 'viktig', 'forklaring': 'Okänd typ.'}}, 'kopplingar': []}, open(os.path.join(rm, 'karta-kap2.json'), 'w'))
         km = os.path.join(arb, '..', 'kurs-karta')
         self.assertEqual(grund.sammanstall(arb, km), [])
         k = json.load(open(os.path.join(km, 'karta.json')))
@@ -868,7 +877,7 @@ class Karta(unittest.TestCase):
         self.assertTrue(utfall['2'])
         rad = grund.fyll(arb, km, os.path.join(arb, '..', 'ut-karta'), os.path.join(arb, 'bilder.json'))
         self.assertEqual(rad['karta']['1'], 'ok')
-        self.assertTrue(rad['karta']['2'].startswith('utan karta: avsnitt 2.1 knyter ihop'))
+        self.assertTrue(rad['karta']['2'].startswith('utan karta: avsnitt 2.1 har typen'))
         os.remove(os.path.join(rm, 'karta-kap1.json'))
         grund.sammanstall(arb, km)
         self.assertFalse(os.path.exists(os.path.join(km, 'karta.json')), 'ingen godkänd karta: ingen fil')

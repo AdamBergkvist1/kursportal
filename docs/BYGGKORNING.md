@@ -100,7 +100,7 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
    `update` av statusdokumentet, med steget, en loggrad och `delar` = `status` ur `fyll`-raden.
 4. Ger `fel` något: skriv det i loggen och fortsätt. Slutsteget rättar det.
 5. Har raden `karta`: logga den för varje kapitel, till exempel "Karta kapitel 2: ok" eller "Karta kapitel 2: utan
-   karta: …". Kapitlet utan karta är reservläget, inte ett fel: rätta inte resultatfilen och starta inte om underagenten.
+   karta: …". Småfel lagar skriptet själv ("ok, 2 rättelser"). Kapitlet utan karta är reservläget, inte ett fel: rätta inte resultatfilen och starta inte om underagenten.
 
 ## Stegen
 

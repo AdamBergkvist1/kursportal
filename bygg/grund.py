@@ -347,9 +347,10 @@ def _bokkoppling(x, text, rutor):
 
 def karta_kontroll(r, kapitlets, alla, text, rutor):
     """Kontrollerna för ett kapitels karta (kort karta-b1x/02). Ger (karta, skäl).
-    Kopplingar som inte går att lita på tas bort (okänt avsnitt, fel riktning, boken utan stöd i texten).
-    Fel i själva kartan (okänd typ, saknat avsnitt, för lång eller tom mening, knyt med färre än två kopplingar in)
-    ger karta None: kapitlet blir utan karta, som variant A (reservläget)."""
+    Det som ett skript kan laga lagas, och står i skälen: kopplingar som inte går att lita på tas bort (okänt
+    avsnitt, fel riktning, boken utan stöd i texten), en för lång mening kortas vid ett ord med "…", och knyt med
+    färre än två kopplingar in blir sam. Det som inte går att laga (okänd typ, saknat avsnitt, tom mening) ger
+    karta None: kapitlet blir utan karta, som variant A (reservläget)."""
     if not isinstance(r, dict) or not isinstance(r.get('avsnitt'), dict):
         return None, ['karta saknas eller har fel form']
     skal, fel = [], []
@@ -360,8 +361,8 @@ def karta_kontroll(r, kapitlets, alla, text, rutor):
             fel.append('avsnitt %s saknas' % nr)
         elif a.get('typ') not in KARTTYPER:
             fel.append('avsnitt %s har typen %r' % (nr, a.get('typ')))
-        elif not (a.get('forklaring') or '').strip() or len(a['forklaring']) > KARTMENING:
-            fel.append('avsnitt %s: meningen är tom eller längre än %d tecken' % (nr, KARTMENING))
+        elif not isinstance(a.get('forklaring'), str) or not a['forklaring'].strip():
+            fel.append('avsnitt %s: meningen saknas' % nr)
     for nr in av:
         if nr not in kapitlets:
             fel.append('avsnitt %s hör inte till kapitlet' % nr)
@@ -380,12 +381,27 @@ def karta_kontroll(r, kapitlets, alla, text, rutor):
             skal.append('koppling %s borttagen: står inte i boken' % namn)
         elif not any(y['fran'] == f and y['till'] == t for y in kop):
             kop.append(x)
-    for nr in kapitlets:
-        if isinstance(av.get(nr), dict) and av[nr].get('typ') == 'knyt' and len({y['fran'] for y in kop if y['till'] == nr}) < 2:
-            fel.append('avsnitt %s knyter ihop men har färre än två kopplingar in' % nr)
     if fel:
         return None, fel + skal
-    return {'avsnitt': {nr: {'typ': av[nr]['typ'], 'forklaring': av[nr]['forklaring'].strip()} for nr in kapitlets}, 'kopplingar': kop}, skal
+    ut = {}
+    for nr in kapitlets:
+        typ, m = av[nr]['typ'], ' '.join(av[nr]['forklaring'].split())
+        if typ == 'knyt' and len({y['fran'] for y in kop if y['till'] == nr}) < 2:
+            typ = 'sam'
+            skal.append('avsnitt %s: knyter ihop med färre än två kopplingar in, blir känd idé' % nr)
+        if len(m) > KARTMENING:
+            m = _korta(m, KARTMENING)
+            skal.append('avsnitt %s: meningen kortad' % nr)
+        ut[nr] = {'typ': typ, 'forklaring': m}
+    return {'avsnitt': ut, 'kopplingar': kop}, skal
+
+
+def _korta(m, n):
+    """Högst n tecken: kapas vid sista mellanslaget som inte delar en formel ($…$), med "…"."""
+    for i in range(n - 1, 0, -1):
+        if m[i] == ' ' and m[:i].count('$') % 2 == 0:
+            return m[:i].rstrip(',;:–- ') + '…'
+    return m[:n - 1] + '…'
 
 
 def karta_ut(arbete, utk, kursmapp):
@@ -879,7 +895,7 @@ def fyll(arbete, kursmapp, utmapp, karta, versioner=None, kurs_id='<kurs>'):
     kk = _las(os.path.join(arbete, 'resultat', 'karta-kontroll.json'))
     if kk:  # kartans utfall per kapitel, kort (kort karta-b1x/02)
         ut['karta'] = {k: ('utan karta: ' + (v[1] if len(v) > 1 else '?')) if v[:1] == ['utan karta']
-                       else 'ok' + (', %d kopplingar borttagna' % len(v) if v else '') for k, v in kk.items()}
+                       else 'ok' + (', %d rättelser' % len(v) if v else '') for k, v in kk.items()}
     return ut
 
 

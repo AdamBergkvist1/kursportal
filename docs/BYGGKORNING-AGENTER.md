@@ -131,7 +131,8 @@ inga bilder eller PDF:er. Skriv `resultat`:
   - `sort: "boken"` bara när bokens text för `till` uttryckligen hänvisar till `fran`: till en ruta i `fran`
     ("enligt Sats 1.4") eller "avsnitt 1.2". `kalla` = `{"ruta": "Sats 1.4"}` (typ och nummer som i `rutor`) eller
     `{"sida": N}` (sidan där hänvisningen står). Kopplingar märkta `boken` kontrolleras mot texten och tas bort om
-    hänvisningen inte står där.
+    hänvisningen inte står där. (Ett skript lagar småfel efteråt: kortar för långa meningar och gör `knyt` med
+    färre än två kopplingar in till `sam`. Skriv ändå rätt från början.)
   - `sort: "samma_ide"` för en koppling du ser själv utan att boken säger den. Ingen `kalla`.
 - Hitta inte på hänvisningar. Är du osäker: `samma_ide` eller ingen koppling.
 - Svara med en rad: antal avsnitt per typ och antal kopplingar per sort.
