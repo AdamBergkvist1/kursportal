@@ -84,6 +84,7 @@ async function storPdf() {
   kolla(await page.$('[data-bygg="grund"]:not([disabled])') === null, 'Bygg kräver kursnamn');
   kolla(await page.$('[data-vaxel="canvas"]') === null && await page.$('#canvaslank') === null, 'Canvas visas inte (PLAN 3.5)');
   kolla(!/Snabbast att bygga|Lite mer arbete/.test(await text()), 'figurvalet lovar inget om bygget');
+  kolla(await page.$('#larosate') === null, 'inget lärosäte (grind B 2026-12-05)');
   await page.fill('#namn', 'Linjär algebra II'); await page.fill('#kod', '1MA351'); await vanta(100);
   kolla(/Linjär algebra II/.test(await page.innerText('h1')), 'rubriken följer namnet');
   await page.click('[data-kdel="videor"]'); await vanta(150);

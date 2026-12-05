@@ -68,7 +68,7 @@
     if (!ids.length) return h + '<div class="tom"><b>Inga kurser än.</b><span>Uppstarten tar några minuter: tentor, kursbok, videor och några val. Allt utom kursnamnet går att hoppa över.</span><button type="button" class="knapp prim" data-ny>+ Ny kurs</button></div>';
     return h + '<div class="kurser">' + ids.map(function (id) {
       var k = kurser[id], l = kursLage(k, id), s = U.sammanfattning(k), portal = (bygg[id] || {}).portal;
-      return '<article class="kurskort"><div class="rad1"><div><h2>' + esc(k.namn || 'Ny kurs') + '</h2><div class="liten svag">' + esc([k.kod, k.larosate].filter(Boolean).join(' · ') || ' ') + '</div></div><span class="lagetagg ' + l[0] + '">' + l[1] + '</span></div>' +
+      return '<article class="kurskort"><div class="rad1"><div><h2>' + esc(k.namn || 'Ny kurs') + '</h2><div class="liten svag">' + esc(k.kod || ' ') + '</div></div><span class="lagetagg ' + l[0] + '">' + l[1] + '</span></div>' +
         '<div class="prickar" aria-label="' + s.filter(function (x) { return x.lage === 'klart'; }).length + ' av ' + s.length + ' steg klara">' + s.map(function (x) { return '<i class="' + x.lage + '" title="' + esc(x.etikett) + '"></i>'; }).join('') + '</div>' +
         (k.tentadatum ? '<div class="liten dampad">Tenta ' + esc(k.tentadatum) + '</div>' : '') +
         '<div class="knappar">' + (portal ? '<a class="knapp prim liten" href="' + esc(portal) + '" target="_blank" rel="noopener">Öppna portalen</a>' : '') +
@@ -111,8 +111,8 @@
   function stegInnehall(s, k) {
     var L = k.lankar || {}, I = k.installningar || {};
     if (s.id === 'kurs') return '<div class="falt"><label for="namn">Kursnamn</label><input id="namn" type="text" data-text="namn" autocomplete="off" value="' + esc(k.namn) + '" placeholder="Till exempel Linjär algebra II"></div>' +
-      '<div class="tva"><div class="falt"><label for="kod">Kurskod <span class="svag">(valfri)</span></label><input id="kod" type="text" data-text="kod" autocomplete="off" value="' + esc(k.kod) + '" placeholder="1MA351"></div>' +
-      '<div class="falt"><label for="larosate">Lärosäte <span class="svag">(valfritt)</span></label><input id="larosate" type="text" data-text="larosate" autocomplete="off" value="' + esc(k.larosate) + '" placeholder="Uppsala universitet"></div></div>' + samladZon(k);
+      // Lärosätet togs bort 2026-12-05 (Adam): det användes inte till något. Gamla kurser behåller värdet i datan.
+      '<div class="falt" style="max-width:280px"><label for="kod">Kurskod <span class="svag">(valfri)</span></label><input id="kod" type="text" data-text="kod" autocomplete="off" value="' + esc(k.kod) + '" placeholder="1MA351"><span class="hj">Varnar när en tenta är från en annan kurs.</span></div>' + samladZon(k);
     if (s.id === 'tentor') return format('<b>Bäst:</b> en PDF per tenta, med lösningar om de finns. Gärna flera år. Bilder (foto eller skärmbild) fungerar också. Word-filer sparas som PDF först.') +
       filzon('tentor', 'Tentor och lösningar', 'PDF eller bilder, högst 20 MB per fil. Större PDF:er delas automatiskt.', true) +
       '<p class="liten dampad">Markera provtentor: de sparas till sist och används aldrig i exemplen, så att de går att göra som en riktig tenta.</p>' +
