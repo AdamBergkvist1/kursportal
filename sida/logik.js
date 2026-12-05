@@ -346,6 +346,25 @@
         return u;
       });
   }
+  // Fliken Titta i Tentakärnan (kort karna-korning/03): handplockade (karna.json) först, sedan godkända videor för
+  // operationens avsnitt med verifierade nedslag ur alla dess avsnitt. Räknas i portalen, så ett nytt godkännande syns direkt.
+  function tittaFor(I, o) {
+    var valda = [], fler = [];
+    (o.videor || []).forEach(function (x) {
+      var v = I.videor[x.video]; if (!v || (v.forslag && v.lage !== 'godkand')) return;
+      var u = { id: v.id, titel: v.titel, langd: v.langd, tid: x.tid }; if (v.bild) u.bild = v.bild; valda.push(u);
+    });
+    (o.avsnitt || []).forEach(function (nr) {
+      videorFor(I, nr).forEach(function (v) {
+        if (valda.some(function (x) { return x.id === v.id; })) return;
+        var f = fler.filter(function (y) { return y.id === v.id; })[0];
+        if (!f) { fler.push(v); return; }
+        v.nedslag.forEach(function (n) { if (!f.nedslag.some(function (m) { return m.tid === n.tid && m.etikett === n.etikett; })) f.nedslag.push(n); });
+      });
+    });
+    fler.forEach(function (v) { v.nedslag.sort(function (a, b) { return sekunder(a.tid) - sekunder(b.tid); }); });
+    return { valda: valda, fler: fler };
+  }
   function forslagFor(I, nr) {
     return Object.keys(I.videor).map(function (id) { return I.videor[id]; }).filter(function (v) { return v.forslag && v.lage === 'forslag' && (v.avsnitt || []).indexOf(nr) >= 0; })
       .map(function (v) {
@@ -661,7 +680,7 @@
     markeraHjalp: markeraHjalp, hjalpTagen: hjalpTagen, osakra: osakra, kapitelRakning: kapitelRakning, oppetKapitel: oppetKapitel, vaxlaKapitel: vaxlaKapitel,
     grannar: grannar, flikar: flikar, tillbakaLagg: tillbakaLagg, tentaGrannar: tentaGrannar, synligaSteg: synligaSteg, stjarnmarkt: stjarnmarkt, videoLista: videoLista, kallor: kallor, utdrag: utdrag,
     lost: lost, sattLost: sattLost, taBortLost: taBortLost, harStjarna: harStjarna, vaxlaStjarna: vaxlaStjarna, loggaVy: loggaVy,
-    fortsatt: fortsatt, hashTitel: hashTitel, overblick: overblick, sekunder: sekunder, ytLank: ytLank, videorFor: videorFor, forslagFor: forslagFor, tomtSkal: tomtSkal, nyttBeslut: nyttBeslut, sokPagar: sokPagar, videoSokKnapp: videoSokKnapp, kanalText: kanalText, skalText: skalText, sokSteg: sokSteg, sokUtfall: sokUtfall, forslagIKapitel: forslagIKapitel,
+    fortsatt: fortsatt, hashTitel: hashTitel, overblick: overblick, sekunder: sekunder, ytLank: ytLank, videorFor: videorFor, tittaFor: tittaFor, forslagFor: forslagFor, tomtSkal: tomtSkal, nyttBeslut: nyttBeslut, sokPagar: sokPagar, videoSokKnapp: videoSokKnapp, kanalText: kanalText, skalText: skalText, sokSteg: sokSteg, sokUtfall: sokUtfall, forslagIKapitel: forslagIKapitel,
     sokNorm: sokNorm, sokIndex: sokIndex, sok: sok, SOKRUBRIK: SOKRUBRIK,
     uppgiftsFraga: uppgiftsFraga, avsnittsFraga: avsnittsFraga, LEDTRAD: LEDTRAD, LOSNING: LOSNING, samtalDok: samtalDok,
     tentaVikter: tentaVikter, opVikter: opVikter, karnaLista: karnaLista, kapitelSaknas: kapitelSaknas, nastaKapitel: nastaKapitel, inlasta: inlasta, avsnittOlast: avsnittOlast, kapitelLage: kapitelLage, kapitelOlast: kapitelOlast,

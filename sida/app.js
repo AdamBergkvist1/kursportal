@@ -305,10 +305,9 @@
     } else if (ui.flik === 'las') {
       h += (o.avsnitt || []).map(function (nr) { var a = I.avsnitt[nr]; return a ? '<div class="avsrad radlank" style="grid-template-columns:auto minmax(0,1fr)"><span class="mono">' + esc(nr) + '</span><span><a class="radmal" href="#a-' + esc(nr) + '">' + esc(a.titel) + '</a> <span class="liten svag">' + sidor(a.sidor) + '</span><br>' + I.rutorI(nr).map(function (r) { return kallaKnapp({ ruta: r.typ + ' ' + r.nr }); }).join(' · ') + '</span></div>' : ''; }).join('');
     } else if (ui.flik === 'titta') {
-      var v = (o.videor || []).map(function (x) { var vv = I.videor[x.video]; return vv && !(vv.forslag && vv.lage !== 'godkand') ? videoKort({ id: vv.id, titel: vv.titel, langd: vv.langd, bild: vv.bild, nedslag: [] }, x.tid) : ''; }).join('');
-      var fler = [];
-      (o.avsnitt || []).forEach(function (nr) { L.videorFor(I, nr).forEach(function (vv) { if (!(o.videor || []).some(function (x) { return x.video === vv.id; }) && fler.every(function (y) { return y.id !== vv.id; })) fler.push(vv); }); });
-      h += v || fler.length ? v + (fler.length ? '<div class="liten dampad">Fler videor till avsnitten</div>' + fler.map(function (x) { return videoKort(x); }).join('') : '') : '<div class="tom">Inga videor kopplade.</div>';
+      var tt = L.tittaFor(I, o);
+      h += tt.valda.length || tt.fler.length ? tt.valda.map(function (x) { return videoKort({ id: x.id, titel: x.titel, langd: x.langd, bild: x.bild, nedslag: [] }, x.tid); }).join('') +
+        (tt.valda.length && tt.fler.length ? '<div class="liten dampad">Fler videor till avsnitten</div>' : '') + tt.fler.map(function (x) { return videoKort(x); }).join('') : '<div class="tom">Inga videor kopplade.</div>';
     } else if (ui.flik === 'ova') {
       h += (o.ova || []).length ? '<p class="liten dampad">Bokens uppgifter som övar just det här.</p><div class="rutnat" style="padding:0">' + o.ova.map(function (nr) { return ruta(nr, nr, '#u-' + nr); }).join('') + '</div>' : '<div class="tom">Inga uppgifter kopplade.</div>';
     } else {

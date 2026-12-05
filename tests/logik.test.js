@@ -780,3 +780,23 @@ test('harKarta: bara när något avsnitt i kapitlet har en rad', () => {
   assert.ok(!L.harKarta({}, I.kapitel[0]));
   assert.ok(!L.harKarta({ karta: { avsnitt: { '2.1': { typ: 'ny', forklaring: 'x' } } } }, I.kapitel[0]));
 });
+
+test('tittaFor: handplockade först, sedan godkända videor för operationens avsnitt (kort karna-korning/03)', () => {
+  const E = JSON.parse(JSON.stringify(D));
+  E.videor.videor.push({ id: 'testvid0003', serie: 'testserie', titel: 'Två avsnitt', langd: '20:00', avsnitt: ['2.1', '2.2'], utanfor_kursen: false,
+    nedslag: [{ tid: '12:00', etikett: 'B', avsnitt: '2.2', verifierad: true }, { tid: '2:00', etikett: 'A', avsnitt: '2.1', verifierad: true },
+      { tid: '15:00', etikett: 'Overifierad', avsnitt: '2.2', verifierad: false }, { tid: '18:00', etikett: 'Annat avsnitt', avsnitt: '1.1', verifierad: true }] });
+  E.videor.videor.push({ id: 'testvid0004', serie: 'testserie', titel: 'Utanför', langd: '5:00', avsnitt: ['2.1'], utanfor_kursen: true, nedslag: [] });
+  const docs = [VDOC([FV('forslag0001'), FV('forslag0002'), FV('forslag0003', { avsnitt: ['2.2'] })])];
+  const i = L.index(L.fyllPa(E, docs, { forslag0001: { lage: 'godkand', t: 'x' }, forslag0002: { lage: 'borttagen', t: 'x' } }));
+  const op = { id: 'X', avsnitt: ['2.1', '2.2'], videor: [] };
+  const t = L.tittaFor(i, op);
+  assert.deepStrictEqual(t.valda, []);
+  assert.deepStrictEqual(t.fler.map((v) => v.id), ['testvid0002', 'testvid0003', 'forslag0001'], 'en gång var, förslag bara godkända, inte utanför kursen');
+  assert.deepStrictEqual(t.fler[1].nedslag.map((n) => n.etikett), ['A', 'B'], 'verifierade nedslag ur alla operationens avsnitt, i tidsordning');
+  assert.deepStrictEqual(L.tittaFor(i, { id: 'Y', avsnitt: ['2.2'] }).fler[0].nedslag.map((n) => n.etikett), ['B'], 'bara operationens avsnitt');
+  const h = L.tittaFor(i, { id: 'Z', avsnitt: ['2.1'], videor: [{ video: 'testvid0002', tid: '3:00' }, { video: 'forslag0002', tid: '1:00' }, { video: 'saknas' }] });
+  assert.deepStrictEqual(h.valda.map((x) => [x.id, x.tid]), [['testvid0002', '3:00']], 'handplockade: borttagna förslag och okända id:n bort');
+  assert.deepStrictEqual(h.fler.map((v) => v.id), ['testvid0003', 'forslag0001'], 'en handplockad visas inte igen');
+  assert.deepStrictEqual(L.tittaFor(i, { id: 'T' }), { valda: [], fler: [] });
+});
