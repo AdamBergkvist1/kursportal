@@ -338,7 +338,7 @@ class Grupper(unittest.TestCase):
     def test_grupper_samlat(self):
         arb, upp = self.arbete()
         gr = grund.grupper(arb, 'bild', kapitel=['1', '2'])
-        self.assertEqual([x['avsnitt'] for x in gr], ['A', 'B', 'D'], 'en bokgrupp, en tentaskrivare, ett blad-uppdrag')
+        self.assertEqual([x['avsnitt'] for x in gr], ['A', 'B', 'D', 'K', 'K'], 'en bokgrupp, en tentaskrivare, ett blad-uppdrag, en karta per kapitel')
         bok = json.load(open(gr[0]['fil']))
         self.assertEqual([k['kapitel'] for k in bok['uppgiftsgrupper']], ['1', '2'])
         self.assertNotIn('text_ra', json.dumps(bok), 'metoden bild: PDF:ens text skickas inte med')
@@ -350,7 +350,7 @@ class Grupper(unittest.TestCase):
         # det som redan har resultat hoppas över
         open(upp['uppgiftsgrupper'][0]['resultat'], 'w').write('{}')
         open(upp['uppgiftsgrupper'][1]['resultat'], 'w').write('{}')
-        self.assertEqual([x['avsnitt'] for x in grund.grupper(arb, 'bild', kapitel=['1', '2'])], ['B', 'D'])
+        self.assertEqual([x['avsnitt'] for x in grund.grupper(arb, 'bild', kapitel=['1', '2'])], ['B', 'D', 'K', 'K'], 'kartorna är egna resultat')
 
     def test_ett_kapitel_i_taget(self):
         # BESLUT 2026-11-06: utan angivet kapitel byggs nästa kapitel som inte är byggt
@@ -766,3 +766,109 @@ class ByggkoMinaKurser(unittest.TestCase):
         self.assertEqual((nasta, ko['poster']), (k3, [k4]), 'dubbletter läggs inte till')
         ko, nasta = grund.ko_efter({'poster': [], 'pagar': a}, a, False, fler=[k4])
         self.assertEqual((nasta, ko['poster'], ko['pausad']), (None, [k4], True), 'fel: posterna kommer med men kön är pausad')
+
+
+class Karta(unittest.TestCase):
+    """Kort karta-b1x/02: körningen bygger karta.json per kapitel (BESLUT 2026-12-05, B1x)."""
+
+    arbete = Grupper.arbete
+    KAP = ['2.1', '2.2', '2.3']
+    ALLA = ['1.1', '1.2', '2.1', '2.2', '2.3']
+    TEXT = {'1.2': '[s. 4] Skalärprodukt. Sats 1.2: Vinkel.',
+            '2.3': '[s. 9] Här används Sats 1.2 och avsnitt 2.2. [s. 10] Mer text utan hänvisning.'}
+    RUTOR = [{'typ': 'Sats', 'nr': '1.2', 'avsnitt': '1.2', 'sida': 4}]
+
+    def bra(self):
+        return {'avsnitt': {'2.1': {'typ': 'ny', 'forklaring': 'Radoperationer.'},
+                            '2.2': {'typ': 'sam', 'forklaring': 'Samma idé som i 2.1.'},
+                            '2.3': {'typ': 'knyt', 'forklaring': 'Vinklar och lösningsmängder tillsammans.'}},
+                'kopplingar': [{'fran': '1.2', 'till': '2.3', 'sort': 'boken', 'kalla': {'ruta': 'Sats 1.2'}},
+                               {'fran': '2.2', 'till': '2.3', 'sort': 'boken', 'kalla': {'sida': 9}},
+                               {'fran': '2.1', 'till': '2.2', 'sort': 'samma_ide'}]}
+
+    def kontroll(self, r):
+        return grund.karta_kontroll(r, self.KAP, self.ALLA, self.TEXT, self.RUTOR)
+
+    def test_bra_karta_godkands_hel(self):
+        k, skal = self.kontroll(self.bra())
+        self.assertEqual(skal, [])
+        self.assertEqual(k, self.bra())
+
+    def test_okand_typ_lang_mening_eller_saknat_avsnitt_ger_ingen_karta(self):
+        for andra in [lambda r: r['avsnitt']['2.1'].update(typ='viktig'),
+                      lambda r: r['avsnitt']['2.1'].update(forklaring='x' * 111),
+                      lambda r: r['avsnitt']['2.1'].update(forklaring=''),
+                      lambda r: r['avsnitt'].pop('2.2'),
+                      lambda r: r['avsnitt'].update({'3.1': {'typ': 'ny', 'forklaring': 'Fel kapitel.'}})]:
+            r = self.bra(); andra(r)
+            k, skal = self.kontroll(r)
+            self.assertIsNone(k, 'reservläget: kapitlet blir utan karta')
+            self.assertTrue(skal)
+        self.assertEqual(self.kontroll(None), (None, ['karta saknas eller har fel form']))
+        self.assertEqual(self.kontroll({'avsnitt': []})[0], None)
+
+    def test_knyt_kraver_tva_kopplingar_in(self):
+        r = self.bra(); r['kopplingar'] = [x for x in r['kopplingar'] if x['fran'] != '1.2']
+        k, skal = self.kontroll(r)
+        self.assertIsNone(k)
+        self.assertIn('2.3', ' '.join(skal))
+
+    def test_overifierad_bokkoppling_tas_bort(self):
+        r = self.bra()
+        r['kopplingar'].append({'fran': '1.1', 'till': '2.2', 'sort': 'boken', 'kalla': {'sida': 10}})  # sidan nämner inte 1.1
+        r['kopplingar'].append({'fran': '1.1', 'till': '2.1', 'sort': 'boken', 'kalla': {'ruta': 'Sats 1.2'}})  # rutan hör inte till 1.1
+        r['kopplingar'].append({'fran': '1.1', 'till': '2.1', 'sort': 'boken'})  # ingen källa
+        k, skal = self.kontroll(r)
+        self.assertEqual(k['kopplingar'], self.bra()['kopplingar'])
+        self.assertEqual(len(skal), 3, 'varje borttagen koppling står i skälen')
+
+    def test_kopplingar_till_okant_eller_ut_ur_kapitlet_tas_bort(self):
+        r = self.bra()
+        r['kopplingar'] += [{'fran': '9.9', 'till': '2.1', 'sort': 'samma_ide'},  # okänt avsnitt
+                            {'fran': '2.1', 'till': '1.1', 'sort': 'samma_ide'},  # pekar in i ett annat kapitel
+                            {'fran': '2.1', 'till': '2.1', 'sort': 'samma_ide'},  # till sig själv
+                            {'fran': '2.1', 'till': '2.2', 'sort': 'boken?'}]  # okänd sort
+        k, _ = self.kontroll(r)
+        self.assertEqual(k['kopplingar'], self.bra()['kopplingar'])
+
+    def test_bara_kapitelbygge_ger_kartuppdrag(self):
+        arb, upp = self.arbete()
+        gr = grund.grupper(arb, 'bild', kapitel=['1'])
+        k = [x for x in gr if x['avsnitt'] == 'K']
+        self.assertEqual(len(k), 1)
+        d = json.load(open(k[0]['fil']))
+        self.assertEqual(d['karta']['kapitel'], '1')
+        self.assertEqual([a['nr'] for a in d['karta']['avsnitt_kapitlet']], ['1.1', '1.2'])
+        self.assertIn('[s. 3]', d['karta']['avsnitt_kapitlet'][0]['text'], 'underlaget är kapitlets text')
+        self.assertEqual(d['karta']['tidigare'], [], 'kapitel 1 har inga tidigare avsnitt')
+        self.assertTrue(d['karta']['resultat'].endswith('resultat/karta-kap1.json'))
+        self.assertEqual([a['nr'] for a in json.load(open([x for x in grund.grupper(arb, 'bild', kapitel=['2']) if x['avsnitt'] == 'K'][0]['fil']))['karta']['tidigare']], ['1.1', '1.2'])
+        self.assertNotIn('K', [x['avsnitt'] for x in grund.grupper(arb, 'bild', avsnitt=['1.2'])], 'avsnittsbygge rör inte kartan')
+        json.dump(self.bra(), open(d['karta']['resultat'], 'w'))
+        self.assertNotIn('K', [x['avsnitt'] for x in grund.grupper(arb, 'bild', kapitel=['1'])], 'redan byggd karta görs inte om')
+
+    def test_kartuppdrag_aven_nar_kapitlet_fortsatter_efter_ett_avsnitt(self):
+        arb, upp = self.arbete()
+        grund.grupper(arb, 'bild', avsnitt=['1.1'])
+        self.assertIn('K', [x['avsnitt'] for x in grund.grupper(arb, 'bild', kapitel=['1'])])
+
+    def test_sammanstall_slar_ihop_kapitlen_och_reservlaget(self):
+        arb, upp = self.arbete()
+        rm = os.path.join(arb, 'resultat'); os.makedirs(rm, exist_ok=True)
+        json.dump({'avsnitt': {'1.1': {'typ': 'ny', 'forklaring': 'Vektorer som talpar.'}, '1.2': {'typ': 'ny', 'forklaring': 'Vinklar.'}},
+                   'kopplingar': [{'fran': '1.1', 'till': '1.2', 'sort': 'samma_ide'}]}, open(os.path.join(rm, 'karta-kap1.json'), 'w'))
+        json.dump({'avsnitt': {'2.1': {'typ': 'knyt', 'forklaring': 'För få kopplingar in.'}}, 'kopplingar': []}, open(os.path.join(rm, 'karta-kap2.json'), 'w'))
+        km = os.path.join(arb, '..', 'kurs-karta')
+        self.assertEqual(grund.sammanstall(arb, km), [])
+        k = json.load(open(os.path.join(km, 'karta.json')))
+        self.assertEqual(sorted(k['avsnitt']), ['1.1', '1.2'], 'kapitel 2 föll i kontrollen och blir utan karta')
+        self.assertEqual(k['kopplingar'], [{'fran': '1.1', 'till': '1.2', 'sort': 'samma_ide'}])
+        utfall = json.load(open(os.path.join(rm, 'karta-kontroll.json')))
+        self.assertEqual(utfall['1'], [])
+        self.assertTrue(utfall['2'])
+        rad = grund.fyll(arb, km, os.path.join(arb, '..', 'ut-karta'), os.path.join(arb, 'bilder.json'))
+        self.assertEqual(rad['karta']['1'], 'ok')
+        self.assertTrue(rad['karta']['2'].startswith('utan karta: avsnitt 2.1 knyter ihop'))
+        os.remove(os.path.join(rm, 'karta-kap1.json'))
+        grund.sammanstall(arb, km)
+        self.assertFalse(os.path.exists(os.path.join(km, 'karta.json')), 'ingen godkänd karta: ingen fil')

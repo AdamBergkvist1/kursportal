@@ -374,6 +374,8 @@ def gor(utmapp):
                    for t in TENTOR},
         'provtentor': [t['id'] for t in TENTOR if t.get('provtenta')],
         'varningar': ['Tentan 25-01-14 är från PK099, inte PK101'],
+        # kort karta-b1x/02: kapitel 1 inför tre nya idéer; boken hänvisar aldrig mellan avsnitt, så ingen koppling är "boken"
+        'karta': {'avsnitt': {'1.1': 'ny', '1.2': 'ny', '1.3': 'ny'}, 'boken': 0},
     }
     with open(os.path.join(utmapp, 'facit.json'), 'w', encoding='utf-8') as f:
         json.dump(facit, f, ensure_ascii=False, indent=1)

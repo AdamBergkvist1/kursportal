@@ -179,6 +179,17 @@ def ratta(D, F):
     bokfor('kurs', 'bonus', 'ja', 'ja' if K.get('bonus') else None, 'bonus')
     varn = ' '.join(v if isinstance(v, str) else v.get('text', '') for v in K.get('varningar') or []) + ' ' + ' '.join(str(t.get('kurs')) for t in T.values())
     bokfor('kurs', 'annan kurs', 'PK099', 'PK099' if 'PK099' in varn else None, 'varning')
+    # kartan (kort karta-b1x/02): bara kapitel som fått en karta rättas; ett kapitel utan karta är reservläget
+    FK, KA = F.get('karta') or {}, (D.get('karta') or {})
+    for nr, typ in sorted((FK.get('avsnitt') or {}).items()):
+        a = (KA.get('avsnitt') or {}).get(nr)
+        if a is None:
+            r.setdefault('karta_saknas', []).append(nr)
+            continue
+        bokfor('karta-typ', nr, typ, a.get('typ'), 'typ')
+        bokfor('karta-mening', nr, 'ja', 'ja' if 0 < len(a.get('forklaring') or '') <= 110 else None, 'forklaring')
+    if 'boken' in FK and KA:
+        bokfor('karta-boken', 'kopplingar', str(FK['boken']), str(sum(1 for x in KA.get('kopplingar') or [] if x.get('sort') == 'boken')), 'sort')
     # summa
     for namn, d in r['delar'].items():
         r['summa'][namn] = '%d/%d' % (d['ratt'], d['antal'])
@@ -189,6 +200,8 @@ def ratta(D, F):
 
 def text(r):
     rad = ['Provkursen rättad: %d av %d rätt' % (r['totalt']['ratt'], r['totalt']['antal']), '']
+    if r.get('karta_saknas'):
+        rad += ['Ingen karta för avsnitt %s (rättas inte)' % ', '.join(r['karta_saknas']), '']
     for namn in sorted(r['delar']):
         d = r['delar'][namn]
         rad.append('  %-22s %6s  %s' % (namn, r['summa'][namn], ', '.join('%s %d' % kv for kv in sorted(d['fel'].items()))))

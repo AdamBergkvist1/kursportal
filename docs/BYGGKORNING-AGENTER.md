@@ -104,6 +104,38 @@ Uppdragsfilen har tentor med `kapitel`, `uppgifter` (de uppgiftsnummer som hör 
 - Rätta aldrig originalet.
 
 
+## K. Kapitlets karta (kort karta-b1x/02, BESLUT 2026-12-05)
+
+Uppdragsfilen har `karta` med `kapitel`, `titel`, `avsnitt_kapitlet` (nummer, titel och bokens text per avsnitt,
+med sidmarkeringar `[s. N]`), `tidigare` (avsnitten i kapitlen före, bara nummer och titel), `rutor` (bokens
+satser, definitioner med mera i kapitlet och före, med avsnitt och sida) och `resultat`. Läs bara texten i filen,
+inga bilder eller PDF:er. Skriv `resultat`:
+
+```json
+{"avsnitt": {"2.1": {"typ": "ny", "forklaring": "Lösa system genom att radreducera totalmatrisen."},
+             "2.3": {"typ": "knyt", "forklaring": "Antalet lösningar avgörs av trappstegsformen."}},
+ "kopplingar": [{"fran": "2.1", "till": "2.3", "sort": "boken", "kalla": {"ruta": "Sats 2.2"}},
+                {"fran": "2.2", "till": "2.3", "sort": "boken", "kalla": {"sida": 41}},
+                {"fran": "1.2", "till": "2.1", "sort": "samma_ide"}]}
+```
+
+- **Alla** avsnitt i `avsnitt_kapitlet` ska med, inga andra.
+- `typ`: `ny` = avsnittet inför en ny idé; `sam` = samma idé som ett tidigare avsnitt i ny form (räkning,
+  specialfall, ny tillämpning); `knyt` = avsnittet sätter ihop två eller fler tidigare avsnitt. Ett `knyt` måste ha
+  minst två kopplingar in; hittar du inte två: välj `ny` eller `sam`.
+- `forklaring`: en mening på högst 100 tecken om vad avsnittet handlar om, för en student som bläddrar. Saklig, inga
+  värdeord, ingen inledning som "Det här avsnittet". Formler med `$…$` går bra.
+- `kopplingar`: `fran` = avsnittet som behövs först, `till` = ett avsnitt i det här kapitlet. `fran` får vara ett
+  tidigare avsnitt i kapitlet eller ett avsnitt i `tidigare`. Bara de kopplingar som betyder något, inte varje
+  föregående avsnitt.
+  - `sort: "boken"` bara när bokens text för `till` uttryckligen hänvisar till `fran`: till en ruta i `fran`
+    ("enligt Sats 1.4") eller "avsnitt 1.2". `kalla` = `{"ruta": "Sats 1.4"}` (typ och nummer som i `rutor`) eller
+    `{"sida": N}` (sidan där hänvisningen står). Kopplingar märkta `boken` kontrolleras mot texten och tas bort om
+    hänvisningen inte står där.
+  - `sort: "samma_ide"` för en koppling du ser själv utan att boken säger den. Ingen `kalla`.
+- Hitta inte på hänvisningar. Är du osäker: `samma_ide` eller ingen koppling.
+- Svara med en rad: antal avsnitt per typ och antal kopplingar per sort.
+
 ## V. Videosöket för ett kapitel
 
 > **Används inte sedan 2026-11-29** (BESLUT: skriptsöket, `videor.py kor`). Står kvar som reserv om skriptets

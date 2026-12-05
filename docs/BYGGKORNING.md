@@ -99,6 +99,8 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
 3. Ett anrop till Mina kurser: `batch` med `writes` ur `~/ut/minakurser-batch.json` **plus** en
    `update` av statusdokumentet, med steget, en loggrad och `delar` = `status` ur `fyll`-raden.
 4. Ger `fel` något: skriv det i loggen och fortsätt. Slutsteget rättar det.
+5. Har raden `karta`: logga den för varje kapitel, till exempel "Karta kapitel 2: ok" eller "Karta kapitel 2: utan
+   karta: …". Kapitlet utan karta är reservläget, inte ett fel: rätta inte resultatfilen och starta inte om underagenten.
 
 ## Stegen
 
@@ -204,10 +206,14 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
   - `B`: uppgifterna i alla tentor som inte är gjorda (inte lösningarna), i grupper på högst 4
   - `E`: svar och lösningar för de tentauppgifter som hör till kapitlet (kommer först när B är klart)
   - `D`: bladen som hör till kapitlet
+  - `K`: kapitlets karta (typ, mening och kopplingar per avsnitt; kort karta-b1x/02). Bara när ett helt kapitel
+    byggs (`kapitel` eller inget av fälten), aldrig i ett avsnittsbygge, och bara med en kursbok. Underlaget är
+    kapitlets text ur uppdragsfilen, inte bilder och inte hela boken. Modell enligt `modell_skriv`, som skrivarna:
+    kontrollerna i `fyll` fångar fel, och utan godkänd karta blir kapitlet bara listan.
   - det som redan har resultat hoppas över
 - Logga vad som byggs ("Bygger kapitel 2" eller "Bygger avsnitt 2.3").
 - **Varje underagent får:**
-  - sökvägen `~/motor/docs/BYGGKORNING-AGENTER.md` och sitt avsnitt (`A`, `B`, `D` eller `E`)
+  - sökvägen `~/motor/docs/BYGGKORNING-AGENTER.md` och sitt avsnitt (`A`, `B`, `D`, `E` eller `K`)
   - sin uppdragsfil (`fil`), med resultatfilernas sökvägar
   - modellen enligt `modell_skriv`
 - **Starta alla i samma meddelande.** Tentorna granskas inte (BESLUT 2026-11-07; före: en granskare,

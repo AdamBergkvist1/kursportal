@@ -92,6 +92,18 @@ class Provkurs(unittest.TestCase):
         self.assertEqual(r['totalt']['ratt'], r['totalt']['antal'], ratta.text(r))
         self.assertGreater(r['totalt']['antal'], 100)
 
+    def test_kartan_rattas_bara_nar_den_finns(self):
+        D = copy.deepcopy(ratta.las_portal(self.km))
+        D.pop('karta', None)
+        r = ratta.ratta(D, self.F)
+        self.assertNotIn('karta-typ', r['delar'])
+        self.assertEqual(r['karta_saknas'], ['1.1', '1.2', '1.3'])
+        D['karta'] = {'avsnitt': {'1.1': {'typ': 'ny', 'forklaring': 'Vektorer som tripplar.'}, '1.2': {'typ': 'knyt', 'forklaring': 'x' * 120}},
+                      'kopplingar': [{'fran': '1.1', 'till': '1.2', 'sort': 'boken', 'kalla': {'sida': 3}}]}
+        r = ratta.ratta(D, self.F)
+        self.assertEqual((r['summa']['karta-typ'], r['summa']['karta-mening'], r['summa']['karta-boken']), ('1/2', '1/2', '0/1'))
+        self.assertEqual(r['karta_saknas'], ['1.3'])
+
     def test_rattningen_hittar_fel(self):
         D = copy.deepcopy(ratta.las_portal(self.km))
         D['uppgifter']['2.2']['svar'] = D['uppgifter']['2.2']['svar'].replace('[[1, 1, -1 | 2]', '[[1, 1, 7 | 2]')

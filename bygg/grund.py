@@ -316,6 +316,104 @@ def varningar_ut(kursens, avgransningens, val):
     return ut
 
 
+KARTTYPER = ('ny', 'sam', 'knyt')
+KARTSORTER = ('boken', 'samma_ide')
+KARTMENING = 110  # tecken (DATAFORMAT karta.json)
+
+
+def _bokkoppling(x, text, rutor):
+    """En koppling märkt boken stämmer om bokens text för `till` nämner `fran`: en ruta (kalla.ruta, "Sats 1.2")
+    som hör till `fran`, eller på sidan kalla.sida en sådan ruta eller "avsnitt <fran>" (BESLUT 2026-11-01)."""
+    k = x.get('kalla') or {}
+    t = text.get(x['till']) or ''
+    egna = [r for r in rutor if r.get('avsnitt') == x['fran']]
+
+    def namner(s, ruta=None):
+        s = s.lower()
+        kandidater = [ruta] if ruta else ['%s %s' % (r['typ'], r['nr']) for r in egna]
+        if any(c and re.search(r'(?<![\w.])%s(?![\w]|\.\d)' % re.escape(c.lower()), s) for c in kandidater):
+            return True
+        return not ruta and re.search(r'avsnitt(?:et)?\s+%s(?![\w]|\.\d)' % re.escape(x['fran']), s) is not None
+
+    if k.get('ruta'):
+        if not any('%s %s' % (r['typ'], r['nr']) == k['ruta'] for r in egna):
+            return False
+        return namner(t, k['ruta'])
+    if k.get('sida') is not None:
+        m = re.search(r'\[s\. %s\](.*?)(?=\[s\. |\Z)' % re.escape(str(k['sida'])), t, re.S)
+        return bool(m) and namner(m.group(1))
+    return False
+
+
+def karta_kontroll(r, kapitlets, alla, text, rutor):
+    """Kontrollerna för ett kapitels karta (kort karta-b1x/02). Ger (karta, skäl).
+    Kopplingar som inte går att lita på tas bort (okänt avsnitt, fel riktning, boken utan stöd i texten).
+    Fel i själva kartan (okänd typ, saknat avsnitt, för lång eller tom mening, knyt med färre än två kopplingar in)
+    ger karta None: kapitlet blir utan karta, som variant A (reservläget)."""
+    if not isinstance(r, dict) or not isinstance(r.get('avsnitt'), dict):
+        return None, ['karta saknas eller har fel form']
+    skal, fel = [], []
+    av = r['avsnitt']
+    for nr in kapitlets:
+        a = av.get(nr)
+        if not isinstance(a, dict):
+            fel.append('avsnitt %s saknas' % nr)
+        elif a.get('typ') not in KARTTYPER:
+            fel.append('avsnitt %s har typen %r' % (nr, a.get('typ')))
+        elif not (a.get('forklaring') or '').strip() or len(a['forklaring']) > KARTMENING:
+            fel.append('avsnitt %s: meningen är tom eller längre än %d tecken' % (nr, KARTMENING))
+    for nr in av:
+        if nr not in kapitlets:
+            fel.append('avsnitt %s hör inte till kapitlet' % nr)
+    ordning = {a: i for i, a in enumerate(alla)}
+    kop = []
+    for x in r.get('kopplingar') or []:
+        if not isinstance(x, dict):
+            continue
+        f, t = x.get('fran'), x.get('till')
+        namn = '%s → %s' % (f, t)
+        if t not in kapitlets or f not in ordning or f == t or ordning[f] > ordning[t] and f not in kapitlets:
+            skal.append('koppling %s borttagen: avsnitten' % namn)
+        elif x.get('sort') not in KARTSORTER:
+            skal.append('koppling %s borttagen: sorten %r' % (namn, x.get('sort')))
+        elif x['sort'] == 'boken' and not _bokkoppling(x, text, rutor):
+            skal.append('koppling %s borttagen: står inte i boken' % namn)
+        elif not any(y['fran'] == f and y['till'] == t for y in kop):
+            kop.append(x)
+    for nr in kapitlets:
+        if isinstance(av.get(nr), dict) and av[nr].get('typ') == 'knyt' and len({y['fran'] for y in kop if y['till'] == nr}) < 2:
+            fel.append('avsnitt %s knyter ihop men har färre än två kopplingar in' % nr)
+    if fel:
+        return None, fel + skal
+    return {'avsnitt': {nr: {'typ': av[nr]['typ'], 'forklaring': av[nr]['forklaring'].strip()} for nr in kapitlets}, 'kopplingar': kop}, skal
+
+
+def karta_ut(arbete, utk, kursmapp):
+    """Kapitlens kartor (resultat/karta-kap<N>.json) kontrollerade och ihopslagna till karta.json.
+    Utfallet per kapitel (skälen, [] = godkänd utan anmärkning) sparas som resultat/karta-kontroll.json."""
+    rm = os.path.join(arbete, 'resultat')
+    ut, utfall = {'avsnitt': {}, 'kopplingar': []}, {}
+    if utk:
+        alla = [a['nr'] for k in utk['kapitel'] for a in k['avsnitt']]
+        for kap in utk['kapitel']:
+            p = os.path.join(rm, 'karta-kap%s.json' % kap['nr'])
+            if not os.path.exists(p):
+                continue
+            k, skal = karta_kontroll(_las(p), [a['nr'] for a in kap['avsnitt']], alla, utk.get('kurstext') or {}, utk.get('rutor') or [])
+            utfall[str(kap['nr'])] = (['utan karta'] if k is None else []) + skal
+            if k:
+                ut['avsnitt'].update(k['avsnitt'])
+                ut['kopplingar'] += k['kopplingar']
+    if utfall:
+        _skriv(os.path.join(rm, 'karta-kontroll.json'), utfall)
+    p = os.path.join(kursmapp, 'karta.json')
+    if ut['avsnitt']:
+        _skriv(p, ut)
+    elif os.path.exists(p):
+        os.remove(p)
+    return utfall
+
+
 def sammanstall(arbete, kursmapp):
     """Dataformatets filer ur utkastet och AI-stegens resultat. Saknade resultat ger tomma delar, inte fel."""
     upp = _las(os.path.join(arbete, 'uppdrag.json'))
@@ -434,6 +532,7 @@ def sammanstall(arbete, kursmapp):
         os.remove(os.path.join(kursmapp, 'karna.json'))
     if tentor:
         _skriv(os.path.join(kursmapp, 'tentor.json'), {'tentor': tentor, 'provtentor': prov})
+    karta_ut(arbete, utk, kursmapp)
     fel = validera.validera(kursmapp)
     return fel
 
@@ -635,6 +734,7 @@ def grupper(arbete, metod='bild', max_uppgifter=40, max_tentor=4, kapitel=None, 
         n = nasta_kapitel(upp, arbete)
         kapitel = [n] if n else []
     kapitel = [str(k) for k in kapitel or []]
+    kartkap = list(kapitel)  # kartan byggs bara i kapitelbygget, inte per avsnitt (kort karta-b1x/02)
     gkap = {str(g['kapitel']): g for g in upp['uppgiftsgrupper']}
     for k in list(kapitel):
         if any(nr in best for nr in kav.get(k, [])) and not os.path.exists(gkap[k]['resultat'] if k in gkap else ''):
@@ -705,6 +805,22 @@ def grupper(arbete, metod='bild', max_uppgifter=40, max_tentor=4, kapitel=None, 
             and (b.get('kapitel') in hela or (b.get('kapitel') is None and forsta in hela))]
     if blad:
         lagg('blad ' + ', '.join(b['nyckel'] for b in blad), 'D', {'blad': blad}, [b['resultat'] for b in blad])
+    # K: kapitlets karta (typ, mening, kopplingar) ur kapitlets text, ett uppdrag per kapitel
+    utk = _las(os.path.join(arbete, 'utkast_bok.json'))
+    if utk:
+        text, tidigare = utk.get('kurstext') or {}, []
+        for k in utk['kapitel']:
+            nr_k = [a['nr'] for a in k['avsnitt']]
+            res = os.path.join(arbete, 'resultat', 'karta-kap%s.json' % k['nr'])
+            if str(k['nr']) in kartkap and not os.path.exists(res):
+                lagg('karta kap ' + str(k['nr']), 'K', {'karta': {
+                    'kapitel': str(k['nr']), 'titel': k['titel'],
+                    'avsnitt_kapitlet': [{'nr': a['nr'], 'titel': a['titel'], 'text': text.get(a['nr'], '')} for a in k['avsnitt']],
+                    'tidigare': list(tidigare),
+                    'rutor': [{x: r.get(x) for x in ('typ', 'nr', 'namn', 'avsnitt', 'sida')} for r in utk.get('rutor') or []
+                              if r.get('avsnitt') in nr_k or r.get('avsnitt') in {a['nr'] for a in tidigare}],
+                    'resultat': res}}, [res])
+            tidigare += [{'nr': a['nr'], 'titel': a['titel']} for a in k['avsnitt']]
     return ut
 
 
@@ -759,7 +875,12 @@ def fyll(arbete, kursmapp, utmapp, karta, versioner=None, kurs_id='<kurs>'):
     _skriv(os.path.join(utmapp, 'minakurser-batch.json'), mk)
     _skriv(skickat_fil, skickat)
     st = _las(os.path.join(docs_mapp, 'status.json'), {}) if ids else {}
-    return {'fel': len(fel), 'felrader': fel[:5], 'utan_adress': len(kvar), 'portal': len(portal), 'minakurser': len(mk), 'status': st}
+    ut = {'fel': len(fel), 'felrader': fel[:5], 'utan_adress': len(kvar), 'portal': len(portal), 'minakurser': len(mk), 'status': st}
+    kk = _las(os.path.join(arbete, 'resultat', 'karta-kontroll.json'))
+    if kk:  # kartans utfall per kapitel, kort (kort karta-b1x/02)
+        ut['karta'] = {k: ('utan karta: ' + (v[1] if len(v) > 1 else '?')) if v[:1] == ['utan karta']
+                       else 'ok' + (', %d kopplingar borttagna' % len(v) if v else '') for k, v in kk.items()}
+    return ut
 
 
 def _ren(t):
