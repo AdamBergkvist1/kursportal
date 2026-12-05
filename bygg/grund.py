@@ -401,7 +401,8 @@ def _korta(m, n):
     for i in range(n - 1, 0, -1):
         if m[i] == ' ' and m[:i].count('$') % 2 == 0:
             return m[:i].rstrip(',;:–- ') + '…'
-    return m[:n - 1] + '…'
+    i = m[:n - 1].rfind('$') if m[:n - 1].count('$') % 2 else -1  # utan mellanslag: kapa före en formel som inte ryms
+    return (m[:i].rstrip() if i > 0 else m[:n - 1]) + '…'
 
 
 def karta_ut(arbete, utk, kursmapp):

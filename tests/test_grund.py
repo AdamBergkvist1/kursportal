@@ -821,6 +821,8 @@ class Karta(unittest.TestCase):
         self.assertTrue(m.endswith('…'))
         self.assertEqual(m.count('$') % 2, 0, 'en formel delas aldrig')
         self.assertEqual(skal, ['avsnitt 2.1: meningen kortad'])
+        m = grund._korta('Ord $' + 'x+' * 70 + 'y$', 110)
+        self.assertEqual(m, 'Ord…', 'en lång formel kapas före, inte mitt i')
 
     def test_overifierad_bokkoppling_tas_bort(self):
         r = self.bra()

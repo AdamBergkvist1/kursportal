@@ -125,10 +125,11 @@ inga bilder eller PDF:er. Skriv `resultat`:
   minst två kopplingar in; hittar du inte två: välj `ny` eller `sam`.
 - `forklaring`: en mening på högst 100 tecken om vad avsnittet handlar om, för en student som bläddrar. Saklig, inga
   värdeord, ingen inledning som "Det här avsnittet". Formler med `$…$` går bra, med skrivreglerna i A (vektorer som
-  `$\vek{u}$`, operatorer som `$\det$`).
+  `$\vek{u}$`, operatorer som `$\det$`). Korrekt svenska, även böjningar ("tripplar", inte "trippler").
 - `kopplingar`: `fran` = avsnittet som behövs först, `till` = ett avsnitt i det här kapitlet. `fran` får vara ett
   tidigare avsnitt i kapitlet eller ett avsnitt i `tidigare`. Bara de kopplingar som betyder något, inte varje
-  föregående avsnitt.
+  föregående avsnitt. `fran` är avsnittet vars idé `till` använder direkt (en definition eller sats därifrån), inte
+  bara det närmast föregående: vektorprodukten bygger på vektorerna, inte nödvändigtvis på skalärprodukten.
   - `sort: "boken"` bara när bokens text för `till` uttryckligen hänvisar till `fran`: till en ruta i `fran`
     ("enligt Sats 1.4") eller "avsnitt 1.2". `kalla` = `{"ruta": "Sats 1.4"}` (typ och nummer som i `rutor`) eller
     `{"sida": N}` (sidan där hänvisningen står). Kopplingar märkta `boken` kontrolleras mot texten och tas bort om
