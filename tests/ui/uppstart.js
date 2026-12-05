@@ -80,6 +80,7 @@ async function storPdf() {
   kolla(/Ny kurs/.test(await page.innerText('h1')) && await page.$('.stegnav') === null && await page.$('[data-nasta]') === null, 'en sida utan steg');
   kolla(JSON.stringify(await page.$$eval('.delrad b', (n) => n.map((x) => x.textContent))) === JSON.stringify(['Gamla tentor', 'Kursbok och blad', 'Videor', 'Övrigt om kursen', 'Inställningar']), 'fem delar i ordning');
   kolla(JSON.stringify(await page.$$eval('.kdel.oppen', (n) => n.map((x) => x.id))) === JSON.stringify(['del-tentor']), 'före släpp är bara Gamla tentor utfälld');
+  kolla(await page.evaluate(() => { const k = document.querySelector('.ensida .kortyta'), b = document.getElementById('byggruta'); return k.scrollHeight <= k.clientHeight + 1 && b && b.getBoundingClientRect().bottom <= k.getBoundingClientRect().bottom + 1; }), 'kortet klipps inte: byggrutan ryms (skärmbild 2026-12-05)');
   kolla(await page.$('[data-bygg="grund"]:not([disabled])') === null, 'Bygg kräver kursnamn');
   kolla(await page.$('[data-vaxel="canvas"]') === null && await page.$('#canvaslank') === null, 'Canvas visas inte (PLAN 3.5)');
   kolla(!/Snabbast att bygga|Lite mer arbete/.test(await text()), 'figurvalet lovar inget om bygget');

@@ -139,7 +139,7 @@
         '<button type="button" class="val" role="radio" aria-checked="' + (fig === 'platta') + '" data-figur="platta"><span class="figbild" data-figbild="platta"></span><b>Platta</b><span>Figurerna ritas från en vinkel.</span></button>' +
         '<button type="button" class="val" role="radio" aria-checked="' + (fig === '3d') + '" data-figur="3d"><span class="figbild" data-figbild="3d"><span class="tips">Dra för att vrida</span></span><b>3D, går att vrida</b><span>För rummet: plan, linjer och ytor går att vrida.</span></button></div></div>' +
         '<div class="vaxlar">' + vaxel('ledtrad', 'Ledtrådsknapp i uppgifterna', 'En knapp som ger nästa lilla steg, inte svaret.') +
-        vaxel('plan', 'Nedräkning till tentan', 'Dagar kvar och hur stor del av kursen du kan, på Start.' + (U.giltigtDatum(k.tentadatum) ? '' : ' Kräver tentadatum.')) + '</div>';
+        vaxel('plan', 'Nedräkning till tentan', 'Dagar kvar till tentan, överst på Start.' + (U.giltigtDatum(k.tentadatum) ? '' : ' Kräver tentadatum.')) + '</div>';
     }
     // klart
     var sm = U.sammanfattning(k);
@@ -399,7 +399,7 @@
     if (k.samladDold) return '<p class="samlad-visa"><button type="button" class="lank" data-samlad-visa>Visa den samlade släppzonen</button></p>';
     return '<div class="falt samlad"><span class="etikett">Alla filer på en gång <span class="svag">(valfritt)</span></span>' +
       '<label class="slapp" data-samlad><input type="file" data-samlad-fil multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.txt,.md,.csv,.json,application/pdf,image/*"' + (assets ? '' : ' disabled') + '>' +
-      '<b>' + (assets ? 'Släpp kursens filer här' : 'Uppladdning kräver att sidan är öppen i Claude') + '</b><span class="mus">Ett hjul visas under draget: släpp i mitten för att sortera filerna in i stegen, eller på en del för att lägga alla där.</span><span class="peka">Tryck för att välja filer. De sorteras in i stegen.</span></label>' +
+      '<b>' + (assets ? 'Släpp kursens filer här' : 'Uppladdning kräver att sidan är öppen i Claude') + '</b><span class="mus">Ett hjul visas under draget: släpp i mitten för att sortera filerna in i delarna nedan, eller på en del för att lägga alla där. PDF, bilder och textfiler.</span><span class="peka">Tryck för att välja filer. De sorteras in i delarna nedan.</span></label>' +
       sorteringsRuta(k) + '<div class="samlad-fot"><button type="button" class="lank" data-samlad-dolj>Dölj</button></div></div>';
   }
   // Gissad grupp per fil. Osäkra PDF:er läses med pdf-lib (sidantal, bokmärken, titel) innan de hamnar i Övrigt.
