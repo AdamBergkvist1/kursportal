@@ -121,6 +121,7 @@ def minimal(m):
 def andra_val(m):
     k = las(m, 'kurs')
     k['installningar'] = {'figur': '3d', 'ledtrad': False, 'plan': True, 'videosok': True, 'intuition': True}
+    k['tentadatum'] = '2099-06-01'  # långt fram, så att nedräkningen alltid syns
     k['varningar'] = []
     skriv(m, 'kurs', k)
 

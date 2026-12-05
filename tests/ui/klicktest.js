@@ -160,6 +160,7 @@ const LATSAS = `
   await page.click('[data-lost="hjalp"]'); await page.waitForTimeout(80);
   await gaTill('#start');
   kolla(/Fortsätt där du var/.test(await text()), 'fortsätt där du var efter besök');
+  kolla(await page.$('.nedrakning') === null, 'ingen nedräkning när reglaget är av (testkursen)');
   kolla(await page.$('.ruta.hjalp'), 'uppgift löst med hjälp syns på Start');
 
   // Sök

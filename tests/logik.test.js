@@ -738,3 +738,20 @@ test('varningsLage: tentadatumet väljs i portalen', () => {
   const utanDb = L.varningsLage([DATUMV], {}, { kurs: 'kurs-ab1', minakurser: 'https://claude.ai/artifact/MK' }).atgarder[0];
   assert.deepStrictEqual([utanDb.typ, utanDb.stegNamn], ['reserv', 'Tentadatum'], 'utan databas: reservtext, ingen knapp till Mina kurser');
 });
+
+test('PLAN 2.5 del 1 (kort 6.7/02 ticket 03): nedräkning till tentan', () => {
+  assert.deepStrictEqual(L.nedrakning('2027-01-15', '2026-12-23'), { dagar: 23, text: '23 dagar till tentan', datum: 'fre 15 jan' });
+  assert.deepStrictEqual(L.nedrakning('2027-01-15', '2027-01-14'), { dagar: 1, text: '1 dag till tentan', datum: 'fre 15 jan' });
+  assert.deepStrictEqual(L.nedrakning('2027-01-15', '2027-01-15'), { dagar: 0, text: 'Tentan är i dag', datum: 'fre 15 jan' });
+  assert.strictEqual(L.nedrakning('2027-01-15', '2027-01-16'), null, 'efter tentan: inget');
+  assert.strictEqual(L.nedrakning('', '2027-01-16'), null);
+  assert.strictEqual(L.nedrakning('15 jan', '2027-01-16'), null, 'ogiltigt datum');
+  assert.strictEqual(L.nedrakning('2027-02-30', '2027-01-16'), null, 'datum som inte finns');
+  // över sommartid: hela dagar, inte timmar
+  assert.strictEqual(L.nedrakning('2027-04-01', '2027-03-27').dagar, 5);
+  // datumet valt i portalen går före kursens
+  assert.strictEqual(L.valtTentadatum({ tentadatum: '2027-02-13' }, { tentadatum: { datum: '2027-01-15' } }), '2027-01-15');
+  assert.strictEqual(L.valtTentadatum({ tentadatum: '2027-02-13' }, {}), '2027-02-13');
+  assert.strictEqual(L.valtTentadatum({}, null), null);
+  assert.strictEqual(L.idagLokal(new Date(2027, 0, 5, 23, 30)), '2027-01-05', 'lokalt datum, inte UTC');
+});

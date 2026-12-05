@@ -608,6 +608,20 @@
   function oppnaLista(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' och ' + a[a.length - 1]; }
   var MANAD = ['januari', 'februari', 'mars', 'april', 'maj', 'juni', 'juli', 'augusti', 'september', 'oktober', 'november', 'december'];
   function datumText(d) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || '')); return m && MANAD[+m[2] - 1] ? +m[3] + ' ' + MANAD[+m[2] - 1] : String(d || ''); }
+  // Nedräkning till tentan på Start (PLAN 2.5 del 1, kort 6.7/02 ticket 03). Hela kalenderdagar, lokalt datum.
+  var VECKODAG = ['sön', 'mån', 'tis', 'ons', 'tor', 'fre', 'lör'], MAN3 = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+  function dagnr(d) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || '')); if (!m) return null;
+    var t = Date.UTC(+m[1], +m[2] - 1, +m[3]), x = new Date(t);
+    return x.getUTCMonth() === +m[2] - 1 && x.getUTCDate() === +m[3] ? t / 864e5 : null;
+  }
+  function nedrakning(datum, idag) {
+    var a = dagnr(idag), b = dagnr(datum); if (a === null || b === null || b < a) return null;
+    var n = b - a, x = new Date(b * 864e5);
+    return { dagar: n, text: n === 0 ? 'Tentan är i dag' : n + (n === 1 ? ' dag' : ' dagar') + ' till tentan', datum: VECKODAG[x.getUTCDay()] + ' ' + x.getUTCDate() + ' ' + MAN3[x.getUTCMonth()] };
+  }
+  function valtTentadatum(kurs, val) { return (val && val.tentadatum && val.tentadatum.datum) || (kurs && kurs.tentadatum) || null; }
+  function idagLokal(d) { d = d || new Date(); var p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
   function varningsLage(lista, val, lage) {
     lage = lage || {}; val = val || {};
     var atgarder = [], upplysningar = [], amnen = [];
@@ -636,6 +650,6 @@
     sokNorm: sokNorm, sokIndex: sokIndex, sok: sok, SOKRUBRIK: SOKRUBRIK,
     uppgiftsFraga: uppgiftsFraga, avsnittsFraga: avsnittsFraga, LEDTRAD: LEDTRAD, LOSNING: LOSNING, samtalDok: samtalDok,
     tentaVikter: tentaVikter, opVikter: opVikter, karnaLista: karnaLista, kapitelSaknas: kapitelSaknas, nastaKapitel: nastaKapitel, inlasta: inlasta, avsnittOlast: avsnittOlast, kapitelLage: kapitelLage, kapitelOlast: kapitelOlast,
-    koTom: koTom, koId: koId, koNamn: koNamn, koLagg: koLagg, koTaBort: koTaBort, koPlats: koPlats, koUpptagen: koUpptagen, koAutoStart: koAutoStart, knappLage: knappLage, byggNotis: byggNotis, opKapitel: opKapitel, opInlast: opInlast, varningsLage: varningsLage, datumText: datumText, VSTEG: VSTEG };
+    koTom: koTom, koId: koId, koNamn: koNamn, koLagg: koLagg, koTaBort: koTaBort, koPlats: koPlats, koUpptagen: koUpptagen, koAutoStart: koAutoStart, knappLage: knappLage, byggNotis: byggNotis, opKapitel: opKapitel, opInlast: opInlast, varningsLage: varningsLage, datumText: datumText, VSTEG: VSTEG, nedrakning: nedrakning, valtTentadatum: valtTentadatum, idagLokal: idagLokal };
   if (typeof module !== 'undefined' && module.exports) module.exports = Logik; else root.Logik = Logik;
 })(this);

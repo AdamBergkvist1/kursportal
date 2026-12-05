@@ -27,7 +27,7 @@ const FORVANTAT = {
   bara_bok: [['#kap-1', (t) => !/Begrepp/.test(t)], ['#start', (t, nav) => !/Tentakärnan|Gamla tentor/.test(nav)]],
   bara_tentor: [['#start', /Gamla tentor/], ['#tentor', /Uppgift 1/]],
   minimal: [['#start', (t, nav) => /Inga uppgifter inlästa/.test(t) && !/Tentakärnan|Gamla tentor/.test(nav)], ['#a-1.1', (t) => !/^(Läs|Titta|Räkna|Tentakärnan)$/m.test(t)]],
-  andra_val: [['#u-1.4', (t) => !/Ledtråd/.test(t)], ['#t-26-01-15-1', (t) => !/Ledtråd/.test(t)], ['#k-K1', (t, nav, harCanvas) => harCanvas]],
+  andra_val: [['#start', /\d+ dagar till tentan · mån 1 jun/], ['#u-1.4', (t) => !/Ledtråd/.test(t)], ['#t-26-01-15-1', (t) => !/Ledtråd/.test(t)], ['#k-K1', (t, nav, harCanvas) => harCanvas]],
 };
 
 (async () => {

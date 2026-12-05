@@ -184,7 +184,9 @@
   }
   function renderStart() {
     var fo = L.fortsatt(I, ST);
-    var h = '<header><h1>Start</h1></header>';
+    // Nedräkningen (PLAN 2.5 del 1, kort 6.7/02): i rubrikraden, så att den syns utan att tränga undan Fortsätt.
+    var nd = INST.plan ? L.nedrakning(L.valtTentadatum(KURS, VAL), L.idagLokal()) : null;
+    var h = '<header class="rubrikrad"><h1>Start</h1>' + (nd ? '<span class="nedrakning' + (nd.dagar === 0 ? ' idag' : '') + '" data-tur="nedrakning">' + (nd.dagar === 0 ? '<b>' + esc(nd.text) + '</b>' : '<b>' + nd.dagar + '</b> ' + esc(nd.text.replace(/^\d+ /, '')) + ' · ' + esc(nd.datum)) + '</span>' : '') + '</header>';
     if (fo) h += '<section class="kort fortsatt" data-tur="fortsatt"><div><div class="liten dampad">' + (fo.ny ? 'Börja här' : 'Fortsätt där du var') + '</div><div class="t">' + esc(fo.titel) + '</div></div><a class="knapp prim" href="' + esc(fo.hash) + '">Fortsätt →</a></section>';
     var vl = varningar();
     if (vl.rad) h += vradHtml(vl);
