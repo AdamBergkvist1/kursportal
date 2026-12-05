@@ -105,6 +105,9 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
 6. Har raden `karna`: logga den en gång med "Tentakärnan: " före, till exempel "Tentakärnan: ok: 21 operationer, 58 av
    64 tentauppgifter kopplade" eller "Tentakärnan: utan överblick: …". Utan överblick är reservläget, inte ett fel:
    rätta inte filerna och starta inte om `karna-skriv` eller `karna-granska`.
+7. Har raden `karna_kapitel`: logga den för varje kapitel, till exempel "Tentakärnan kapitel 2: ok: 5 av 6
+   operationer, 1 underkänd av granskaren". En underkänd eller stoppad operation blir kvar som överblick; det är
+   reservläget, inte ett fel: rätta inte filerna och starta inte om `karna-kapitel` eller `karna-kapitel-granska`.
 
 ## Stegen
 
@@ -217,12 +220,18 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
   - `karna-skriv`: Tentakärnans överblick (kort karna-korning/01), **en gång**: när alla tentors uppgifter är inlästa
     (alla `tentauppgifter` klara) och `resultat/karna.json` saknas. Även i ett avsnittsbygge. Modell enligt `modell_skriv`.
   - `karna-granska`: granskaren av överblicken, när `karna-skriv` är klar. **Alltid körningens egen modell**, aldrig `modell_skriv`.
+  - `karna-kapitel`: Tentakärnans innehåll för kapitlets operationer (Steg, Varför, Fallgrop, Exempel, Öva; kort
+    karna-korning/02). Som `karta`: bara i ett kapitelbygge och bara med en kursbok. Kräver överblicken
+    (`resultat/karna.json`); operationerna är de vars första avsnitt ligger i kapitlet och som saknar steg. Modell
+    enligt `modell_skriv`.
+  - `karna-kapitel-granska`: granskaren av kapitlets innehåll, när `karna-kapitel` är klar. **Alltid körningens egen
+    modell.**
   - det som redan har resultat hoppas över
 - Logga vad som byggs ("Bygger kapitel 2" eller "Bygger avsnitt 2.3").
 - **Varje underagent får:**
   - sökvägen `~/motor/docs/BYGGKORNING-AGENTER.md` och avsnittet med uppdragets namn (till exempel `karta`)
   - sin uppdragsfil (`fil`), med resultatfilernas sökvägar
-  - modellen enligt `modell_skriv` (utom `karna-granska`: körningens egen modell)
+  - modellen enligt `modell_skriv` (utom `karna-granska` och `karna-kapitel-granska`: körningens egen modell)
 - **Starta alla i samma meddelande.** Tentorna granskas inte (BESLUT 2026-11-07; före: en granskare,
   avsnitt C, efter varje tentaskrivare).
 - **När alla `tentauppgifter` är klara:** kör `grupper` igen med samma kapitel. Nu kommer `tentasvar` (och
@@ -231,6 +240,10 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
 - **När `karna-skriv` är klar:** kör `grupper` igen. Nu kommer `karna-granska` med; starta den. Ger `grupper` inget
   `karna-granska` (`karna-skriv` skrev
   ingen fil): gå vidare, kursen blir utan överblick tills vidare.
+- **När överblicken finns efter `fyll`** (`karna` ok på `fyll`-raden) och kapitlet byggs: kör `grupper` igen. Nu
+  kommer `karna-kapitel` med (har kursen redan en överblick, som LA2, kommer den med från början). **När
+  `karna-kapitel` är klar:** kör `grupper` igen; nu kommer `karna-kapitel-granska`. Ger `grupper` inget: gå vidare,
+  operationerna blir kvar som överblick.
 - Efter varje underagent som blir klar: **Påfyllning** (ett `fyll`-anrop och två batchar). Statusen
   visar till exempel "Kapitel 2 klart" eller "Tentornas uppgifter: 13 av 13 klara".
 - Tentor syns i portalen så snart deras uppgifter är skrivna. `fyll` sköter det.
@@ -249,6 +262,12 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
   för den vidare till kursmappen, tar bort kopplingar till tentauppgifter och avsnitt som inte finns, och
   sätter `operationer` på tentauppgifterna. `fyll` skickar den till portalen som dokumentet `innehall/karna`.
 - Körningen skriver aldrig om `resultat/karna.json`.
+- **Innehållet per operation** (kort karna-korning/02): `karna-kapitel` skriver `resultat/karna-kap<N>.json`,
+  `karna-kapitel-granska` skriver `resultat/karna-granskning-kap<N>.json`. `fyll` kontrollerar (utan AI: steg,
+  varför med källa som finns, exemplets form och sympy-räkning med `python3 -I` och tidsgräns 10 s, Öva bara kända
+  uppgifter i operationens avsnitt) och slår ihop det godkända med överblicken i kursmappens `karna.json`, med
+  `kontroll.granskad`. Utfallet och det godkända innehållet sparas i `resultat/karna-kapitel-kontroll.json` (sympy
+  körs en gång per utkast). Ingen andra chans: ett nytt försök bara när Adam tar bort `karna-kap<N>` i Mina kurser.
 
 ### 8b. videor (bara när `kurs.installningar.videosok` är på i `uppdrag.json`)
 - **Hoppa över** (logga "Videor: hoppade över, finns redan" eller "…, avstängt i indata") när indata har

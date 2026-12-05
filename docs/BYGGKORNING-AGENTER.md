@@ -199,6 +199,78 @@ granska det oberoende. Skriv `resultat`:
   `kontroll.granskad`.
 - Svara med en rad: godkända och underkända operationer, borttagna kopplingar.
 
+## `karna-kapitel`: operationernas innehåll för ett kapitel (kort karna-korning/02, BESLUT 2026-12-05)
+
+Uppdragsfilen har `karna_kapitel` med `kapitel`, `titel`, `avsnitt_kapitlet` (nummer, titel och bokens text per
+avsnitt, med sidmarkeringar `[s. N]`), `rutor` (bokens satser, definitioner med mera i kapitlet: `typ`, `nr`, `namn`,
+`avsnitt`, `sida`), `bokuppgifter` (kapitlets uppgifter: `nr`, `avsnitt`, `text`), `operationer` (de operationer i
+Tentakärnan vars första avsnitt ligger i kapitlet: `id`, `namn`, `avsnitt`, `nar`, `givet`, `sokt` och
+`tentauppgifter` med `tenta`, `nr`, `text`) och `resultat`. Läs bara filen, inga bilder eller PDF:er.
+
+**Uppdraget:** för varje operation, det en student behöver för att kunna göra den på tentan. Skriv `resultat`:
+
+```json
+{"operationer": [{"id": "K4",
+  "steg": ["Skriv totalmatrisen $(A \\mid \\vek{b})$.", "Radreducera till trappstegsform.", "Läs av lösningarna bakifrån."],
+  "varfor": {"text": "Radoperationer ändrar inte lösningsmängden.", "kalla": {"ruta": "Sats 2.3"}},
+  "fallgrop": "Att glömma högerledet när en rad multipliceras.",
+  "exempel": {"uppgift": "Lös systemet $x + 2y = 5$, $3x + y = 5$.",
+    "steg": [{"gor": "Skriv totalmatrisen och nolla under det ledande elementet",
+              "kedja": "[[1, 2 | 5], [3, 1 | 5]]{r2 − 3r1} ∼ [[1, 2 | 5], [0, −5 | −10]]"},
+             {"gor": "Läs av bakifrån",
+              "rakning": [{"etikett": "$y$", "v": "\\frac{-10}{-5}", "h": "2"}, {"etikett": "$x$", "v": "5 - 2 \\cdot 2", "h": "1"}]}],
+    "svar": "$x = 1$, $y = 2$",
+    "sympy": {"kod": "x, y = symbols('x y')\nresultat = solve([x + 2*y - 5, 3*x + y - 5], [x, y])", "svar": "{x: 1, y: 2}"}},
+  "ova": ["2.4", "2.7"]}]}
+```
+
+- **Alla** operationer i filen ska med, inga andra. Ändra inte `id`, namn, När, Givet eller Sökt.
+- `steg`: 2–6 korta steg i ordning, en mening var, som en student följer på tentan. Allmänt, inte för ett visst tal.
+- `varfor`: en till tre meningar om varför metoden fungerar, med `kalla`: helst `{"ruta": "<typ> <nr>"}` exakt som i
+  `rutor` (till exempel `"Sats 2.3"`), annars `{"sida": N}` där det står i texten. Bara källor som finns i filen.
+- `fallgrop`: det vanligaste misstaget, en mening. Utelämna hellre än att gissa.
+- `exempel`: **en egen uppgift** av samma form som operationens tentauppgifter men med andra tal. Nämn inga tentor.
+  Räkna den helt, i 1–5 steg. Varje steg enligt mattetillägget (DATAFORMAT): `gor` = kort mening (högst 140 tecken)
+  utan matris; `kedja` = matriskedja `[[…]]{r2 − 3r1} ∼ [[…]]` (flera radoperationer med `;`, bara matriser,
+  radoperationer, `∼` och `⇔`); `rakning` = rader `{"etikett", "v", "h"}` som läses `etikett: v = h` (LaTeX utan `$`
+  i `v` och `h`, med `-` och `\\cdot`, inte `−` och `·`); `varning` (högst 90 tecken) och `varfor` (hopfällt) vid
+  behov. Fallanalys: `fall` = `[{"villkor", "utfall": "en|oandl|ingen", "rad", "text"}]` och då även `svar_fall` =
+  `[{"villkor", "losning"}]` på exemplet. `svar` med `$…$`.
+- `sympy`: kort Python med `from sympy import *` redan gjort. Koden räknar fram svaret **från uppgiftens data** och
+  sätter variabeln `resultat`; `svar` är ditt angivna svar som sympy-uttryck (`"Matrix([3, 7])"`, `"-2"`,
+  `"{x: 1, y: 2}"`, `"[-sqrt(2), sqrt(2)]"`). Vektorer och matriser som `Matrix`, lösningsmängder som listor (ordningen
+  spelar ingen roll), koordinater som tupler. Ett skript kör koden (tidsgräns 10 s) och kräver att `resultat` och
+  `svar` är lika; annars blir operationen utan innehåll. `"sympy": null` bara när uppgiften inte har något svar att
+  räkna (ett bevis, ett resonemang). Skriv inte svaret direkt i `resultat`: räkna det.
+- `ova`: 2–6 av `bokuppgifter` som övar just operationen, i operationens avsnitt, lättast först. Bara nummer som finns.
+- Formler med `$…$` och skrivreglerna i `bokuppgifter` (vektorer som `$\vek{u}$`, operatorer som `$\det$`). Korrekt
+  svenska, sakligt, inga värdeord, ingen inledning som "I den här operationen".
+- Ett skript kontrollerar efteråt (utan AI): tomma steg, varför utan källa som finns, exempel utan uppgift, steg
+  eller svar, och sympy. Det som inte klarar sig blir utan innehåll (bara överblicken visas). Öva-nummer som inte
+  finns i operationens avsnitt tas bort.
+- Svara med en rad: antal operationer, antal exempel med `sympy: null`, och det du var osäker på.
+
+## `karna-kapitel-granska`: granskning av kapitlets operationer (körningens egen modell)
+
+Samma uppdragsfil som `karna-kapitel` plus `utkast` (sökvägen till dess resultat). Läs båda. Du har inte skrivit
+utkastet; granska det oberoende. Skriv `resultat`:
+
+```json
+{"operationer": [{"id": "K4", "godkand": true, "skal": null},
+                 {"id": "K5", "godkand": false, "skal": "Steg 2 delar med en determinant som kan vara noll."}],
+ "sammanfattning": "…"}
+```
+
+- **Varje** operation i utkastet ska ha ett omdöme. En operation som inte står med räknas som underkänd.
+- Räkna om exemplet själv, steg för steg (varje radoperation, varje rad i `rakning`). Kontrollera att stegen och
+  varför stämmer med kapitlets text och att källan säger det som påstås.
+- **Underkänn** (`godkand: false`, med `skal`) när något är matematiskt fel, när stegen inte leder till svaret, när
+  exemplet inte liknar operationens tentauppgifter, när källan inte stöder varför, eller när svenskan är så fel att
+  det stör. Godkänn när det är riktigt, även om du hade skrivit annorlunda. Ändra inte texten.
+- En underkänd operation blir kvar som ren överblick (När, Givet, Sökt, tentor); den byggs inte om. Bara det du
+  godkänt visas med Steg, Exempel och Öva.
+- Svara med en rad: godkända och underkända operationer, med skälen i korthet.
+
 ## `videosok`: videosöket för ett kapitel
 
 > **Används inte sedan 2026-11-29** (BESLUT: skriptsöket, `videor.py kor`). Står kvar som reserv om skriptets

@@ -1030,3 +1030,177 @@ class KarnaOverblick(unittest.TestCase):
         self.assertTrue(rad['karna'].startswith('utan överblick: '), rad['karna'])
         self.assertFalse(os.path.exists(os.path.join(rm, 'karna.json')))
         self.assertFalse(os.path.exists(os.path.join(km, 'karna.json')))
+
+
+class KarnaKapitel(unittest.TestCase):
+    """Kort karna-korning/02: kapitelbygget fyller operationernas innehåll (uppdragen karna-kapitel och
+    karna-kapitel-granska, BESLUT 2026-12-05)."""
+
+    arbete = Grupper.arbete
+
+    def overblick(self):
+        return {'grupper': [{'rubrik': 'Vektorer', 'operationer': ['K1', 'K3']}, {'rubrik': 'System', 'operationer': ['K2']}],
+                'operationer': [
+                    {'id': 'K1', 'namn': 'Addera vektorer', 'avsnitt': ['1.1'], 'nar': 'n', 'givet': 'g', 'sokt': 's',
+                     'tentor': [{'tenta': '25-01-10', 'nr': '1'}], 'kontroll': {'auto': True, 'granskad': '2026-11-07'}},
+                    {'id': 'K2', 'namn': 'Lösa system', 'avsnitt': ['2.1'], 'nar': 'n', 'givet': 'g', 'sokt': 's',
+                     'tentor': [{'tenta': '25-01-10', 'nr': '2'}], 'kontroll': {'auto': True, 'granskad': '2026-11-07'}},
+                    {'id': 'K3', 'namn': 'Räkna vinkeln', 'avsnitt': ['2.1', '1.2'], 'nar': 'n', 'givet': 'g', 'sokt': 's',
+                     'tentor': [], 'kontroll': {'auto': True, 'granskad': '2026-11-07'}}],
+                'regler': []}
+
+    def med_overblick(self, ka=None):
+        arb, upp = self.arbete()
+        KarnaOverblick.tentor_klara(self, upp)
+        json.dump(ka or self.overblick(), open(os.path.join(arb, 'resultat', 'karna.json'), 'w'))
+        return arb, upp
+
+    def innehall(self, oid='K1', **andra):
+        o = {'id': oid, 'steg': ['Addera koordinatvis.'], 'varfor': {'text': 'Definitionen.', 'kalla': {'ruta': 'Definition 1.1'}},
+             'fallgrop': 'Att blanda ihop ordningen.', 'ova': ['1.1', '1.2'],
+             'exempel': {'uppgift': 'Beräkna $(1, 2) + (2, 5)$.', 'steg': [{'gor': 'Addera koordinatvis', 'rakning': [{'etikett': '', 'v': '(1+2, 2+5)', 'h': '(3, 7)'}]}],
+                         'svar': '$(3, 7)$', 'kalla': {'egen': True},
+                         'sympy': {'kod': 'resultat = Matrix([1, 2]) + Matrix([2, 5])', 'svar': 'Matrix([3, 7])'}}}
+        o.update(andra)
+        return o
+
+    def kontroll(self, ops, sympy=lambda s: (True, None)):
+        return grund.karna_kapitel_kontroll({'operationer': ops}, {'K1': ['1.1'], 'K3': ['2.1', '1.2']},
+                                            {'1.1': ['1.1', '1.2'], '1.2': ['1.3'], '2.1': ['2.1']},
+                                            {'Definition 1.1', 'Sats 1.2'}, ['24-06-01'], sympy)
+
+    def kapitelgrupp(self, arb, **val):
+        return [x for x in grund.grupper(arb, 'bild', **val) if x['avsnitt'] in ('karna-kapitel', 'karna-kapitel-granska')]
+
+    def test_uppdraget_i_kapitelbygget_med_operationerna_vars_forsta_avsnitt_ligger_dar(self):
+        arb, upp = self.arbete()
+        self.assertEqual(self.kapitelgrupp(arb, kapitel=['1']), [], 'utan överblick: inget kapitelinnehåll')
+        arb, upp = self.med_overblick()
+        gr = self.kapitelgrupp(arb, kapitel=['1'])
+        self.assertEqual([x['avsnitt'] for x in gr], ['karna-kapitel'])
+        d = json.load(open(gr[0]['fil']))['karna_kapitel']
+        self.assertEqual([o['id'] for o in d['operationer']], ['K1', 'K3'], 'K3:s första avsnitt (1.2) ligger i kapitel 1')
+        self.assertEqual(d['operationer'][0]['tentauppgifter'][0]['text'], 'Beräkna.')
+        self.assertEqual(sorted(d['operationer'][0]), ['avsnitt', 'givet', 'id', 'namn', 'nar', 'sokt', 'tentauppgifter'])
+        self.assertEqual([a['nr'] for a in d['avsnitt_kapitlet']], ['1.1', '1.2'])
+        self.assertTrue(d['avsnitt_kapitlet'][0]['text'])
+        self.assertEqual(sorted(u['nr'] for u in d['bokuppgifter']), ['1.1', '1.2', '1.3'], 'bara kapitlets bokuppgifter')
+        self.assertTrue(all(r['avsnitt'] in ('1.1', '1.2') for r in d['rutor']))
+        self.assertTrue(d['resultat'].endswith('resultat/karna-kap1.json'))
+        self.assertEqual(self.kapitelgrupp(arb, avsnitt=['1.2']), [], 'aldrig i ett avsnittsbygge')
+        k2 = json.load(open(self.kapitelgrupp(arb, kapitel=['2'])[0]['fil']))['karna_kapitel']
+        self.assertEqual([o['id'] for o in k2['operationer']], ['K2'])
+
+    def test_hoppas_over_nar_innehallet_finns_och_granskas_en_gang(self):
+        ka = self.overblick()
+        ka['operationer'][0]['steg'] = ['Klart sedan tidigare.']
+        arb, upp = self.med_overblick(ka)
+        d = json.load(open(self.kapitelgrupp(arb, kapitel=['1'])[0]['fil']))['karna_kapitel']
+        self.assertEqual([o['id'] for o in d['operationer']], ['K3'], 'K1 har redan innehåll')
+        ka['operationer'][2]['steg'] = ['Också klart.']
+        arb, upp = self.med_overblick(ka)
+        self.assertEqual(self.kapitelgrupp(arb, kapitel=['1']), [], 'allt har innehåll')
+        arb, upp = self.med_overblick()
+        rm = os.path.join(arb, 'resultat')
+        json.dump({'operationer': [self.innehall()]}, open(os.path.join(rm, 'karna-kap1.json'), 'w'))
+        gr = self.kapitelgrupp(arb, kapitel=['1'])
+        self.assertEqual([x['avsnitt'] for x in gr], ['karna-kapitel-granska'])
+        d = json.load(open(gr[0]['fil']))['karna_kapitel']
+        self.assertTrue(d['utkast'].endswith('karna-kap1.json'))
+        self.assertTrue(d['resultat'].endswith('karna-granskning-kap1.json'))
+        json.dump({'operationer': []}, open(os.path.join(rm, 'karna-granskning-kap1.json'), 'w'))
+        self.assertEqual(self.kapitelgrupp(arb, kapitel=['1']), [], 'ingen andra chans')
+
+    def test_sympy_kontrollen(self):
+        ok = {'kod': 'A = Matrix([[1, 2], [3, 4]])\nresultat = A.det()', 'svar': '-2'}
+        self.assertEqual(grund.karna_sympy(ok), (True, None))
+        self.assertEqual(grund.karna_sympy(None), (True, None), 'resonemangsuppgift')
+        self.assertFalse(grund.karna_sympy(dict(ok, svar='2'))[0])
+        self.assertTrue(grund.karna_sympy({'kod': 'resultat = Matrix([1, 2]) + Matrix([2, 5])', 'svar': 'Matrix([3, 7])'})[0])
+        self.assertTrue(grund.karna_sympy({'kod': 'x = symbols("x")\nresultat = solve(x**2 - 2, x)', 'svar': '[-sqrt(2), sqrt(2)]'})[0])
+        self.assertTrue(grund.karna_sympy({'kod': 'resultat = Matrix([[2, 0], [0, 3]]).eigenvals()', 'svar': '{2: 1, 3: 1}'})[0])
+        self.assertTrue(grund.karna_sympy({'kod': 'resultat = sqrt(8)', 'svar': '2*sqrt(2)'})[0])
+        self.assertFalse(grund.karna_sympy({'kod': 'resultat = 1/0', 'svar': '1'})[0], 'fel i koden')
+        self.assertFalse(grund.karna_sympy({'kod': 'x = 1', 'svar': '1'})[0], 'resultat saknas')
+        self.assertFalse(grund.karna_sympy({'kod': 'resultat = 1'})[0], 'svaret saknas')
+        ok_, skal = grund.karna_sympy({'kod': 'while True: pass', 'svar': '1'}, tidsgrans=2)
+        self.assertFalse(ok_)
+        self.assertIn('tidsgräns', skal)
+
+    def test_bra_innehall_godkanns_och_sympy_stannar_i_mellanresultatet(self):
+        k, skal = self.kontroll([self.innehall(), self.innehall('K3', ova=['1.3'])])
+        self.assertEqual(skal, [])
+        self.assertEqual(sorted(k), ['K1', 'K3'])
+        self.assertNotIn('sympy', k['K1']['exempel'])
+        self.assertEqual(k['K1']['exempel']['kalla'], {'egen': True})
+        self.assertEqual(k['K1']['ova'], ['1.1', '1.2'])
+        self.assertEqual(sorted(k['K1']), ['exempel', 'fallgrop', 'ova', 'steg', 'varfor'])
+
+    def test_kontrollen_lagar_smafel(self):
+        o = self.innehall(ova=['1.1', '1.3', '9.9', '1.1'])  # 1.3 hör till avsnitt 1.2, inte K1:s
+        o['exempel']['kalla'] = {'sida': 3}
+        k, skal = self.kontroll([o])
+        self.assertEqual(k['K1']['ova'], ['1.1'], 'andra avsnitt, okända och dubbla bort')
+        self.assertEqual(k['K1']['exempel']['kalla'], {'egen': True})
+        self.assertTrue(skal)
+        k, _ = self.kontroll([self.innehall(fallgrop=None)])
+        self.assertNotIn('fallgrop', k['K1'], 'fallgropen är valfri')
+
+    def test_det_som_inte_gar_att_laga_ger_operationen_utan_kapitelinnehall(self):
+        andringar = [lambda o: o.update(steg=[]), lambda o: o.update(steg=['  ']), lambda o: o.pop('varfor'),
+                     lambda o: o.update(varfor={'text': 'x', 'kalla': {'ruta': 'Sats 9.9'}}),
+                     lambda o: o.update(varfor={'text': '', 'kalla': {'ruta': 'Sats 1.2'}}),
+                     lambda o: o['exempel'].update(steg=[]), lambda o: o['exempel'].update(svar=''),
+                     lambda o: o['exempel'].update(uppgift='Som i tentan 24-06-01.'),
+                     lambda o: o['exempel'].pop('sympy'), lambda o: o.update(exempel=None)]
+        for andra in andringar:
+            o = self.innehall(); andra(o)
+            k, skal = self.kontroll([o, self.innehall('K3', ova=[])])
+            self.assertEqual(sorted(k), ['K3'], o)
+            self.assertTrue(skal)
+        k, skal = self.kontroll([self.innehall('K2'), self.innehall()])
+        self.assertEqual(sorted(k), ['K1'], 'K2 hör inte till kapitlet')
+        k, skal = self.kontroll([self.innehall()], sympy=lambda s: (False, 'svaret stämmer inte'))
+        self.assertEqual(k, {})
+        self.assertIn('svaret stämmer inte', skal[0])
+        k, _ = self.kontroll([self.innehall(exempel=dict(self.innehall()['exempel'], sympy=None))], sympy=grund.karna_sympy)
+        self.assertEqual(sorted(k), ['K1'], 'sympy: null tillåts')
+        self.assertEqual(grund.karna_kapitel_kontroll('trasigt', {'K1': ['1.1']}, {}, set(), [], None)[0], {})
+
+    def test_sammanstall_slar_ihop_overblick_och_kapitel(self):
+        arb, upp = self.med_overblick()
+        rm = os.path.join(arb, 'resultat')
+        fore = open(os.path.join(rm, 'karna.json')).read()
+        json.dump({'operationer': [self.innehall(), self.innehall('K3', ova=['1.3'])]}, open(os.path.join(rm, 'karna-kap1.json'), 'w'))
+        km = os.path.join(arb, '..', 'kurs-kap')
+        self.assertEqual(grund.sammanstall(arb, km), [])
+        self.assertFalse(any('steg' in o for o in json.load(open(os.path.join(km, 'karna.json')))['operationer']), 'utan granskning: bara överblick')
+        json.dump({'operationer': [{'id': 'K1', 'godkand': True}, {'id': 'K3', 'godkand': False, 'skal': 'fel formel'}]},
+                  open(os.path.join(rm, 'karna-granskning-kap1.json'), 'w'))
+        rad = grund.fyll(arb, km, os.path.join(arb, '..', 'ut-kap'), os.path.join(arb, 'bilder.json'))
+        self.assertEqual(rad['fel'], 0, rad)
+        self.assertEqual(rad['karna_kapitel'], {'1': 'ok: 1 av 2 operationer, 1 underkänd av granskaren'})
+        ka = json.load(open(os.path.join(km, 'karna.json')))
+        ov = self.overblick()
+        self.assertEqual([o['id'] for o in ka['operationer']], ['K1', 'K2', 'K3'], 'id:n och ordning oförändrade')
+        self.assertEqual(ka['grupper'], ov['grupper'])
+        for o, f in zip(ka['operationer'], ov['operationer']):
+            self.assertEqual({x: o[x] for x in ('namn', 'avsnitt', 'nar', 'tentor')}, {x: f[x] for x in ('namn', 'avsnitt', 'nar', 'tentor')})
+        k1, k3 = ka['operationer'][0], ka['operationer'][2]
+        self.assertEqual(k1['steg'], ['Addera koordinatvis.'])
+        self.assertNotIn('sympy', k1['exempel'])
+        self.assertTrue(k1['kontroll']['granskad'])
+        self.assertNotIn('steg', k3, 'underkänd: kvar som ren överblick')
+        self.assertEqual(k3['kontroll'], ov['operationer'][2]['kontroll'])
+        self.assertEqual(open(os.path.join(rm, 'karna.json')).read(), fore, 'överblicken skrivs aldrig om')
+        kk = json.load(open(os.path.join(rm, 'karna-kapitel-kontroll.json')))
+        self.assertEqual(kk['1']['godkanda'], ['K1'])
+        # samma utfall nästa gång, utan att sympy körs om
+        datum = k1['kontroll']['granskad']
+        orig = grund.karna_sympy
+        grund.karna_sympy = lambda *a, **k: self.fail('sympy körs om')
+        try:
+            grund.sammanstall(arb, km)
+        finally:
+            grund.karna_sympy = orig
+        self.assertEqual(json.load(open(os.path.join(km, 'karna.json')))['operationer'][0]['kontroll']['granskad'], datum)

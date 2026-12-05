@@ -538,6 +538,8 @@ def sammanstall(arbete, kursmapp):
     # som inte finns (än) tas bort, och tentauppgifterna får sina operationer ur kopplingarna
     karna_ut(arbete, upp)
     ka = _las(os.path.join(arbete, 'resultat', 'karna.json'))
+    # kapitlens innehåll per operation (karna-kapitel, kort karna-korning/02); överblicken på disk rörs inte
+    ka = karna_kapitel_ut(arbete, upp, utk, ka, {'%s %s' % (r['typ'], r['nr']) for r in st['rutor']}, prov)
     if ka and ka.get('operationer'):
         finns = {(t['id'], str(x.get('nr'))): x for t in tentor for x in t.get('uppgifter') or []}
         for o in ka['operationer']:
@@ -843,6 +845,11 @@ def grupper(arbete, metod='bild', max_uppgifter=40, max_tentor=4, kapitel=None, 
     k = karna_uppdrag(arbete, upp, utk)
     if k:
         lagg(k[0], k[1], {'karna': k[2]}, [k[2]['resultat']])
+    # karna-kapitel och karna-kapitel-granska: operationernas innehåll, i kapitelbygget som kartan (kort karna-korning/02)
+    for kap in kartkap:
+        k = karna_kapitel_uppdrag(arbete, upp, utk, kap)
+        if k:
+            lagg(k[0], k[1], {'karna_kapitel': k[2]}, [k[2]['resultat']])
     return ut
 
 
@@ -1009,6 +1016,239 @@ def karna_ut(arbete, upp):
     return utfall
 
 
+KARNA_KAPITEL_KONTROLL = 'karna-kapitel-kontroll.json'
+SYMPY_TIDSGRANS = 10  # sekunder per exempel (spec karna-korning)
+
+
+def _karna_kap(rm, kap):
+    return os.path.join(rm, 'karna-kap%s.json' % kap), os.path.join(rm, 'karna-granskning-kap%s.json' % kap)
+
+
+def _forsta_kapitel(o, avs_kap):
+    """Kapitlet där operationens första avsnitt (lägsta nummer) ligger; där byggs dess innehåll (spec karna-korning)."""
+    av = [a for a in o.get('avsnitt') or [] if a in avs_kap]
+    return avs_kap[min(av, key=_avsnr)] if av else None
+
+
+def _bokuppgifter_text(upp, utk):
+    """Bokens uppgifter {nr: (avsnitt, text)}: den inlästa texten om den finns, annars PDF:ens."""
+    ai = {}
+    for g in upp['uppgiftsgrupper']:
+        ai.update(_las(g['resultat'], {}) or {})
+        for nr in {u['avsnitt'] for u in g['uppgifter'] if u.get('avsnitt')}:
+            ai.update(_las(avs_resultat(g, nr), {}) or {})
+    return {nr: (x['avsnitt'], (ai.get(nr) or {}).get('text') or _ren(x['text'])) for nr, x in utk['uppgifter'].items()}
+
+
+def karna_kapitel_uppdrag(arbete, upp, utk, kap):
+    """Uppdraget karna-kapitel (skriv innehållet för kapitlets operationer) eller karna-kapitel-granska, eller None.
+    Kapitlets operationer = de vars första avsnitt ligger i kapitlet. Kräver överblicken (resultat/karna.json) och
+    kursboken. Hoppas över när alla kapitlets operationer redan har steg; ingen andra chans när utkast och
+    granskning finns."""
+    rm = os.path.join(arbete, 'resultat')
+    ka = _las(os.path.join(rm, 'karna.json'))
+    if not utk or not ka or not ka.get('operationer'):
+        return None
+    kav = _kap_av(upp)
+    avs_kap = {nr: k for k, v in kav.items() for nr in v}
+    ops = [o for o in ka['operationer'] if _forsta_kapitel(o, avs_kap) == str(kap) and not o.get('steg')]
+    utkast, gransk = _karna_kap(rm, kap)
+    if not ops or os.path.exists(gransk):
+        return None
+    kapitlet = next((k for k in utk['kapitel'] if str(k['nr']) == str(kap)), None)
+    if not kapitlet:
+        return None
+    nr_k = [a['nr'] for a in kapitlet['avsnitt']]
+    text, tu = utk.get('kurstext') or {}, _tentauppgifter(upp)
+    data = {'kapitel': str(kap), 'titel': kapitlet['titel'],
+            'avsnitt_kapitlet': [{'nr': a['nr'], 'titel': a['titel'], 'text': text.get(a['nr'], '')} for a in kapitlet['avsnitt']],
+            'rutor': [{x: r.get(x) for x in ('typ', 'nr', 'namn', 'avsnitt', 'sida')} for r in utk.get('rutor') or [] if r.get('avsnitt') in nr_k],
+            'bokuppgifter': [{'nr': nr, 'avsnitt': a, 't': t} for nr, (a, t) in _bokuppgifter_text(upp, utk).items() if a in nr_k],
+            'operationer': [{'id': o['id'], 'namn': o.get('namn'), 'avsnitt': o.get('avsnitt'), 'nar': o.get('nar'),
+                             'givet': o.get('givet'), 'sokt': o.get('sokt'),
+                             'tentauppgifter': [{'tenta': t['tenta'], 'nr': t['nr'], 'text': (tu.get((t['tenta'], str(t['nr']))) or {}).get('text')}
+                                                for t in o.get('tentor') or []]} for o in ops]}
+    for u in data['bokuppgifter']:
+        u['text'] = u.pop('t')
+    if not os.path.exists(utkast):
+        return 'karna kapitel %s' % kap, 'karna-kapitel', dict(data, resultat=utkast)
+    return 'karna kapitel %s granska' % kap, 'karna-kapitel-granska', dict(data, utkast=utkast, resultat=gransk)
+
+
+_SYMPY_PROGRAM = """from sympy import *
+from sympy.sets.sets import Set as _Mangd
+
+
+def _lika(a, b):
+    if isinstance(a, dict) and isinstance(b, dict):
+        return len(a) == len(b) and all(any(_lika(k, k2) and _lika(v, b[k2]) for k2 in b) for k, v in a.items())
+    if isinstance(a, tuple) and isinstance(b, tuple):
+        return len(a) == len(b) and all(_lika(x, y) for x, y in zip(a, b))
+    if isinstance(a, (list, set, frozenset, _Mangd)) and isinstance(b, (list, set, frozenset, _Mangd)):
+        a, b = list(a), list(b)  # lösningsmängder: ordningen spelar ingen roll
+        return len(a) == len(b) and all(any(_lika(x, y) for y in b) for x in a) and all(any(_lika(x, y) for x in a) for y in b)
+    try:
+        if a == b:
+            return True
+    except Exception:
+        pass
+    try:
+        A, B = sympify(a), sympify(b)
+        if hasattr(A, 'shape') or hasattr(B, 'shape'):
+            return getattr(A, 'shape', None) == getattr(B, 'shape', None) and all(simplify(x - y) == 0 for x, y in zip(A, B))
+        return simplify(A - B) == 0
+    except Exception:
+        return False
+
+
+%s
+
+_angivet = eval(%r)
+print('LIKA' if _lika(resultat, _angivet) else 'OLIKA: ' + str(resultat)[:200])
+"""
+
+
+def karna_sympy(s, tidsgrans=SYMPY_TIDSGRANS):
+    """Exemplets sympy-kontroll (spec karna-korning): s = {"kod", "svar"}; koden ska sätta variabeln resultat och
+    svar är det angivna svaret som sympy-uttryck. Körs med python3 -I i en tom mapp, med tidsgräns. Ger (ok, skäl).
+    s = None: ingen räkning att kontrollera (bevis, resonemang), godkänns."""
+    import tempfile
+    if s is None:
+        return True, None
+    if not isinstance(s, dict) or not isinstance(s.get('kod'), str) or not isinstance(s.get('svar'), str) or not s['svar'].strip():
+        return False, 'sympy har fel form'
+    with tempfile.TemporaryDirectory() as d:
+        p = os.path.join(d, 'kontroll.py')
+        with open(p, 'w') as f:
+            f.write(_SYMPY_PROGRAM % (s['kod'], s['svar']))
+        try:
+            r = subprocess.run([sys.executable, '-I', p], cwd=d, capture_output=True, text=True, timeout=tidsgrans)
+        except subprocess.TimeoutExpired:
+            return False, 'sympy: över tidsgränsen (%d s)' % tidsgrans
+    rad = (r.stdout.strip().splitlines() or [''])[-1]
+    if r.returncode == 0 and rad == 'LIKA':
+        return True, None
+    if r.returncode == 0:
+        return False, 'sympy: svaret stämmer inte (räknat: %s)' % rad[7:]
+    return False, 'sympy: koden gick inte att köra (%s)' % ((r.stderr.strip().splitlines() or ['?'])[-1][:200])
+
+
+def _text(x):
+    return isinstance(x, str) and bool(x.strip())
+
+
+def karna_kapitel_kontroll(r, ops, uppg_per_avsnitt, rutor, provtentor, sympy):
+    """Kontrollen av kapitlets innehåll, utan AI (kort karna-korning/02). ops = {id: avsnitt} för kapitlets
+    operationer, uppg_per_avsnitt = {avsnitt: [bokens uppgifter]}, rutor = {"Sats 1.2", …}, sympy = karna_sympy.
+    Ger ({id: innehåll}, skäl). Lagas: Öva behåller bara kända uppgifter i operationens avsnitt, exemplets källa blir
+    {"egen": true}, sympy tas bort. Operationen blir utan kapitelinnehåll vid tomma steg, varför utan text eller
+    med en källa som inte finns, exempel utan uppgift, steg eller svar, sympy saknas eller underkänd, eller
+    exempel som nämner en provtenta."""
+    if not isinstance(r, dict) or not isinstance(r.get('operationer'), list):
+        return {}, ['kapitlets innehåll saknas eller har fel form']
+    ut, skal, sedda = {}, [], set()
+    for o in r['operationer']:
+        oid = o.get('id') if isinstance(o, dict) else None
+        if oid not in ops:
+            skal.append('%r hör inte till kapitlet' % (oid,))
+            continue
+        if oid in sedda:
+            skal.append('%s finns dubbelt, den andra bort' % oid)
+            continue
+        sedda.add(oid)
+        fel = []
+        steg = [x.strip() for x in o.get('steg') or [] if _text(x)] if isinstance(o.get('steg'), list) else []
+        if not steg:
+            fel.append('steg saknas')
+        v = o.get('varfor')
+        k = v.get('kalla') if isinstance(v, dict) else None
+        if not isinstance(v, dict) or not _text(v.get('text')):
+            fel.append('varför saknas')
+        elif not (isinstance(k, dict) and ((k.get('ruta') in rutor) or (isinstance(k.get('sida'), int) and not isinstance(k.get('sida'), bool)))):
+            fel.append('varför: källan %s finns inte' % json.dumps(k, ensure_ascii=False))
+        ex = o.get('exempel')
+        if not isinstance(ex, dict):
+            fel.append('exempel saknas')
+        else:
+            if not _text(ex.get('uppgift')) or not _text(ex.get('svar')):
+                fel.append('exemplet saknar uppgift eller svar')
+            if not isinstance(ex.get('steg'), list) or not ex['steg'] or not all(isinstance(x, dict) and _text(x.get('gor')) for x in ex['steg']):
+                fel.append('exemplets steg saknas eller saknar gor')
+            synligt = json.dumps({x: y for x, y in ex.items() if x != 'sympy'}, ensure_ascii=False)
+            for p in provtentor:
+                if p in synligt:
+                    fel.append('exemplet nämner provtentan %s' % p)
+            if 'sympy' not in ex:
+                fel.append('exemplet saknar sympy')
+            if not fel:
+                ok, sk = sympy(ex.get('sympy'))
+                if not ok:
+                    fel.append(sk or 'sympy underkänd')
+        if fel:
+            skal.append('%s utan kapitelinnehåll: %s' % (oid, '; '.join(fel)))
+            continue
+        kanda = [u for a in ops[oid] for u in uppg_per_avsnitt.get(a, [])]
+        ova_in = [str(x) for x in o.get('ova') or []] if isinstance(o.get('ova'), list) else []
+        ova = list(dict.fromkeys(x for x in ova_in if x in kanda))
+        if len(ova) < len(ova_in):
+            skal.append('%s: %d uppgifter under Öva borttagna (andra avsnitt, okända eller dubbla)' % (oid, len(ova_in) - len(ova)))
+        if ex.get('kalla') != {'egen': True}:
+            skal.append('%s: exemplets källa satt till egen' % oid)
+        c = {'steg': steg, 'varfor': {'text': v['text'].strip(), 'kalla': k},
+             'exempel': dict({x: y for x, y in ex.items() if x != 'sympy'}, kalla={'egen': True}), 'ova': ova}
+        if _text(o.get('fallgrop')):
+            c['fallgrop'] = o['fallgrop'].strip()
+        ut[oid] = c
+    for oid in ops:
+        if oid not in sedda:
+            skal.append('%s saknas i utkastet' % oid)
+    return ut, skal
+
+
+def karna_kapitel_ut(arbete, upp, utk, ka, rutor, provtentor):
+    """Slår ihop överblicken ka med kapitlens godkända innehåll (resultat/karna-kap<N>.json + granskningen), utan att
+    röra id:n, tentor eller grupper. Utfallet per kapitel sparas i resultat/karna-kapitel-kontroll.json med det
+    godkända innehållet och datumet, så att sympy körs en gång per utkast och granskad-datumet står still."""
+    import hashlib
+    rm = os.path.join(arbete, 'resultat')
+    if not utk or not ka or not ka.get('operationer'):
+        return ka
+    kav = _kap_av(upp)
+    avs_kap = {nr: k for k, v in kav.items() for nr in v}
+    per_avs = {}
+    for nr, x in utk['uppgifter'].items():
+        per_avs.setdefault(x['avsnitt'], []).append(nr)
+    kk_p = os.path.join(rm, KARNA_KAPITEL_KONTROLL)
+    kk, andrat = _las(kk_p, {}) or {}, False
+    ops = {o['id']: o for o in ka['operationer']}
+    for kap in sorted(kav, key=_avsnr):
+        u, g = _karna_kap(rm, kap)
+        if not (os.path.exists(u) and os.path.exists(g)):
+            continue
+        with open(u, 'rb') as f1, open(g, 'rb') as f2:
+            h = hashlib.sha1(f1.read() + b'\0' + f2.read()).hexdigest()
+        post = kk.get(kap)
+        if not post or post.get('avtryck') != h:
+            kapops = {oid: o['avsnitt'] for oid, o in ops.items() if _forsta_kapitel(o, avs_kap) == kap and not o.get('steg')}
+            inn, skal = karna_kapitel_kontroll(_las(u), kapops, per_avs, rutor, provtentor, karna_sympy)
+            dom = {x.get('id'): x for x in (_las(g, {}) or {}).get('operationer') or [] if isinstance(x, dict)} \
+                if isinstance(_las(g), dict) else {}
+            godk = [oid for oid in inn if (dom.get(oid) or {}).get('godkand') is True]
+            for oid in inn:
+                if oid not in godk:
+                    skal.append('%s underkänd av granskaren: %s' % (oid, (dom.get(oid) or {}).get('skal') or 'inte bedömd'))
+            post = {'avtryck': h, 'datum': time.strftime('%Y-%m-%d'), 'operationer': len(kapops), 'godkanda': godk,
+                    'underkanda': len(inn) - len(godk), 'stoppade': len(kapops) - len(inn),
+                    'innehall': {oid: inn[oid] for oid in godk}, 'skal': skal}
+            kk[kap], andrat = post, True
+        for oid in post['godkanda']:
+            if oid in ops and not ops[oid].get('steg'):
+                ops[oid].update(post['innehall'][oid], kontroll={'auto': True, 'granskad': post['datum']})
+    if andrat:
+        _skriv(kk_p, kk)
+    return ka
+
+
 def fyll(arbete, kursmapp, utmapp, karta, versioner=None, kurs_id='<kurs>'):
     """Ett steg efter varje färdig AI-del (BYGGKORNING "Påfyllning"): sammanställ, skriv om bilderna,
     gör påfyllningsdokumenten och mellanresultaten, och skriv färdiga skrivningar för ArtifactData batch:
@@ -1070,6 +1310,11 @@ def fyll(arbete, kursmapp, utmapp, karta, versioner=None, kurs_id='<kurs>'):
         ut['karna'] = ('ok: %d operationer, %d av %d tentauppgifter kopplade' % (kt['operationer'], kt['kopplade'], kt['tentauppgifter'])
                        + (', %d rättelser' % len(kt['skal']) if kt['skal'] else '')) if kt.get('ok') \
             else 'utan överblick: ' + (kt['skal'][-1] if kt.get('skal') else '?')
+    kkk = _las(os.path.join(arbete, 'resultat', KARNA_KAPITEL_KONTROLL))
+    if kkk:  # kapitlens innehåll i Tentakärnan (kort karna-korning/02)
+        ut['karna_kapitel'] = {k: 'ok: %d av %d operationer' % (len(v['godkanda']), v['operationer'])
+                               + (', %d %s av granskaren' % (v['underkanda'], 'underkänd' if v['underkanda'] == 1 else 'underkända') if v['underkanda'] else '')
+                               + (', %d stoppade av kontrollen' % v['stoppade'] if v['stoppade'] else '') for k, v in kkk.items()}
     return ut
 
 
