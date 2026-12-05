@@ -800,3 +800,11 @@ test('tittaFor: handplockade först, sedan godkända videor för operationens av
   assert.deepStrictEqual(h.fler.map((v) => v.id), ['testvid0003', 'forslag0001'], 'en handplockad visas inte igen');
   assert.deepStrictEqual(L.tittaFor(i, { id: 'T' }), { valda: [], fler: [] });
 });
+
+test('scrollVidByte: byte av operation i Tentakärnan behåller läget (Adam 2026-12-05)', () => {
+  assert.strictEqual(L.scrollVidByte(L.lasHash('#k-K2'), L.lasHash('#k-K3')), 'behall');
+  assert.strictEqual(L.scrollVidByte(L.lasHash('#karna'), L.lasHash('#k-K3')), 'behall');
+  assert.strictEqual(L.scrollVidByte(L.lasHash('#start'), L.lasHash('#k-K3')), 'topp');
+  assert.strictEqual(L.scrollVidByte(L.lasHash('#k-K2'), L.lasHash('#a-1.1')), 'topp');
+  assert.strictEqual(L.scrollVidByte(L.lasHash('#a-1.1'), L.lasHash('#a-1.2')), 'topp');
+});

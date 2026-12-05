@@ -950,7 +950,10 @@
     startaChatt();
     if (bytte) {
       ui.vbNyss = {};
-      window.scrollTo(0, 0);
+      // ny operation i Tentakärnan: läget behålls där detaljen står bredvid listan; på smal skärm (detaljen under) dit
+      var od = ui.scroll === 'behall' && document.getElementById('opdetalj'); ui.scroll = null;
+      if (!od) window.scrollTo(0, 0);
+      else if (getComputedStyle(od).position !== 'sticky') od.scrollIntoView({ block: 'start', behavior: lugn() ? 'auto' : 'smooth' });
       var el = document.getElementById('inre');
       if (el && el.animate && !lugn()) el.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'cubic-bezier(0.22, 0.8, 0.24, 1)' });
       if (vy.vy === 'sok') { var s = document.getElementById('sokfalt'); if (s) s.focus(); }
@@ -965,7 +968,7 @@
     var ny = location.hash || '#start';
     if (!gickTillbaka) { bakat = L.tillbakaLagg(bakat, aktuellHash, ny); sparaBakat(); }
     gickTillbaka = false; aktuellHash = ny;
-    var nv = L.lasHash(location.hash); if (nv.vy !== 'karna' || nv.id !== vy.id) ui.flik = 'steg'; ui.vradOppen = false; ui.facitBild = false; ui.oppetKap = null; if (chatt.abort) chatt.abort.abort(); stangSida(); avslutaTur(); render(true); });
+    var nv = L.lasHash(location.hash); ui.scroll = L.scrollVidByte(vy, nv); if (nv.vy !== 'karna' || nv.id !== vy.id) ui.flik = 'steg'; ui.vradOppen = false; ui.facitBild = false; ui.oppetKap = null; if (chatt.abort) chatt.abort.abort(); stangSida(); avslutaTur(); render(true); });
 
   /* ---------- Händelser ---------- */
   document.addEventListener('click', function (e) {

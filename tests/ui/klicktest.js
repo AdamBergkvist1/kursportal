@@ -313,6 +313,19 @@ const LATSAS = `
   await page.evaluate(() => window.scrollTo(0, 400)); await page.waitForTimeout(60);
   kolla(await page.evaluate(() => { const b = document.getElementById('menyknapp').getBoundingClientRect(); return Math.abs(b.top + b.height / 2 - innerHeight / 2) < 3; }), 'menyknappen följer med när man rullar');
 
+  // Byte av operation i Tentakärnan behåller läget (Adam 2026-12-05); på telefon visas detaljen
+  await page.setViewportSize({ width: 1280, height: 360 });
+  await gaTill('#k-K1'); await page.evaluate(() => window.scrollTo(0, 60)); await page.waitForTimeout(80);
+  const yFore = await page.evaluate(() => window.scrollY);
+  await page.$eval('a.opl[href="#k-K2"]', (a) => a.click()); await page.waitForTimeout(300);  // utan Playwrights egen rullning
+  const yEfter = await page.evaluate(() => window.scrollY);
+  kolla(yFore > 0 && Math.abs(yEfter - yFore) <= 2, 'ny operation: läget står kvar (' + yFore + ' → ' + yEfter + ' px)');
+  await gaTill('#start'); kolla(await page.evaluate(() => window.scrollY) === 0, 'annan vy: överst');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await gaTill('#k-K1'); await page.click('a.opl[href="#k-K3"]'); await page.waitForTimeout(700);
+  kolla(await page.evaluate(() => { const r = document.getElementById('opdetalj').getBoundingClientRect(); return r.top >= -2 && r.top < 120; }), 'telefon: detaljen rullas fram');
+  await page.setViewportSize({ width: 1280, height: 860 });
+
   // Alla vyer på telefonbredd: ingen sidledes scroll
   await page.setViewportSize({ width: 390, height: 844 });
   for (const h of ['#start', '#karna', '#k-K3', '#tentor', '#t-26-01-15-1', '#kap-1', '#a-2.1', '#u-2.2', '#sok']) {
