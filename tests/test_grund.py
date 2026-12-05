@@ -883,3 +883,150 @@ class Karta(unittest.TestCase):
         os.remove(os.path.join(rm, 'karta-kap1.json'))
         grund.sammanstall(arb, km)
         self.assertFalse(os.path.exists(os.path.join(km, 'karta.json')), 'ingen godkänd karta: ingen fil')
+
+
+class KarnaOverblick(unittest.TestCase):
+    """Kort karna-korning/01: körningen bygger Tentakärnans överblick (uppdragen T och GT, BESLUT 2026-12-05)."""
+
+    arbete = Grupper.arbete
+
+    def tentor_klara(self, upp):
+        for t in upp['tentor']:
+            json.dump({'id': t['id'], 'datum': t['datum'], 'uppgifter': [
+                {'nr': '1', 'poang': 5, 'text': 'Beräkna.', 'avsnitt': ['1.1'], 'typ': 'Vektorsumma'},
+                {'nr': '2', 'poang': 5, 'text': 'Lös systemet.', 'avsnitt': ['2.1'], 'typ': 'Linjärt system'}]},
+                open(t['resultat'], 'w'))
+
+    def utkast(self):
+        return {'grupper': [{'rubrik': 'Vektorer', 'operationer': ['K1']}, {'rubrik': 'System', 'operationer': ['K2']}],
+                'operationer': [
+                    {'id': 'K1', 'namn': 'Addera vektorer', 'avsnitt': ['1.1'], 'nar': 'n', 'givet': 'g', 'sokt': 's',
+                     'tentor': [{'tenta': '25-01-10', 'nr': '1'}, {'tenta': '24-06-01', 'nr': '1'}]},
+                    {'id': 'K2', 'namn': 'Lösa system', 'avsnitt': ['2.1'], 'nar': 'n', 'givet': 'g', 'sokt': 's',
+                     'tentor': [{'tenta': '25-01-10', 'nr': '2'}]}]}
+
+    def kontroll(self, r):
+        tu = {('25-01-10', '1'), ('25-01-10', '2'), ('24-06-01', '1'), ('24-06-01', '2')}
+        return grund.karna_kontroll(r, ['1.1', '1.2', '2.1', '2.2'], tu)
+
+    def test_T_forst_nar_alla_tentors_uppgifter_ar_inlasta(self):
+        arb, upp = self.arbete()
+        self.assertNotIn('T', [x['avsnitt'] for x in grund.grupper(arb, 'bild', kapitel=['1'])], 'B är inte klart')
+        self.tentor_klara(upp)
+        t = [x for x in grund.grupper(arb, 'bild', kapitel=['1']) if x['avsnitt'] == 'T']
+        self.assertEqual(len(t), 1)
+        d = json.load(open(t[0]['fil']))['karna']
+        self.assertTrue(d['resultat'].endswith('resultat/karna-utkast.json'))
+        self.assertEqual(sorted(x['id'] for x in d['tentor']), sorted(x['id'] for x in upp['tentor']))
+        u = d['tentor'][0]['uppgifter'][0]
+        self.assertEqual(sorted(u), ['avsnitt', 'nr', 'poang', 'text', 'typ'], 'bara det överblicken behöver')
+        self.assertEqual([a['nr'] for k in d['kapitel'] for a in k['avsnitt']][:2], ['1.1', '1.2'])
+        self.assertIn('T', [x['avsnitt'] for x in grund.grupper(arb, 'bild', avsnitt=['1.2'])], 'även i ett avsnittsbygge')
+
+    def test_GT_efter_T_och_inget_nar_overblicken_finns(self):
+        arb, upp = self.arbete()
+        self.tentor_klara(upp)
+        rm = os.path.join(arb, 'resultat')
+        json.dump(self.utkast(), open(os.path.join(rm, 'karna-utkast.json'), 'w'))
+        gr = [x for x in grund.grupper(arb, 'bild', kapitel=['1']) if x['avsnitt'] in ('T', 'GT')]
+        self.assertEqual([x['avsnitt'] for x in gr], ['GT'])
+        d = json.load(open(gr[0]['fil']))['karna']
+        self.assertTrue(d['utkast'].endswith('karna-utkast.json'))
+        self.assertTrue(d['resultat'].endswith('karna-granskning-T.json'))
+        json.dump({'operationer': []}, open(os.path.join(rm, 'karna-granskning-T.json'), 'w'))
+        self.assertEqual([x for x in grund.grupper(arb, 'bild', kapitel=['1']) if x['avsnitt'] in ('T', 'GT')], [], 'ingen andra chans')
+        # LA2: överblicken finns (byggd i chatt) och byggs aldrig om
+        for f in ('karna-utkast.json', 'karna-granskning-T.json'):
+            os.remove(os.path.join(rm, f))
+        json.dump(self.utkast(), open(os.path.join(rm, 'karna.json'), 'w'))
+        self.assertEqual([x for x in grund.grupper(arb, 'bild', kapitel=['1']) if x['avsnitt'] in ('T', 'GT')], [])
+
+    def test_bra_utkast_godkands_helt(self):
+        k, skal = self.kontroll(self.utkast())
+        self.assertEqual(skal, [])
+        self.assertEqual(k, self.utkast())
+
+    def test_kontrollen_lagar_det_som_gar(self):
+        r = self.utkast()
+        r['operationer'][0]['avsnitt'].append('9.9')
+        r['operationer'][0]['tentor'] += [{'tenta': '99-01-01', 'nr': '1'}, {'tenta': '25-01-10', 'nr': '1'}]
+        r['operationer'][1]['tentor'][0]['nr'] = 2  # tal i stället för text
+        r['grupper'][1]['operationer'] += ['K1', 'K7']  # K1 i två grupper, K7 finns inte
+        r['grupper'].append({'rubrik': 'Tom', 'operationer': []})
+        k, skal = self.kontroll(r)
+        self.assertEqual(k['operationer'][0]['avsnitt'], ['1.1'])
+        self.assertEqual(k['operationer'][0]['tentor'], self.utkast()['operationer'][0]['tentor'], 'okänd och dubbel koppling bort')
+        self.assertEqual(k['operationer'][1]['tentor'], [{'tenta': '25-01-10', 'nr': '2'}])
+        self.assertEqual(k['grupper'], self.utkast()['grupper'], 'varje operation i exakt en grupp, tomma grupper bort')
+        self.assertEqual(len(skal), 5, skal)
+
+    def test_operation_som_inte_gar_att_laga_tas_bort(self):
+        for andra in [lambda o: o.update(nar=''), lambda o: o.pop('sokt'), lambda o: o.update(avsnitt=['9.9']),
+                      lambda o: o.update(id='X2'), lambda o: o.update(namn=' ')]:
+            r = self.utkast(); andra(r['operationer'][1])
+            k, skal = self.kontroll(r)
+            self.assertEqual([o['id'] for o in k['operationer']], ['K1'])
+            self.assertEqual(k['grupper'], [{'rubrik': 'Vektorer', 'operationer': ['K1']}])
+            self.assertTrue(skal)
+        r = self.utkast(); r['operationer'][1]['id'] = 'K1'
+        self.assertEqual([o['namn'] for o in self.kontroll(r)[0]['operationer']], ['Addera vektorer'], 'dubbelt id: den andra bort')
+        r = self.utkast(); r['grupper'] = r['grupper'][:1]
+        self.assertEqual([o['id'] for o in self.kontroll(r)[0]['operationer']], ['K1'], 'utan grupp: bort')
+
+    def test_reservlaget_ingen_overblick(self):
+        self.assertEqual(self.kontroll(None)[0], None)
+        self.assertEqual(self.kontroll({'grupper': [], 'operationer': []})[0], None)
+        r = self.utkast()
+        for o in r['operationer']:
+            o['nar'] = ''
+        self.assertIsNone(self.kontroll(r)[0])
+
+    def test_granskningen_tar_bort_och_satter_granskad(self):
+        k, _ = self.kontroll(self.utkast())
+        g = {'operationer': [{'id': 'K1', 'godkand': True, 'kopplingar_bort': [{'tenta': '24-06-01', 'nr': '1', 'skal': 'mellansteg'}]},
+                             {'id': 'K2', 'godkand': False, 'skal': 'två operationer i en'}]}
+        ut, skal = grund.karna_granskning(k, g, '2026-12-05')
+        self.assertEqual([o['id'] for o in ut['operationer']], ['K1'])
+        self.assertEqual(ut['operationer'][0]['tentor'], [{'tenta': '25-01-10', 'nr': '1'}])
+        self.assertEqual(ut['operationer'][0]['kontroll'], {'auto': True, 'granskad': '2026-12-05'})
+        self.assertEqual(ut['grupper'], [{'rubrik': 'Vektorer', 'operationer': ['K1']}])
+        self.assertEqual(ut['regler'], [])
+        self.assertEqual(len(skal), 2)
+        ut, _ = grund.karna_granskning(k, {'operationer': [{'id': 'K1', 'godkand': True}]}, 'd')
+        self.assertEqual([o['id'] for o in ut['operationer']], ['K1'], 'en operation som granskaren inte bedömt är inte granskad')
+        self.assertIsNone(grund.karna_granskning(k, {'operationer': [{'id': 'K1', 'godkand': False}, {'id': 'K2', 'godkand': False}]}, 'd')[0])
+        self.assertIsNone(grund.karna_granskning(k, None, 'd')[0])
+
+    def test_fyll_bygger_overblicken_en_gang(self):
+        arb, upp = self.arbete()
+        self.tentor_klara(upp)
+        rm = os.path.join(arb, 'resultat')
+        json.dump(self.utkast(), open(os.path.join(rm, 'karna-utkast.json'), 'w'))
+        km = os.path.join(arb, '..', 'kurs-karna')
+        self.assertEqual(grund.sammanstall(arb, km), [], 'utan granskning: ingen överblick än, inget fel')
+        self.assertFalse(os.path.exists(os.path.join(rm, 'karna.json')))
+        json.dump({'operationer': [{'id': 'K1', 'godkand': True}, {'id': 'K2', 'godkand': True}]},
+                  open(os.path.join(rm, 'karna-granskning-T.json'), 'w'))
+        rad = grund.fyll(arb, km, os.path.join(arb, '..', 'ut-karna'), os.path.join(arb, 'bilder.json'))
+        self.assertEqual(rad['fel'], 0, rad)
+        self.assertEqual(rad['karna'], 'ok: 2 operationer, 3 av 4 tentauppgifter kopplade')
+        ka = json.load(open(os.path.join(rm, 'karna.json')))
+        self.assertTrue(all(o['kontroll']['granskad'] for o in ka['operationer']))
+        self.assertTrue(os.path.exists(os.path.join(km, 'karna.json')))
+        # skrivs aldrig om, även om utkastet eller granskningen ändras
+        json.dump({'operationer': []}, open(os.path.join(rm, 'karna-granskning-T.json'), 'w'))
+        grund.sammanstall(arb, km)
+        self.assertEqual(json.load(open(os.path.join(rm, 'karna.json'))), ka)
+
+    def test_fyll_reservlaget(self):
+        arb, upp = self.arbete()
+        self.tentor_klara(upp)
+        rm = os.path.join(arb, 'resultat')
+        json.dump({'operationer': 'trasigt'}, open(os.path.join(rm, 'karna-utkast.json'), 'w'))
+        json.dump({'operationer': []}, open(os.path.join(rm, 'karna-granskning-T.json'), 'w'))
+        km = os.path.join(arb, '..', 'kurs-karna2')
+        rad = grund.fyll(arb, km, os.path.join(arb, '..', 'ut-karna2'), os.path.join(arb, 'bilder.json'))
+        self.assertEqual(rad['fel'], 0)
+        self.assertTrue(rad['karna'].startswith('utan överblick: '), rad['karna'])
+        self.assertFalse(os.path.exists(os.path.join(rm, 'karna.json')))
+        self.assertFalse(os.path.exists(os.path.join(km, 'karna.json')))

@@ -139,6 +139,66 @@ inga bilder eller PDF:er. Skriv `resultat`:
 - Hitta inte på hänvisningar. Är du osäker: `samma_ide` eller ingen koppling.
 - Svara med en rad: antal avsnitt per typ och antal kopplingar per sort.
 
+## T. Tentakärnans överblick (kort karna-korning/01, BESLUT 2026-12-05)
+
+Uppdragsfilen har `karna` med `kurs` (namn, kod), `kapitel` (nummer, titel och avsnitten med nummer och titel),
+`tentor` (alla inlästa tentor: `id`, `datum`, `provtenta` och uppgifterna med `nr`, `poang`, `text`, `avsnitt`,
+`typ`), `kursplan` (kursplanens text, kan vara tom) och `resultat`. Läs bara filen, inga bilder eller PDF:er.
+
+**Uppdraget:** dela in det tentorna frågar efter i ett tjugotal **operationer**: saker en student gör på tentan
+(beräkna en determinant, avgöra om en avbildning är linjär, diagonalisera en matris). Tillsammans ska de räcka
+för att klara tentorna. Skriv `resultat`:
+
+```json
+{"grupper": [{"rubrik": "Determinanter", "operationer": ["K1", "K2"]}],
+ "operationer": [{"id": "K1", "namn": "Beräkna en determinant med radoperationer",
+   "avsnitt": ["3.2", "3.3"], "nar": "Matrisen är större än 3×3 eller har många nollor efter några radoperationer.",
+   "givet": "En kvadratisk matris $A$.", "sokt": "$\\det A$.",
+   "tentor": [{"tenta": "24-03-12", "nr": "2"}]}]}
+```
+
+- **Antal:** ungefär 15–25 operationer i 4–8 grupper efter ämne, i kursens ordning. Slå ihop det som löses på samma
+  sätt; dela upp det som kräver olika metod. En uppgiftstyp som bara kommer en gång får vara utan operation.
+- `id`: `K1`, `K2`, … i den ordning operationerna står i grupperna. Varje operation i exakt en grupp.
+- `namn`: verb först, kort (högst ~60 tecken), som en student säger det.
+- `nar`: en mening om när operationen används, det man känner igen i uppgiften. `givet`: vad uppgiften ger.
+  `sokt`: vad som ska fram. Formler med `$…$` och skrivreglerna i A. Korrekt svenska, sakligt, inga värdeord.
+- `avsnitt`: de avsnitt i `kapitel` där operationen lärs ut, som nummer, det första först. Bara nummer som finns.
+- `tentor`: tentauppgifterna där operationen används. **Kopplingsregeln** (BESLUT 2026-11-11): koppla när
+  operationen är en uttalad deluppgift eller uppgiftens huvudsak, inte när den bara är ett mellansteg (ett system
+  av differentialekvationer kopplas inte till egenvärden). En uppgift kan ha flera operationer. `nr` som text,
+  exakt som i filen; `tenta` = tentans `id`. Använd `typ` och `avsnitt` som ledtråd, men läs `text`.
+- Provtentor räknas som andra tentor.
+- Hitta inte på uppgifter, avsnitt eller tentor. Ett skript tar bort kopplingar och avsnitt som inte finns, och
+  operationer utan grupp, utan avsnitt eller med tomt `nar`, `givet` eller `sokt`.
+- Svara med en rad: antal operationer och grupper, antal kopplade tentauppgifter av alla, och vilka uppgifter som
+  inte fick någon operation.
+
+## GT. Granskning av Tentakärnans överblick (körningens egen modell)
+
+Samma uppdragsfil som `T` plus `utkast` (sökvägen till T:s resultat). Läs båda. Du har inte skrivit utkastet;
+granska det oberoende. Skriv `resultat`:
+
+```json
+{"operationer": [{"id": "K1", "godkand": true, "skal": null,
+                  "kopplingar_bort": [{"tenta": "24-03-12", "nr": "5", "skal": "Bara ett mellansteg."}]},
+                 {"id": "K2", "godkand": false, "skal": "Två olika metoder i en operation."}],
+ "saknas": ["24-03-12 nr 7: inverterbar avbildning, ingen operation passar"],
+ "sammanfattning": "…"}
+```
+
+- **Varje** operation i utkastet ska ha ett omdöme. En operation som inte står med räknas som underkänd.
+- **Underkänn** en operation (`godkand: false`, med `skal`) när den är matematiskt fel eller missvisande (När,
+  Givet eller Sökt stämmer inte), när den blandar ihop olika metoder, eller när avsnitten inte är där den lärs ut.
+  Godkänn när den är riktig, även om du hade formulerat den annorlunda. Ändra inte texten; underkänn eller godkänn.
+- `kopplingar_bort`: kopplingar som bryter mot kopplingsregeln i `T` (ett mellansteg, eller operationen används inte
+  alls i uppgiften). Lägg inte till kopplingar.
+- `saknas`: tentauppgifter som borde haft en operation men inte har någon. Det ändrar inget i bygget; det läses av
+  Adam.
+- En underkänd operation tas bort, och dess tentauppgifter blir utan operation. Bara det du godkänt får
+  `kontroll.granskad`.
+- Svara med en rad: godkända och underkända operationer, borttagna kopplingar.
+
 ## V. Videosöket för ett kapitel
 
 > **Används inte sedan 2026-11-29** (BESLUT: skriptsöket, `videor.py kor`). Står kvar som reserv om skriptets

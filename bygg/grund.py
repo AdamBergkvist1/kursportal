@@ -28,7 +28,7 @@ Byggkörningen (docs/BYGGKORNING.md) gör så här:
 
 Allt som går att göra med vanlig kod görs här, så att AI bara läser och skriver det som kräver AI.
 """
-import json, os, re, shutil, subprocess, sys
+import json, os, re, shutil, subprocess, sys, time
 
 HAR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HAR)
@@ -536,6 +536,7 @@ def sammanstall(arbete, kursmapp):
             prov.append(tid)
     # Tentakärnan (resultat/karna.json, BYGGKORNING "Tentakärnan"): kopplingar till tentauppgifter och avsnitt
     # som inte finns (än) tas bort, och tentauppgifterna får sina operationer ur kopplingarna
+    karna_ut(arbete, upp)
     ka = _las(os.path.join(arbete, 'resultat', 'karna.json'))
     if ka and ka.get('operationer'):
         finns = {(t['id'], str(x.get('nr'))): x for t in tentor for x in t.get('uppgifter') or []}
@@ -838,7 +839,174 @@ def grupper(arbete, metod='bild', max_uppgifter=40, max_tentor=4, kapitel=None, 
                               if r.get('avsnitt') in nr_k or r.get('avsnitt') in {a['nr'] for a in tidigare}],
                     'resultat': res}}, [res])
             tidigare += [{'nr': a['nr'], 'titel': a['titel']} for a in k['avsnitt']]
+    # T och GT: Tentakärnans överblick, en gång, när alla tentors uppgifter är inlästa (kort karna-korning/01)
+    k = karna_uppdrag(arbete, upp, utk)
+    if k:
+        lagg(k[0], k[1], {'karna': k[2]}, [k[2]['resultat']])
     return ut
+
+
+KARNA_UTKAST, KARNA_GRANSKNING, KARNA_KONTROLL = 'karna-utkast.json', 'karna-granskning-T.json', 'karna-kontroll-T.json'
+KARNA_ID = re.compile(r'^K\d+$')
+KURSPLAN_TECKEN = 8000  # kursplanens text i T:s underlag (lärandemålen), mer behövs inte
+
+
+def _tentauppgifter(upp):
+    """De inlästa tentauppgifterna: {(tentans id, nr): uppgiften}. Id:t ur uppdraget gäller, som i sammanställningen."""
+    ut = {}
+    for t in upp['tentor']:
+        r = _las(t['resultat']) if os.path.exists(t['resultat']) else None
+        for x in (r or {}).get('uppgifter') or []:
+            if isinstance(x, dict) and x.get('nr') is not None:
+                ut[(t['id'], str(x['nr']))] = x
+    return ut
+
+
+def karna_uppdrag(arbete, upp, utk):
+    """Uppdraget T (skriv överblicken) eller GT (granska den), eller None. T när alla tentor med uppgifter har sitt
+    B-resultat och överblicken saknas; GT när utkastet finns men inte granskningen. Finns resultat/karna.json (LA2,
+    byggd i chatt) eller både utkast och granskning görs inget: ingen andra chans (spec karna-korning)."""
+    rm = os.path.join(arbete, 'resultat')
+    if os.path.exists(os.path.join(rm, 'karna.json')):
+        return None
+    tentor = [t for t in upp['tentor'] if t.get('uppgiftssidor')]
+    avs = (upp.get('bok') or {}).get('avsnitt') or []
+    if not tentor or not avs or not all(os.path.exists(t['resultat']) for t in tentor):
+        return None
+    titlar = {str(k['nr']): k['titel'] for k in (utk or {}).get('kapitel') or []}
+    kapitel = []
+    for a in avs:
+        if not kapitel or kapitel[-1]['nr'] != str(a['kapitel']):
+            kapitel.append({'nr': str(a['kapitel']), 'titel': titlar.get(str(a['kapitel']), ''), 'avsnitt': []})
+        kapitel[-1]['avsnitt'].append({'nr': a['nr'], 'titel': a['titel']})
+    tu = []
+    for t in tentor:
+        r = _las(t['resultat'], {}) or {}
+        tu.append({'id': t['id'], 'datum': t.get('datum'), 'provtenta': bool(t.get('provtenta')),
+                   'uppgifter': [{f: x.get(f) for f in ('nr', 'poang', 'text', 'avsnitt', 'typ')}
+                                 for x in r.get('uppgifter') or [] if isinstance(x, dict)]})
+    plan = [(upp.get('text') or {}).get('kursplan') or ''] + [_pdftext(f['fil']) for f in upp.get('kursplan') or []]
+    data = {'kurs': {'namn': upp['kurs'].get('namn'), 'kod': upp['kurs'].get('kod')}, 'kapitel': kapitel, 'tentor': tu,
+            'kursplan': '\n\n'.join(x for x in plan if x.strip())[:KURSPLAN_TECKEN]}
+    utkast, gransk = os.path.join(rm, KARNA_UTKAST), os.path.join(rm, KARNA_GRANSKNING)
+    if not os.path.exists(utkast):
+        return 'karna T', 'T', dict(data, resultat=utkast)
+    if not os.path.exists(gransk):
+        return 'karna GT', 'GT', dict(data, utkast=utkast, resultat=gransk)
+    return None
+
+
+def karna_kontroll(r, avsnitt, tentauppgifter):
+    """Kontrollen av överblickens utkast, utan AI (kort karna-korning/01). Ger (överblick, skäl).
+    Lagas: okända avsnitt och tentakopplingar tas bort, dubbla kopplingar slås ihop, en operation i flera grupper
+    behålls i den första, grupper som pekar på okänt eller blir tomma rensas. Tas bort: operation med fel id
+    (inte K<n>), dubbelt id, tomt namn/När/Givet/Sökt, inga kända avsnitt eller ingen grupp.
+    Ingen operation kvar ger None: ingen överblick (reservläget)."""
+    if not isinstance(r, dict) or not isinstance(r.get('operationer'), list) or not isinstance(r.get('grupper'), list):
+        return None, ['överblicken saknas eller har fel form']
+    skal, ops, sedda = [], [], set()
+    for o in r['operationer']:
+        oid = o.get('id') if isinstance(o, dict) else None
+        if not isinstance(oid, str) or not KARNA_ID.match(oid):
+            skal.append('operation %r borttagen: id:t' % (oid,))
+            continue
+        if oid in sedda:
+            skal.append('operation %s borttagen: finns dubbelt' % oid)
+            continue
+        sedda.add(oid)
+        tomma = [f for f in ('namn', 'nar', 'givet', 'sokt') if not isinstance(o.get(f), str) or not o[f].strip()]
+        if tomma:
+            skal.append('operation %s borttagen: %s saknas' % (oid, ', '.join(tomma)))
+            continue
+        av = avsnittsnummer(o.get('avsnitt'))
+        kanda = list(dict.fromkeys(a for a in av if a in avsnitt))
+        if not kanda:
+            skal.append('operation %s borttagen: inga kända avsnitt' % oid)
+            continue
+        if len(kanda) < len(av):
+            skal.append('%s: okända avsnitt borttagna (%s)' % (oid, ', '.join(a for a in av if a not in avsnitt)))
+        kop, n = [], 0
+        for k in o.get('tentor') or []:
+            n += 1
+            nyckel = (str(k.get('tenta')), str(k.get('nr'))) if isinstance(k, dict) else None
+            if nyckel in tentauppgifter and {'tenta': nyckel[0], 'nr': nyckel[1]} not in kop:
+                kop.append({'tenta': nyckel[0], 'nr': nyckel[1]})
+        if len(kop) < n:
+            skal.append('%s: %d tentakopplingar borttagna (okända eller dubbla)' % (oid, n - len(kop)))
+        ops.append(dict(o, avsnitt=kanda, tentor=kop))
+    ids = {o['id'] for o in ops}
+    grupper, placerade = [], set()
+    for g in r['grupper']:
+        if not isinstance(g, dict) or not isinstance(g.get('rubrik'), str) or not g['rubrik'].strip():
+            skal.append('en grupp utan rubrik borttagen')
+            continue
+        lista = []
+        for x in g.get('operationer') or []:
+            if x not in ids:
+                skal.append('gruppen %s pekar på %s som inte finns' % (g['rubrik'], x))
+            elif x in placerade:
+                skal.append('%s ligger i flera grupper, behålls i den första' % x)
+            else:
+                lista.append(x); placerade.add(x)
+        if lista:
+            grupper.append(dict(g, operationer=lista))
+        else:
+            skal.append('gruppen %s är tom, borttagen' % g['rubrik'])
+    for o in [o for o in ops if o['id'] not in placerade]:
+        skal.append('operation %s borttagen: ligger inte i någon grupp' % o['id'])
+    ops = [o for o in ops if o['id'] in placerade]
+    if not ops:
+        return None, skal + ['ingen operation klarade kontrollen']
+    return dict(r, grupper=grupper, operationer=ops), skal
+
+
+def karna_granskning(k, g, datum):
+    """Granskaren GT:s utfall på den kontrollerade överblicken. g = {"operationer": [{"id", "godkand", "skal",
+    "kopplingar_bort": [{"tenta", "nr", "skal"}]}]}. Underkänd koppling bort; underkänd eller ej bedömd operation
+    bort (dess tentauppgifter blir okopplade). kontroll.granskad = datum på det godkända. Ingen kvar: None."""
+    if not k or not isinstance(g, dict) or not isinstance(g.get('operationer'), list):
+        return None, ['granskningen saknas eller har fel form']
+    dom = {x['id']: x for x in g['operationer'] if isinstance(x, dict) and isinstance(x.get('id'), str)}
+    ops, skal = [], []
+    for o in k['operationer']:
+        d = dom.get(o['id'])
+        if d is None:
+            skal.append('operation %s borttagen: inte granskad' % o['id'])
+            continue
+        if d.get('godkand') is not True:
+            skal.append('operation %s underkänd: %s' % (o['id'], d.get('skal') or 'utan skäl'))
+            continue
+        bort = {(str(x.get('tenta')), str(x.get('nr'))) for x in d.get('kopplingar_bort') or [] if isinstance(x, dict)}
+        kop = [t for t in o['tentor'] if (t['tenta'], t['nr']) not in bort]
+        if len(kop) < len(o['tentor']):
+            skal.append('%s: %d tentakopplingar underkända' % (o['id'], len(o['tentor']) - len(kop)))
+        ops.append(dict(o, tentor=kop, kontroll={'auto': True, 'granskad': datum}))
+    if not ops:
+        return None, skal + ['ingen operation godkänd']
+    ids = {o['id'] for o in ops}
+    grupper = [dict(x, operationer=[i for i in x['operationer'] if i in ids]) for x in k['grupper']]
+    return {'grupper': [x for x in grupper if x['operationer']], 'operationer': ops, 'regler': k.get('regler') or []}, skal
+
+
+def karna_ut(arbete, upp):
+    """Överblicken resultat/karna.json ur utkastet (T), kontrollen och granskningen (GT), en gång: finns den redan
+    görs inget (LA2). Utfallet sparas som resultat/karna-kontroll-T.json."""
+    rm = os.path.join(arbete, 'resultat')
+    p = os.path.join(rm, 'karna.json')
+    u, g = os.path.join(rm, KARNA_UTKAST), os.path.join(rm, KARNA_GRANSKNING)
+    if os.path.exists(p) or not os.path.exists(u) or not os.path.exists(g):
+        return None
+    avsnitt = [a['nr'] for a in (upp.get('bok') or {}).get('avsnitt') or []]
+    tu = _tentauppgifter(upp)
+    k, skal = karna_kontroll(_las(u), avsnitt, tu)
+    ut, skal2 = karna_granskning(k, _las(g), time.strftime('%Y-%m-%d')) if k else (None, [])
+    utfall = {'ok': ut is not None, 'skal': skal + skal2, 'tentauppgifter': len(tu)}
+    if ut:
+        _skriv(p, ut)
+        utfall['operationer'] = len(ut['operationer'])
+        utfall['kopplade'] = len({(t['tenta'], t['nr']) for o in ut['operationer'] for t in o['tentor']})
+    _skriv(os.path.join(rm, KARNA_KONTROLL), utfall)
+    return utfall
 
 
 def fyll(arbete, kursmapp, utmapp, karta, versioner=None, kurs_id='<kurs>'):
@@ -897,6 +1065,11 @@ def fyll(arbete, kursmapp, utmapp, karta, versioner=None, kurs_id='<kurs>'):
     if kk:  # kartans utfall per kapitel, kort (kort karta-b1x/02)
         ut['karta'] = {k: ('utan karta: ' + (v[1] if len(v) > 1 else '?')) if v[:1] == ['utan karta']
                        else 'ok' + (', %d rättelser' % len(v) if v else '') for k, v in kk.items()}
+    kt = _las(os.path.join(arbete, 'resultat', KARNA_KONTROLL))
+    if kt:  # Tentakärnans överblick (kort karna-korning/01)
+        ut['karna'] = ('ok: %d operationer, %d av %d tentauppgifter kopplade' % (kt['operationer'], kt['kopplade'], kt['tentauppgifter'])
+                       + (', %d rättelser' % len(kt['skal']) if kt['skal'] else '')) if kt.get('ok') \
+            else 'utan överblick: ' + (kt['skal'][-1] if kt.get('skal') else '?')
     return ut
 
 
