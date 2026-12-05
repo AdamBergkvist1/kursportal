@@ -55,6 +55,7 @@ Valfria fält som alltid gäller:
 - `modell_skriv`: `"sonnet"` betyder att underagenterna som skriver av (bok, tentaskrivare, blad)
   startas med `model: "sonnet"`. Granskarna körs alltid med körningens egen modell. `null` = samma
   modell som körningen.
+- `videor`: `false` hoppar över videosöket (steg 8b), till exempel när bara kartan ska byggas.
 - Övriga fält: se `docs/BYGGKORNING-PROV.md`.
 
 ## Status i Mina kurser
@@ -233,6 +234,10 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
 - Körningen skriver aldrig om `resultat/karna.json`.
 
 ### 8b. videor (bara när `kurs.installningar.videosok` är på i `uppdrag.json`)
+- **Hoppa över** (logga "Videor: hoppade över, finns redan" eller "…, avstängt i indata") när indata har
+  `videor: false`, eller när `~/arbete/resultat/videor-kap<N>.json` redan finns för kapitlet (kapitlet har förslag;
+  fler hämtas med "Fler förslag" i portalen, `del: "videor"`). Infört 2026-12-05 efter att ett bygge som bara
+  gjorde kartan sökte videor igen.
 - Sist i kapitelbygget, för kapitlet som byggdes: **Videosöket**, "I kapitelbygget" nedan. Lägg `videor` före
   `portal` i `ordning`. I ett avsnittsbygge: ge avsnittets nummer i stället för kapitlets till `sokord-saknas` och
   `kor` (`kor ~/arbete ~/kurs 2.3 …`), så söks bara avsnittet.
