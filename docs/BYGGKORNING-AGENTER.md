@@ -219,7 +219,7 @@ Tentakärnan vars första avsnitt ligger i kapitlet: `id`, `namn`, `avsnitt`, `n
               "kedja": "[[1, 2 | 5], [3, 1 | 5]]{r2 − 3r1} ∼ [[1, 2 | 5], [0, −5 | −10]]"},
              {"gor": "Läs av bakifrån",
               "rakning": [{"etikett": "$y$", "v": "\\frac{-10}{-5}", "h": "2"}, {"etikett": "$x$", "v": "5 - 2 \\cdot 2", "h": "1"}]}],
-    "svar": "$x = 1$, $y = 2$",
+    "svar": "$x = 1$, $y = 2$", "kalla": {"egen": true},
     "sympy": {"kod": "x, y = symbols('x y')\nresultat = solve([x + 2*y - 5, 3*x + y - 5], [x, y])", "svar": "{x: 1, y: 2}"}},
   "ova": ["2.4", "2.7"]}]}
 ```
