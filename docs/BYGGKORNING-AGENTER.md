@@ -124,7 +124,8 @@ inga bilder eller PDF:er. Skriv `resultat`:
   specialfall, ny tillämpning); `knyt` = avsnittet sätter ihop två eller fler tidigare avsnitt. Ett `knyt` måste ha
   minst två kopplingar in; hittar du inte två: välj `ny` eller `sam`.
 - `forklaring`: en mening på högst 100 tecken om vad avsnittet handlar om, för en student som bläddrar. Saklig, inga
-  värdeord, ingen inledning som "Det här avsnittet". Formler med `$…$` går bra.
+  värdeord, ingen inledning som "Det här avsnittet". Formler med `$…$` går bra, med skrivreglerna i A (vektorer som
+  `$\vek{u}$`, operatorer som `$\det$`).
 - `kopplingar`: `fran` = avsnittet som behövs först, `till` = ett avsnitt i det här kapitlet. `fran` får vara ett
   tidigare avsnitt i kapitlet eller ett avsnitt i `tidigare`. Bara de kopplingar som betyder något, inte varje
   föregående avsnitt.
