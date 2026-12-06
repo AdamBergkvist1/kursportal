@@ -808,3 +808,19 @@ test('scrollVidByte: byte av operation i Tentakärnan behåller läget (Adam 202
   assert.strictEqual(L.scrollVidByte(L.lasHash('#k-K2'), L.lasHash('#a-1.1')), 'topp');
   assert.strictEqual(L.scrollVidByte(L.lasHash('#a-1.1'), L.lasHash('#a-1.2')), 'topp');
 });
+
+test('namnbytet (pluggvy 02): Tentakärnan läses med både metoder och gamla operationer, också i grupperna', () => {
+  const post = (id, avsnitt) => ({ id, namn: 'Metod ' + id, avsnitt, tentor: [] });
+  const gammal = { grupper: [{ rubrik: 'G', operationer: ['K1', 'K2'] }], operationer: [post('K1', ['1.1']), post('K2', ['1.2'])], regler: [] };
+  const ny = { grupper: [{ rubrik: 'G', metoder: ['K1', 'K2'] }], metoder: [post('K1', ['1.1']), post('K2', ['1.2'])], regler: [] };
+  const [A, B] = [gammal, ny].map((karna) => L.index(Object.assign({}, D, { karna })));
+  for (const J of [A, B]) {
+    assert.deepStrictEqual(J.opOrdning, ['K1', 'K2']);
+    assert.strictEqual(J.operationer.K2.namn, 'Metod K2');
+    assert.deepStrictEqual(J.opFor('1.2').map((o) => o.id), ['K2']);
+    assert.deepStrictEqual(L.flikar(J).karna, true);
+  }
+  assert.deepStrictEqual(L.karnaLista(A, L.opVikter(A, new Date(2026, 11, 6)), 'amne'), L.karnaLista(B, L.opVikter(B, new Date(2026, 11, 6)), 'amne'), 'samma lista ur båda formerna');
+  const E = L.fyllPa({ kurs: D.kurs, struktur: D.struktur }, [{ id: 'karna', data: { typ: 'karna', karna: ny } }]);
+  assert.deepStrictEqual(L.index(E).opOrdning, ['K1', 'K2'], 'påfyllning med det nya namnet');
+});

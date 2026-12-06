@@ -92,6 +92,14 @@ class Validera(unittest.TestCase):
         k = self.las('karna.json'); k['operationer'][0]['tentor'].append({'tenta': '26-01-15', 'nr': '7'}); self.skriv('karna.json', k)
         self.har_fel('K1', '26-01-15', '7')
 
+    def test_karna_med_nya_namnet_metoder(self):
+        # pluggvy 02: karna.json med metoder (också i grupperna) godkänns, och felen hittas lika
+        k = json.loads(json.dumps(self.las('karna.json')).replace('"operationer"', '"metoder"')); self.skriv('karna.json', k)
+        self.assertEqual(validera.validera(self.mapp), [])
+        k['metoder'][1]['kontroll']['granskad'] = None; k['grupper'][0]['metoder'].append('K99'); self.skriv('karna.json', k)
+        self.har_fel('inte granskad')
+        self.har_fel('gruppen pekar på K99')
+
     def test_karna_kraver_granskning(self):
         k = self.las('karna.json'); k['operationer'][1]['kontroll']['granskad'] = None; self.skriv('karna.json', k)
         self.har_fel('K2', 'gransk')

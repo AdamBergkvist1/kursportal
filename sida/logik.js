@@ -19,6 +19,12 @@
   }
 
   /* ---------- Index ---------- */
+  // Tentakärnan med gamla namnet operationer (före BESLUT 2026-12-06) läst som metoder, också i grupperna. Det enda
+  // stället på sidan där gamla namnet läses (spec pluggvy, Namnbytet); allt efter ser bara metoder.
+  function karnaMetoder(k) {
+    var lista = function (x) { return (x && (x.metoder || x.operationer)) || []; };
+    return { metoder: lista(k), grupper: ((k && k.grupper) || []).map(function (g) { return { rubrik: g.rubrik, metoder: lista(g) }; }) };
+  }
   function index(D) {
     var I = { D: D, kurs: D.kurs || {}, kapitel: (D.struktur && D.struktur.kapitel) || [], avsnitt: {}, avsnittOrdning: [],
       rutor: (D.struktur && D.struktur.rutor) || [], uppgifter: {}, tentor: [], tentauppgifter: [], tenta: {},
@@ -38,8 +44,9 @@
       });
     });
     I.provtentor = (D.tentor && D.tentor.provtentor) || [];
-    ((D.karna && D.karna.operationer) || []).forEach(function (o) { I.operationer[o.id] = o; });
-    I.grupper = ((D.karna && D.karna.grupper) || []).map(function (g) { return { rubrik: g.rubrik, operationer: g.operationer.filter(function (id) { return I.operationer[id]; }) }; });
+    var K = karnaMetoder(D.karna);
+    K.metoder.forEach(function (o) { I.operationer[o.id] = o; });
+    I.grupper = K.grupper.map(function (g) { return { rubrik: g.rubrik, operationer: g.metoder.filter(function (id) { return I.operationer[id]; }) }; });
     I.grupper.forEach(function (g) { g.operationer.forEach(function (id) { I.opOrdning.push(id); }); });
     I.regler = (D.karna && D.karna.regler) || [];
     ((D.videor && D.videor.videor) || []).forEach(function (v) { I.videor[v.id] = v; });
@@ -202,7 +209,7 @@
         if (i >= 0 && lista[i].original && !t.original) t.original = lista[i].original;
         t.inlast = true;
         if (i >= 0) lista[i] = t; else lista.push(t);
-      } else if (x.typ === 'karna' && x.karna && (x.karna.operationer || []).length) {
+      } else if (x.typ === 'karna' && x.karna && karnaMetoder(x.karna).metoder.length) {
         N.karna = kopia(x.karna);
       } else if (x.typ === 'videor') {
         N.videor = N.videor || { serier: [], videor: [] };

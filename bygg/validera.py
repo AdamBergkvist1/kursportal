@@ -29,10 +29,25 @@ def _las(mapp, namn, fel):
         return None
 
 
+def karna_metoder(ka):
+    """Tentakärnan-data med gamla namnet operationer (före BESLUT 2026-12-06) läst som metoder, också i grupperna.
+    Det enda stället i bygget där gamla namnet läses (spec pluggvy, Namnbytet); allt efter ser bara metoder.
+    Finns båda gäller metoder. Annat än en dict lämnas som det är."""
+    if not isinstance(ka, dict):
+        return ka
+    ut = {k: v for k, v in ka.items() if k != 'operationer'}
+    if 'metoder' not in ut and 'operationer' in ka:
+        ut['metoder'] = ka['operationer']
+    if isinstance(ut.get('grupper'), list):
+        ut['grupper'] = [karna_metoder(g) for g in ut['grupper']]
+    return ut
+
+
 def lasa(mapp):
     """Läser alla filer. Returnerar (data, fel)."""
     fel = []
     data = {n[:-5]: _las(mapp, n, fel) for n in KRAVS + VALFRIA}
+    data['karna'] = karna_metoder(data['karna'])
     return data, fel
 
 
@@ -188,7 +203,7 @@ def validera(mapp):
     operationer = {}
     if d['karna']:
         ka = d['karna']
-        for o in ka.get('operationer') or []:
+        for o in ka.get('metoder') or []:
             oid = o.get('id')
             if oid in operationer:
                 fel.append('karna.json: operation %s finns dubbelt' % oid)
@@ -227,7 +242,7 @@ def validera(mapp):
             k = o.get('kontroll') or {}
             if not k.get('granskad'):
                 fel.append('%s är inte granskad (Tentakärnan kräver oberoende granskning)' % var)
-        i_grupper = [x for g in ka.get('grupper') or [] for x in g.get('operationer') or []]
+        i_grupper = [x for g in ka.get('grupper') or [] for x in g.get('metoder') or []]
         for oid in operationer:
             if oid not in i_grupper:
                 fel.append('karna.json: %s ligger inte i någon grupp' % oid)
