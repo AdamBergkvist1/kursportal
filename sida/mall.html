@@ -122,8 +122,7 @@ main{flex:999 1 560px;min-width:0;padding:36px max(16px,env(safe-area-inset-righ
 .ikon-sjalv{color:var(--sjalv)}.ikon-hjalp{color:var(--hjalp)}.ikon-ej{color:#A8A89F}
 
 /* Tentakärnan */
-.karna{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
-.metodlista{flex:2 1 300px;min-width:0;display:flex;flex-direction:column;gap:4px}
+.metodlista{min-width:0;display:flex;flex-direction:column;gap:4px}
 .metodgrupp{margin:10px 0 4px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--svag)}
 .metodrad{padding:8px 10px;border-radius:9px;color:var(--text);text-decoration:none}
 .metodrad:hover{background:#ECECE6;color:var(--text)}
@@ -155,12 +154,34 @@ main{flex:999 1 560px;min-width:0;padding:36px max(16px,env(safe-area-inset-righ
 .vsokpille.hog{bottom:76px}
 .inteinlast{padding:18px;text-align:left}.byggknapprad{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}
 .byggrad .byggknapprad{margin-top:0;flex:0 0 auto;max-width:330px;gap:6px 10px}.byggrad .byggknapprad .chip{white-space:nowrap}
-.metoddetalj{flex:3 1 420px;min-width:0;position:sticky;top:16px}
-.flikar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:4px;border-radius:10px;background:#EEF0F4}
-.flik{height:36px;border:0;border-radius:7px;background:transparent;font-size:14px;color:var(--dampad);cursor:pointer;transition:background 160ms ease-out}
-.flik[aria-selected="true"]{background:var(--yta);color:var(--text);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
-.gs{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:15px}
-.gs b{color:var(--dampad);font-weight:600}
+/* Pluggvyn (pluggvy 07, godkänd skiss, DESIGN.md 12) */
+.pluggvy{display:flex;flex-direction:column;gap:16px;container-type:inline-size}
+.pluggvy .ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.pvnav{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}
+.tillb{color:var(--accent-mork);font-weight:600;text-decoration:none;padding:6px 0;font-size:15px}
+.pvgrannar{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--svag)}.pvgrannar .chip{height:34px;text-decoration:none;font-family:var(--mono);font-size:13px}
+.pvhuvud h1{font-size:27px;line-height:1.25}
+.pvtop{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pill{display:inline-flex;align-items:center;height:28px;padding:0 11px;border-radius:14px;background:var(--accent-ljus);color:var(--accent-mork);font:500 13px var(--mono);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.pvhuvud .stj{width:40px;height:40px;border-radius:20px;border:1px solid var(--linje);background:var(--yta);flex:none;font-size:19px;padding:0}
+.pvhuvud .stj[aria-pressed="true"]{background:#FEF3D7;border-color:#F2D58E}
+.mchips{display:flex;gap:8px;flex-wrap:wrap}.mc{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 13px;border-radius:17px;font-size:14px;background:var(--accent-ljus);color:var(--accent-mork)}
+.mc b{font:500 14px var(--mono)}.mc.g{background:var(--sjalv-ljus);color:var(--sjalv)}.mc.o{background:var(--hjalp-ljus);color:var(--hjalp)}.pluggvy .mc .ic{width:16px;height:16px}
+.uppdrag{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:20px;align-items:center}.uppdrag.ensam{grid-template-columns:1fr}
+.upp{display:flex;flex-direction:column;gap:12px;min-width:0}.pvbild{margin:0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:6px}.pvbild svg{max-width:100%;height:auto}
+.etik{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent-mork)}
+.nar{font-family:var(--serif);font-size:19px;line-height:1.45;margin:0}
+.gs{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:stretch}.gs.lod{grid-template-columns:1fr}
+.gs>.ic{align-self:center;justify-self:center;color:var(--svag)}.gs.lod>.ic{transform:rotate(90deg)}
+.gb{border-radius:12px;padding:11px 14px;display:flex;flex-direction:column;gap:3px;min-width:0;overflow-x:auto;overflow-y:hidden}.gb small{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase}
+.gb.giv{background:var(--accent-ljus);border:1px solid var(--accent-kant)}.gb.giv small{color:var(--accent-mork)}.gb.sok{background:var(--sjalv-ljus);border:1px solid var(--sjalv-kant)}.gb.sok small{color:var(--sjalv)}
+.seg{display:flex;gap:4px;padding:5px;background:#E7E7E1;border-radius:14px;position:sticky;top:0;z-index:5;box-shadow:0 0 0 8px var(--bg)}
+.seg button{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;height:44px;border:0;border-radius:10px;background:none;color:var(--dampad);font-weight:500;font-size:14px;cursor:pointer;min-width:0;transition:background 160ms ease-out}
+.seg button:hover{color:var(--text)}.seg button[aria-selected="true"]{background:var(--yta);color:var(--accent-mork);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.seg .n{font:500 11px var(--mono);min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:rgba(0,0,0,.08);display:inline-flex;align-items:center;justify-content:center}
+.seg [aria-selected="true"] .n{background:var(--accent);color:#fff}
+.pvpanel{display:flex;flex-direction:column;gap:14px;min-width:0}
+@container (max-width:560px){.uppdrag{grid-template-columns:1fr}.gs{grid-template-columns:1fr}.gs>.ic{transform:rotate(90deg)}.seg button{flex-direction:column;height:54px;gap:1px;font-size:12px}.seg .n{display:none}.pvhuvud h1{font-size:24px}}
 .steglista{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:6px}
 .kalla{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--accent);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 .ex{display:flex;flex-direction:column;gap:12px;padding:14px 16px;border-radius:12px;background:var(--yta2)}

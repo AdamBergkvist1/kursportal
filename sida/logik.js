@@ -711,9 +711,18 @@
   }
   function harKarta(D, k) { return ((k && k.avsnitt) || []).some(function (a) { return !!kartaRad(D, a.nr); }); }
 
-  // Byte av vy: 'behall' när en ny metod väljs i Tentakärnan (listan står kvar, Adam 2026-12-05), annars 'topp'.
-  function scrollVidByte(fore, efter) { return fore && efter && fore.vy === 'karna' && efter.vy === 'karna' ? 'behall' : 'topp'; }
-  var Logik = { scrollVidByte: scrollVidByte, kartaRad: kartaRad, harKarta: harKarta, KARTTYP: KARTTYP, naturligt: naturligt, index: index, fyllPa: fyllPa, byggrad: byggrad, tentaNyckel: tentaNyckel, lasHash: lasHash, STATUS: STATUS, statusFor: statusFor, sattStatus: sattStatus,
+  // Pluggvyn (biljett pluggvy 07): grannar och plats i Metodlistans valda ordning, inga pilar förbi kanterna.
+  function metodGrannar(I, v, ordning, id) {
+    var l = [].concat.apply([], karnaLista(I, v, ordning).map(function (g) { return g.metoder; })), i = l.indexOf(id);
+    return i < 0 ? null : { fore: i > 0 ? l[i - 1] : null, nasta: i < l.length - 1 ? l[i + 1] : null, plats: i + 1, antal: l.length };
+  }
+  // Pluggvyns flikar med antal: steg, rutor i metodens avsnitt, videor, bokens uppgifter, tentauppgifter.
+  function metodFlikar(I, o) {
+    var t = tittaFor(I, o), las = (o.avsnitt || []).reduce(function (s, nr) { return s + I.rutorI(nr).length; }, 0);
+    return [['steg', 'Steg', (o.steg || []).length], ['las', 'Läs', las], ['titta', 'Titta', t.valda.length + t.fler.length],
+      ['ova', 'Öva', (o.ova || []).length], ['tenta', 'Tenta', (o.tentor || []).length]].map(function (x) { return { id: x[0], namn: x[1], antal: x[2] }; });
+  }
+  var Logik = { metodGrannar: metodGrannar, metodFlikar: metodFlikar, kartaRad: kartaRad, harKarta: harKarta, KARTTYP: KARTTYP, naturligt: naturligt, index: index, fyllPa: fyllPa, byggrad: byggrad, tentaNyckel: tentaNyckel, lasHash: lasHash, STATUS: STATUS, statusFor: statusFor, sattStatus: sattStatus,
     markeraHjalp: markeraHjalp, hjalpTagen: hjalpTagen, osakra: osakra, kapitelRakning: kapitelRakning, oppetKapitel: oppetKapitel, vaxlaKapitel: vaxlaKapitel,
     grannar: grannar, flikar: flikar, tillbakaLagg: tillbakaLagg, tentaGrannar: tentaGrannar, synligaSteg: synligaSteg, stjarnmarkt: stjarnmarkt, videoLista: videoLista, kallor: kallor, utdrag: utdrag,
     lost: lost, sattLost: sattLost, migreraST: migreraST, nyHash: nyHash, taBortLost: taBortLost, harStjarna: harStjarna, vaxlaStjarna: vaxlaStjarna, loggaVy: loggaVy,

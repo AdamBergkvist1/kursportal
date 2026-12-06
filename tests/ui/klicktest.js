@@ -69,16 +69,21 @@ const LATSAS = `
   t = await text();
   kolla(/Tentakärnan/.test(t) && /M1/.test(t) && /M3/.test(t), 'Tentakärnan listar metoderna');
   kolla(/Räkneregler/.test(t), 'räknereglerna finns');
-  kolla(await page.$('.metodrad.aktiv'), 'första metoden vald');
+  kolla(!(await page.$('#metoddetalj')) && (await page.$$('a.metodrad')).length === 3, 'Metodlistan ensam, utan pluggvy (pluggvy 07)');
   kolla(await page.$('[data-karnaordning="vikt"][aria-pressed="true"]') && !(await page.$('.metodlista .metodgrupp')), 'förvalt: efter vikt, utan grupprubriker');
   kolla((await page.$$('.metodrad .metodstapel i')).length === 3, 'en stapel per metod');
-  kolla(/av 1 tentor/.test(await page.innerText('#metoddetalj .metodmeta')), 'detaljen visar antal tentor');
   await page.click('[data-karnaordning="amne"]'); await page.waitForTimeout(150);
   kolla((await page.$$('.metodlista .metodgrupp')).length === 2 && await page.evaluate(() => localStorage.getItem('kursportal-karna-ordning')) === 'amne', 'per ämne: grupperna och valet sparas');
   await page.click('[data-karnaordning="vikt"]'); await page.waitForTimeout(150);
   kolla(!(await page.$('.metodlista .metodgrupp')), 'tillbaka till efter vikt');
   await page.click('a.metodrad[href="#k-M2"]'); await page.waitForTimeout(150);
   kolla(/Radreducera totalmatrisen/.test(await page.innerText('#metoddetalj')), 'M2 visas');
+  kolla(!(await page.$('.metodlista')), 'Pluggvyn tar hela ytan: listan syns inte');
+  kolla(/av 1 tentor/.test(await page.innerText('#metoddetalj .mchips')), 'chipsen visar antal tentor');
+  kolla(/^M2 · avsnitt/.test(await page.innerText('#metoddetalj .pill')) && await page.$('#metoddetalj .pvhuvud [data-stj]') !== null, 'id och avsnitt som etikett, stjärna i huvudkortet');
+  kolla((await page.$$('#metoddetalj .seg [role="tab"]')).length === 5 && (await page.$$('#metoddetalj .seg .ic')).length === 5 && (await page.$$('#metoddetalj .seg .n')).length === 5, 'segmentreglaget: fem flikar med ikon och antal');
+  kolla(await page.$('#metoddetalj .uppdrag .gs .giv') !== null && !(await page.$('#metoddetalj .pvpanel .gs')), 'Uppdraget ovanför flikarna, inte i Steg');
+  kolla(/Radreducera totalmatrisen/.test(await page.evaluate(() => document.title)), 'flikens titel visar metoden');
   kolla(await page.$('#metoddetalj .matris') !== null, 'exemplets matris ritas');
   await page.click('[data-exsteg="M2"]'); await page.waitForTimeout(80);
   kolla(/Svar:/.test(await page.innerText('#metoddetalj')), 'nästa steg visar till slut svaret');
@@ -87,8 +92,25 @@ const LATSAS = `
     kolla((await page.getAttribute('[data-flik="' + fl + '"]', 'aria-selected')) === 'true', 'fliken ' + fl);
   }
   kolla(/Tenta 26-01-15/.test(await page.innerText('#metoddetalj')), 'fliken Tenta visar tentauppgiften');
+  {
+    const g = await page.innerText('#metoddetalj .pvgrannar'), m = /(\d) av 3/.exec(g), plats = m && +m[1];
+    const nasta = await page.$('#metoddetalj .pvgrannar a[aria-label^="Nästa"]'), fore = await page.$('#metoddetalj .pvgrannar a[aria-label^="Föregående"]');
+    kolla(plats && (plats === 1) === !fore && (plats === 3) === !nasta, 'plats ' + g.replace(/\s+/g, ' ') + ': pilar bara inåt');
+    const ga = nasta || fore, mal = await ga.getAttribute('href');
+    await ga.click(); await page.waitForTimeout(150);
+    kolla(await page.evaluate(() => location.hash) === mal && (await page.getAttribute('[data-flik="steg"]', 'aria-selected')) === 'true', 'nästa/föregående byter metod och nollställer fliken');
+    // gå längs listan från första till sista
+    await gaTill('#karna'); const ordning = await page.$$eval('a.metodrad', (a) => a.map((x) => x.getAttribute('href')));
+    await gaTill(ordning[0]); const sett = [ordning[0]];
+    for (let i = 0; i < 5; i++) { const n = await page.$('#metoddetalj .pvgrannar a[aria-label^="Nästa"]'); if (!n) break; await n.click(); await page.waitForTimeout(120); sett.push(await page.evaluate(() => location.hash)); }
+    kolla(JSON.stringify(sett) === JSON.stringify(ordning), 'nästa följer listans ordning (' + sett.join(' ') + ')');
+    await page.click('#metoddetalj .tillb'); await page.waitForTimeout(150);
+    kolla(await page.evaluate(() => location.hash) === '#karna' && await page.$('.metodlista') !== null, '← Alla metoder öppnar Metodlistan');
+    await page.goBack(); await page.waitForTimeout(150);
+    kolla(await page.evaluate(() => location.hash) === ordning[ordning.length - 1], 'webbläsarens bakåt går tillbaka till metoden');
+  }
   await gaTill('#k-K2');
-  kolla(/^M2/.test(await page.innerText('#metoddetalj')) && await page.$('a.metodrad.aktiv[href="#k-M2"]') !== null, 'gammal länk #k-K2 öppnar M2 (pluggvy 13)');
+  kolla(/^M2 /.test(await page.innerText('#metoddetalj .pill')), 'gammal länk #k-K2 öppnar M2 (pluggvy 13)');
   await gaTill('#k-M3');
   await page.click('[data-exalla="M3"]'); await page.waitForTimeout(80);
   kolla(await page.evaluate(() => [...document.querySelectorAll('#metoddetalj .rgrid, #metoddetalj .exkedja, #metoddetalj .fkb')].every((e) => getComputedStyle(e).overflowY === 'hidden' && e.scrollHeight - e.clientHeight <= 1 || e.scrollHeight <= e.clientHeight)), 'inga lodräta rullister i exemplets räkningar');
@@ -315,17 +337,24 @@ const LATSAS = `
   await page.evaluate(() => window.scrollTo(0, 400)); await page.waitForTimeout(60);
   kolla(await page.evaluate(() => { const b = document.getElementById('menyknapp').getBoundingClientRect(); return Math.abs(b.top + b.height / 2 - innerHeight / 2) < 3; }), 'menyknappen följer med när man rullar');
 
-  // Byte av metod i Tentakärnan behåller läget (Adam 2026-12-05); på telefon visas detaljen
+  // Byte av metod i Pluggvyn: överst och fliken Steg (pluggvy 07); reglaget fäst överst vid rullning
   await page.setViewportSize({ width: 1280, height: 360 });
-  await gaTill('#k-M1'); await page.evaluate(() => window.scrollTo(0, 60)); await page.waitForTimeout(80);
-  const yFore = await page.evaluate(() => window.scrollY);
-  await page.$eval('a.metodrad[href="#k-M2"]', (a) => a.click()); await page.waitForTimeout(300);  // utan Playwrights egen rullning
-  const yEfter = await page.evaluate(() => window.scrollY);
-  kolla(yFore > 0 && Math.abs(yEfter - yFore) <= 2, 'ny metod: läget står kvar (' + yFore + ' → ' + yEfter + ' px)');
+  await gaTill('#k-M3'); await page.click('[data-exalla="M3"]'); await page.waitForTimeout(80);
+  await page.evaluate(() => window.scrollTo(0, document.querySelector('#metoddetalj .seg').getBoundingClientRect().top + scrollY + 120)); await page.waitForTimeout(80);
+  kolla(await page.evaluate(() => scrollY > 0 && Math.abs(document.querySelector('#metoddetalj .seg').getBoundingClientRect().top) <= 1), 'reglaget står kvar överst vid rullning');
+  await page.$eval('#metoddetalj .pvgrannar a', (a) => a.click()); await page.waitForTimeout(300);
+  kolla(await page.evaluate(() => window.scrollY) === 0 && (await page.getAttribute('[data-flik="steg"]', 'aria-selected')) === 'true', 'ny metod: överst och fliken Steg');
   await gaTill('#start'); kolla(await page.evaluate(() => window.scrollY) === 0, 'annan vy: överst');
   await page.setViewportSize({ width: 390, height: 844 });
-  await gaTill('#k-M1'); await page.click('a.metodrad[href="#k-M3"]'); await page.waitForTimeout(700);
-  kolla(await page.evaluate(() => { const r = document.getElementById('metoddetalj').getBoundingClientRect(); return r.top >= -2 && r.top < 120; }), 'telefon: detaljen rullas fram');
+  await gaTill('#k-M3');
+  kolla(await page.evaluate(() => [...document.querySelectorAll('#metoddetalj .seg .n')].every((e) => getComputedStyle(e).display === 'none')), 'telefon: flikarna utan antal');
+  for (const fl of ['steg', 'las', 'titta', 'ova', 'tenta']) {
+    await page.click('[data-flik="' + fl + '"]'); await page.waitForTimeout(60);
+    const bred = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    kolla(bred <= 1, 'telefon: fliken ' + fl + ' inte bredare än skärmen (' + bred + ' px)');
+  }
+  await page.click('#metoddetalj .tillb'); await page.waitForTimeout(150);
+  kolla(await page.$('.metodlista') !== null, 'telefon: ← Alla metoder');
   await page.setViewportSize({ width: 1280, height: 860 });
 
   // Alla vyer på telefonbredd: ingen sidledes scroll

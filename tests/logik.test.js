@@ -388,6 +388,28 @@ test('karnaLista: efter vikt och per ämne', () => {
   assert.deepStrictEqual(L.karnaLista(J, v, 'okänt'), a, 'okänt val: efter vikt');
 });
 
+test('metodGrannar: föregående, nästa och plats i vald ordning (pluggvy 07)', () => {
+  const J = karnaKurs(), v = L.metodVikter(J, IDAG);
+  assert.deepStrictEqual(L.metodGrannar(J, v, 'vikt', 'M2'), { fore: 'M3', nasta: 'M1', plats: 2, antal: 4 });
+  assert.deepStrictEqual(L.metodGrannar(J, v, 'amne', 'M1'), { fore: 'M2', nasta: 'M3', plats: 2, antal: 4 }, 'per ämne: över gruppgränsen');
+  assert.deepStrictEqual(L.metodGrannar(J, v, 'vikt', 'M3'), { fore: null, nasta: 'M2', plats: 1, antal: 4 }, 'första: ingen föregående');
+  assert.deepStrictEqual(L.metodGrannar(J, v, 'vikt', 'M4'), { fore: 'M1', nasta: null, plats: 4, antal: 4 }, 'sista: ingen nästa');
+  assert.deepStrictEqual(L.metodGrannar(J, v, 'amne', 'M2'), { fore: null, nasta: 'M1', plats: 1, antal: 4 });
+  assert.deepStrictEqual(L.metodGrannar(J, v, 'amne', 'M4'), { fore: 'M3', nasta: null, plats: 4, antal: 4 });
+  assert.strictEqual(L.metodGrannar(J, v, 'vikt', 'M9'), null, 'okänd metod');
+});
+
+test('metodFlikar: flikarna i ordning med antal (pluggvy 07)', () => {
+  const J = karnaKurs();
+  J.metoder.M1.ova = ['1.2', '1.4'];
+  J.rutor = [{ typ: 'Sats', nr: '1.1', avsnitt: '1.1' }, { typ: 'Exempel', nr: '1.2', avsnitt: '1.1' }, { typ: 'Sats', nr: '2.1', avsnitt: '2.1' }];
+  const f = L.metodFlikar(J, J.metoder.M1);
+  assert.deepStrictEqual(f.map((x) => x.id), ['steg', 'las', 'titta', 'ova', 'tenta']);
+  assert.deepStrictEqual(f.map((x) => x.namn), ['Steg', 'Läs', 'Titta', 'Öva', 'Tenta']);
+  assert.deepStrictEqual(f.map((x) => x.antal), [1, 2, 0, 2, 3]);
+  assert.deepStrictEqual(L.metodFlikar(J, J.metoder.M4).map((x) => x.antal), [0, 0, 0, 0, 0], 'tom metod');
+});
+
 test('metodKapitel och metodInlast', () => {
   const J = karnaKurs();
   assert.strictEqual(L.metodKapitel(J, J.metoder.M3), '2');
@@ -801,13 +823,6 @@ test('tittaFor: handplockade först, sedan godkända videor för operationens av
   assert.deepStrictEqual(L.tittaFor(i, { id: 'T' }), { valda: [], fler: [] });
 });
 
-test('scrollVidByte: byte av operation i Tentakärnan behåller läget (Adam 2026-12-05)', () => {
-  assert.strictEqual(L.scrollVidByte(L.lasHash('#k-M2'), L.lasHash('#k-M3')), 'behall');
-  assert.strictEqual(L.scrollVidByte(L.lasHash('#karna'), L.lasHash('#k-M3')), 'behall');
-  assert.strictEqual(L.scrollVidByte(L.lasHash('#start'), L.lasHash('#k-M3')), 'topp');
-  assert.strictEqual(L.scrollVidByte(L.lasHash('#k-M2'), L.lasHash('#a-1.1')), 'topp');
-  assert.strictEqual(L.scrollVidByte(L.lasHash('#a-1.1'), L.lasHash('#a-1.2')), 'topp');
-});
 
 test('namnbytet (pluggvy 02): Tentakärnan läses med både metoder och gamla operationer, också i grupperna', () => {
   const post = (id, avsnitt) => ({ id, namn: 'Metod ' + id, avsnitt, tentor: [] });
