@@ -909,12 +909,34 @@ def karna_uppdrag(arbete, upp, utk):
     return None
 
 
+def karna_regler(regler, ids):
+    """Räknereglernas valfria fält anvands_i (id:n på metoderna regeln används i, pluggvy 06) mot metoderna som finns.
+    Okända och dubbla id:n tas bort, och fältet om det blir tomt; regler utan fältet lämnas, regeln tas aldrig bort.
+    Ger (regler, skäl)."""
+    ut, skal = [], []
+    for i, r in enumerate(regler or []):
+        if not isinstance(r, dict) or 'anvands_i' not in r:
+            ut.append(r)
+            continue
+        lista = r['anvands_i'] if isinstance(r['anvands_i'], list) else []
+        namn = 'regel %d (%s)' % (i + 1, str(r.get('regel', ''))[:30])
+        kvar = list(dict.fromkeys(x for x in lista if isinstance(x, str) and x in ids))
+        bort = list(dict.fromkeys(str(x) for x in lista if not (isinstance(x, str) and x in ids)))
+        if bort:
+            skal.append('%s: används i %s som inte finns, borttaget' % (namn, ', '.join(bort)))
+        elif not kvar:
+            skal.append('%s: används i är tomt, fältet borttaget' % namn)
+        ut.append(dict(r, anvands_i=kvar) if kvar else {k: v for k, v in r.items() if k != 'anvands_i'})
+    return ut, skal
+
+
 def karna_kontroll(r, avsnitt, tentauppgifter):
     """Kontrollen av överblickens utkast, utan AI (kort karna-korning/01). Ger (överblick, skäl).
     Lagas: okända avsnitt och tentakopplingar tas bort, dubbla kopplingar slås ihop, en metod i flera grupper
     behålls i den första, grupper som pekar på okänt eller blir tomma rensas. Tas bort: metod med fel id
     (inte M<n>; gamla K<n> läses som M<n>), dubbelt id, tomt namn/När/Givet/Sökt, inga kända avsnitt eller ingen grupp.
-    Ingen metod kvar ger None: ingen överblick (reservläget). Gamla namnet operationer läses som metoder."""
+    Ingen metod kvar ger None: ingen överblick (reservläget). Gamla namnet operationer läses som metoder.
+    Räknereglernas anvands_i rensas mot metoderna som klarade kontrollen (karna_regler)."""
     r = validera.karna_metoder(r)
     if not isinstance(r, dict) or not isinstance(r.get('metoder'), list) or not isinstance(r.get('grupper'), list):
         return None, ['överblicken saknas eller har fel form']
@@ -971,7 +993,11 @@ def karna_kontroll(r, avsnitt, tentauppgifter):
     ops = [o for o in ops if o['id'] in placerade]
     if not ops:
         return None, skal + ['ingen metod klarade kontrollen']
-    return dict(r, grupper=grupper, metoder=ops), skal
+    ut = dict(r, grupper=grupper, metoder=ops)
+    if 'regler' in r:
+        ut['regler'], s2 = karna_regler(r['regler'], {o['id'] for o in ops})
+        skal += s2
+    return ut, skal
 
 
 def karna_granskning(k, g, datum):
@@ -1001,7 +1027,8 @@ def karna_granskning(k, g, datum):
         return None, skal + ['ingen metod godkänd']
     ids = {o['id'] for o in ops}
     grupper = [dict(x, metoder=[i for i in x['metoder'] if i in ids]) for x in k['grupper']]
-    return {'grupper': [x for x in grupper if x['metoder']], 'metoder': ops, 'regler': k.get('regler') or []}, skal
+    regler, s2 = karna_regler(k.get('regler') or [], ids)
+    return {'grupper': [x for x in grupper if x['metoder']], 'metoder': ops, 'regler': regler}, skal + s2
 
 
 def karna_ut(arbete, upp):

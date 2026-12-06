@@ -1002,6 +1002,29 @@ class KarnaOverblick(unittest.TestCase):
             o['nar'] = ''
         self.assertIsNone(self.kontroll(r)[0])
 
+    def test_regler_anvands_i_rensas(self):
+        # pluggvy 06: okända id:n i "används i" bort, tomt fält bort, regler utan fältet oförändrade
+        r = nytt(self.utkast())
+        r['regler'] = [{'grupp': 'V', 'regel': 'a', 'karna': True, 'anvands_i': ['M1', 'M9', 'M1']},
+                       {'grupp': 'V', 'regel': 'b', 'karna': False, 'anvands_i': ['M8']},
+                       {'grupp': 'V', 'regel': 'c', 'karna': True},
+                       {'grupp': 'V', 'regel': 'd', 'karna': True, 'anvands_i': []}]
+        k, skal = self.kontroll(r)
+        self.assertEqual(k['regler'][0]['anvands_i'], ['M1'], 'okänt och dubbelt bort')
+        self.assertNotIn('anvands_i', k['regler'][1], 'tomt efter rensning: fältet bort')
+        self.assertEqual(k['regler'][2], r['regler'][2], 'utan fältet: oförändrad')
+        self.assertNotIn('anvands_i', k['regler'][3])
+        self.assertEqual(len(k['regler']), 4, 'regeln själv tas aldrig bort')
+        self.assertEqual(len(skal), 3, skal)
+        # en metod som tas bort i kontrollen eller granskningen försvinner ur fältet
+        r['regler'][0]['anvands_i'] = ['M1', 'M2']
+        r['metoder'][1]['nar'] = ''
+        self.assertEqual(self.kontroll(r)[0]['regler'][0]['anvands_i'], ['M1'])
+        k, _ = self.kontroll(dict(r, metoder=nytt(self.utkast())['metoder']))
+        ut, skal = grund.karna_granskning(k, {'metoder': [{'id': 'M1', 'godkand': True}, {'id': 'M2', 'godkand': False}]}, 'd')
+        self.assertEqual(ut['regler'][0]['anvands_i'], ['M1'])
+        self.assertTrue(any('M2' in x and 'används i' in x for x in skal), skal)
+
     def test_granskningen_tar_bort_och_satter_granskad(self):
         k, _ = self.kontroll(self.utkast())
         g = {'operationer': [{'id': 'M1', 'godkand': True, 'kopplingar_bort': [{'tenta': '24-06-01', 'nr': '1', 'skal': 'mellansteg'}]},

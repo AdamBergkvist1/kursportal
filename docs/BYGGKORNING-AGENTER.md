@@ -174,6 +174,10 @@ för att klara tentorna. Skriv `resultat`:
 - Svara med en rad: antal metoder och grupper, antal kopplade tentauppgifter av alla, och vilka uppgifter som
   inte fick någon metod.
 
+**Räkneregler** skrivs inte av `karna-skriv` i dag (BESLUT 2026-12-05). Skriver ett uppdrag `regler` ska varje
+regel ha `anvands_i` med id:n på metoderna den används i (`["M3", "M7"]`, bara id:n i `metoder`), se DATAFORMAT
+karna.json. Ett skript tar bort okända id:n och tomma fält.
+
 ## `karna-granska`: granskning av Tentakärnans överblick (körningens egen modell)
 
 Samma uppdragsfil som `karna-skriv` plus `utkast` (sökvägen till dess resultat). Läs båda. Du har inte skrivit utkastet;

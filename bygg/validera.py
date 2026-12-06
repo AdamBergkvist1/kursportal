@@ -298,6 +298,14 @@ def validera(mapp):
                 fel.append('karna.json: regel %d (%s) saknar källa' % (i + 1, r.get('regel', '')[:30]))
             else:
                 kalla_ok(r['kalla'], 'karna.json: regel %d' % (i + 1))
+            if 'anvands_i' in r:   # pluggvy 06: valfritt, rensat av bygget
+                ai = r['anvands_i']
+                if not isinstance(ai, list) or not ai:
+                    fel.append('karna.json: regel %d har anvands_i som inte är en lista med metoder' % (i + 1))
+                else:
+                    for oid in ai:
+                        if not isinstance(oid, str) or oid not in metoder:
+                            fel.append('karna.json: regel %d används i %s som inte finns' % (i + 1, oid))
 
     # ---- tentauppgifter: koppling ----
     for tid_, uppg in tentor.items():

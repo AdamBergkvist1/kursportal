@@ -158,6 +158,15 @@ class Validera(unittest.TestCase):
         k = self.las('karna.json'); k['metoder'][0]['exempel']['uppgift'] += ' (som 26-01-15)'; self.skriv('karna.json', k)
         self.har_fel('M1', 'provtenta')
 
+    def test_regel_anvands_i(self):
+        # pluggvy 06: valfritt fält; finns det ska det vara en icke-tom lista med kända metoder
+        k = self.las('karna.json'); k['regler'][0]['anvands_i'] = ['M1', 'M2']; self.skriv('karna.json', k)
+        self.assertEqual(self.fel(), [])
+        k['regler'][0]['anvands_i'] = ['M1', 'M9']; self.skriv('karna.json', k)
+        self.har_fel('regel 1', 'M9')
+        k['regler'][0]['anvands_i'] = []; self.skriv('karna.json', k)
+        self.har_fel('regel 1', 'anvands_i')
+
     def test_regel_kraver_kalla(self):
         k = self.las('karna.json'); del k['regler'][0]['kalla']; self.skriv('karna.json', k)
         self.har_fel('regel', 'källa')

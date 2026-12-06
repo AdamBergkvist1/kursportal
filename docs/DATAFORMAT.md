@@ -149,12 +149,18 @@ om tentan kommer från en annan kurs. `kurs` är bara koden som står tryckt på
    "ova": ["7.5", "7.9"], "tentor": [{"tenta": "24-03-12", "nr": "6"}],
    "videor": [{"video": "<id>", "tid": "3:20"}], "figur": "<svg>…", "figur3d": {"objekt": […]},
    "kontroll": {"auto": true, "granskad": "…"}}],
- "regler": [{"grupp": "Determinanter", "regel": "$\\det(AB) = \\det A \\det B$", "karna": true, "kalla": {"ruta": "Sats 7.10"}}]}
+ "regler": [{"grupp": "Determinanter", "regel": "$\\det(AB) = \\det A \\det B$", "karna": true, "kalla": {"ruta": "Sats 7.10"},
+   "anvands_i": ["M19", "M20"]}]}
 ```
 En post i `metoder` är en metod (`docs/GLOSSARY.md`). **Gamla namnet:** före BESLUT 2026-12-06 hette listorna
 `operationer`, både i karna.json (också i grupperna och i granskningarnas filer) och på tentauppgifterna. Bygget och
 portalen läser det gamla namnet som `metoder` (`metoder` gäller om båda finns); allt som skrivs nu har `metoder`.
 Räknarna i `karna-kontroll.json` och `karna-kapitel-kontroll.json` heter också `metoder` (gamla filer: `operationer`).
+
+En regel i `regler`: `grupp` (ämnet), `regel` (formeln), `karna` (en regel att kunna), `kalla` och det valfria
+`anvands_i`: id:n på metoderna regeln används i (pluggvy 06, BESLUT 2026-12-06). Bygget tar bort id:n som inte finns
+bland `metoder`, dubbletter och fältet om det blir tomt; regler utan fältet går igenom oförändrade och visas utan
+raden "Används i". Inget uppdrag i körningen skriver regler i dag (LA2:s är gjorda i chatt).
 
 Ersätter både metodboken och tentakarna.json. `ova` = bokens uppgifter för fliken Öva,
 `tentor` = fliken Tenta, `videor` = fliken Titta, avsnitten = fliken Läs.
