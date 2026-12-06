@@ -145,34 +145,34 @@ Uppdragsfilen har `karna` med `kurs` (namn, kod), `kapitel` (nummer, titel och a
 `tentor` (alla inlästa tentor: `id`, `datum`, `provtenta` och uppgifterna med `nr`, `poang`, `text`, `avsnitt`,
 `typ`), `kursplan` (kursplanens text, kan vara tom) och `resultat`. Läs bara filen, inga bilder eller PDF:er.
 
-**Uppdraget:** dela in det tentorna frågar efter i ett tjugotal **operationer**: saker en student gör på tentan
+**Uppdraget:** dela in det tentorna frågar efter i ett tjugotal **metoder**: saker en student gör på tentan
 (beräkna en determinant, avgöra om en avbildning är linjär, diagonalisera en matris). Tillsammans ska de räcka
 för att klara tentorna. Skriv `resultat`:
 
 ```json
-{"grupper": [{"rubrik": "Determinanter", "operationer": ["K1", "K2"]}],
- "operationer": [{"id": "K1", "namn": "Beräkna en determinant med radoperationer",
+{"grupper": [{"rubrik": "Determinanter", "metoder": ["K1", "K2"]}],
+ "metoder": [{"id": "K1", "namn": "Beräkna en determinant med radoperationer",
    "avsnitt": ["3.2", "3.3"], "nar": "Matrisen är större än 3×3 eller har många nollor efter några radoperationer.",
    "givet": "En kvadratisk matris $A$.", "sokt": "$\\det A$.",
    "tentor": [{"tenta": "24-03-12", "nr": "2"}]}]}
 ```
 
-- **Antal:** ungefär 15–25 operationer i 4–8 grupper efter ämne, i kursens ordning. Slå ihop det som löses på samma
-  sätt; dela upp det som kräver olika metod. En uppgiftstyp som bara kommer en gång får vara utan operation.
-- `id`: `K1`, `K2`, … i den ordning operationerna står i grupperna. Varje operation i exakt en grupp.
+- **Antal:** ungefär 15–25 metoder i 4–8 grupper efter ämne, i kursens ordning. Slå ihop det som löses på samma
+  sätt; dela upp det som kräver olika lösningsgång. En uppgiftstyp som bara kommer en gång får vara utan metod.
+- `id`: `K1`, `K2`, … i den ordning metoderna står i grupperna. Varje metod i exakt en grupp.
 - `namn`: verb först, kort (högst ~60 tecken), som en student säger det.
-- `nar`: en mening om när operationen används, det man känner igen i uppgiften. `givet`: vad uppgiften ger.
+- `nar`: en mening om när metoden används, det man känner igen i uppgiften. `givet`: vad uppgiften ger.
   `sokt`: vad som ska fram. Formler med `$…$` och skrivreglerna i `bokuppgifter`. Korrekt svenska, sakligt, inga värdeord.
-- `avsnitt`: de avsnitt i `kapitel` där operationen lärs ut, som nummer, det första först. Bara nummer som finns.
-- `tentor`: tentauppgifterna där operationen används. **Kopplingsregeln** (BESLUT 2026-11-11): koppla när
-  operationen är en uttalad deluppgift eller uppgiftens huvudsak, inte när den bara är ett mellansteg (ett system
-  av differentialekvationer kopplas inte till egenvärden). En uppgift kan ha flera operationer. `nr` som text,
+- `avsnitt`: de avsnitt i `kapitel` där metoden lärs ut, som nummer, det första först. Bara nummer som finns.
+- `tentor`: tentauppgifterna där metoden används. **Kopplingsregeln** (BESLUT 2026-11-11): koppla när
+  metoden är en uttalad deluppgift eller uppgiftens huvudsak, inte när den bara är ett mellansteg (ett system
+  av differentialekvationer kopplas inte till egenvärden). En uppgift kan ha flera metoder. `nr` som text,
   exakt som i filen; `tenta` = tentans `id`. Använd `typ` och `avsnitt` som ledtråd, men läs `text`.
 - Provtentor räknas som andra tentor.
 - Hitta inte på uppgifter, avsnitt eller tentor. Ett skript tar bort kopplingar och avsnitt som inte finns, och
-  operationer utan grupp, utan avsnitt eller med tomt `nar`, `givet` eller `sokt`.
-- Svara med en rad: antal operationer och grupper, antal kopplade tentauppgifter av alla, och vilka uppgifter som
-  inte fick någon operation.
+  metoder utan grupp, utan avsnitt eller med tomt `nar`, `givet` eller `sokt`.
+- Svara med en rad: antal metoder och grupper, antal kopplade tentauppgifter av alla, och vilka uppgifter som
+  inte fick någon metod.
 
 ## `karna-granska`: granskning av Tentakärnans överblick (körningens egen modell)
 
@@ -180,37 +180,37 @@ Samma uppdragsfil som `karna-skriv` plus `utkast` (sökvägen till dess resultat
 granska det oberoende. Skriv `resultat`:
 
 ```json
-{"operationer": [{"id": "K1", "godkand": true, "skal": null,
+{"metoder": [{"id": "K1", "godkand": true, "skal": null,
                   "kopplingar_bort": [{"tenta": "24-03-12", "nr": "5", "skal": "Bara ett mellansteg."}]},
-                 {"id": "K2", "godkand": false, "skal": "Två olika metoder i en operation."}],
- "saknas": ["24-03-12 nr 7: inverterbar avbildning, ingen operation passar"],
+                 {"id": "K2", "godkand": false, "skal": "Två olika lösningsgångar i en metod."}],
+ "saknas": ["24-03-12 nr 7: inverterbar avbildning, ingen metod passar"],
  "sammanfattning": "…"}
 ```
 
-- **Varje** operation i utkastet ska ha ett omdöme. En operation som inte står med räknas som underkänd.
-- **Underkänn** en operation (`godkand: false`, med `skal`) när den är matematiskt fel eller missvisande (När,
+- **Varje** metod i utkastet ska ha ett omdöme. En metod som inte står med räknas som underkänd.
+- **Underkänn** en metod (`godkand: false`, med `skal`) när den är matematiskt fel eller missvisande (När,
   Givet eller Sökt stämmer inte), när den blandar ihop olika metoder, eller när avsnitten inte är där den lärs ut.
   Godkänn när den är riktig, även om du hade formulerat den annorlunda. Ändra inte texten; underkänn eller godkänn.
-- `kopplingar_bort`: kopplingar som bryter mot kopplingsregeln i `karna-skriv` (ett mellansteg, eller operationen används inte
+- `kopplingar_bort`: kopplingar som bryter mot kopplingsregeln i `karna-skriv` (ett mellansteg, eller metoden används inte
   alls i uppgiften). Lägg inte till kopplingar.
-- `saknas`: tentauppgifter som borde haft en operation men inte har någon. Det ändrar inget i bygget; det läses av
+- `saknas`: tentauppgifter som borde haft en metod men inte har någon. Det ändrar inget i bygget; det läses av
   Adam.
-- En underkänd operation tas bort, och dess tentauppgifter blir utan operation. Bara det du godkänt får
+- En underkänd metod tas bort, och dess tentauppgifter blir utan metod. Bara det du godkänt får
   `kontroll.granskad`.
-- Svara med en rad: godkända och underkända operationer, borttagna kopplingar.
+- Svara med en rad: godkända och underkända metoder, borttagna kopplingar.
 
-## `karna-kapitel`: operationernas innehåll för ett kapitel (kort karna-korning/02, BESLUT 2026-12-05)
+## `karna-kapitel`: metodernas innehåll för ett kapitel (kort karna-korning/02, BESLUT 2026-12-05)
 
 Uppdragsfilen har `karna_kapitel` med `kapitel`, `titel`, `avsnitt_kapitlet` (nummer, titel och bokens text per
 avsnitt, med sidmarkeringar `[s. N]`), `rutor` (bokens satser, definitioner med mera i kapitlet: `typ`, `nr`, `namn`,
-`avsnitt`, `sida`), `bokuppgifter` (kapitlets uppgifter: `nr`, `avsnitt`, `text`), `operationer` (de operationer i
+`avsnitt`, `sida`), `bokuppgifter` (kapitlets uppgifter: `nr`, `avsnitt`, `text`), `metoder` (de metoder i
 Tentakärnan vars första avsnitt ligger i kapitlet: `id`, `namn`, `avsnitt`, `nar`, `givet`, `sokt` och
 `tentauppgifter` med `tenta`, `nr`, `text`) och `resultat`. Läs bara filen, inga bilder eller PDF:er.
 
-**Uppdraget:** för varje operation, det en student behöver för att kunna göra den på tentan. Skriv `resultat`:
+**Uppdraget:** för varje metod, det en student behöver för att kunna göra den på tentan. Skriv `resultat`:
 
 ```json
-{"operationer": [{"id": "K4",
+{"metoder": [{"id": "K4",
   "steg": ["Skriv totalmatrisen $(A \\mid \\vek{b})$.", "Radreducera till trappstegsform.", "Läs av lösningarna bakifrån."],
   "varfor": {"text": "Radoperationer ändrar inte lösningsmängden.", "kalla": {"ruta": "Sats 2.3"}},
   "fallgrop": "Att glömma högerledet när en rad multipliceras.",
@@ -224,12 +224,12 @@ Tentakärnan vars första avsnitt ligger i kapitlet: `id`, `namn`, `avsnitt`, `n
   "ova": ["2.4", "2.7"]}]}
 ```
 
-- **Alla** operationer i filen ska med, inga andra. Ändra inte `id`, namn, När, Givet eller Sökt.
+- **Alla** metoder i filen ska med, inga andra. Ändra inte `id`, namn, När, Givet eller Sökt.
 - `steg`: 2–6 korta steg i ordning, en mening var, som en student följer på tentan. Allmänt, inte för ett visst tal.
 - `varfor`: en till tre meningar om varför metoden fungerar, med `kalla`: helst `{"ruta": "<typ> <nr>"}` exakt som i
   `rutor` (till exempel `"Sats 2.3"`), annars `{"sida": N}` där det står i texten. Bara källor som finns i filen.
 - `fallgrop`: det vanligaste misstaget, en mening. Utelämna hellre än att gissa.
-- `exempel`: **en egen uppgift** av samma form som operationens tentauppgifter men med andra tal. Nämn inga tentor.
+- `exempel`: **en egen uppgift** av samma form som metodens tentauppgifter men med andra tal. Nämn inga tentor.
   Räkna den helt, i 1–5 steg. Varje steg enligt mattetillägget (DATAFORMAT): `gor` = kort mening (högst 140 tecken)
   utan matris; `kedja` = matriskedja `[[…]]{r2 − 3r1} ∼ [[…]]` (flera radoperationer med `;`, bara matriser,
   radoperationer, `∼` och `⇔`); `rakning` = rader `{"etikett", "v", "h"}` som läses `etikett: v = h` (LaTeX utan `$`
@@ -240,36 +240,36 @@ Tentakärnan vars första avsnitt ligger i kapitlet: `id`, `namn`, `avsnitt`, `n
   sätter variabeln `resultat`; `svar` är ditt angivna svar som sympy-uttryck (`"Matrix([3, 7])"`, `"-2"`,
   `"{x: 1, y: 2}"`, `"[-sqrt(2), sqrt(2)]"`). Vektorer och matriser som `Matrix`, lösningsmängder som listor (ordningen
   spelar ingen roll), koordinater som tupler. Ett skript kör koden (tidsgräns 10 s) och kräver att `resultat` och
-  `svar` är lika; annars blir operationen utan innehåll. `"sympy": null` bara när uppgiften inte har något svar att
+  `svar` är lika; annars blir metoden utan innehåll. `"sympy": null` bara när uppgiften inte har något svar att
   räkna (ett bevis, ett resonemang). Skriv inte svaret direkt i `resultat`: räkna det.
-- `ova`: 2–6 av `bokuppgifter` som övar just operationen, i operationens avsnitt, lättast först. Bara nummer som finns.
+- `ova`: 2–6 av `bokuppgifter` som övar just metoden, i metodens avsnitt, lättast först. Bara nummer som finns.
 - Formler med `$…$` och skrivreglerna i `bokuppgifter` (vektorer som `$\vek{u}$`, operatorer som `$\det$`). Korrekt
-  svenska, sakligt, inga värdeord, ingen inledning som "I den här operationen".
+  svenska, sakligt, inga värdeord, ingen inledning som "I den här metoden".
 - Ett skript kontrollerar efteråt (utan AI): tomma steg, varför utan källa som finns, exempel utan uppgift, steg
   eller svar, och sympy. Det som inte klarar sig blir utan innehåll (bara överblicken visas). Öva-nummer som inte
-  finns i operationens avsnitt tas bort.
-- Svara med en rad: antal operationer, antal exempel med `sympy: null`, och det du var osäker på.
+  finns i metodens avsnitt tas bort.
+- Svara med en rad: antal metoder, antal exempel med `sympy: null`, och det du var osäker på.
 
-## `karna-kapitel-granska`: granskning av kapitlets operationer (körningens egen modell)
+## `karna-kapitel-granska`: granskning av kapitlets metoder (körningens egen modell)
 
 Samma uppdragsfil som `karna-kapitel` plus `utkast` (sökvägen till dess resultat). Läs båda. Du har inte skrivit
 utkastet; granska det oberoende. Skriv `resultat`:
 
 ```json
-{"operationer": [{"id": "K4", "godkand": true, "skal": null},
+{"metoder": [{"id": "K4", "godkand": true, "skal": null},
                  {"id": "K5", "godkand": false, "skal": "Steg 2 delar med en determinant som kan vara noll."}],
  "sammanfattning": "…"}
 ```
 
-- **Varje** operation i utkastet ska ha ett omdöme. En operation som inte står med räknas som underkänd.
+- **Varje** metod i utkastet ska ha ett omdöme. En metod som inte står med räknas som underkänd.
 - Räkna om exemplet själv, steg för steg (varje radoperation, varje rad i `rakning`). Kontrollera att stegen och
   varför stämmer med kapitlets text och att källan säger det som påstås.
 - **Underkänn** (`godkand: false`, med `skal`) när något är matematiskt fel, när stegen inte leder till svaret, när
-  exemplet inte liknar operationens tentauppgifter, när källan inte stöder varför, eller när svenskan är så fel att
+  exemplet inte liknar metodens tentauppgifter, när källan inte stöder varför, eller när svenskan är så fel att
   det stör. Godkänn när det är riktigt, även om du hade skrivit annorlunda. Ändra inte texten.
-- En underkänd operation blir kvar som ren överblick (När, Givet, Sökt, tentor); den byggs inte om. Bara det du
+- En underkänd metod blir kvar som ren överblick (När, Givet, Sökt, tentor); den byggs inte om. Bara det du
   godkänt visas med Steg, Exempel och Öva.
-- Svara med en rad: godkända och underkända operationer, med skälen i korthet.
+- Svara med en rad: godkända och underkända metoder, med skälen i korthet.
 
 ## `videosok`: videosöket för ett kapitel
 

@@ -2,19 +2,19 @@
  "grupper": [
   {
    "rubrik": "Vektorer",
-   "operationer": [
+   "metoder": [
     "K1"
    ]
   },
   {
    "rubrik": "Ekvationssystem",
-   "operationer": [
+   "metoder": [
     "K2",
     "K3"
    ]
   }
  ],
- "operationer": [
+ "metoder": [
   {
    "id": "K1",
    "namn": "Räkna vinkeln med skalärprodukten",

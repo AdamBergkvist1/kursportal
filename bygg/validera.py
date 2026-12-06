@@ -4,7 +4,7 @@ Körs:  python3 bygg/validera.py <kursmapp>     (exit 0 = inga fel)
 Som modul: validera(mapp) -> lista med feltexter på svenska.
 
 Kontrollerar form och kopplingar: att filerna går att läsa, att id:n är unika, att varje
-hänvisning (avsnitt, uppgift, tenta, operation, video, ruta) pekar på något som finns,
+hänvisning (avsnitt, uppgift, tenta, metod, video, ruta) pekar på något som finns,
 att källor finns där de krävs, och att Tentakärnan är granskad. Tentorna granskas inte
 (BESLUT 2026-11-07; före: kontrollnivå B krävde granskade tentor också).
 Matematiken räknas om av kontrollskripten i kontroll/, inte här.
@@ -200,14 +200,14 @@ def validera(mapp):
             fel.append('uppgifter.json: uppgift %s: inlast ska vara true eller false' % nr)
 
     # ---- Tentakärnan ----
-    operationer = {}
+    metoder = {}
     if d['karna']:
         ka = d['karna']
         for o in ka.get('metoder') or []:
             oid = o.get('id')
-            if oid in operationer:
-                fel.append('karna.json: operation %s finns dubbelt' % oid)
-            operationer[oid] = o
+            if oid in metoder:
+                fel.append('karna.json: metod %s finns dubbelt' % oid)
+            metoder[oid] = o
             var = 'karna.json: %s' % oid
             for a in o.get('avsnitt') or []:
                 if a not in avsnitt:
@@ -225,7 +225,7 @@ def validera(mapp):
                     fel.append('%s: tiden %s i %s är inte ett verifierat nedslag' % (var, v['tid'], v['video']))
             if o.get('figur3d') is not None:
                 _figur3d(o['figur3d'], var, fel)
-            # Utan steg är operationen bara överblick (BESLUT 2026-11-07): varför kommer med kapitlet.
+            # Utan steg är metoden bara överblick (BESLUT 2026-11-07): varför kommer med kapitlet.
             if not o.get('steg') and 'varfor' not in o:
                 pass
             elif not isinstance(o.get('varfor'), dict) or 'kalla' not in o['varfor']:
@@ -243,11 +243,11 @@ def validera(mapp):
             if not k.get('granskad'):
                 fel.append('%s är inte granskad (Tentakärnan kräver oberoende granskning)' % var)
         i_grupper = [x for g in ka.get('grupper') or [] for x in g.get('metoder') or []]
-        for oid in operationer:
+        for oid in metoder:
             if oid not in i_grupper:
                 fel.append('karna.json: %s ligger inte i någon grupp' % oid)
         for oid in i_grupper:
-            if oid not in operationer:
+            if oid not in metoder:
                 fel.append('karna.json: gruppen pekar på %s som inte finns' % oid)
         for i, r in enumerate(ka.get('regler') or []):
             if 'kalla' not in r:
@@ -262,9 +262,9 @@ def validera(mapp):
             for a in u.get('avsnitt') or []:
                 if a not in avsnitt:
                     fel.append('%s pekar på avsnitt %s som inte finns' % (var, a))
-            for oid in u.get('operationer') or []:
-                if d['karna'] and oid not in operationer:
-                    fel.append('%s pekar på operation %s som inte finns' % (var, oid))
+            for oid in u.get('metoder') or u.get('operationer') or []:   # gamla namnet före pluggvy 04
+                if d['karna'] and oid not in metoder:
+                    fel.append('%s pekar på metod %s som inte finns' % (var, oid))
             for falt, lista in (('orig', 'uppgift'), ('losning_orig', 'losning')):
                 o = u.get(falt)
                 if o is None:

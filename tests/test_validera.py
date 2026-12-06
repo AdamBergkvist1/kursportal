@@ -85,56 +85,60 @@ class Validera(unittest.TestCase):
 
     # ---- Tentakärnan ----
     def test_ova_pekar_pa_okand_uppgift(self):
-        k = self.las('karna.json'); k['operationer'][0]['ova'].append('9.99'); self.skriv('karna.json', k)
+        k = self.las('karna.json'); k['metoder'][0]['ova'].append('9.99'); self.skriv('karna.json', k)
         self.har_fel('K1', '9.99')
 
     def test_tenta_pekar_fel(self):
-        k = self.las('karna.json'); k['operationer'][0]['tentor'].append({'tenta': '26-01-15', 'nr': '7'}); self.skriv('karna.json', k)
+        k = self.las('karna.json'); k['metoder'][0]['tentor'].append({'tenta': '26-01-15', 'nr': '7'}); self.skriv('karna.json', k)
         self.har_fel('K1', '26-01-15', '7')
 
-    def test_karna_med_nya_namnet_metoder(self):
-        # pluggvy 02: karna.json med metoder (också i grupperna) godkänns, och felen hittas lika
-        k = json.loads(json.dumps(self.las('karna.json')).replace('"operationer"', '"metoder"')); self.skriv('karna.json', k)
+    def test_karna_med_gamla_namnet_operationer(self):
+        # pluggvy 02/04: fixturen har nya namnet metoder; karna.json och tentauppgifter med gamla namnet operationer
+        # (också i grupperna) godkänns, och felen hittas lika
+        k = json.loads(json.dumps(self.las('karna.json')).replace('"metoder"', '"operationer"')); self.skriv('karna.json', k)
+        t = json.loads(json.dumps(self.las('tentor.json')).replace('"metoder"', '"operationer"')); self.skriv('tentor.json', t)
         self.assertEqual(validera.validera(self.mapp), [])
-        k['metoder'][1]['kontroll']['granskad'] = None; k['grupper'][0]['metoder'].append('K99'); self.skriv('karna.json', k)
+        k['operationer'][1]['kontroll']['granskad'] = None; k['grupper'][0]['operationer'].append('K99'); self.skriv('karna.json', k)
         self.har_fel('inte granskad')
+        t['tentor'][0]['uppgifter'][0]['operationer'] = ['K99']; self.skriv('tentor.json', t)
+        self.har_fel('metod K99')
         self.har_fel('gruppen pekar på K99')
 
     def test_karna_kraver_granskning(self):
-        k = self.las('karna.json'); k['operationer'][1]['kontroll']['granskad'] = None; self.skriv('karna.json', k)
+        k = self.las('karna.json'); k['metoder'][1]['kontroll']['granskad'] = None; self.skriv('karna.json', k)
         self.har_fel('K2', 'gransk')
 
     def test_varfor_kraver_kalla(self):
-        k = self.las('karna.json'); del k['operationer'][0]['varfor']['kalla']; self.skriv('karna.json', k)
+        k = self.las('karna.json'); del k['metoder'][0]['varfor']['kalla']; self.skriv('karna.json', k)
         self.har_fel('K1', 'källa')
 
-    def test_operation_utan_steg_ar_overblick(self):
+    def test_metod_utan_steg_ar_overblick(self):
         """Överblicken byggs före kapitlen (BESLUT 2026-11-07): utan steg krävs inte varför och exempel."""
-        k = self.las('karna.json'); o = k['operationer'][0]
+        k = self.las('karna.json'); o = k['metoder'][0]
         for f in ('steg', 'varfor', 'exempel', 'fallgrop'):
             o.pop(f, None)
         self.skriv('karna.json', k)
         self.assertEqual(self.fel(), [])
 
-    def test_operation_med_steg_kraver_fortfarande_varfor(self):
-        k = self.las('karna.json'); del k['operationer'][0]['varfor']; self.skriv('karna.json', k)
+    def test_metod_med_steg_kraver_fortfarande_varfor(self):
+        k = self.las('karna.json'); del k['metoder'][0]['varfor']; self.skriv('karna.json', k)
         self.har_fel('K1', 'varför')
 
     def test_kalla_med_okand_ruta(self):
-        k = self.las('karna.json'); k['operationer'][0]['varfor']['kalla'] = {'ruta': 'Sats 9.9'}; self.skriv('karna.json', k)
+        k = self.las('karna.json'); k['metoder'][0]['varfor']['kalla'] = {'ruta': 'Sats 9.9'}; self.skriv('karna.json', k)
         self.har_fel('Sats 9.9')
 
-    def test_operation_saknas_i_grupper(self):
-        k = self.las('karna.json'); k['grupper'][1]['operationer'] = ['K2']; self.skriv('karna.json', k)
+    def test_metod_saknas_i_grupper(self):
+        k = self.las('karna.json'); k['grupper'][1]['metoder'] = ['K2']; self.skriv('karna.json', k)
         self.har_fel('K3', 'grupp')
 
-    def test_dubbla_operationer(self):
-        k = self.las('karna.json'); k['operationer'].append(copy.deepcopy(k['operationer'][0])); self.skriv('karna.json', k)
+    def test_dubbla_metoder(self):
+        k = self.las('karna.json'); k['metoder'].append(copy.deepcopy(k['metoder'][0])); self.skriv('karna.json', k)
         self.har_fel('K1', 'dubbel')
 
     def test_provtenta_far_inte_finnas_i_exempel(self):
         t = self.las('tentor.json'); t['provtentor'] = ['26-01-15']; self.skriv('tentor.json', t)
-        k = self.las('karna.json'); k['operationer'][0]['exempel']['uppgift'] += ' (som 26-01-15)'; self.skriv('karna.json', k)
+        k = self.las('karna.json'); k['metoder'][0]['exempel']['uppgift'] += ' (som 26-01-15)'; self.skriv('karna.json', k)
         self.har_fel('K1', 'provtenta')
 
     def test_regel_kraver_kalla(self):
@@ -147,8 +151,8 @@ class Validera(unittest.TestCase):
         t = self.las('tentor.json'); t['tentor'][0]['uppgifter'][0]['kontroll']['granskad'] = None; self.skriv('tentor.json', t)
         self.assertEqual([x for x in self.fel() if 'gransk' in x], [])
 
-    def test_tentauppgift_med_okand_operation(self):
-        t = self.las('tentor.json'); t['tentor'][0]['uppgifter'][0]['operationer'] = ['K99']; self.skriv('tentor.json', t)
+    def test_tentauppgift_med_okand_metod(self):
+        t = self.las('tentor.json'); t['tentor'][0]['uppgifter'][0]['metoder'] = ['K99']; self.skriv('tentor.json', t)
         self.har_fel('K99')
 
     def test_provtenta_maste_finnas(self):
@@ -178,11 +182,11 @@ class Validera(unittest.TestCase):
         self.har_fel('testvid0001', '5.5')
 
     def test_karna_pekar_pa_okand_video(self):
-        k = self.las('karna.json'); k['operationer'][0]['videor'] = [{'video': 'okand', 'tid': '0:10'}]; self.skriv('karna.json', k)
+        k = self.las('karna.json'); k['metoder'][0]['videor'] = [{'video': 'okand', 'tid': '0:10'}]; self.skriv('karna.json', k)
         self.har_fel('K1', 'okand')
 
     def test_karna_video_tid_maste_vara_verifierad(self):
-        k = self.las('karna.json'); k['operationer'][0]['videor'] = [{'video': 'testvid0001', 'tid': '5:00'}]; self.skriv('karna.json', k)
+        k = self.las('karna.json'); k['metoder'][0]['videor'] = [{'video': 'testvid0001', 'tid': '5:00'}]; self.skriv('karna.json', k)
         self.har_fel('K1', '5:00')
 
 
@@ -205,13 +209,13 @@ class Validera(unittest.TestCase):
 
     def test_figur3d_giltig(self):
         k = self.las('karna.json')
-        k['operationer'][0]['figur3d'] = {'objekt': [{'typ': 'plan', 'normal': [0, 0, 1], 'punkt': [0, 0, 0]}, {'typ': 'vektor', 'till': [1, 2, 3], 'etikett': 'u'}]}
+        k['metoder'][0]['figur3d'] = {'objekt': [{'typ': 'plan', 'normal': [0, 0, 1], 'punkt': [0, 0, 0]}, {'typ': 'vektor', 'till': [1, 2, 3], 'etikett': 'u'}]}
         self.skriv('karna.json', k)
         self.assertEqual(self.fel(), [])
 
     def test_figur3d_okand_typ_och_fel_koordinater(self):
         k = self.las('karna.json')
-        k['operationer'][0]['figur3d'] = {'objekt': [{'typ': 'kub'}, {'typ': 'vektor', 'till': [1, 2]}]}
+        k['metoder'][0]['figur3d'] = {'objekt': [{'typ': 'kub'}, {'typ': 'vektor', 'till': [1, 2]}]}
         self.skriv('karna.json', k)
         self.har_fel('K1', 'figur3d', 'kub')
         self.har_fel('K1', 'figur3d', 'till')

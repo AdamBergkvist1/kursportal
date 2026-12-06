@@ -16,7 +16,7 @@ Ingen kursdata får ligga i det här repot.
    (BESLUT 2026-11-07; före: nivå B, `granskad` krävdes även för `tentor.json`).
 3. **Matte skrivs som LaTeX** mellan `$…$`. Vektorer `\vek{u}`. Matriskedjor och sidoräkningar
    har egna fält (mattetillägget, nedan). All text normaliseras till NFC.
-4. **Id:n är stabila.** Avsnitt `"2.7"`, uppgift `"2.13"`, tenta `"24-03-12"`, operation `"K7"`.
+4. **Id:n är stabila.** Avsnitt `"2.7"`, uppgift `"2.13"`, tenta `"24-03-12"`, metod `"K7"`.
    Status och stjärnor pekar på id:n, så de byts aldrig.
 5. **En fil per sort**, inte per kapitel. Delas upp per kapitel först om en fil blir för stor.
 
@@ -31,7 +31,7 @@ kurs/
   struktur.json    kapitel, avsnitt, sidor och bokens rutor (satser, definitioner …)
   uppgifter.json   bokens uppgifter med facit
   tentor.json      gamla tentor
-  karna.json       Tentakärnan: ~20 operationer + räkneregler
+  karna.json       Tentakärnan: ~20 metoder + räkneregler
   karta.json       avsnittens typ, förklaring och kopplingar
   videor.json      serier, videor, nedslag
   kurstext.json    bokens text per avsnitt, med [s. N]-markeringar (för chatten; aldrig synlig som helhet)
@@ -106,7 +106,7 @@ Då gäller följande:
 Saknas fältet räknas uppgiften som inläst.
 
 ### 3D-figurer (`figur3d` i karna.json)
-Ritas när användaren valt 3D i uppstarten, eller när operationen bara har en 3D-figur. Går att vrida.
+Ritas när användaren valt 3D i uppstarten, eller när metoden bara har en 3D-figur. Går att vrida.
 ```json
 {"objekt": [{"typ": "plan", "normal": [1, 2, 2], "punkt": [0, 0, 1], "etikett": "π"},
             {"typ": "vektor", "fran": [0, 0, 1], "till": [1, 2, 3], "etikett": "n"},
@@ -119,7 +119,7 @@ Ritas när användaren valt 3D i uppstarten, eller när operationen bara har en 
 ```json
 {"tentor": [{"id": "24-03-12", "datum": "2024-03-12", "kurs": "1MA025", "i_kursen": true,
   "uppgifter": [{"nr": "3", "poang": 5, "text": "…", "losning": "…", "svar": "…",
-    "avsnitt": ["3.4"], "operationer": ["K9"], "typ": "System med parameter",
+    "avsnitt": ["3.4"], "metoder": ["K9"], "typ": "System med parameter",
     "bild": {"uppgift": "tentor/24-03-12-3.webp", "losning": "tentor/24-03-12-3-l.webp"},
     "kontroll": {"auto": true, "granskad": "…"}}]}],
  "provtentor": ["25-08-28"]}
@@ -133,14 +133,15 @@ Varje tenta kan ha `original`: `{"uppgift": [sidbilder], "losning": [sidbilder]}
 PDF:en sida för sida, och den visas med "Visa originalet". En tenta med `inlast: false` har bara
 `id`, `datum`, `original` och `uppgifter: []`. Uppgifterna kommer när AI:n har delat upp tentan.
 
-Ändring mot i dag: `metoder` (metodkort) ersätts av `operationer` (Tentakärnan). `kurs` visar
+Ändring mot 1MA350: metodkorten ersätts av Tentakärnans metoder; `metoder` på en tentauppgift är id:n på
+metoderna där den används (sätts av sammanställningen ur `tentor` i karna.json). `kurs` visar
 om tentan kommer från en annan kurs. `kurs` är bara koden som står tryckt på tentan, annars `null`
 (sammanställningen tar bort en kod som saknas i tentans textlager, BESLUT 2026-11-07). `provtentor` får aldrig förekomma i exempel.
 
 ### karna.json
 ```json
-{"grupper": [{"rubrik": "Vektorer, linjer och plan", "operationer": ["K1", "K2"]}],
- "operationer": [{"id": "K19", "namn": "Determinant: nolla under diagonalen …",
+{"grupper": [{"rubrik": "Vektorer, linjer och plan", "metoder": ["K1", "K2"]}],
+ "metoder": [{"id": "K19", "namn": "Determinant: nolla under diagonalen …",
    "avsnitt": ["7.2", "7.3"], "nar": "…", "givet": "…", "sokt": "…",
    "steg": ["…"], "varfor": {"text": "…", "kalla": {"ruta": "Sats 7.8"}},
    "fallgrop": "…", "fallor_fran_dig": [],
@@ -150,6 +151,11 @@ om tentan kommer från en annan kurs. `kurs` är bara koden som står tryckt på
    "kontroll": {"auto": true, "granskad": "…"}}],
  "regler": [{"grupp": "Determinanter", "regel": "$\\det(AB) = \\det A \\det B$", "karna": true, "kalla": {"ruta": "Sats 7.10"}}]}
 ```
+En post i `metoder` är en metod (`docs/GLOSSARY.md`). **Gamla namnet:** före BESLUT 2026-12-06 hette listorna
+`operationer`, både i karna.json (också i grupperna och i granskningarnas filer) och på tentauppgifterna. Bygget och
+portalen läser det gamla namnet som `metoder` (`metoder` gäller om båda finns); allt som skrivs nu har `metoder`.
+Räknarna i `karna-kontroll.json` och `karna-kapitel-kontroll.json` heter också `metoder` (gamla filer: `operationer`).
+
 Ersätter både metodboken och tentakarna.json. `ova` = bokens uppgifter för fliken Öva,
 `tentor` = fliken Tenta, `videor` = fliken Titta, avsnitten = fliken Läs.
 

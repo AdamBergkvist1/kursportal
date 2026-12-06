@@ -65,7 +65,7 @@ def utan_bok(m):
         d = las(m, n)
         byt_kallor(d, lambda k: 'ruta' in k or 'sida' in k, lambda k: {'egen': True})
         if n == 'karna':
-            for o in d['operationer']:
+            for o in d['metoder']:
                 o['ova'] = []
         if n == 'karta':
             d['kopplingar'] = [x for x in d['kopplingar'] if x['sort'] != 'boken']
@@ -76,7 +76,7 @@ def utan_bok(m):
 def utan_videor(m):
     ta_bort(m, 'videor')
     d = las(m, 'karna')
-    for o in d['operationer']:
+    for o in d['metoder']:
         o['videor'] = []
     byt_kallor(d, lambda k: 'video' in k, lambda k: {'egen': True})
     skriv(m, 'karna', d)
