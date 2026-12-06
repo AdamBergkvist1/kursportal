@@ -31,7 +31,7 @@ test('lasHash för alla vyer', () => {
   assert.deepStrictEqual(L.lasHash(''), { vy: 'start' });
   assert.deepStrictEqual(L.lasHash('#start'), { vy: 'start' });
   assert.deepStrictEqual(L.lasHash('#karna'), { vy: 'karna', id: null });
-  assert.deepStrictEqual(L.lasHash('#k-K3'), { vy: 'karna', id: 'K3' });
+  assert.deepStrictEqual(L.lasHash('#k-M3'), { vy: 'karna', id: 'M3' });
   assert.deepStrictEqual(L.lasHash('#tentor'), { vy: 'tentor' });
   assert.deepStrictEqual(L.lasHash('#t-26-01-15-2'), { vy: 'tenta', tenta: '26-01-15', nr: '2' });
   assert.deepStrictEqual(L.lasHash('#kap-2'), { vy: 'kapitel', nr: '2' });
@@ -73,10 +73,10 @@ test('lösta uppgifter och uppgiftsöverblick med filter', () => {
 });
 
 test('stjärnor växlar', () => {
-  let st = L.vaxlaStjarna({}, 'op:K1', 'd');
-  assert.ok(L.harStjarna(st, 'op:K1'));
-  st = L.vaxlaStjarna(st, 'op:K1', 'd');
-  assert.ok(!L.harStjarna(st, 'op:K1'));
+  let st = L.vaxlaStjarna({}, 'op:M1', 'd');
+  assert.ok(L.harStjarna(st, 'op:M1'));
+  st = L.vaxlaStjarna(st, 'op:M1', 'd');
+  assert.ok(!L.harStjarna(st, 'op:M1'));
 });
 
 test('fortsätt: senast öppnade, annars första avsnittet som inte kan', () => {
@@ -210,10 +210,10 @@ test('sök i kursbokens text sida för sida', () => {
 
 test('stjärnmärkt av alla slag, för Start', () => {
   let st = {};
-  st = L.vaxlaStjarna(st, 'op:K1', 'd'); st = L.vaxlaStjarna(st, 'sida:5', 'd'); st = L.vaxlaStjarna(st, 'uppgift:1.3', 'd'); st = L.vaxlaStjarna(st, 'op:FINNS-EJ', 'd');
+  st = L.vaxlaStjarna(st, 'op:M1', 'd'); st = L.vaxlaStjarna(st, 'sida:5', 'd'); st = L.vaxlaStjarna(st, 'uppgift:1.3', 'd'); st = L.vaxlaStjarna(st, 'op:FINNS-EJ', 'd');
   const g = L.stjarnmarkt(I, st);
   assert.deepStrictEqual(g.map((x) => x.typ), ['metod', 'sida']);
-  assert.strictEqual(g[0].poster[0].hash, '#k-K1');
+  assert.strictEqual(g[0].poster[0].hash, '#k-M1');
   assert.strictEqual(g[1].poster[0].sida, 5);
   assert.deepStrictEqual(L.stjarnmarkt(I, {}), []);
 });
@@ -317,8 +317,8 @@ test('påfyllning ur databasen: samma id:n, inget byter plats', () => {
   assert.strictEqual(ny.tentor.tentor[1].uppgifter.length, 1);
   const J = L.index(ny);
   assert.ok(J.tenta['t-25-08-20-1']);
-  const K = L.fyllPa(E, [{ id: 'karna', data: { typ: 'karna', karna: { grupper: [{ rubrik: 'G', metoder: ['K9'] }], metoder: [{ id: 'K9', namn: 'Ny', avsnitt: ['1.2'], tentor: [] }], regler: [] } } }]);
-  assert.strictEqual(L.index(K).metoder.K9.namn, 'Ny', 'Tentakärnan fylls på ur databasen');
+  const K = L.fyllPa(E, [{ id: 'karna', data: { typ: 'karna', karna: { grupper: [{ rubrik: 'G', metoder: ['M9'] }], metoder: [{ id: 'M9', namn: 'Ny', avsnitt: ['1.2'], tentor: [] }], regler: [] } } }]);
+  assert.strictEqual(L.index(K).metoder.M9.namn, 'Ny', 'Tentakärnan fylls på ur databasen');
   assert.strictEqual(L.flikar(L.index(K)).karna, true);
   assert.deepStrictEqual(L.fyllPa(E, []), E, 'inga dokument: oförändrat');
 });
@@ -359,12 +359,12 @@ function karnaKurs() {
     struktur: { kapitel: [{ nr: '1', avsnitt: [{ nr: '1.1' }] }, { nr: '2', avsnitt: [{ nr: '2.1' }] }] },
     tentor: { tentor },
     karna: {
-      grupper: [{ rubrik: 'Ett', metoder: ['K1', 'K2'] }, { rubrik: 'Två', metoder: ['K3', 'K4'] }],
+      grupper: [{ rubrik: 'Ett', metoder: ['M1', 'M2'] }, { rubrik: 'Två', metoder: ['M3', 'M4'] }],
       metoder: [
-        metod('K1', ['1.1'], ['20-03-16', '21-01-08', '22-01-12'], ['s']),
-        metod('K2', ['1.1'], ['24-01-05', '25-10-23', '25-10-23']),
-        metod('K3', ['2.1'], ['25-10-23', '25-03-17', '23-08-15']),
-        metod('K4', [], [])
+        metod('M1', ['1.1'], ['20-03-16', '21-01-08', '22-01-12'], ['s']),
+        metod('M2', ['1.1'], ['24-01-05', '25-10-23', '25-10-23']),
+        metod('M3', ['2.1'], ['25-10-23', '25-03-17', '23-08-15']),
+        metod('M4', [], [])
       ]
     }
   });
@@ -372,27 +372,27 @@ function karnaKurs() {
 
 test('metodVikter: summa över olika tentor, antal och senaste', () => {
   const J = karnaKurs(), tv = L.tentaVikter(T7, IDAG), v = L.metodVikter(J, IDAG);
-  assert.ok(Math.abs(v.K2.vikt - (tv['24-01-05'] + tv['25-10-23'])) < 1e-9, 'samma tenta räknas en gång');
-  assert.deepStrictEqual([v.K2.antal, v.K2.senast], [2, '25-10-23']);
-  assert.deepStrictEqual([v.K4.vikt, v.K4.antal, v.K4.senast], [0, 0, null]);
-  assert.ok(v.K3.andel === 1 && v.K4.andel === 0, 'andel av den tyngsta, för stapeln');
+  assert.ok(Math.abs(v.M2.vikt - (tv['24-01-05'] + tv['25-10-23'])) < 1e-9, 'samma tenta räknas en gång');
+  assert.deepStrictEqual([v.M2.antal, v.M2.senast], [2, '25-10-23']);
+  assert.deepStrictEqual([v.M4.vikt, v.M4.antal, v.M4.senast], [0, 0, null]);
+  assert.ok(v.M3.andel === 1 && v.M4.andel === 0, 'andel av den tyngsta, för stapeln');
 });
 
 test('karnaLista: efter vikt och per ämne', () => {
   const J = karnaKurs(), v = L.metodVikter(J, IDAG);
   const a = L.karnaLista(J, v, 'vikt');
   assert.strictEqual(a.length, 1); assert.strictEqual(a[0].rubrik, null);
-  assert.deepStrictEqual(a[0].metoder, ['K3', 'K2', 'K1', 'K4']);
+  assert.deepStrictEqual(a[0].metoder, ['M3', 'M2', 'M1', 'M4']);
   const b = L.karnaLista(J, v, 'amne');
-  assert.deepStrictEqual(b.map((g) => [g.rubrik, g.metoder]), [['Ett', ['K2', 'K1']], ['Två', ['K3', 'K4']]]);
+  assert.deepStrictEqual(b.map((g) => [g.rubrik, g.metoder]), [['Ett', ['M2', 'M1']], ['Två', ['M3', 'M4']]]);
   assert.deepStrictEqual(L.karnaLista(J, v, 'okänt'), a, 'okänt val: efter vikt');
 });
 
 test('metodKapitel och metodInlast', () => {
   const J = karnaKurs();
-  assert.strictEqual(L.metodKapitel(J, J.metoder.K3), '2');
-  assert.strictEqual(L.metodKapitel(J, J.metoder.K4), null);
-  assert.ok(L.metodInlast(J.metoder.K1) && !L.metodInlast(J.metoder.K2));
+  assert.strictEqual(L.metodKapitel(J, J.metoder.M3), '2');
+  assert.strictEqual(L.metodKapitel(J, J.metoder.M4), null);
+  assert.ok(L.metodInlast(J.metoder.M1) && !L.metodInlast(J.metoder.M2));
 });
 
 test('kapitelSaknas: knappen bara medan bygget pågår och kapitlet inte är läst', () => {
@@ -802,25 +802,49 @@ test('tittaFor: handplockade först, sedan godkända videor för operationens av
 });
 
 test('scrollVidByte: byte av operation i Tentakärnan behåller läget (Adam 2026-12-05)', () => {
-  assert.strictEqual(L.scrollVidByte(L.lasHash('#k-K2'), L.lasHash('#k-K3')), 'behall');
-  assert.strictEqual(L.scrollVidByte(L.lasHash('#karna'), L.lasHash('#k-K3')), 'behall');
-  assert.strictEqual(L.scrollVidByte(L.lasHash('#start'), L.lasHash('#k-K3')), 'topp');
-  assert.strictEqual(L.scrollVidByte(L.lasHash('#k-K2'), L.lasHash('#a-1.1')), 'topp');
+  assert.strictEqual(L.scrollVidByte(L.lasHash('#k-M2'), L.lasHash('#k-M3')), 'behall');
+  assert.strictEqual(L.scrollVidByte(L.lasHash('#karna'), L.lasHash('#k-M3')), 'behall');
+  assert.strictEqual(L.scrollVidByte(L.lasHash('#start'), L.lasHash('#k-M3')), 'topp');
+  assert.strictEqual(L.scrollVidByte(L.lasHash('#k-M2'), L.lasHash('#a-1.1')), 'topp');
   assert.strictEqual(L.scrollVidByte(L.lasHash('#a-1.1'), L.lasHash('#a-1.2')), 'topp');
 });
 
 test('namnbytet (pluggvy 02): Tentakärnan läses med både metoder och gamla operationer, också i grupperna', () => {
   const post = (id, avsnitt) => ({ id, namn: 'Metod ' + id, avsnitt, tentor: [] });
-  const gammal = { grupper: [{ rubrik: 'G', operationer: ['K1', 'K2'] }], operationer: [post('K1', ['1.1']), post('K2', ['1.2'])], regler: [] };
-  const ny = { grupper: [{ rubrik: 'G', metoder: ['K1', 'K2'] }], metoder: [post('K1', ['1.1']), post('K2', ['1.2'])], regler: [] };
+  const gammal = { grupper: [{ rubrik: 'G', operationer: ['M1', 'M2'] }], operationer: [post('M1', ['1.1']), post('M2', ['1.2'])], regler: [] };
+  const ny = { grupper: [{ rubrik: 'G', metoder: ['M1', 'M2'] }], metoder: [post('M1', ['1.1']), post('M2', ['1.2'])], regler: [] };
   const [A, B] = [gammal, ny].map((karna) => L.index(Object.assign({}, D, { karna })));
   for (const J of [A, B]) {
-    assert.deepStrictEqual(J.metodOrdning, ['K1', 'K2']);
-    assert.strictEqual(J.metoder.K2.namn, 'Metod K2');
-    assert.deepStrictEqual(J.metoderFor('1.2').map((o) => o.id), ['K2']);
+    assert.deepStrictEqual(J.metodOrdning, ['M1', 'M2']);
+    assert.strictEqual(J.metoder.M2.namn, 'Metod M2');
+    assert.deepStrictEqual(J.metoderFor('1.2').map((o) => o.id), ['M2']);
     assert.deepStrictEqual(L.flikar(J).karna, true);
   }
   assert.deepStrictEqual(L.karnaLista(A, L.metodVikter(A, new Date(2026, 11, 6)), 'amne'), L.karnaLista(B, L.metodVikter(B, new Date(2026, 11, 6)), 'amne'), 'samma lista ur båda formerna');
   const E = L.fyllPa({ kurs: D.kurs, struktur: D.struktur }, [{ id: 'karna', data: { typ: 'karna', karna: ny } }]);
-  assert.deepStrictEqual(L.index(E).metodOrdning, ['K1', 'K2'], 'påfyllning med det nya namnet');
+  assert.deepStrictEqual(L.index(E).metodOrdning, ['M1', 'M2'], 'påfyllning med det nya namnet');
+});
+
+test('metodernas id (pluggvy 13): gamla K<n> läses som M<n> i data, länkar, stjärnor, fortsätt och loggen', () => {
+  const gammal = JSON.parse(JSON.stringify(D.karna).replace(/"M(\d+)"/g, '"K$1"'));
+  const A = L.index(Object.assign({}, D, { karna: gammal }));
+  assert.deepStrictEqual(A.metodOrdning, I.metodOrdning, 'samma ordning och id som med M');
+  assert.deepStrictEqual(Object.keys(A.metoder).sort(), Object.keys(I.metoder).sort());
+  assert.strictEqual(A.metoder.M1.id, 'M1');
+  assert.deepStrictEqual(L.lasHash('#k-K3'), { vy: 'karna', id: 'M3' }, 'gamla länkar öppnar M3');
+  assert.strictEqual(L.nyHash('#k-K3'), '#k-M3');
+  assert.strictEqual(L.nyHash('#a-1.1'), '#a-1.1');
+  const st = { stjarnor: { 'op:K3': { d: '2026-12-01' }, 'op:K1': { d: '2026-11-01' }, 'op:M1': { d: '2026-12-05' }, 'uppgift:1.1': { d: 'x' } },
+    aktuellt: '#k-K3', logg: [{ vy: '#k-K2', t: 't1' }, { vy: '#a-1.1', t: 't2' }], losta: { '1.1': { hjalp: false } } };
+  const ny = L.migreraST(st);
+  assert.deepStrictEqual(ny.stjarnor, { 'op:M3': { d: '2026-12-01' }, 'op:M1': { d: '2026-12-05' }, 'uppgift:1.1': { d: 'x' } }, 'M gäller om båda finns');
+  assert.strictEqual(ny.aktuellt, '#k-M3');
+  assert.deepStrictEqual(ny.logg.map((x) => x.vy), ['#k-M2', '#a-1.1']);
+  assert.deepStrictEqual(ny.losta, st.losta, 'annat orört');
+  assert.strictEqual(st.aktuellt, '#k-K3', 'originalet ändras inte');
+  assert.strictEqual(L.migreraST(ny), ny, 'redan nytt: samma objekt (inget att spara)');
+  assert.deepStrictEqual(L.migreraST(null), {});
+  assert.deepStrictEqual(L.stjarnmarkt(I, ny)[0].poster.map((x) => x.hash).sort(), ['#k-M1', '#k-M3']);
+  assert.strictEqual(L.fortsatt(I, L.migreraST({ aktuellt: '#k-K2' })).hash, '#k-M2');
+  assert.strictEqual(L.loggaVy({}, '#k-K2', 't').logg[0].vy, '#k-M2', 'loggen skriver nya id');
 });

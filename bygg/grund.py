@@ -55,7 +55,8 @@ def _las(p, standard=None):
 
 
 def _las_karna(p, standard=None):
-    """En Tentakärnan-fil (överblicken, utkast, granskningar), gamla namnet operationer läst som metoder."""
+    """En Tentakärnan-fil (överblicken, utkast, granskningar), gamla namnet operationer läst som metoder och gamla
+    id K<n> som M<n>."""
     return validera.karna_metoder(_las(p, standard))
 
 
@@ -859,7 +860,7 @@ def grupper(arbete, metod='bild', max_uppgifter=40, max_tentor=4, kapitel=None, 
 
 
 KARNA_UTKAST, KARNA_GRANSKNING, KARNA_KONTROLL = 'karna-utkast.json', 'karna-granskning.json', 'karna-kontroll.json'
-KARNA_ID = re.compile(r'^K\d+$')
+KARNA_ID = re.compile(r'^M\d+$')  # gamla K<n> läses som M<n> i validera.karna_metoder (pluggvy 13)
 KURSPLAN_TECKEN = 8000  # kursplanens text i karna-skrivs underlag (lärandemålen), mer behövs inte
 
 
@@ -912,7 +913,7 @@ def karna_kontroll(r, avsnitt, tentauppgifter):
     """Kontrollen av överblickens utkast, utan AI (kort karna-korning/01). Ger (överblick, skäl).
     Lagas: okända avsnitt och tentakopplingar tas bort, dubbla kopplingar slås ihop, en metod i flera grupper
     behålls i den första, grupper som pekar på okänt eller blir tomma rensas. Tas bort: metod med fel id
-    (inte K<n>), dubbelt id, tomt namn/När/Givet/Sökt, inga kända avsnitt eller ingen grupp.
+    (inte M<n>; gamla K<n> läses som M<n>), dubbelt id, tomt namn/När/Givet/Sökt, inga kända avsnitt eller ingen grupp.
     Ingen metod kvar ger None: ingen överblick (reservläget). Gamla namnet operationer läses som metoder."""
     r = validera.karna_metoder(r)
     if not isinstance(r, dict) or not isinstance(r.get('metoder'), list) or not isinstance(r.get('grupper'), list):

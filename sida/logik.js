@@ -19,11 +19,29 @@
   }
 
   /* ---------- Index ---------- */
-  // Tentakärnan med gamla namnet operationer (före BESLUT 2026-12-06) läst som metoder, också i grupperna. Det enda
-  // stället på sidan där gamla namnet läses (spec pluggvy, Namnbytet); allt efter ser bara metoder.
+  // Tentakärnan med gamla namnet operationer (före BESLUT 2026-12-06) läst som metoder, också i grupperna, och gamla
+  // id K<n> som M<n> (pluggvy 13). Det enda stället på sidan där gamla namn och id i datan läses (spec pluggvy,
+  // Namnbytet); allt efter ser bara metoder och M<n>. Sparad status och länkar: migreraST och nyHash.
+  function metodId(x) { var m = typeof x === 'string' && /^K(\d+)$/.exec(x); return m ? 'M' + m[1] : x; }
   function karnaMetoder(k) {
-    var lista = function (x) { return (x && (x.metoder || x.operationer)) || []; };
+    var lista = function (x) { return ((x && (x.metoder || x.operationer)) || []).map(function (o) { return o && typeof o === 'object' ? (o.id === metodId(o.id) ? o : Object.assign({}, o, { id: metodId(o.id) })) : metodId(o); }); };
     return { metoder: lista(k), grupper: ((k && k.grupper) || []).map(function (g) { return { rubrik: g.rubrik, metoder: lista(g) }; }) };
+  }
+  // Länk med gammalt id (#k-K3) som länk med nytt (#k-M3); allt annat orört.
+  function nyHash(h) { var m = /^(#?k-)(.+)$/.exec(String(h || '')); return m ? m[1] + metodId(m[2]) : h; }
+  // Sparad status med gamla id: stjärnor op:K3, "fortsätt där du var" och loggen. Samma objekt om inget behövs,
+  // annars en kopia (gäller nya id om båda finns). Sparas med nästa ändring, så att inget försvinner.
+  function migreraST(st) {
+    if (!st) return {};
+    var stj = st.stjarnor || {}, gamla = Object.keys(stj).filter(function (k) { return /^op:K\d+$/.test(k); });
+    var akt = st.aktuellt && nyHash(st.aktuellt) !== st.aktuellt;
+    var logg = (st.logg || []).some(function (x) { return x && nyHash(x.vy) !== x.vy; });
+    if (!gamla.length && !akt && !logg) return st;
+    var ny = kopia(st);
+    gamla.forEach(function (k) { var n = 'op:' + metodId(k.slice(3)); if (!ny.stjarnor[n]) ny.stjarnor[n] = ny.stjarnor[k]; delete ny.stjarnor[k]; });
+    if (akt) ny.aktuellt = nyHash(st.aktuellt);
+    if (logg) ny.logg = ny.logg.map(function (x) { return x && x.vy ? Object.assign({}, x, { vy: nyHash(x.vy) }) : x; });
+    return ny;
   }
   function index(D) {
     var I = { D: D, kurs: D.kurs || {}, kapitel: (D.struktur && D.struktur.kapitel) || [], avsnitt: {}, avsnittOrdning: [],
@@ -80,7 +98,7 @@
     var m;
     if (!h || h === 'start') return { vy: 'start' };
     if (h === 'karna') return { vy: 'karna', id: null };
-    if ((m = /^k-(.+)$/.exec(h))) return { vy: 'karna', id: m[1] };
+    if ((m = /^k-(.+)$/.exec(h))) return { vy: 'karna', id: metodId(m[1]) };
     if (h === 'tentor') return { vy: 'tentor' };
     if ((m = /^t-(.+)-(\d+[a-z]?)$/.exec(h))) return { vy: 'tenta', tenta: m[1], nr: m[2] };
     if ((m = /^kap-([^/]+)/.exec(h))) return { vy: 'kapitel', nr: m[1] }; // resten (gamla begreppslänkar) ignoreras
@@ -122,6 +140,7 @@
   function loggaVy(st, vy, tid) {
     var ny = kopia(st); ny.logg = ny.logg || [];
     var sista = ny.logg[ny.logg.length - 1];
+    vy = nyHash(vy);
     if (!sista || sista.vy !== vy) ny.logg.push({ vy: vy, t: tid });
     if (ny.logg.length > 500) ny.logg = ny.logg.slice(-500);
     return ny;
@@ -688,7 +707,7 @@
   var Logik = { scrollVidByte: scrollVidByte, kartaRad: kartaRad, harKarta: harKarta, KARTTYP: KARTTYP, naturligt: naturligt, index: index, fyllPa: fyllPa, byggrad: byggrad, tentaNyckel: tentaNyckel, lasHash: lasHash, STATUS: STATUS, statusFor: statusFor, sattStatus: sattStatus,
     markeraHjalp: markeraHjalp, hjalpTagen: hjalpTagen, osakra: osakra, kapitelRakning: kapitelRakning, oppetKapitel: oppetKapitel, vaxlaKapitel: vaxlaKapitel,
     grannar: grannar, flikar: flikar, tillbakaLagg: tillbakaLagg, tentaGrannar: tentaGrannar, synligaSteg: synligaSteg, stjarnmarkt: stjarnmarkt, videoLista: videoLista, kallor: kallor, utdrag: utdrag,
-    lost: lost, sattLost: sattLost, taBortLost: taBortLost, harStjarna: harStjarna, vaxlaStjarna: vaxlaStjarna, loggaVy: loggaVy,
+    lost: lost, sattLost: sattLost, migreraST: migreraST, nyHash: nyHash, taBortLost: taBortLost, harStjarna: harStjarna, vaxlaStjarna: vaxlaStjarna, loggaVy: loggaVy,
     fortsatt: fortsatt, hashTitel: hashTitel, overblick: overblick, sekunder: sekunder, ytLank: ytLank, videorFor: videorFor, tittaFor: tittaFor, forslagFor: forslagFor, tomtSkal: tomtSkal, nyttBeslut: nyttBeslut, sokPagar: sokPagar, videoSokKnapp: videoSokKnapp, kanalText: kanalText, skalText: skalText, sokSteg: sokSteg, sokUtfall: sokUtfall, forslagIKapitel: forslagIKapitel,
     sokNorm: sokNorm, sokIndex: sokIndex, sok: sok, SOKRUBRIK: SOKRUBRIK,
     uppgiftsFraga: uppgiftsFraga, avsnittsFraga: avsnittsFraga, LEDTRAD: LEDTRAD, LOSNING: LOSNING, samtalDok: samtalDok,

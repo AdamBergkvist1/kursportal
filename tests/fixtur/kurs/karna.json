@@ -3,20 +3,20 @@
   {
    "rubrik": "Vektorer",
    "metoder": [
-    "K1"
+    "M1"
    ]
   },
   {
    "rubrik": "Ekvationssystem",
    "metoder": [
-    "K2",
-    "K3"
+    "M2",
+    "M3"
    ]
   }
  ],
  "metoder": [
   {
-   "id": "K1",
+   "id": "M1",
    "namn": "Räkna vinkeln med skalärprodukten",
    "avsnitt": [
     "1.2"
@@ -150,7 +150,7 @@
    }
   },
   {
-   "id": "K2",
+   "id": "M2",
    "namn": "Radreducera totalmatrisen och läs av lösningen",
    "avsnitt": [
     "2.1"
@@ -218,7 +218,7 @@
    }
   },
   {
-   "id": "K3",
+   "id": "M3",
    "namn": "System med parameter: faktorisera sista ledande elementet",
    "avsnitt": [
     "2.2"

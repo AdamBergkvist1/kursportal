@@ -150,8 +150,8 @@ Uppdragsfilen har `karna` med `kurs` (namn, kod), `kapitel` (nummer, titel och a
 för att klara tentorna. Skriv `resultat`:
 
 ```json
-{"grupper": [{"rubrik": "Determinanter", "metoder": ["K1", "K2"]}],
- "metoder": [{"id": "K1", "namn": "Beräkna en determinant med radoperationer",
+{"grupper": [{"rubrik": "Determinanter", "metoder": ["M1", "M2"]}],
+ "metoder": [{"id": "M1", "namn": "Beräkna en determinant med radoperationer",
    "avsnitt": ["3.2", "3.3"], "nar": "Matrisen är större än 3×3 eller har många nollor efter några radoperationer.",
    "givet": "En kvadratisk matris $A$.", "sokt": "$\\det A$.",
    "tentor": [{"tenta": "24-03-12", "nr": "2"}]}]}
@@ -159,7 +159,7 @@ för att klara tentorna. Skriv `resultat`:
 
 - **Antal:** ungefär 15–25 metoder i 4–8 grupper efter ämne, i kursens ordning. Slå ihop det som löses på samma
   sätt; dela upp det som kräver olika lösningsgång. En uppgiftstyp som bara kommer en gång får vara utan metod.
-- `id`: `K1`, `K2`, … i den ordning metoderna står i grupperna. Varje metod i exakt en grupp.
+- `id`: `M1`, `M2`, … i den ordning metoderna står i grupperna. Varje metod i exakt en grupp.
 - `namn`: verb först, kort (högst ~60 tecken), som en student säger det.
 - `nar`: en mening om när metoden används, det man känner igen i uppgiften. `givet`: vad uppgiften ger.
   `sokt`: vad som ska fram. Formler med `$…$` och skrivreglerna i `bokuppgifter`. Korrekt svenska, sakligt, inga värdeord.
@@ -180,9 +180,9 @@ Samma uppdragsfil som `karna-skriv` plus `utkast` (sökvägen till dess resultat
 granska det oberoende. Skriv `resultat`:
 
 ```json
-{"metoder": [{"id": "K1", "godkand": true, "skal": null,
+{"metoder": [{"id": "M1", "godkand": true, "skal": null,
                   "kopplingar_bort": [{"tenta": "24-03-12", "nr": "5", "skal": "Bara ett mellansteg."}]},
-                 {"id": "K2", "godkand": false, "skal": "Två olika lösningsgångar i en metod."}],
+                 {"id": "M2", "godkand": false, "skal": "Två olika lösningsgångar i en metod."}],
  "saknas": ["24-03-12 nr 7: inverterbar avbildning, ingen metod passar"],
  "sammanfattning": "…"}
 ```
@@ -210,7 +210,7 @@ Tentakärnan vars första avsnitt ligger i kapitlet: `id`, `namn`, `avsnitt`, `n
 **Uppdraget:** för varje metod, det en student behöver för att kunna göra den på tentan. Skriv `resultat`:
 
 ```json
-{"metoder": [{"id": "K4",
+{"metoder": [{"id": "M4",
   "steg": ["Skriv totalmatrisen $(A \\mid \\vek{b})$.", "Radreducera till trappstegsform.", "Läs av lösningarna bakifrån."],
   "varfor": {"text": "Radoperationer ändrar inte lösningsmängden.", "kalla": {"ruta": "Sats 2.3"}},
   "fallgrop": "Att glömma högerledet när en rad multipliceras.",
@@ -256,8 +256,8 @@ Samma uppdragsfil som `karna-kapitel` plus `utkast` (sökvägen till dess result
 utkastet; granska det oberoende. Skriv `resultat`:
 
 ```json
-{"metoder": [{"id": "K4", "godkand": true, "skal": null},
-                 {"id": "K5", "godkand": false, "skal": "Steg 2 delar med en determinant som kan vara noll."}],
+{"metoder": [{"id": "M4", "godkand": true, "skal": null},
+                 {"id": "M5", "godkand": false, "skal": "Steg 2 delar med en determinant som kan vara noll."}],
  "sammanfattning": "…"}
 ```
 

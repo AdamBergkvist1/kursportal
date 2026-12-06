@@ -16,7 +16,7 @@ Ingen kursdata får ligga i det här repot.
    (BESLUT 2026-11-07; före: nivå B, `granskad` krävdes även för `tentor.json`).
 3. **Matte skrivs som LaTeX** mellan `$…$`. Vektorer `\vek{u}`. Matriskedjor och sidoräkningar
    har egna fält (mattetillägget, nedan). All text normaliseras till NFC.
-4. **Id:n är stabila.** Avsnitt `"2.7"`, uppgift `"2.13"`, tenta `"24-03-12"`, metod `"K7"`.
+4. **Id:n är stabila.** Avsnitt `"2.7"`, uppgift `"2.13"`, tenta `"24-03-12"`, metod `"M7"` (gamla `"K7"` läses som `"M7"`, BESLUT 2026-12-06 "Metodernas id blir M").
    Status och stjärnor pekar på id:n, så de byts aldrig.
 5. **En fil per sort**, inte per kapitel. Delas upp per kapitel först om en fil blir för stor.
 
@@ -119,7 +119,7 @@ Ritas när användaren valt 3D i uppstarten, eller när metoden bara har en 3D-f
 ```json
 {"tentor": [{"id": "24-03-12", "datum": "2024-03-12", "kurs": "1MA025", "i_kursen": true,
   "uppgifter": [{"nr": "3", "poang": 5, "text": "…", "losning": "…", "svar": "…",
-    "avsnitt": ["3.4"], "metoder": ["K9"], "typ": "System med parameter",
+    "avsnitt": ["3.4"], "metoder": ["M9"], "typ": "System med parameter",
     "bild": {"uppgift": "tentor/24-03-12-3.webp", "losning": "tentor/24-03-12-3-l.webp"},
     "kontroll": {"auto": true, "granskad": "…"}}]}],
  "provtentor": ["25-08-28"]}
@@ -140,8 +140,8 @@ om tentan kommer från en annan kurs. `kurs` är bara koden som står tryckt på
 
 ### karna.json
 ```json
-{"grupper": [{"rubrik": "Vektorer, linjer och plan", "metoder": ["K1", "K2"]}],
- "metoder": [{"id": "K19", "namn": "Determinant: nolla under diagonalen …",
+{"grupper": [{"rubrik": "Vektorer, linjer och plan", "metoder": ["M1", "M2"]}],
+ "metoder": [{"id": "M19", "namn": "Determinant: nolla under diagonalen …",
    "avsnitt": ["7.2", "7.3"], "nar": "…", "givet": "…", "sokt": "…",
    "steg": ["…"], "varfor": {"text": "…", "kalla": {"ruta": "Sats 7.8"}},
    "fallgrop": "…", "fallor_fran_dig": [],

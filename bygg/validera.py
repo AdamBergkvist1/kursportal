@@ -29,18 +29,46 @@ def _las(mapp, namn, fel):
         return None
 
 
+GAMMALT_ID = re.compile(r'^K(\d+)$')
+
+
+def metod_id(x):
+    """Metodens id: gamla K<n> (före BESLUT 2026-12-06 "Metodernas id blir M") läst som M<n>. Annat lämnas."""
+    m = GAMMALT_ID.match(x) if isinstance(x, str) else None
+    return 'M' + m.group(1) if m else x
+
+
 def karna_metoder(ka):
-    """Tentakärnan-data med gamla namnet operationer (före BESLUT 2026-12-06) läst som metoder, också i grupperna.
-    Det enda stället i bygget där gamla namnet läses (spec pluggvy, Namnbytet); allt efter ser bara metoder.
-    Finns båda gäller metoder. Annat än en dict lämnas som det är."""
+    """Tentakärnan-data med gamla namnet operationer (före BESLUT 2026-12-06) läst som metoder, också i grupperna,
+    och gamla id K<n> läsa som M<n> (pluggvy 13). Det enda stället i bygget där gamla namn och id läses (spec pluggvy,
+    Namnbytet); allt efter ser bara metoder och M<n>. Finns båda namnen gäller metoder. Annat än en dict lämnas."""
     if not isinstance(ka, dict):
         return ka
     ut = {k: v for k, v in ka.items() if k != 'operationer'}
     if 'metoder' not in ut and 'operationer' in ka:
         ut['metoder'] = ka['operationer']
+    if isinstance(ut.get('metoder'), list):
+        ut['metoder'] = [dict(x, id=metod_id(x['id'])) if isinstance(x, dict) and 'id' in x else metod_id(x)
+                         for x in ut['metoder']]
     if isinstance(ut.get('grupper'), list):
         ut['grupper'] = [karna_metoder(g) for g in ut['grupper']]
     return ut
+
+
+def tentor_metoder(te):
+    """tentor.json med tentauppgifternas koppling (metoder, gamla namnet operationer) i gamla id K<n> läst som M<n>."""
+    if not isinstance(te, dict) or not isinstance(te.get('tentor'), list):
+        return te
+    def upp(u):
+        if not isinstance(u, dict):
+            return u
+        ut = {k: v for k, v in u.items() if k != 'operationer'}
+        lista = u.get('metoder') if 'metoder' in u else u.get('operationer')
+        if isinstance(lista, list):
+            ut['metoder'] = [metod_id(x) for x in lista]
+        return ut
+    return dict(te, tentor=[dict(t, uppgifter=[upp(u) for u in t.get('uppgifter') or []]) if isinstance(t, dict) else t
+                            for t in te['tentor']])
 
 
 def lasa(mapp):
@@ -48,6 +76,7 @@ def lasa(mapp):
     fel = []
     data = {n[:-5]: _las(mapp, n, fel) for n in KRAVS + VALFRIA}
     data['karna'] = karna_metoder(data['karna'])
+    data['tentor'] = tentor_metoder(data['tentor'])
     return data, fel
 
 
@@ -262,7 +291,7 @@ def validera(mapp):
             for a in u.get('avsnitt') or []:
                 if a not in avsnitt:
                     fel.append('%s pekar på avsnitt %s som inte finns' % (var, a))
-            for oid in u.get('metoder') or u.get('operationer') or []:   # gamla namnet före pluggvy 04
+            for oid in u.get('metoder') or []:   # gamla namnet och id lästa i lasa (pluggvy 04, 13)
                 if d['karna'] and oid not in metoder:
                     fel.append('%s pekar på metod %s som inte finns' % (var, oid))
             for falt, lista in (('orig', 'uppgift'), ('losning_orig', 'losning')):

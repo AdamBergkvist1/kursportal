@@ -676,7 +676,7 @@
 
   /* ---------- Sök ---------- */
   function renderSok() {
-    return '<header><h1>Sök</h1></header><div class="sok"><label for="sokfalt" class="liten dampad">Avsnitt, operationer, satser, uppgifter, tentor, videor' + (D.kurstext ? ' och kursbokens text' : '') + '</label><input id="sokfalt" type="search" autocomplete="off" value="' + esc(ui.sokQ) + '" placeholder="Sök i kursen"></div><div id="sokres" style="display:flex;flex-direction:column;gap:12px">' + sokRes() + '</div>';
+    return '<header><h1>Sök</h1></header><div class="sok"><label for="sokfalt" class="liten dampad">Avsnitt, metoder, satser, uppgifter, tentor, videor' + (D.kurstext ? ' och kursbokens text' : '') + '</label><input id="sokfalt" type="search" autocomplete="off" value="' + esc(ui.sokQ) + '" placeholder="Sök i kursen"></div><div id="sokres" style="display:flex;flex-direction:column;gap:12px">' + sokRes() + '</div>';
   }
   function sokRes() {
     if (!ui.sokQ.trim()) return '';
@@ -960,7 +960,7 @@
       var h1 = mainEl.querySelector('h1'); if (h1 && vy.vy !== 'sok') { h1.setAttribute('tabindex', '-1'); h1.focus({ preventScroll: true }); }
       // användningslogg och "fortsätt där du var"
       var ny = L.loggaVy(ST, location.hash || '#start', new Date().toISOString());
-      if (/^(avsnitt|uppgift|tenta)$/.test(vy.vy) || (vy.vy === 'karna' && vy.id)) ny.aktuellt = location.hash;
+      if (/^(avsnitt|uppgift|tenta)$/.test(vy.vy) || (vy.vy === 'karna' && vy.id)) ny.aktuellt = L.nyHash(location.hash);
       sattST(ny);
     }
   }
@@ -1092,7 +1092,7 @@
       var forsta = true;
       ref.onSnapshot(function (s) {
         if (s.metadata && s.metadata.hasPendingWrites) return;
-        ST = (s.exists && s.data()) || {};
+        ST = L.migreraST((s.exists && s.data()) || {}); // gamla metod-id K<n> (pluggvy 13), sparas med loggen nedan
         dbLage = 'ok';
         if (forsta) { forsta = false; sattST(L.loggaVy(ST, location.hash || '#start', new Date().toISOString())); }
         if (/^(uppgift|tenta)$/.test(vy.vy) && uppdateraUppgiftsstatus()) renderMeny();

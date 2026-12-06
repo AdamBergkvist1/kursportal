@@ -86,11 +86,11 @@ class Validera(unittest.TestCase):
     # ---- Tentakärnan ----
     def test_ova_pekar_pa_okand_uppgift(self):
         k = self.las('karna.json'); k['metoder'][0]['ova'].append('9.99'); self.skriv('karna.json', k)
-        self.har_fel('K1', '9.99')
+        self.har_fel('M1', '9.99')
 
     def test_tenta_pekar_fel(self):
         k = self.las('karna.json'); k['metoder'][0]['tentor'].append({'tenta': '26-01-15', 'nr': '7'}); self.skriv('karna.json', k)
-        self.har_fel('K1', '26-01-15', '7')
+        self.har_fel('M1', '26-01-15', '7')
 
     def test_karna_med_gamla_namnet_operationer(self):
         # pluggvy 02/04: fixturen har nya namnet metoder; karna.json och tentauppgifter med gamla namnet operationer
@@ -98,19 +98,32 @@ class Validera(unittest.TestCase):
         k = json.loads(json.dumps(self.las('karna.json')).replace('"metoder"', '"operationer"')); self.skriv('karna.json', k)
         t = json.loads(json.dumps(self.las('tentor.json')).replace('"metoder"', '"operationer"')); self.skriv('tentor.json', t)
         self.assertEqual(validera.validera(self.mapp), [])
-        k['operationer'][1]['kontroll']['granskad'] = None; k['grupper'][0]['operationer'].append('K99'); self.skriv('karna.json', k)
+        k['operationer'][1]['kontroll']['granskad'] = None; k['grupper'][0]['operationer'].append('M99'); self.skriv('karna.json', k)
         self.har_fel('inte granskad')
-        t['tentor'][0]['uppgifter'][0]['operationer'] = ['K99']; self.skriv('tentor.json', t)
-        self.har_fel('metod K99')
-        self.har_fel('gruppen pekar på K99')
+        t['tentor'][0]['uppgifter'][0]['operationer'] = ['M99']; self.skriv('tentor.json', t)
+        self.har_fel('metod M99')
+        self.har_fel('gruppen pekar på M99')
+
+    def test_karna_med_gamla_id_K(self):
+        # pluggvy 13: karna.json och tentauppgifternas koppling med gamla id K<n> godkänns och läses som M<n>
+        import re
+        k = json.loads(re.sub(r'"M(\d+)"', r'"K\1"', json.dumps(self.las('karna.json')))); self.skriv('karna.json', k)
+        t = json.loads(re.sub(r'"M(\d+)"', r'"K\1"', json.dumps(self.las('tentor.json')))); self.skriv('tentor.json', t)
+        self.assertEqual(validera.validera(self.mapp), [])
+        d, _ = validera.lasa(self.mapp)
+        self.assertEqual([o['id'] for o in d['karna']['metoder']], ['M1', 'M2', 'M3'])
+        self.assertEqual(d['karna']['grupper'][1]['metoder'], ['M2', 'M3'])
+        self.assertEqual(d['tentor']['tentor'][0]['uppgifter'][1]['metoder'], ['M2', 'M3'])
+        t['tentor'][0]['uppgifter'][0]['metoder'] = ['K99']; self.skriv('tentor.json', t)
+        self.har_fel('metod M99')
 
     def test_karna_kraver_granskning(self):
         k = self.las('karna.json'); k['metoder'][1]['kontroll']['granskad'] = None; self.skriv('karna.json', k)
-        self.har_fel('K2', 'gransk')
+        self.har_fel('M2', 'gransk')
 
     def test_varfor_kraver_kalla(self):
         k = self.las('karna.json'); del k['metoder'][0]['varfor']['kalla']; self.skriv('karna.json', k)
-        self.har_fel('K1', 'källa')
+        self.har_fel('M1', 'källa')
 
     def test_metod_utan_steg_ar_overblick(self):
         """Överblicken byggs före kapitlen (BESLUT 2026-11-07): utan steg krävs inte varför och exempel."""
@@ -122,24 +135,24 @@ class Validera(unittest.TestCase):
 
     def test_metod_med_steg_kraver_fortfarande_varfor(self):
         k = self.las('karna.json'); del k['metoder'][0]['varfor']; self.skriv('karna.json', k)
-        self.har_fel('K1', 'varför')
+        self.har_fel('M1', 'varför')
 
     def test_kalla_med_okand_ruta(self):
         k = self.las('karna.json'); k['metoder'][0]['varfor']['kalla'] = {'ruta': 'Sats 9.9'}; self.skriv('karna.json', k)
         self.har_fel('Sats 9.9')
 
     def test_metod_saknas_i_grupper(self):
-        k = self.las('karna.json'); k['grupper'][1]['metoder'] = ['K2']; self.skriv('karna.json', k)
-        self.har_fel('K3', 'grupp')
+        k = self.las('karna.json'); k['grupper'][1]['metoder'] = ['M2']; self.skriv('karna.json', k)
+        self.har_fel('M3', 'grupp')
 
     def test_dubbla_metoder(self):
         k = self.las('karna.json'); k['metoder'].append(copy.deepcopy(k['metoder'][0])); self.skriv('karna.json', k)
-        self.har_fel('K1', 'dubbel')
+        self.har_fel('M1', 'dubbel')
 
     def test_provtenta_far_inte_finnas_i_exempel(self):
         t = self.las('tentor.json'); t['provtentor'] = ['26-01-15']; self.skriv('tentor.json', t)
         k = self.las('karna.json'); k['metoder'][0]['exempel']['uppgift'] += ' (som 26-01-15)'; self.skriv('karna.json', k)
-        self.har_fel('K1', 'provtenta')
+        self.har_fel('M1', 'provtenta')
 
     def test_regel_kraver_kalla(self):
         k = self.las('karna.json'); del k['regler'][0]['kalla']; self.skriv('karna.json', k)
@@ -152,8 +165,8 @@ class Validera(unittest.TestCase):
         self.assertEqual([x for x in self.fel() if 'gransk' in x], [])
 
     def test_tentauppgift_med_okand_metod(self):
-        t = self.las('tentor.json'); t['tentor'][0]['uppgifter'][0]['metoder'] = ['K99']; self.skriv('tentor.json', t)
-        self.har_fel('K99')
+        t = self.las('tentor.json'); t['tentor'][0]['uppgifter'][0]['metoder'] = ['M99']; self.skriv('tentor.json', t)
+        self.har_fel('M99')
 
     def test_provtenta_maste_finnas(self):
         t = self.las('tentor.json'); t['provtentor'] = ['99-01-01']; self.skriv('tentor.json', t)
@@ -183,11 +196,11 @@ class Validera(unittest.TestCase):
 
     def test_karna_pekar_pa_okand_video(self):
         k = self.las('karna.json'); k['metoder'][0]['videor'] = [{'video': 'okand', 'tid': '0:10'}]; self.skriv('karna.json', k)
-        self.har_fel('K1', 'okand')
+        self.har_fel('M1', 'okand')
 
     def test_karna_video_tid_maste_vara_verifierad(self):
         k = self.las('karna.json'); k['metoder'][0]['videor'] = [{'video': 'testvid0001', 'tid': '5:00'}]; self.skriv('karna.json', k)
-        self.har_fel('K1', '5:00')
+        self.har_fel('M1', '5:00')
 
 
     # ---- Adams val 2026-11-02: lektionsuppgifter, position på sidan, 3D-figurer ----
@@ -217,8 +230,8 @@ class Validera(unittest.TestCase):
         k = self.las('karna.json')
         k['metoder'][0]['figur3d'] = {'objekt': [{'typ': 'kub'}, {'typ': 'vektor', 'till': [1, 2]}]}
         self.skriv('karna.json', k)
-        self.har_fel('K1', 'figur3d', 'kub')
-        self.har_fel('K1', 'figur3d', 'till')
+        self.har_fel('M1', 'figur3d', 'kub')
+        self.har_fel('M1', 'figur3d', 'till')
 
 if __name__ == '__main__':
     unittest.main()
