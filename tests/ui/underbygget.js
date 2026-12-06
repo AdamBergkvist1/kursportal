@@ -208,7 +208,7 @@ const SKAL = (x) => '<!doctype html><html><head><meta charset=utf8><meta name=vi
   const FV = (id, titel) => ({ id, titel, kanal: 'Kanal ' + id, avsnitt: ['2.3'], skal: 'Skäl ' + id, langd: '12:40', kalla: 'webb', foreslagen: '2026-11-25T10:00:00Z' });
   await satt('installning/bygg', { trigger: 'trig_1', sida: 'mina-kurser', kurs: 'testkurs', motor: 'https://motor.example/' });
   await satt('innehall/videor-kap2', { typ: 'videor', kapitel: '2', sokt: '2020-01-01T00:00:00Z', videor: [Object.assign(FV('forslag0001', 'Alfa förslag'), { bild: 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==' }), FV('forslag0002', 'Beta förslag')], tomma: [] });
-  await satt('innehall/karna', { typ: 'karna', karna: { grupper: [{ rubrik: 'G', operationer: ['K9'] }], operationer: [{ id: 'K9', namn: 'Ny', avsnitt: ['2.3'], tentor: [] }], regler: [] } });
+  await satt('innehall/karna', { typ: 'karna', karna: { grupper: [{ rubrik: 'G', metoder: ['K9'] }], metoder: [{ id: 'K9', namn: 'Ny', avsnitt: ['2.3'], tentor: [] }], regler: [] } });
   await gaTill('#a-2.3');
   const titta = () => page.evaluate(() => { const h = Array.from(document.querySelectorAll('#main section.kort h2')).filter((x) => x.textContent === 'Titta')[0]; return h ? h.parentElement.innerText : ''; });
   const beslut = () => page.evaluate(() => window.__db.doc('portal/videor').get().then((s) => s.exists ? s.data() : null));
@@ -233,7 +233,7 @@ const SKAL = (x) => '<!doctype html><html><head><meta charset=utf8><meta name=vi
   await gaTill('#a-2.2'); await gaTill('#a-2.3');
   kolla(!/Beta förslag/.test(await titta()) && /Alfa förslag/.test(await titta()), '3: borttaget syns inte efter byte av vy');
   await gaTill('#k-K9'); await page.click('[data-flik="titta"]'); await page.waitForTimeout(150);
-  const kt = await page.innerText('#opdetalj');
+  const kt = await page.innerText('#metoddetalj');
   kolla(!/Alfa förslag|Beta förslag|Videoförslag/.test(kt), '4: Tentakärnans Titta visar varken förslag eller borttagna');
   await gaTill('#a-2.2');
   kolla(await page.$('[data-vsok]') !== null && /Hitta videor/.test(await titta()), '5: Hitta videor syns i avsnitt utan videor');

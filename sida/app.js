@@ -218,25 +218,25 @@
 
   /* ---------- Tentakärnan ---------- */
   function renderKarna() {
-    if (!I.opOrdning.length) return '<header><h1>Tentakärnan</h1></header><div class="tom">Tentakärnan byggs när kursens gamla tentor och kursbok har lästs in.</div>';
-    var id = vy.id && I.operationer[vy.id] ? vy.id : I.opOrdning[0];
-    var ord = karnaOrdning(), V = L.opVikter(I, new Date());
-    var h = '<header class="karnahuvud"><div style="display:flex;flex-direction:column;gap:4px"><h1>Tentakärnan</h1><p class="dampad">Kursens viktigaste metoder, ' + I.opOrdning.length + ' stycken, ' + (ord === 'amne' ? 'i kursens ordning' : 'tyngst först') + '. Stapeln visar hur mycket metoden väger på tentorna.</p></div>' +
-      '<div class="ordningrad"><span class="ordningetikett" id="ordningetikett">Sortera</span><div class="ordning" role="group" aria-labelledby="ordningetikett">' + [['vikt', 'Efter vikt', IKON.vikt], ['amne', 'Per ämne', IKON.amne]].map(function (x) { return '<button type="button" data-karnaordning="' + x[0] + '" aria-pressed="' + (ord === x[0]) + '">' + x[2] + x[1] + '</button>'; }).join('') + '</div></div></header><div class="karna"><div class="oplista">';
+    if (!I.metodOrdning.length) return '<header><h1>Tentakärnan</h1></header><div class="tom">Tentakärnan byggs när kursens gamla tentor och kursbok har lästs in.</div>';
+    var id = vy.id && I.metoder[vy.id] ? vy.id : I.metodOrdning[0];
+    var ord = karnaOrdning(), V = L.metodVikter(I, new Date());
+    var h = '<header class="karnahuvud"><div style="display:flex;flex-direction:column;gap:4px"><h1>Tentakärnan</h1><p class="dampad">Kursens viktigaste metoder, ' + I.metodOrdning.length + ' stycken, ' + (ord === 'amne' ? 'i kursens ordning' : 'tyngst först') + '. Stapeln visar hur mycket metoden väger på tentorna.</p></div>' +
+      '<div class="ordningrad"><span class="ordningetikett" id="ordningetikett">Sortera</span><div class="ordning" role="group" aria-labelledby="ordningetikett">' + [['vikt', 'Efter vikt', IKON.vikt], ['amne', 'Per ämne', IKON.amne]].map(function (x) { return '<button type="button" data-karnaordning="' + x[0] + '" aria-pressed="' + (ord === x[0]) + '">' + x[2] + x[1] + '</button>'; }).join('') + '</div></div></header><div class="karna"><div class="metodlista">';
     if (I.regler.length) {
       h += '<details class="kort" style="padding:12px 16px"><summary>Räkneregler att kunna (' + I.regler.filter(function (r) { return r.karna; }).length + ')</summary><div class="regler"><ul>' +
         I.regler.filter(function (r) { return r.karna; }).map(function (r) { return '<li><span>' + f(r.regel) + '</span>' + kallaKnapp(r.kalla) + '</li>'; }).join('') + '</ul>' +
         (I.regler.some(function (r) { return !r.karna; }) ? '<details><summary>Visa alla ' + I.regler.length + '</summary><ul>' + I.regler.filter(function (r) { return !r.karna; }).map(function (r) { return '<li><span>' + f(r.regel) + '</span>' + kallaKnapp(r.kalla) + '</li>'; }).join('') + '</ul></details>' : '') + '</div></details>';
     }
     L.karnaLista(I, V, ord).forEach(function (g) {
-      h += (g.rubrik ? '<div class="opgrupp">' + esc(g.rubrik) + '</div>' : '') + g.operationer.map(function (oid) {
-        var o = I.operationer[oid], kap = ord === 'vikt' ? L.opKapitel(I, o) : null, v = V[oid];
-        return '<a class="opl' + (oid === id ? ' aktiv' : '') + '" href="#k-' + esc(oid) + '"' + (oid === id ? ' aria-current="true"' : '') + '><span class="mono">' + esc(oid) + '</span><span class="opnamn">' + f(o.namn) + (L.harStjarna(ST, 'op:' + oid) ? ' <span aria-label="stjärnmärkt">★</span>' : '') + '</span>' +
-          (kap ? '<span class="opkap">kap ' + esc(kap) + '</span>' : '<span></span>') +
-          '<span class="opstapel" title="Vikt ' + v.vikt.toFixed(1).replace('.', ',') + ' · ' + v.antal + ' av ' + I.tentor.length + ' tentor"><i style="width:' + Math.round(v.andel * 100) + '%"></i></span></a>';
+      h += (g.rubrik ? '<div class="metodgrupp">' + esc(g.rubrik) + '</div>' : '') + g.metoder.map(function (oid) {
+        var o = I.metoder[oid], kap = ord === 'vikt' ? L.metodKapitel(I, o) : null, v = V[oid];
+        return '<a class="metodrad' + (oid === id ? ' aktiv' : '') + '" href="#k-' + esc(oid) + '"' + (oid === id ? ' aria-current="true"' : '') + '><span class="mono">' + esc(oid) + '</span><span class="metodnamn">' + f(o.namn) + (L.harStjarna(ST, 'op:' + oid) ? ' <span aria-label="stjärnmärkt">★</span>' : '') + '</span>' +
+          (kap ? '<span class="metodkap">kap ' + esc(kap) + '</span>' : '<span></span>') +
+          '<span class="metodstapel" title="Vikt ' + v.vikt.toFixed(1).replace('.', ',') + ' · ' + v.antal + ' av ' + I.tentor.length + ' tentor"><i style="width:' + Math.round(v.andel * 100) + '%"></i></span></a>';
       }).join('');
     });
-    return h + '</div><aside class="opdetalj kort" id="opdetalj">' + opDetalj(I.operationer[id]) + '</aside></div>';
+    return h + '</div><aside class="metoddetalj kort" id="metoddetalj">' + metodDetalj(I.metoder[id]) + '</aside></div>';
   }
   /* Byggknapparna (BESLUT 2026-11-30): ett avsnitt eller ett kapitel, två steg, kö när ett bygge pågår eller väntar.
      Startar den schemalagda uppgiften; körningen startar nästa i kön själv (BYGGKORNING steg 11). */
@@ -288,13 +288,13 @@
     return '<div class="' + c + '" role="status"><span>' + esc(n.text) + '</span><button type="button" class="lank" data-bvisa>Visa</button><button type="button" class="vstang" data-bstang aria-label="Stäng">✕</button></div>';
   }
   function nyBnotis(n) { if (n) { bnotis = n; if (n.typ === 'klar') ljud('klar'); ritaVsokRuta(); } }
-  function opDetalj(o) {
+  function metodDetalj(o) {
     var F = [['steg', 'Steg'], ['las', 'Läs'], ['titta', 'Titta'], ['ova', 'Öva'], ['tenta', 'Tenta']];
-    var h = '<div class="rubrikrad"><span class="mono liten svag">' + esc(o.id) + ' · avsnitt ' + esc((o.avsnitt || []).join(', ')) + '</span>' + stjarna('op:' + o.id) + '</div><h2>' + f(o.namn) + '</h2>' + opMeta(o) +
-      '<div class="flikar" role="tablist" aria-label="Del av operationen">' + F.map(function (x) { return '<button type="button" class="flik" role="tab" data-flik="' + x[0] + '" aria-selected="' + (ui.flik === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div><div role="tabpanel" style="display:flex;flex-direction:column;gap:14px">';
+    var h = '<div class="rubrikrad"><span class="mono liten svag">' + esc(o.id) + ' · avsnitt ' + esc((o.avsnitt || []).join(', ')) + '</span>' + stjarna('op:' + o.id) + '</div><h2>' + f(o.namn) + '</h2>' + metodMeta(o) +
+      '<div class="flikar" role="tablist" aria-label="Del av metoden">' + F.map(function (x) { return '<button type="button" class="flik" role="tab" data-flik="' + x[0] + '" aria-selected="' + (ui.flik === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div><div role="tabpanel" style="display:flex;flex-direction:column;gap:14px">';
     if (ui.flik === 'steg') {
       h += '<p>' + f(o.nar || '') + '</p><div class="gs"><b>Givet</b><span>' + f(o.givet || '') + '</span><b>Sökt</b><span>' + f(o.sokt || '') + '</span></div>' +
-        (L.opInlast(o) ? '<ol class="steglista">' + o.steg.map(function (s) { return '<li>' + f(s) + '</li>'; }).join('') + '</ol>' : (function () { var kp = L.opKapitel(I, o), k = kp && L.kapitelOlast(I, BYGG, kp) ? byggKnapp(byggPost('kapitel', kp), 'Bygg kapitel ' + kp + ' nu') : ''; return k ? '<div class="tom inteinlast">Kapitel ' + esc(kp) + ' är inte inläst än.' + byggRad([k]) + '</div>' : ''; })());
+        (L.metodInlast(o) ? '<ol class="steglista">' + o.steg.map(function (s) { return '<li>' + f(s) + '</li>'; }).join('') + '</ol>' : (function () { var kp = L.metodKapitel(I, o), k = kp && L.kapitelOlast(I, BYGG, kp) ? byggKnapp(byggPost('kapitel', kp), 'Bygg kapitel ' + kp + ' nu') : ''; return k ? '<div class="tom inteinlast">Kapitel ' + esc(kp) + ' är inte inläst än.' + byggRad([k]) + '</div>' : ''; })());
       if (o.varfor) h += '<div><b>Varför det fungerar.</b> ' + f(o.varfor.text) + ' ' + kallaKnapp(o.varfor.kalla) + '</div>';
       if (o.fallgrop) h += '<div class="varning"><b>Vanligaste misstaget:</b> ' + f(o.fallgrop) + '</div>';
       (o.fallor_fran_dig || []).forEach(function (x) { h += '<div class="varning"><b>Din fälla:</b> ' + f(x) + '</div>'; });
@@ -319,17 +319,17 @@
     return h + '</div>';
   }
   function karnaOrdning() { return lsLas('kursportal-karna-ordning') === 'amne' ? 'amne' : 'vikt'; }
-  function opMeta(o) {
-    var v = L.opVikter(I, new Date())[o.id];
+  function metodMeta(o) {
+    var v = L.metodVikter(I, new Date())[o.id];
     if (!v || !I.tentor.length) return '';
-    return '<div class="opmeta"><span>Vikt <b>' + v.vikt.toFixed(1).replace('.', ',') + '</b></span><span><b>' + v.antal + '</b> av ' + I.tentor.length + ' tentor</span>' + (v.senast ? '<span>Senast <b>' + esc(v.senast) + '</b></span>' : '') + '</div>';
+    return '<div class="metodmeta"><span>Vikt <b>' + v.vikt.toFixed(1).replace('.', ',') + '</b></span><span><b>' + v.antal + '</b> av ' + I.tentor.length + ' tentor</span>' + (v.senast ? '<span>Senast <b>' + esc(v.senast) + '</b></span>' : '') + '</div>';
   }
-  function visaDetalj(o) { document.getElementById('opdetalj').innerHTML = opDetalj(o); monteraFigurer(); }
+  function visaDetalj(o) { document.getElementById('metoddetalj').innerHTML = metodDetalj(o); monteraFigurer(); }
   function monteraFigurer() {
     if (!window.Figur3D) return;
     Array.prototype.forEach.call(document.querySelectorAll('[data-f3d]'), function (el) {
       if (el.firstChild) return;
-      var o = I.operationer[el.getAttribute('data-f3d')];
+      var o = I.metoder[el.getAttribute('data-f3d')];
       try { if (o && o.figur3d) window.Figur3D.montera(el, o.figur3d); } catch (e) { el.textContent = 'Figuren kunde inte ritas.'; }
     });
   }
@@ -513,7 +513,7 @@
   function renderAvsnitt() {
     var a = I.avsnitt[vy.nr];
     if (!a) return '<div class="tom">Avsnittet finns inte.</div>';
-    var s = L.statusFor(ST, a.nr), up = I.uppgifterIAvsnitt(a.nr), ops = I.opFor(a.nr), vids = L.videorFor(I, a.nr), rutor = I.rutorI(a.nr);
+    var s = L.statusFor(ST, a.nr), up = I.uppgifterIAvsnitt(a.nr), met = I.metoderFor(a.nr), vids = L.videorFor(I, a.nr), rutor = I.rutorI(a.nr);
     var h = '<div class="brod"><a href="#kap-' + esc(a.kapitel.nr) + '">Kapitel ' + esc(a.kapitel.nr) + ' · ' + esc(a.kapitel.titel) + '</a></div>' +
       '<header class="rubrikrad"><h1>' + esc(a.nr) + ' ' + esc(a.titel) + '</h1><div class="status" role="group" aria-label="Hur det går" data-tur="statusval">' +
       ['ej', 'osaker', 'kan'].map(function (x) { return '<button type="button" data-status="' + x + '" aria-pressed="' + (s === x) + '">' + L.STATUS[x] + '</button>'; }).join('') + '</div></header>';
@@ -532,9 +532,9 @@
     if (Object.keys(I.videor).length || vfRader.length || vsok) h += '<section class="kort"><h2>Titta</h2>' + (vids.length ? vids.map(function (x) { return videoKort(x); }).join('') : (vfRader.length ? '' : (L.tomtSkal(I, a.nr) ? '<p class="dampad">Ingen passande video hittades. ' + esc(L.tomtSkal(I, a.nr)) + '</p>' : '<p class="dampad">Inga videor kopplade till avsnittet.</p>'))) + vfRader + vsok + '</section>';
     h += '<section class="kort" data-tur="fraga"><h2>Fråga</h2><div id="chatt" class="chatt"></div></section>';
     var harUppg = Object.keys(I.uppgifter).length > 0;
-    if (!harUppg && !ops.length) return h;
+    if (!harUppg && !met.length) return h;
     h += '<section class="kort" data-tur="rakna"><h2>' + (harUppg ? 'Räkna' : 'Tentakärnan') + '</h2>';
-    if (!harUppg) { /* kursen har inga bokuppgifter: bara Tentakärnans operationer */ }
+    if (!harUppg) { /* kursen har inga bokuppgifter: bara Tentakärnans metoder */ }
     else if (up.length) {
       var gr = I.samlingarI(a.nr), visaNamn = gr.length > 1 || !gr[0].bok;
       h += gr.map(function (g) { return (visaNamn ? '<div class="liten dampad samling">' + esc(g.bok ? 'Boken' : g.namn) + '</div>' : '') + '<div class="rutnat" style="padding:0">' + g.uppgifter.map(function (u) { return ruta(u.nr, u.nr, '#u-' + u.nr, aOlast ? 'olast' : ''); }).join('') + '</div>'; }).join('');
@@ -543,7 +543,7 @@
       var nasta = I.avsnittOrdning.slice(I.avsnittOrdning.indexOf(a.nr) + 1).filter(function (n) { return I.uppgifterIAvsnitt(n).length; })[0];
       h += '<p class="dampad">Avsnittet har inga egna uppgifter. Läs det ändå' + (nasta ? ' – det används i ' + '<a href="#a-' + esc(nasta) + '">' + esc(nasta) + '</a>.' : '.') + '</p>';
     }
-    if (ops.length) h += '<p class="liten dampad">' + (harUppg ? 'Tentakärnan: ' : '') + ops.map(function (o) { return '<a href="#k-' + esc(o.id) + '">' + esc(o.id) + ' ' + f(o.namn) + '</a>'; }).join(' · ') + '</p>';
+    if (met.length) h += '<p class="liten dampad">' + (harUppg ? 'Tentakärnan: ' : '') + met.map(function (o) { return '<a href="#k-' + esc(o.id) + '">' + esc(o.id) + ' ' + f(o.namn) + '</a>'; }).join(' · ') + '</p>';
     return h + '</section>';
   }
 
@@ -950,8 +950,8 @@
     startaChatt();
     if (bytte) {
       ui.vbNyss = {};
-      // ny operation i Tentakärnan: läget behålls där detaljen står bredvid listan; på smal skärm (detaljen under) dit
-      var od = ui.scroll === 'behall' && document.getElementById('opdetalj'); ui.scroll = null;
+      // ny metod i Tentakärnan: läget behålls där detaljen står bredvid listan; på smal skärm (detaljen under) dit
+      var od = ui.scroll === 'behall' && document.getElementById('metoddetalj'); ui.scroll = null;
       if (!od) window.scrollTo(0, 0);
       else if (getComputedStyle(od).position !== 'sticky') od.scrollIntoView({ block: 'start', behavior: lugn() ? 'auto' : 'smooth' });
       var el = document.getElementById('inre');
@@ -984,7 +984,7 @@
     if (t.hasAttribute('data-exlage')) {
       var dl = t.getAttribute('data-exlage').split('|'), ol = dl[1] === 'visa' ? 'visa' : Number(dl[1]);
       ljud('klick'); ui.exLage[dl[0]] = ol; ui.exVisade[dl[0]] = ol === 'visa' ? 1 : 0;
-      visaDetalj(I.operationer[dl[0]]); return;
+      visaDetalj(I.metoder[dl[0]]); return;
     }
     if (t.hasAttribute('data-chattrensa')) {
       ljud('klick'); var rn = chatt.nyckel; chatt.meddelanden = []; ritaChatt();
@@ -1022,14 +1022,14 @@
     if (t.hasAttribute('data-vvisa')) { var r = ui.vresultat; ui.vresultat = null; if (r && r.nya.length) location.hash = '#a-' + r.nya[0].avsnitt; ritaVsokRuta(); return; }
     if (t.hasAttribute('data-vstang')) { ui.vresultat = null; ritaVsokRuta(); return; }
     if (t.hasAttribute('data-byggavbryt')) { ui.bygg = {}; ritaOmBygg(); return; }
-    if (t.hasAttribute('data-flik')) { ljud('klick'); ui.flik = t.getAttribute('data-flik'); visaDetalj(I.operationer[vy.id && I.operationer[vy.id] ? vy.id : I.opOrdning[0]]); return; }
+    if (t.hasAttribute('data-flik')) { ljud('klick'); ui.flik = t.getAttribute('data-flik'); visaDetalj(I.metoder[vy.id && I.metoder[vy.id] ? vy.id : I.metodOrdning[0]]); return; }
     if (t.hasAttribute('data-exsteg') || t.hasAttribute('data-exalla')) {
-      var oid = t.getAttribute('data-exsteg') || t.getAttribute('data-exalla'), o = I.operationer[oid], lg = ui.exLage[oid] || 'visa';
+      var oid = t.getAttribute('data-exsteg') || t.getAttribute('data-exalla'), o = I.metoder[oid], lg = ui.exLage[oid] || 'visa';
       var fore = ui.exVisade[oid] !== undefined ? ui.exVisade[oid] : (lg === 'visa' ? 1 : 0), ns = o.exempel.steg.length;
       ui.exVisade[oid] = t.hasAttribute('data-exalla') ? ns : fore + 1;
       ljud(L.synligaSteg(ns, lg, ui.exVisade[oid]) >= ns ? 'klar' : 'mjuk');
       visaDetalj(o);
-      var steg = document.querySelectorAll('#opdetalj .exsteg'), sista = steg[steg.length - 1];
+      var steg = document.querySelectorAll('#metoddetalj .exsteg'), sista = steg[steg.length - 1];
       if (sista && sista.animate && !lugn()) sista.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'ease-out' });
       return;
     }

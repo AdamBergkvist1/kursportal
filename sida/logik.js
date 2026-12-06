@@ -28,7 +28,7 @@
   function index(D) {
     var I = { D: D, kurs: D.kurs || {}, kapitel: (D.struktur && D.struktur.kapitel) || [], avsnitt: {}, avsnittOrdning: [],
       rutor: (D.struktur && D.struktur.rutor) || [], uppgifter: {}, tentor: [], tentauppgifter: [], tenta: {},
-      operationer: {}, opOrdning: [], videor: {}, sidbilder: (D.struktur && D.struktur.sidbilder) || {} };
+      metoder: {}, metodOrdning: [], videor: {}, sidbilder: (D.struktur && D.struktur.sidbilder) || {} };
     I.kapitel.forEach(function (k) {
       (k.avsnitt || []).forEach(function (a) { I.avsnitt[a.nr] = { nr: a.nr, titel: a.titel, sidor: a.sidor, extra: !!a.extra, har_uppgifter: a.har_uppgifter !== false, kapitel: k }; I.avsnittOrdning.push(a.nr); });
     });
@@ -45,9 +45,9 @@
     });
     I.provtentor = (D.tentor && D.tentor.provtentor) || [];
     var K = karnaMetoder(D.karna);
-    K.metoder.forEach(function (o) { I.operationer[o.id] = o; });
-    I.grupper = K.grupper.map(function (g) { return { rubrik: g.rubrik, operationer: g.metoder.filter(function (id) { return I.operationer[id]; }) }; });
-    I.grupper.forEach(function (g) { g.operationer.forEach(function (id) { I.opOrdning.push(id); }); });
+    K.metoder.forEach(function (o) { I.metoder[o.id] = o; });
+    I.grupper = K.grupper.map(function (g) { return { rubrik: g.rubrik, metoder: g.metoder.filter(function (id) { return I.metoder[id]; }) }; });
+    I.grupper.forEach(function (g) { g.metoder.forEach(function (id) { I.metodOrdning.push(id); }); });
     I.regler = (D.karna && D.karna.regler) || [];
     ((D.videor && D.videor.videor) || []).forEach(function (v) { I.videor[v.id] = v; });
     I.serier = (D.videor && D.videor.serier) || [];
@@ -69,7 +69,7 @@
     I.rutorPaSida = function (n) { return I.rutor.filter(function (r) { return Number(r.sida) === Number(n); }); };
     I.ruta = function (namn) { return I.rutor.filter(function (r) { return r.typ + ' ' + r.nr === namn; })[0] || null; };
     I.rutorI = function (nr) { return I.rutor.filter(function (r) { return r.avsnitt === nr; }); };
-    I.opFor = function (nr) { return I.opOrdning.filter(function (id) { return (I.operationer[id].avsnitt || []).indexOf(nr) >= 0; }).map(function (id) { return I.operationer[id]; }); };
+    I.metoderFor = function (nr) { return I.metodOrdning.filter(function (id) { return (I.metoder[id].avsnitt || []).indexOf(nr) >= 0; }).map(function (id) { return I.metoder[id]; }); };
     return I;
   }
 
@@ -137,7 +137,7 @@
     if (v.vy === 'avsnitt' && I.avsnitt[v.nr]) return 'Avsnitt ' + v.nr + ' · ' + I.avsnitt[v.nr].titel;
     if (v.vy === 'uppgift' && I.uppgifter[v.nr]) return 'Uppgift ' + v.nr + ' · ' + (I.avsnitt[I.uppgifter[v.nr].avsnitt] || {}).titel;
     if (v.vy === 'tenta' && I.tenta[tentaNyckel(v.tenta, v.nr)]) return 'Tenta ' + v.tenta + ' · uppgift ' + v.nr;
-    if (v.vy === 'karna' && v.id && I.operationer[v.id]) return v.id + ' · ' + I.operationer[v.id].namn;
+    if (v.vy === 'karna' && v.id && I.metoder[v.id]) return v.id + ' · ' + I.metoder[v.id].namn;
     if (v.vy === 'kapitel') { var k = I.kapitel.filter(function (x) { return x.nr === v.nr; })[0]; if (k) return 'Kapitel ' + k.nr + ' · ' + k.titel; }
     return null;
   }
@@ -181,7 +181,7 @@
   function grannar(I, nr) { var u = I.uppgifter[nr]; return u ? grannarI(I.uppgifterIAvsnitt(u.avsnitt).filter(function (x) { return x.samling === u.samling; }).map(function (x) { return x.nr; }), nr) : { fore: null, efter: null }; }
   // Flikarna Tentakärnan och Gamla tentor visas bara när kursen har dem (Adam 2026-11-02, val 1 B).
   // karnaByggs: kursen har tentor men Tentakärnan är inte byggd än. Menyn visar den grå, så inget flyttar sig.
-  function flikar(I) { var k = I.opOrdning.length > 0, t = I.tentor.length > 0; return { karna: k, tentor: t, karnaByggs: !k && t }; }
+  function flikar(I) { var k = I.metodOrdning.length > 0, t = I.tentor.length > 0; return { karna: k, tentor: t, karnaByggs: !k && t }; }
 
   /* ---------- Bygget pågår ---------- */
   // Avskrifter som byggkörningen lagt i portalens databas (samling innehall) läggs över den inbyggda
@@ -329,9 +329,9 @@
   }
   function stjarnmarkt(I, st) {
     var s = Object.keys((st && st.stjarnor) || {}), ut = [];
-    var op = s.filter(function (k) { return /^op:/.test(k) && I.operationer[k.slice(3)]; }).map(function (k) { var o = I.operationer[k.slice(3)]; return { titel: o.id + ' ' + o.namn, hash: '#k-' + o.id }; });
+    var met = s.filter(function (k) { return /^op:/.test(k) && I.metoder[k.slice(3)]; }).map(function (k) { var o = I.metoder[k.slice(3)]; return { titel: o.id + ' ' + o.namn, hash: '#k-' + o.id }; });
     var si = s.filter(function (k) { return /^sida:/.test(k) && I.harSida(k.slice(5)); }).map(function (k) { return Number(k.slice(5)); }).sort(function (a, b) { return a - b; }).map(function (n) { return { titel: 's. ' + n, sida: n }; });
-    if (op.length) ut.push({ typ: 'op', rubrik: 'Tentakärnan', poster: op });
+    if (met.length) ut.push({ typ: 'metod', rubrik: 'Tentakärnan', poster: met });
     if (si.length) ut.push({ typ: 'sida', rubrik: 'Sidor i boken', poster: si });
     return ut;
   }
@@ -354,7 +354,7 @@
       });
   }
   // Fliken Titta i Tentakärnan (kort karna-korning/03): handplockade (karna.json) först, sedan godkända videor för
-  // operationens avsnitt med verifierade nedslag ur alla dess avsnitt. Räknas i portalen, så ett nytt godkännande syns direkt.
+  // metodens avsnitt med verifierade nedslag ur alla dess avsnitt. Räknas i portalen, så ett nytt godkännande syns direkt.
   function tittaFor(I, o) {
     var valda = [], fler = [];
     (o.videor || []).forEach(function (x) {
@@ -456,11 +456,11 @@
 
   /* ---------- Sök ---------- */
   function sokNorm(s) { return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[$\\{}]/g, ' '); }
-  var SOKRUBRIK = { avsnitt: 'Avsnitt', operation: 'Tentakärnan', ruta: 'Satser och definitioner', uppgift: 'Uppgifter', tenta: 'Tentauppgifter', video: 'Videor', text: 'Kursbokens text' };
+  var SOKRUBRIK = { avsnitt: 'Avsnitt', metod: 'Tentakärnan', ruta: 'Satser och definitioner', uppgift: 'Uppgifter', tenta: 'Tentauppgifter', video: 'Videor', text: 'Kursbokens text' };
   function sokIndex(I) {
     var e = [], lagg = function (typ, titel, text, hash) { e.push({ typ: typ, titel: titel, hash: hash, n: sokNorm(titel), t: sokNorm(text) }); };
     I.avsnittOrdning.forEach(function (nr) { lagg('avsnitt', nr + ' ' + I.avsnitt[nr].titel, '', '#a-' + nr); });
-    I.opOrdning.forEach(function (id) { var o = I.operationer[id]; lagg('operation', id + ' ' + o.namn, [o.nar, o.givet, o.sokt].concat(o.steg || []).join(' '), '#k-' + id); });
+    I.metodOrdning.forEach(function (id) { var o = I.metoder[id]; lagg('metod', id + ' ' + o.namn, [o.nar, o.givet, o.sokt].concat(o.steg || []).join(' '), '#k-' + id); });
     I.rutor.forEach(function (r) { lagg('ruta', r.typ + ' ' + r.nr + ' ' + (r.namn || ''), '', '#a-' + r.avsnitt); });
     Object.keys(I.uppgifter).forEach(function (nr) { lagg('uppgift', 'Uppgift ' + nr, I.uppgifter[nr].text, '#u-' + nr); });
     I.tentauppgifter.forEach(function (x) { lagg('tenta', 'Tenta ' + x.tenta + ' · ' + x.nr + (x.u.typ ? ' · ' + x.u.typ : ''), x.u.text, '#' + x.nyckel); });
@@ -525,10 +525,10 @@
   function avsnittsHuvud(I, nr) {
     var a = I.avsnitt[nr]; if (!a) return '';
     var r = I.rutorI(nr).map(function (x) { return x.typ + ' ' + x.nr + (x.namn ? ' (' + x.namn + ')' : '') + ', s. ' + x.sida; });
-    var ops = I.opFor(nr).map(function (o) { return o.id + ' ' + o.namn + ': ' + (o.steg || []).join(' '); });
+    var met = I.metoderFor(nr).map(function (o) { return o.id + ' ' + o.namn + ': ' + (o.steg || []).join(' '); });
     var v = videoLista(I, nr).map(function (x) { return x.etikett + ': ' + x.titel + (x.nedslag.length ? ' (' + x.nedslag.map(function (n) { return n.tid + ' ' + n.etikett; }).join(', ') + ')' : ''); });
     return '=== AVSNITT ' + nr + ' ' + a.titel + (a.sidor ? ' (s. ' + a.sidor[0] + '–' + a.sidor[1] + ')' : '') + ' ===' +
-      (r.length ? '\nRutor: ' + r.join('; ') : '') + (ops.length ? '\nTentakärnans operationer här:\n' + ops.join('\n') : '') + (v.length ? '\nVideor:\n' + v.join('\n') : '');
+      (r.length ? '\nRutor: ' + r.join('; ') : '') + (met.length ? '\nTentakärnans metoder här:\n' + met.join('\n') : '') + (v.length ? '\nVideor:\n' + v.join('\n') : '');
   }
   var MAX_TECKEN = 48000;
   function turer(forsta, historik, fraga) {
@@ -598,12 +598,12 @@
     ids.forEach(function (id) { if (!(id in ut)) ut[id] = golv; });
     return ut;
   }
-  function opVikter(I, idag) {
+  function metodVikter(I, idag) {
     var datum = {}; I.tentor.forEach(function (t) { if (t.datum) datum[t.id] = t.datum; });
     var tv = tentaVikter(I.tentor.map(function (t) { return t.id; }), idag, { datum: datum }), ut = {}, max = 0;
-    Object.keys(I.operationer).forEach(function (id) {
+    Object.keys(I.metoder).forEach(function (id) {
       var sett = [];
-      (I.operationer[id].tentor || []).forEach(function (x) { if (sett.indexOf(x.tenta) < 0 && x.tenta in tv) sett.push(x.tenta); });
+      (I.metoder[id].tentor || []).forEach(function (x) { if (sett.indexOf(x.tenta) < 0 && x.tenta in tv) sett.push(x.tenta); });
       sett.sort(function (a, b) { return (tentaDatum(b, datum) || 0) - (tentaDatum(a, datum) || 0); });
       var v = sett.reduce(function (s, t) { return s + tv[t]; }, 0);
       ut[id] = { vikt: v, antal: sett.length, senast: sett[0] || null };
@@ -616,14 +616,14 @@
     function sortera(ids) {
       return ids.map(function (id, i) { return [id, i]; }).sort(function (a, b) { return (v[b[0]].vikt - v[a[0]].vikt) || a[1] - b[1]; }).map(function (x) { return x[0]; });
     }
-    if (ordning === 'amne') return I.grupper.map(function (g) { return { rubrik: g.rubrik, operationer: sortera(g.operationer) }; });
-    return [{ rubrik: null, operationer: sortera(I.opOrdning) }];
+    if (ordning === 'amne') return I.grupper.map(function (g) { return { rubrik: g.rubrik, metoder: sortera(g.metoder) }; });
+    return [{ rubrik: null, metoder: sortera(I.metodOrdning) }];
   }
-  function opKapitel(I, o) {
+  function metodKapitel(I, o) {
     var a = (o.avsnitt || []).map(function (nr) { return I.avsnitt[nr]; }).filter(Boolean)[0];
     return a ? a.kapitel.nr : null;
   }
-  function opInlast(o) { return (o.steg || []).length > 0; }
+  function metodInlast(o) { return (o.steg || []).length > 0; }
 
   // Kort 6.7/05 (BESLUT 2026-12-02): varningarna på Start. Varning med känt steg = åtgärd (räknas i raden),
   // utan steg = upplysning ("Om kursen"); upplysning om en viss tenta visas i Gamla tentor, inte här.
@@ -683,7 +683,7 @@
   }
   function harKarta(D, k) { return ((k && k.avsnitt) || []).some(function (a) { return !!kartaRad(D, a.nr); }); }
 
-  // Byte av vy: 'behall' när en ny operation väljs i Tentakärnan (listan står kvar, Adam 2026-12-05), annars 'topp'.
+  // Byte av vy: 'behall' när en ny metod väljs i Tentakärnan (listan står kvar, Adam 2026-12-05), annars 'topp'.
   function scrollVidByte(fore, efter) { return fore && efter && fore.vy === 'karna' && efter.vy === 'karna' ? 'behall' : 'topp'; }
   var Logik = { scrollVidByte: scrollVidByte, kartaRad: kartaRad, harKarta: harKarta, KARTTYP: KARTTYP, naturligt: naturligt, index: index, fyllPa: fyllPa, byggrad: byggrad, tentaNyckel: tentaNyckel, lasHash: lasHash, STATUS: STATUS, statusFor: statusFor, sattStatus: sattStatus,
     markeraHjalp: markeraHjalp, hjalpTagen: hjalpTagen, osakra: osakra, kapitelRakning: kapitelRakning, oppetKapitel: oppetKapitel, vaxlaKapitel: vaxlaKapitel,
@@ -692,7 +692,7 @@
     fortsatt: fortsatt, hashTitel: hashTitel, overblick: overblick, sekunder: sekunder, ytLank: ytLank, videorFor: videorFor, tittaFor: tittaFor, forslagFor: forslagFor, tomtSkal: tomtSkal, nyttBeslut: nyttBeslut, sokPagar: sokPagar, videoSokKnapp: videoSokKnapp, kanalText: kanalText, skalText: skalText, sokSteg: sokSteg, sokUtfall: sokUtfall, forslagIKapitel: forslagIKapitel,
     sokNorm: sokNorm, sokIndex: sokIndex, sok: sok, SOKRUBRIK: SOKRUBRIK,
     uppgiftsFraga: uppgiftsFraga, avsnittsFraga: avsnittsFraga, LEDTRAD: LEDTRAD, LOSNING: LOSNING, samtalDok: samtalDok,
-    tentaVikter: tentaVikter, opVikter: opVikter, karnaLista: karnaLista, kapitelSaknas: kapitelSaknas, nastaKapitel: nastaKapitel, inlasta: inlasta, avsnittOlast: avsnittOlast, kapitelLage: kapitelLage, kapitelOlast: kapitelOlast,
-    koTom: koTom, koId: koId, koNamn: koNamn, koLagg: koLagg, koTaBort: koTaBort, koPlats: koPlats, koUpptagen: koUpptagen, koAutoStart: koAutoStart, knappLage: knappLage, byggNotis: byggNotis, opKapitel: opKapitel, opInlast: opInlast, varningsLage: varningsLage, datumText: datumText, VSTEG: VSTEG, nedrakning: nedrakning, valtTentadatum: valtTentadatum, idagLokal: idagLokal };
+    tentaVikter: tentaVikter, metodVikter: metodVikter, karnaLista: karnaLista, kapitelSaknas: kapitelSaknas, nastaKapitel: nastaKapitel, inlasta: inlasta, avsnittOlast: avsnittOlast, kapitelLage: kapitelLage, kapitelOlast: kapitelOlast,
+    koTom: koTom, koId: koId, koNamn: koNamn, koLagg: koLagg, koTaBort: koTaBort, koPlats: koPlats, koUpptagen: koUpptagen, koAutoStart: koAutoStart, knappLage: knappLage, byggNotis: byggNotis, metodKapitel: metodKapitel, metodInlast: metodInlast, varningsLage: varningsLage, datumText: datumText, VSTEG: VSTEG, nedrakning: nedrakning, valtTentadatum: valtTentadatum, idagLokal: idagLokal };
   if (typeof module !== 'undefined' && module.exports) module.exports = Logik; else root.Logik = Logik;
 })(this);

@@ -123,17 +123,17 @@ main{flex:999 1 560px;min-width:0;padding:36px max(16px,env(safe-area-inset-righ
 
 /* Tentakärnan */
 .karna{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
-.oplista{flex:2 1 300px;min-width:0;display:flex;flex-direction:column;gap:4px}
-.opgrupp{margin:10px 0 4px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--svag)}
-.opl{padding:8px 10px;border-radius:9px;color:var(--text);text-decoration:none}
-.opl:hover{background:#ECECE6;color:var(--text)}
-.opl.aktiv{background:var(--accent-ljus);color:var(--accent-mork);font-weight:600}
-.opl{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:6px 10px;align-items:baseline}
-.opl .mono{color:var(--svag);font-size:13px;min-width:30px}
-.opl .opnamn{min-width:0}
-.opl .opkap{font-family:var(--mono);font-size:12px;color:var(--svag);font-weight:400;white-space:nowrap}
-.opstapel{grid-column:2 / 4;height:5px;border-radius:3px;background:#E6E6E0;overflow:hidden}
-.opstapel i{display:block;height:100%;border-radius:3px;background:var(--accent)}
+.metodlista{flex:2 1 300px;min-width:0;display:flex;flex-direction:column;gap:4px}
+.metodgrupp{margin:10px 0 4px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--svag)}
+.metodrad{padding:8px 10px;border-radius:9px;color:var(--text);text-decoration:none}
+.metodrad:hover{background:#ECECE6;color:var(--text)}
+.metodrad.aktiv{background:var(--accent-ljus);color:var(--accent-mork);font-weight:600}
+.metodrad{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:6px 10px;align-items:baseline}
+.metodrad .mono{color:var(--svag);font-size:13px;min-width:30px}
+.metodrad .metodnamn{min-width:0}
+.metodrad .metodkap{font-family:var(--mono);font-size:12px;color:var(--svag);font-weight:400;white-space:nowrap}
+.metodstapel{grid-column:2 / 4;height:5px;border-radius:3px;background:#E6E6E0;overflow:hidden}
+.metodstapel i{display:block;height:100%;border-radius:3px;background:var(--accent)}
 .karnahuvud{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
 .ordningrad{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .ordningetikett{font-size:13px;color:var(--svag)}
@@ -144,8 +144,8 @@ main{flex:999 1 560px;min-width:0;padding:36px max(16px,env(safe-area-inset-righ
 .ordning button+button{border-left:1px solid var(--linje)}
 .ordning button:hover{background:var(--yta2)}
 .ordning button[aria-pressed="true"]{background:var(--accent-ljus);color:var(--accent-mork);font-weight:600}
-.opmeta{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--dampad)}
-.opmeta b{font-family:var(--mono);font-weight:500;color:var(--text)}
+.metodmeta{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--dampad)}
+.metodmeta b{font-family:var(--mono);font-weight:500;color:var(--text)}
 /* Bygge per avsnitt (BESLUT 2026-11-30) */
 .inlastruta{background:var(--yta2);border:1px solid var(--linje);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:4px}
 .inlastruta .byggknapprad{margin-top:8px}
@@ -155,7 +155,7 @@ main{flex:999 1 560px;min-width:0;padding:36px max(16px,env(safe-area-inset-righ
 .vsokpille.hog{bottom:76px}
 .inteinlast{padding:18px;text-align:left}.byggknapprad{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}
 .byggrad .byggknapprad{margin-top:0;flex:0 0 auto;max-width:330px;gap:6px 10px}.byggrad .byggknapprad .chip{white-space:nowrap}
-.opdetalj{flex:3 1 420px;min-width:0;position:sticky;top:16px}
+.metoddetalj{flex:3 1 420px;min-width:0;position:sticky;top:16px}
 .flikar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:4px;border-radius:10px;background:#EEF0F4}
 .flik{height:36px;border:0;border-radius:7px;background:transparent;font-size:14px;color:var(--dampad);cursor:pointer;transition:background 160ms ease-out}
 .flik[aria-selected="true"]{background:var(--yta);color:var(--text);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
@@ -358,7 +358,7 @@ details.exvarfor summary{font-size:13px}
 .texblock{margin:4px 0;overflow-x:auto;overflow-y:hidden}
 .sidlank{border:0;background:none;padding:0;color:var(--accent);cursor:pointer;text-decoration:underline;text-underline-offset:2px;font:inherit}
 
-@media (max-width:720px){.menyknapp{display:none}main{padding:24px max(16px,env(safe-area-inset-right,0px)) 56px max(16px,env(safe-area-inset-left,0px))}nav.meny{max-width:none;border-right:0;border-bottom:1px solid var(--linje);position:static;height:auto;overflow:visible}.opdetalj,.delad>.h{position:static}.ovhuv{grid-template-columns:minmax(0,1fr) auto}.ovhuv .stapel{display:none}}
+@media (max-width:720px){.menyknapp{display:none}main{padding:24px max(16px,env(safe-area-inset-right,0px)) 56px max(16px,env(safe-area-inset-left,0px))}nav.meny{max-width:none;border-right:0;border-bottom:1px solid var(--linje);position:static;height:auto;overflow:visible}.metoddetalj,.delad>.h{position:static}.ovhuv{grid-template-columns:minmax(0,1fr) auto}.ovhuv .stapel{display:none}}
 .byggrad{display:flex;align-items:center;gap:12px;background:var(--accent-ljus);border:1px solid var(--accent-kant);border-radius:10px;padding:10px 14px;margin:0 0 20px;font-size:14px;color:var(--accent-mork)}
 .byggrad b{font-weight:600}.byggrad .liten{color:var(--dampad)}
 .byggrad .stapel2{flex:1;min-width:60px;max-width:220px;height:6px;border-radius:3px;background:var(--yta);overflow:hidden}.byggrad .stapel2 i{display:block;height:100%;background:var(--accent);border-radius:3px;transition:width .6s ease}

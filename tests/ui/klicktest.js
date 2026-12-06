@@ -67,32 +67,32 @@ const LATSAS = `
   // Tentakärnan
   await gaTill('#karna');
   t = await text();
-  kolla(/Tentakärnan/.test(t) && /K1/.test(t) && /K3/.test(t), 'Tentakärnan listar operationerna');
+  kolla(/Tentakärnan/.test(t) && /K1/.test(t) && /K3/.test(t), 'Tentakärnan listar metoderna');
   kolla(/Räkneregler/.test(t), 'räknereglerna finns');
-  kolla(await page.$('.opl.aktiv'), 'första operationen vald');
-  kolla(await page.$('[data-karnaordning="vikt"][aria-pressed="true"]') && !(await page.$('.oplista .opgrupp')), 'förvalt: efter vikt, utan grupprubriker');
-  kolla((await page.$$('.opl .opstapel i')).length === 3, 'en stapel per operation');
-  kolla(/av 1 tentor/.test(await page.innerText('#opdetalj .opmeta')), 'detaljen visar antal tentor');
+  kolla(await page.$('.metodrad.aktiv'), 'första metoden vald');
+  kolla(await page.$('[data-karnaordning="vikt"][aria-pressed="true"]') && !(await page.$('.metodlista .metodgrupp')), 'förvalt: efter vikt, utan grupprubriker');
+  kolla((await page.$$('.metodrad .metodstapel i')).length === 3, 'en stapel per metod');
+  kolla(/av 1 tentor/.test(await page.innerText('#metoddetalj .metodmeta')), 'detaljen visar antal tentor');
   await page.click('[data-karnaordning="amne"]'); await page.waitForTimeout(150);
-  kolla((await page.$$('.oplista .opgrupp')).length === 2 && await page.evaluate(() => localStorage.getItem('kursportal-karna-ordning')) === 'amne', 'per ämne: grupperna och valet sparas');
+  kolla((await page.$$('.metodlista .metodgrupp')).length === 2 && await page.evaluate(() => localStorage.getItem('kursportal-karna-ordning')) === 'amne', 'per ämne: grupperna och valet sparas');
   await page.click('[data-karnaordning="vikt"]'); await page.waitForTimeout(150);
-  kolla(!(await page.$('.oplista .opgrupp')), 'tillbaka till efter vikt');
-  await page.click('a.opl[href="#k-K2"]'); await page.waitForTimeout(150);
-  kolla(/Radreducera totalmatrisen/.test(await page.innerText('#opdetalj')), 'K2 visas');
-  kolla(await page.$('#opdetalj .matris') !== null, 'exemplets matris ritas');
+  kolla(!(await page.$('.metodlista .metodgrupp')), 'tillbaka till efter vikt');
+  await page.click('a.metodrad[href="#k-K2"]'); await page.waitForTimeout(150);
+  kolla(/Radreducera totalmatrisen/.test(await page.innerText('#metoddetalj')), 'K2 visas');
+  kolla(await page.$('#metoddetalj .matris') !== null, 'exemplets matris ritas');
   await page.click('[data-exsteg="K2"]'); await page.waitForTimeout(80);
-  kolla(/Svar:/.test(await page.innerText('#opdetalj')), 'nästa steg visar till slut svaret');
+  kolla(/Svar:/.test(await page.innerText('#metoddetalj')), 'nästa steg visar till slut svaret');
   for (const fl of ['las', 'titta', 'ova', 'tenta']) {
     await page.click('[data-flik="' + fl + '"]'); await page.waitForTimeout(60);
     kolla((await page.getAttribute('[data-flik="' + fl + '"]', 'aria-selected')) === 'true', 'fliken ' + fl);
   }
-  kolla(/Tenta 26-01-15/.test(await page.innerText('#opdetalj')), 'fliken Tenta visar tentauppgiften');
+  kolla(/Tenta 26-01-15/.test(await page.innerText('#metoddetalj')), 'fliken Tenta visar tentauppgiften');
   await gaTill('#k-K3');
   await page.click('[data-exalla="K3"]'); await page.waitForTimeout(80);
-  kolla(await page.evaluate(() => [...document.querySelectorAll('#opdetalj .rgrid, #opdetalj .exkedja, #opdetalj .fkb')].every((e) => getComputedStyle(e).overflowY === 'hidden' && e.scrollHeight - e.clientHeight <= 1 || e.scrollHeight <= e.clientHeight)), 'inga lodräta rullister i exemplets räkningar');
-  kolla(await page.$('#opdetalj .fk.ingen') !== null && await page.$('#opdetalj .svtab') !== null, 'fallkort och svarstabell i K3');
-  await page.click('#opdetalj [data-stj]'); await page.waitForTimeout(60);
-  kolla(await page.$('#opdetalj [data-stj][aria-pressed="true"]'), 'stjärnmärk en operation');
+  kolla(await page.evaluate(() => [...document.querySelectorAll('#metoddetalj .rgrid, #metoddetalj .exkedja, #metoddetalj .fkb')].every((e) => getComputedStyle(e).overflowY === 'hidden' && e.scrollHeight - e.clientHeight <= 1 || e.scrollHeight <= e.clientHeight)), 'inga lodräta rullister i exemplets räkningar');
+  kolla(await page.$('#metoddetalj .fk.ingen') !== null && await page.$('#metoddetalj .svtab') !== null, 'fallkort och svarstabell i K3');
+  await page.click('#metoddetalj [data-stj]'); await page.waitForTimeout(60);
+  kolla(await page.$('#metoddetalj [data-stj][aria-pressed="true"]'), 'stjärnmärk en metod');
 
   // Gamla tentor och tentauppgift
   await gaTill('#tentor');
@@ -212,11 +212,11 @@ const LATSAS = `
   // övningslägen
   await gaTill('#k-K2');
   await page.click('[data-exlage="K2|1"]'); await page.waitForTimeout(60);
-  kolla(await page.$('#opdetalj .exsteg.dolt') !== null && !/Svar:/.test(await page.innerText('#opdetalj')), 'Öva sista steget döljer steget och svaret');
+  kolla(await page.$('#metoddetalj .exsteg.dolt') !== null && !/Svar:/.test(await page.innerText('#metoddetalj')), 'Öva sista steget döljer steget och svaret');
   await page.click('[data-exsteg="K2"]'); await page.waitForTimeout(60);
-  kolla(/Svar:/.test(await page.innerText('#opdetalj')), 'Visa steget visar svaret');
+  kolla(/Svar:/.test(await page.innerText('#metoddetalj')), 'Visa steget visar svaret');
   await page.click('[data-exlage="K2|3"]'); await page.waitForTimeout(60);
-  kolla((await page.$$('#opdetalj .exsteg:not(.dolt)')).length === 0, 'Öva hela döljer alla steg');
+  kolla((await page.$$('#metoddetalj .exsteg:not(.dolt)')).length === 0, 'Öva hela döljer alla steg');
   // uppgiftsvy med bokens sida, facit, grannar
   await gaTill('#u-1.3');
   kolla(await page.evaluate(() => { const i = document.querySelector('.bokbild img'); return !!i && i.complete && i.naturalWidth > 0; }), 'bokens sida syns i uppgiftsvyn');
@@ -246,11 +246,11 @@ const LATSAS = `
   // Adams val 2026-11-02: tillbaka, lektionsuppgifter, direkt till satsen, 3D
   await gaTill('#k-K1');
   await page.click('[data-flik="ova"]'); await page.waitForTimeout(60);
-  await page.click('#opdetalj a.ruta[href="#u-1.4"]'); await page.waitForTimeout(200);
+  await page.click('#metoddetalj a.ruta[href="#u-1.4"]'); await page.waitForTimeout(200);
   kolla(/Tillbaka till K1/.test(await page.getAttribute('#bakpil', 'title') || ''), 'tillbaka-pilen visar vart den leder');
   await page.click('#bakpil'); await page.waitForTimeout(200);
   kolla(await page.evaluate(() => location.hash) === '#k-K1', 'tillbaka-pilen går till förra vyn');
-  kolla(await page.$('#opdetalj canvas.figur3d') !== null, '3D-figuren ritas när operationen bara har en 3D-figur');
+  kolla(await page.$('#metoddetalj canvas.figur3d') !== null, '3D-figuren ritas när metoden bara har en 3D-figur');
   const pix = () => page.evaluate(() => document.querySelector('canvas.figur3d').toDataURL().length);
   const fore = await pix(); const cb = await (await page.$('canvas.figur3d')).boundingBox();
   await page.mouse.move(cb.x + 80, cb.y + 80); await page.mouse.down(); await page.mouse.move(cb.x + 200, cb.y + 120, { steps: 4 }); await page.mouse.up();
@@ -313,17 +313,17 @@ const LATSAS = `
   await page.evaluate(() => window.scrollTo(0, 400)); await page.waitForTimeout(60);
   kolla(await page.evaluate(() => { const b = document.getElementById('menyknapp').getBoundingClientRect(); return Math.abs(b.top + b.height / 2 - innerHeight / 2) < 3; }), 'menyknappen följer med när man rullar');
 
-  // Byte av operation i Tentakärnan behåller läget (Adam 2026-12-05); på telefon visas detaljen
+  // Byte av metod i Tentakärnan behåller läget (Adam 2026-12-05); på telefon visas detaljen
   await page.setViewportSize({ width: 1280, height: 360 });
   await gaTill('#k-K1'); await page.evaluate(() => window.scrollTo(0, 60)); await page.waitForTimeout(80);
   const yFore = await page.evaluate(() => window.scrollY);
-  await page.$eval('a.opl[href="#k-K2"]', (a) => a.click()); await page.waitForTimeout(300);  // utan Playwrights egen rullning
+  await page.$eval('a.metodrad[href="#k-K2"]', (a) => a.click()); await page.waitForTimeout(300);  // utan Playwrights egen rullning
   const yEfter = await page.evaluate(() => window.scrollY);
-  kolla(yFore > 0 && Math.abs(yEfter - yFore) <= 2, 'ny operation: läget står kvar (' + yFore + ' → ' + yEfter + ' px)');
+  kolla(yFore > 0 && Math.abs(yEfter - yFore) <= 2, 'ny metod: läget står kvar (' + yFore + ' → ' + yEfter + ' px)');
   await gaTill('#start'); kolla(await page.evaluate(() => window.scrollY) === 0, 'annan vy: överst');
   await page.setViewportSize({ width: 390, height: 844 });
-  await gaTill('#k-K1'); await page.click('a.opl[href="#k-K3"]'); await page.waitForTimeout(700);
-  kolla(await page.evaluate(() => { const r = document.getElementById('opdetalj').getBoundingClientRect(); return r.top >= -2 && r.top < 120; }), 'telefon: detaljen rullas fram');
+  await gaTill('#k-K1'); await page.click('a.metodrad[href="#k-K3"]'); await page.waitForTimeout(700);
+  kolla(await page.evaluate(() => { const r = document.getElementById('metoddetalj').getBoundingClientRect(); return r.top >= -2 && r.top < 120; }), 'telefon: detaljen rullas fram');
   await page.setViewportSize({ width: 1280, height: 860 });
 
   // Alla vyer på telefonbredd: ingen sidledes scroll

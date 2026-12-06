@@ -53,7 +53,7 @@ const FORVANTAT = {
     await page.goto('http://localhost:' + server.address().port + '/'); await page.waitForTimeout(300);
     const D = await page.evaluate(() => JSON.parse(document.getElementById('kursdata').textContent));
     const hashar = ['#start', '#karna', '#tentor', '#sok'];
-    ((D.karna || {}).operationer || []).forEach((o) => hashar.push('#k-' + o.id));
+    ((D.karna || {}).metoder || (D.karna || {}).operationer || []).forEach((o) => hashar.push('#k-' + o.id));
     ((D.tentor || {}).tentor || []).forEach((t) => t.uppgifter.forEach((u) => hashar.push('#t-' + t.id + '-' + u.nr)));
     D.struktur.kapitel.forEach((k) => { hashar.push('#kap-' + k.nr); k.avsnitt.forEach((a) => hashar.push('#a-' + a.nr)); });
     Object.keys(D.uppgifter || {}).forEach((nr) => hashar.push('#u-' + nr));

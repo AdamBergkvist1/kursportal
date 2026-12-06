@@ -100,7 +100,7 @@ test('sök hittar avsnitt, operationer, uppgifter och tentauppgifter', () => {
   const ix = L.sokIndex(I);
   const r = L.sok(ix, 'skalärprodukt');
   const grupper = r.map((g) => g.typ);
-  assert.ok(grupper.includes('avsnitt')); assert.ok(grupper.includes('operation')); assert.ok(!grupper.includes('begrepp'), 'begrepp finns inte längre');
+  assert.ok(grupper.includes('avsnitt')); assert.ok(grupper.includes('metod')); assert.ok(!grupper.includes('begrepp'), 'begrepp finns inte längre');
   assert.ok(L.sok(ix, 'gauss').some((g) => g.traffar.some((t) => t.hash === '#a-2.1')));
   assert.deepStrictEqual(L.sok(ix, ''), []);
   assert.ok(L.sok(ix, 'SKALARPRODUKT').length > 0, 'versaler och å, ä, ö spelar ingen roll');
@@ -212,7 +212,7 @@ test('stjärnmärkt av alla slag, för Start', () => {
   let st = {};
   st = L.vaxlaStjarna(st, 'op:K1', 'd'); st = L.vaxlaStjarna(st, 'sida:5', 'd'); st = L.vaxlaStjarna(st, 'uppgift:1.3', 'd'); st = L.vaxlaStjarna(st, 'op:FINNS-EJ', 'd');
   const g = L.stjarnmarkt(I, st);
-  assert.deepStrictEqual(g.map((x) => x.typ), ['op', 'sida']);
+  assert.deepStrictEqual(g.map((x) => x.typ), ['metod', 'sida']);
   assert.strictEqual(g[0].poster[0].hash, '#k-K1');
   assert.strictEqual(g[1].poster[0].sida, 5);
   assert.deepStrictEqual(L.stjarnmarkt(I, {}), []);
@@ -238,7 +238,7 @@ test('menyn: kapitlens räkning och vilket kapitel som är öppet', () => {
 
 test('index tål att valfria filer saknas', () => {
   const J = L.index({ kurs: { namn: 'X' }, struktur: { kapitel: [{ nr: '1', titel: 'A', avsnitt: [{ nr: '1.1', titel: 'B' }] }] }, uppgifter: {} });
-  assert.deepStrictEqual(J.opOrdning, []); assert.deepStrictEqual(J.tentauppgifter, []); assert.deepStrictEqual(J.sidor, []);
+  assert.deepStrictEqual(J.metodOrdning, []); assert.deepStrictEqual(J.tentauppgifter, []); assert.deepStrictEqual(J.sidor, []);
   assert.ok(L.fortsatt(J, {}));
   assert.deepStrictEqual(L.overblick(J, {}, 'alla'), []);
   assert.deepStrictEqual(L.videoLista(J, '1.1'), []);
@@ -317,8 +317,8 @@ test('påfyllning ur databasen: samma id:n, inget byter plats', () => {
   assert.strictEqual(ny.tentor.tentor[1].uppgifter.length, 1);
   const J = L.index(ny);
   assert.ok(J.tenta['t-25-08-20-1']);
-  const K = L.fyllPa(E, [{ id: 'karna', data: { typ: 'karna', karna: { grupper: [{ rubrik: 'G', operationer: ['K9'] }], operationer: [{ id: 'K9', namn: 'Ny', avsnitt: ['1.2'], tentor: [] }], regler: [] } } }]);
-  assert.strictEqual(L.index(K).operationer.K9.namn, 'Ny', 'Tentakärnan fylls på ur databasen');
+  const K = L.fyllPa(E, [{ id: 'karna', data: { typ: 'karna', karna: { grupper: [{ rubrik: 'G', metoder: ['K9'] }], metoder: [{ id: 'K9', namn: 'Ny', avsnitt: ['1.2'], tentor: [] }], regler: [] } } }]);
+  assert.strictEqual(L.index(K).metoder.K9.namn, 'Ny', 'Tentakärnan fylls på ur databasen');
   assert.strictEqual(L.flikar(L.index(K)).karna, true);
   assert.deepStrictEqual(L.fyllPa(E, []), E, 'inga dokument: oförändrat');
 });
@@ -354,24 +354,24 @@ test('tentaVikter: samma regel som bygg/tentavikt.py', () => {
 
 function karnaKurs() {
   const tentor = T7.map((id) => ({ id, uppgifter: [{ nr: 1 }, { nr: 2 }] }));
-  const op = (id, avs, ts, steg) => ({ id, namn: id, avsnitt: avs, tentor: ts.map((t) => ({ tenta: t, nr: '1' })), steg });
+  const metod = (id, avs, ts, steg) => ({ id, namn: id, avsnitt: avs, tentor: ts.map((t) => ({ tenta: t, nr: '1' })), steg });
   return L.index({
     struktur: { kapitel: [{ nr: '1', avsnitt: [{ nr: '1.1' }] }, { nr: '2', avsnitt: [{ nr: '2.1' }] }] },
     tentor: { tentor },
     karna: {
-      grupper: [{ rubrik: 'Ett', operationer: ['K1', 'K2'] }, { rubrik: 'Två', operationer: ['K3', 'K4'] }],
-      operationer: [
-        op('K1', ['1.1'], ['20-03-16', '21-01-08', '22-01-12'], ['s']),
-        op('K2', ['1.1'], ['24-01-05', '25-10-23', '25-10-23']),
-        op('K3', ['2.1'], ['25-10-23', '25-03-17', '23-08-15']),
-        op('K4', [], [])
+      grupper: [{ rubrik: 'Ett', metoder: ['K1', 'K2'] }, { rubrik: 'Två', metoder: ['K3', 'K4'] }],
+      metoder: [
+        metod('K1', ['1.1'], ['20-03-16', '21-01-08', '22-01-12'], ['s']),
+        metod('K2', ['1.1'], ['24-01-05', '25-10-23', '25-10-23']),
+        metod('K3', ['2.1'], ['25-10-23', '25-03-17', '23-08-15']),
+        metod('K4', [], [])
       ]
     }
   });
 }
 
-test('opVikter: summa över olika tentor, antal och senaste', () => {
-  const J = karnaKurs(), tv = L.tentaVikter(T7, IDAG), v = L.opVikter(J, IDAG);
+test('metodVikter: summa över olika tentor, antal och senaste', () => {
+  const J = karnaKurs(), tv = L.tentaVikter(T7, IDAG), v = L.metodVikter(J, IDAG);
   assert.ok(Math.abs(v.K2.vikt - (tv['24-01-05'] + tv['25-10-23'])) < 1e-9, 'samma tenta räknas en gång');
   assert.deepStrictEqual([v.K2.antal, v.K2.senast], [2, '25-10-23']);
   assert.deepStrictEqual([v.K4.vikt, v.K4.antal, v.K4.senast], [0, 0, null]);
@@ -379,20 +379,20 @@ test('opVikter: summa över olika tentor, antal och senaste', () => {
 });
 
 test('karnaLista: efter vikt och per ämne', () => {
-  const J = karnaKurs(), v = L.opVikter(J, IDAG);
+  const J = karnaKurs(), v = L.metodVikter(J, IDAG);
   const a = L.karnaLista(J, v, 'vikt');
   assert.strictEqual(a.length, 1); assert.strictEqual(a[0].rubrik, null);
-  assert.deepStrictEqual(a[0].operationer, ['K3', 'K2', 'K1', 'K4']);
+  assert.deepStrictEqual(a[0].metoder, ['K3', 'K2', 'K1', 'K4']);
   const b = L.karnaLista(J, v, 'amne');
-  assert.deepStrictEqual(b.map((g) => [g.rubrik, g.operationer]), [['Ett', ['K2', 'K1']], ['Två', ['K3', 'K4']]]);
+  assert.deepStrictEqual(b.map((g) => [g.rubrik, g.metoder]), [['Ett', ['K2', 'K1']], ['Två', ['K3', 'K4']]]);
   assert.deepStrictEqual(L.karnaLista(J, v, 'okänt'), a, 'okänt val: efter vikt');
 });
 
-test('opKapitel och opInlast', () => {
+test('metodKapitel och metodInlast', () => {
   const J = karnaKurs();
-  assert.strictEqual(L.opKapitel(J, J.operationer.K3), '2');
-  assert.strictEqual(L.opKapitel(J, J.operationer.K4), null);
-  assert.ok(L.opInlast(J.operationer.K1) && !L.opInlast(J.operationer.K2));
+  assert.strictEqual(L.metodKapitel(J, J.metoder.K3), '2');
+  assert.strictEqual(L.metodKapitel(J, J.metoder.K4), null);
+  assert.ok(L.metodInlast(J.metoder.K1) && !L.metodInlast(J.metoder.K2));
 });
 
 test('kapitelSaknas: knappen bara medan bygget pågår och kapitlet inte är läst', () => {
@@ -815,12 +815,12 @@ test('namnbytet (pluggvy 02): Tentakärnan läses med både metoder och gamla op
   const ny = { grupper: [{ rubrik: 'G', metoder: ['K1', 'K2'] }], metoder: [post('K1', ['1.1']), post('K2', ['1.2'])], regler: [] };
   const [A, B] = [gammal, ny].map((karna) => L.index(Object.assign({}, D, { karna })));
   for (const J of [A, B]) {
-    assert.deepStrictEqual(J.opOrdning, ['K1', 'K2']);
-    assert.strictEqual(J.operationer.K2.namn, 'Metod K2');
-    assert.deepStrictEqual(J.opFor('1.2').map((o) => o.id), ['K2']);
+    assert.deepStrictEqual(J.metodOrdning, ['K1', 'K2']);
+    assert.strictEqual(J.metoder.K2.namn, 'Metod K2');
+    assert.deepStrictEqual(J.metoderFor('1.2').map((o) => o.id), ['K2']);
     assert.deepStrictEqual(L.flikar(J).karna, true);
   }
-  assert.deepStrictEqual(L.karnaLista(A, L.opVikter(A, new Date(2026, 11, 6)), 'amne'), L.karnaLista(B, L.opVikter(B, new Date(2026, 11, 6)), 'amne'), 'samma lista ur båda formerna');
+  assert.deepStrictEqual(L.karnaLista(A, L.metodVikter(A, new Date(2026, 11, 6)), 'amne'), L.karnaLista(B, L.metodVikter(B, new Date(2026, 11, 6)), 'amne'), 'samma lista ur båda formerna');
   const E = L.fyllPa({ kurs: D.kurs, struktur: D.struktur }, [{ id: 'karna', data: { typ: 'karna', karna: ny } }]);
-  assert.deepStrictEqual(L.index(E).opOrdning, ['K1', 'K2'], 'påfyllning med det nya namnet');
+  assert.deepStrictEqual(L.index(E).metodOrdning, ['K1', 'K2'], 'påfyllning med det nya namnet');
 });
