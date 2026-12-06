@@ -23,8 +23,17 @@
   // id K<n> som M<n> (pluggvy 13). Det enda stället på sidan där gamla namn och id i datan läses (spec pluggvy,
   // Namnbytet); allt efter ser bara metoder och M<n>. Sparad status och länkar: migreraST och nyHash.
   function metodId(x) { var m = typeof x === 'string' && /^K(\d+)$/.exec(x); return m ? 'M' + m[1] : x; }
+  // Hänvisningar i texten till kärnans gamla id ("se K17") som nya; aldrig inuti $…$ (som validera._hanvisningar).
+  function hanvisningar(v, gamla) {
+    if (typeof v === 'string') return v.split(/(\$[^$]*\$)/).map(function (d, i) { return i % 2 ? d : d.replace(/\bK\d+\b/g, function (x) { return gamla[x] ? metodId(x) : x; }); }).join('');
+    if (Array.isArray(v)) return v.map(function (x) { return hanvisningar(x, gamla); });
+    if (v && typeof v === 'object') { var u = {}; Object.keys(v).forEach(function (k) { u[k] = hanvisningar(v[k], gamla); }); return u; }
+    return v;
+  }
   function karnaMetoder(k) {
-    var lista = function (x) { return ((x && (x.metoder || x.operationer)) || []).map(function (o) { return o && typeof o === 'object' ? (o.id === metodId(o.id) ? o : Object.assign({}, o, { id: metodId(o.id) })) : metodId(o); }); };
+    var gamla = {};
+    ((k && (k.metoder || k.operationer)) || []).forEach(function (o) { if (o && typeof o === 'object' && /^K\d+$/.test(o.id)) gamla[o.id] = true; });
+    var lista = function (x) { return ((x && (x.metoder || x.operationer)) || []).map(function (o) { return o && typeof o === 'object' ? (o.id === metodId(o.id) ? o : Object.assign(hanvisningar(o, gamla), { id: metodId(o.id) })) : metodId(o); }); };
     return { metoder: lista(k), grupper: ((k && k.grupper) || []).map(function (g) { return { rubrik: g.rubrik, metoder: lista(g) }; }) };
   }
   // Länk med gammalt id (#k-K3) som länk med nytt (#k-M3); allt annat orört.

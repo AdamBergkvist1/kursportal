@@ -116,6 +116,10 @@ class Validera(unittest.TestCase):
         self.assertEqual(d['tentor']['tentor'][0]['uppgifter'][1]['metoder'], ['M2', 'M3'])
         t['tentor'][0]['uppgifter'][0]['metoder'] = ['K99']; self.skriv('tentor.json', t)
         self.har_fel('metod M99')
+        k2 = validera.karna_metoder({'metoder': [{'id': 'K1', 'nar': 'Se K2 (och K99).', 'steg': ['Som K2, $K2 = 0$.']}, {'id': 'K2', 'nar': 'x'}]})
+        self.assertEqual(k2['metoder'][0]['nar'], 'Se M2 (och K99).', 'hänvisningar till kärnans gamla id översätts')
+        self.assertEqual(k2['metoder'][0]['steg'], ['Som M2, $K2 = 0$.'], 'aldrig i formler')
+        self.assertEqual(validera.karna_metoder({'metoder': [{'id': 'M1', 'nar': 'Kretsen K1.'}]})['metoder'][0]['nar'], 'Kretsen K1.')
 
     def test_karna_kraver_granskning(self):
         k = self.las('karna.json'); k['metoder'][1]['kontroll']['granskad'] = None; self.skriv('karna.json', k)

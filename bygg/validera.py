@@ -38,6 +38,20 @@ def metod_id(x):
     return 'M' + m.group(1) if m else x
 
 
+def _hanvisningar(v, gamla):
+    """Hänvisningar i texten till kärnans gamla id ("se K17") som nya (M17); aldrig inuti $…$ (pluggvy 13)."""
+    if not gamla:
+        return v
+    if isinstance(v, str):
+        return ''.join(d if i % 2 else re.sub(r'\bK\d+\b', lambda m: metod_id(m.group(0)) if m.group(0) in gamla else m.group(0), d)
+                       for i, d in enumerate(re.split(r'(\$[^$]*\$)', v)))
+    if isinstance(v, list):
+        return [_hanvisningar(x, gamla) for x in v]
+    if isinstance(v, dict):
+        return {k: _hanvisningar(x, gamla) for k, x in v.items()}
+    return v
+
+
 def karna_metoder(ka):
     """Tentakärnan-data med gamla namnet operationer (före BESLUT 2026-12-06) läst som metoder, också i grupperna,
     och gamla id K<n> läsa som M<n> (pluggvy 13). Det enda stället i bygget där gamla namn och id läses (spec pluggvy,
@@ -48,8 +62,9 @@ def karna_metoder(ka):
     if 'metoder' not in ut and 'operationer' in ka:
         ut['metoder'] = ka['operationer']
     if isinstance(ut.get('metoder'), list):
-        ut['metoder'] = [dict(x, id=metod_id(x['id'])) if isinstance(x, dict) and 'id' in x else metod_id(x)
-                         for x in ut['metoder']]
+        gamla = {x['id'] for x in ut['metoder'] if isinstance(x, dict) and GAMMALT_ID.match(str(x.get('id')))}
+        ut['metoder'] = [dict({k: _hanvisningar(v, gamla) if k != 'id' else v for k, v in x.items()}, id=metod_id(x['id']))
+                         if isinstance(x, dict) and 'id' in x else metod_id(x) for x in ut['metoder']]
     if isinstance(ut.get('grupper'), list):
         ut['grupper'] = [karna_metoder(g) for g in ut['grupper']]
     return ut

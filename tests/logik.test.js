@@ -848,3 +848,14 @@ test('metodernas id (pluggvy 13): gamla K<n> läses som M<n> i data, länkar, st
   assert.strictEqual(L.fortsatt(I, L.migreraST({ aktuellt: '#k-K2' })).hash, '#k-M2');
   assert.strictEqual(L.loggaVy({}, '#k-K2', 't').logg[0].vy, '#k-M2', 'loggen skriver nya id');
 });
+
+test('metodernas id (pluggvy 13): hänvisningar i texten till gamla id översätts, inte i formler eller okända id', () => {
+  const post = (id, nar) => ({ id, namn: 'Metod ' + id, avsnitt: ['1.1'], tentor: [], nar, steg: ['Som K2, men $K1 = 0$.'] });
+  const k = { grupper: [{ rubrik: 'G', operationer: ['K1', 'K2'] }], operationer: [post('K1', 'Se K2 (och K99).'), post('K2', 'Enklare, se K1.')] };
+  const J = L.index(Object.assign({}, D, { karna: k }));
+  assert.strictEqual(J.metoder.M1.nar, 'Se M2 (och K99).');
+  assert.strictEqual(J.metoder.M2.nar, 'Enklare, se M1.');
+  assert.deepStrictEqual(J.metoder.M1.steg, ['Som M2, men $K1 = 0$.']);
+  const n = { grupper: [{ rubrik: 'G', metoder: ['M1'] }], metoder: [{ id: 'M1', namn: 'x', avsnitt: ['1.1'], tentor: [], nar: 'Kretsen K1.' }] };
+  assert.strictEqual(L.index(Object.assign({}, D, { karna: n })).metoder.M1.nar, 'Kretsen K1.', 'ny data rörs inte');
+});
