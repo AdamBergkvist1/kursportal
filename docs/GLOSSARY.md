@@ -9,7 +9,7 @@ Kursens viktigaste metoder, ett tjugotal, valda och viktade efter vad som kommer
 _Undvik_: metodkort, metodbok
 
 **Metod**:
-Det man pluggar i Tentakärnan: ett namngivet sätt att lösa en sorts uppgift, med steg, exempel och övningar (till exempel "Diagonalisera en matris"). Har ett id som K3.
+Det man pluggar i Tentakärnan: ett namngivet sätt att lösa en sorts uppgift, med steg, exempel och övningar (till exempel "Diagonalisera en matris"). Har ett id som K3 (blir M3 i biljett 13, BESLUT 2026-12-06).
 _Undvik_: operation (om en hel post i Tentakärnan), metodkort
 
 **Operation**:
