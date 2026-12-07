@@ -163,11 +163,11 @@ för att klara tentorna. Skriv `resultat`:
 - `namn`: verb först, kort (högst ~60 tecken), som en student säger det.
 - `nar`, `givet` och `sokt` står överst i Pluggvyn under rubriken Uppdraget, före stegen. De ska gå att läsa på
   några sekunder:
-  - `nar`: **en** kort mening, högst ~100 tecken, som börjar med "När": det man känner igen i uppgiften (orden
+  - `nar`: **en** kort mening som börjar med "När": det man känner igen i uppgiften (orden
     eller formen i uppgiftstexten), inte vad metoden gör. "När antalet lösningar beror på en parameter."
-  - `givet`: vad uppgiften ger, som en kort fras (högst ~60 tecken), inte en hel mening om uppgiften.
+  - `givet`: vad uppgiften ger, som en kort fras, inte en hel mening om uppgiften.
     "Ett system där en koefficient är en parameter $a$."
-  - `sokt`: vad som ska fram, som en kort fras (högst ~60 tecken). Har svaret flera former, skriv dem:
+  - `sokt`: vad som ska fram, som en kort fras. Har svaret flera former, skriv dem:
     "$P$ och $D$, eller beskedet att $A$ inte är diagonaliserbar."
   - Inga steg, inga skäl och inga varningar här: de hör till `karna-kapitel`.
   Formler med `$…$` och skrivreglerna i `bokuppgifter`. Korrekt svenska, sakligt, inga värdeord.
@@ -248,8 +248,9 @@ Tentakärnan vars första avsnitt ligger i kapitlet: `id`, `namn`, `avsnitt`, `n
   sedan kortet "Gör så här" med stegen som en numrerad tidslinje. Ett stegs `varfor` och `fallgrop` visas i små
   rutor direkt under just det steget. Under tidslinjen står metodens `fallgrop` som "Vanligaste misstaget", och sist
   den hopfällda rutan "Därför fungerar det" med `varfor`. Varje bit står på sin plats; inget sägs två gånger.
-- **Form för alla korta texter** nedan (steg, varför och fallgrop vid steget, metodens fallgrop): en mening, högst
-  120 tecken utom formler. En fallgrop börjar med "Att …".
+- **Form för alla korta texter** nedan (steg, varför och fallgrop vid steget, metodens fallgrop): helst en kort
+  mening. Ingen hård längdgräns: en formel, definition eller sats ur boken skrivs hela, som boken säger den
+  (Adam 2026-12-07). En fallgrop börjar med "Att …".
 - `steg`: 2–6 steg i ordning, som en student följer på tentan. Allmänt, inte för ett visst tal. Varje steg är ett
   objekt `{"text", "varfor", "fallgrop"}` där bara `text` krävs (DATAFORMAT karna.json):
   - `text`: **en handling** per steg, i imperativ ("Räkna", "Skriv", "Läs av"). Formeln som behövs står i steget.
@@ -261,8 +262,9 @@ Tentakärnan vars första avsnitt ligger i kapitlet: `id`, `namn`, `avsnitt`, `n
     varför det är tillåtet. Upprepa inte stegets text med andra ord, och säg inte det som står i metodens `varfor`.
   - `fallgrop` vid steget: ett misstag som **görs i just det steget** (det syns i tentauppgifternas form eller boken
     varnar för det). Ingen fallgrop för något som inte händer.
-  - **Tak per metod:** högst två steg med `varfor` och högst två steg med `fallgrop`. De flesta steg har ingen ruta.
-- `varfor` ("Därför fungerar det"): idén bakom hela metoden, en till tre meningar, högst 300 tecken: varför stegen
+  - **Tak per metod:** normalt högst två steg med `varfor` och högst två steg med `fallgrop`; tre bara när metoden
+    verkligen behöver det (Adam 2026-12-07). De flesta steg har ingen ruta.
+- `varfor` ("Därför fungerar det"): idén bakom hela metoden, en till tre meningar: varför stegen
   tillsammans ger det som söks. Inget av stegens `varfor` får säga samma sak. `kalla`: helst `{"ruta": "<typ> <nr>"}`
   exakt som i `rutor` (till exempel `"Sats 2.3"`), annars `{"sida": N}` där det står i texten. Bara källor som finns
   i filen.
@@ -309,7 +311,7 @@ utkastet; granska det oberoende. Skriv `resultat`:
 - **Underkänn** (`godkand: false`, med `skal`) när något är matematiskt fel, när stegen inte leder till svaret, när
   exemplet inte liknar metodens tentauppgifter, när källan inte stöder varför, eller när svenskan är så fel att
   det stör. Godkänn när det är riktigt, även om du hade skrivit annorlunda. Ändra inte texten.
-- Formen (längder, taken för varför och fallgrop, en fallgrop som sällan händer, ett steg-varför som säger samma
+- Formen (taken för varför och fallgrop, en fallgrop som sällan händer, ett steg-varför som säger samma
   sak som metodens varför) underkänner inte en metod. Skriv sådant i `sammanfattning`, så att Adam ser om instruktionerna behöver skärpas.
 - En underkänd metod blir kvar som ren överblick (När, Givet, Sökt, tentor); den byggs inte om. Bara det du
   godkänt visas med Steg, Exempel och Öva.
