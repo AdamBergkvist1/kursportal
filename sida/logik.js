@@ -34,7 +34,9 @@
     var gamla = {};
     ((k && (k.metoder || k.operationer)) || []).forEach(function (o) { if (o && typeof o === 'object' && /^K\d+$/.test(o.id)) gamla[o.id] = true; });
     var lista = function (x) { return ((x && (x.metoder || x.operationer)) || []).map(function (o) { return o && typeof o === 'object' ? (o.id === metodId(o.id) ? o : Object.assign(hanvisningar(o, gamla), { id: metodId(o.id) })) : metodId(o); }); };
-    return { metoder: lista(k), grupper: ((k && k.grupper) || []).map(function (g) { return { rubrik: g.rubrik, metoder: lista(g) }; }) };
+    // Räknereglernas "används i" (pluggvy 06) med samma id som metoderna.
+    var regler = ((k && k.regler) || []).map(function (r) { return r && Array.isArray(r.anvands_i) ? Object.assign({}, r, { anvands_i: r.anvands_i.map(metodId) }) : r; });
+    return { metoder: lista(k), grupper: ((k && k.grupper) || []).map(function (g) { return { rubrik: g.rubrik, metoder: lista(g) }; }), regler: regler };
   }
   // Länk med gammalt id (#k-K3) som länk med nytt (#k-M3); allt annat orört.
   function nyHash(h) { var m = /^(#?k-)(.+)$/.exec(String(h || '')); return m ? m[1] + metodId(m[2]) : h; }
@@ -90,7 +92,7 @@
     });
     I.grupper = K.grupper.map(function (g) { return { rubrik: g.rubrik, metoder: g.metoder.filter(function (id) { return I.metoder[id]; }) }; });
     I.grupper.forEach(function (g) { g.metoder.forEach(function (id) { I.metodOrdning.push(id); }); });
-    I.regler = (D.karna && D.karna.regler) || [];
+    I.regler = K.regler;
     ((D.videor && D.videor.videor) || []).forEach(function (v) { I.videor[v.id] = v; });
     I.serier = (D.videor && D.videor.serier) || [];
     I.tommaSkal = (D.videor && D.videor.tomma_skal) || {};
@@ -122,6 +124,7 @@
     var m;
     if (!h || h === 'start') return { vy: 'start' };
     if (h === 'karna') return { vy: 'karna', id: null };
+    if (h === 'regler') return { vy: 'karna', id: null, regler: true }; // Räknereglernas vy (pluggvy 11)
     if ((m = /^k-(.+)$/.exec(h))) return { vy: 'karna', id: metodId(m[1]) };
     if (h === 'tentor') return { vy: 'tentor' };
     if ((m = /^t-(.+)-(\d+[a-z]?)$/.exec(h))) return { vy: 'tenta', tenta: m[1], nr: m[2] };
@@ -174,6 +177,7 @@
   function hashTitel(I, h) {
     var v = lasHash(h);
     if (v.vy === 'start') return 'Start';
+    if (v.regler) return 'Räkneregler att kunna';
     if (v.vy === 'karna' && !v.id) return 'Tentakärnan';
     if (v.vy === 'tentor') return 'Gamla tentor';
     if (v.vy === 'sok') return 'Sök';
@@ -797,7 +801,29 @@
     return { losta: n.filter(function (x) { return !!lost(lagring, x); }).length, antal: n.length };
   }
   function lostaText(losta, antal) { return losta + ' av ' + antal + (antal === 1 ? ' tentauppgift löst' : ' tentauppgifter lösta'); }
-  var Logik = { metodLosta: metodLosta, lostaText: lostaText, lasForst: lasForst, oppnaLista: oppnaLista, tomLage: tomLage, metodGrannar: metodGrannar, metodFlikar: metodFlikar, kartaRad: kartaRad, harKarta: harKarta, KARTTYP: KARTTYP, naturligt: naturligt, index: index, fyllPa: fyllPa, byggrad: byggrad, tentaNyckel: tentaNyckel, lasHash: lasHash, STATUS: STATUS, statusFor: statusFor, sattStatus: sattStatus,
+  // Pluggvy 11: Räknereglernas vy. Reglerna per ämne (regelns grupp, i den ordning ämnena först står i datan; utan grupp
+  // ämnet ''), de att kunna (karna) för sig och resten (övriga, "Visa alla") för sig. "Används i" (anvands_i) bara med
+  // metoder som finns, en gång var; regel utan fältet får en tom lista och visas utan raden. Gamla K-id har index redan
+  // läst som M. Rensningen av okända id är ett skydd: bygget (grund.py, karna_regler) rensar dem redan.
+  // visaAlla: knappen Visa alla är tryckt. Svaret har också harAnvands (någon regel har "Används i"), visaOvriga (de
+  // övriga syns: knappen tryckt, eller ingen regel är att kunna) och bricka (antalet på raden i Metodlistan: de att
+  // kunna, eller alla när ingen är att kunna; aldrig 0).
+  function reglerPerAmne(I, visaAlla) {
+    var regler = (I.regler || []).filter(function (r) { return r && typeof r === 'object'; }), amnen = [];
+    regler.forEach(function (r) { var a = r.grupp || ''; if (amnen.indexOf(a) < 0) amnen.push(a); });
+    var post = function (r) {
+      var anv = (Array.isArray(r.anvands_i) ? r.anvands_i : []).filter(function (id, i, l) { return I.metoder[id] && l.indexOf(id) === i; });
+      return Object.assign({}, r, { anvands_i: anv });
+    };
+    var dela = function (karna) {
+      return amnen.map(function (a) { return { amne: a, regler: regler.filter(function (r) { return !!r.karna === karna && (r.grupp || '') === a; }).map(post) }; }).filter(function (g) { return g.regler.length; });
+    };
+    var kunna = dela(true), ovriga = dela(false), antalKarna = regler.filter(function (r) { return r.karna; }).length;
+    var harAnvands = kunna.concat(ovriga).some(function (g) { return g.regler.some(function (r) { return r.anvands_i.length > 0; }); });
+    return { karna: kunna, ovriga: ovriga, antalKarna: antalKarna, antal: regler.length, bricka: antalKarna || regler.length,
+      harAnvands: harAnvands, visaOvriga: !!visaAlla || !antalKarna };
+  }
+  var Logik = { reglerPerAmne: reglerPerAmne, metodLosta: metodLosta, lostaText: lostaText, lasForst: lasForst, oppnaLista: oppnaLista, tomLage: tomLage, metodGrannar: metodGrannar, metodFlikar: metodFlikar, kartaRad: kartaRad, harKarta: harKarta, KARTTYP: KARTTYP, naturligt: naturligt, index: index, fyllPa: fyllPa, byggrad: byggrad, tentaNyckel: tentaNyckel, lasHash: lasHash, STATUS: STATUS, statusFor: statusFor, sattStatus: sattStatus,
     markeraHjalp: markeraHjalp, hjalpTagen: hjalpTagen, osakra: osakra, kapitelRakning: kapitelRakning, oppetKapitel: oppetKapitel, vaxlaKapitel: vaxlaKapitel,
     grannar: grannar, flikar: flikar, tillbakaLagg: tillbakaLagg, tentaGrannar: tentaGrannar, synligaSteg: synligaSteg, stjarnmarkt: stjarnmarkt, videoLista: videoLista, kallor: kallor, utdrag: utdrag,
     lost: lost, sattLost: sattLost, migreraST: migreraST, nyHash: nyHash, taBortLost: taBortLost, harStjarna: harStjarna, vaxlaStjarna: vaxlaStjarna, loggaVy: loggaVy,

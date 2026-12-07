@@ -114,6 +114,7 @@ class Validera(unittest.TestCase):
         self.assertEqual([o['id'] for o in d['karna']['metoder']], ['M1', 'M2', 'M3', 'M4'])
         self.assertEqual(d['karna']['grupper'][1]['metoder'], ['M2', 'M3', 'M4'])
         self.assertEqual(d['tentor']['tentor'][0]['uppgifter'][1]['metoder'], ['M2', 'M3'])
+        self.assertEqual([r.get('anvands_i') for r in d['karna']['regler']][:4], [['M1'], ['M1'], ['M1'], ['M2', 'M3']], 'räknereglernas används i (pluggvy 11)')
         t['tentor'][0]['uppgifter'][0]['metoder'] = ['K99']; self.skriv('tentor.json', t)
         self.har_fel('metod M99')
         k2 = validera.karna_metoder({'metoder': [{'id': 'K1', 'nar': 'Se K2 (och K99).', 'steg': ['Som K2, $K2 = 0$.']}, {'id': 'K2', 'nar': 'x'}]})

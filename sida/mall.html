@@ -125,8 +125,9 @@ main{flex:999 1 560px;min-width:0;padding:36px max(16px,env(safe-area-inset-righ
 .metodlista{min-width:0;display:flex;flex-direction:column;gap:8px}
 .metodgrupp{margin:10px 4px 0;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--svag)}
 /* Metodlistans rader som mjuka kort (pluggvy 10, efter godkänd skiss) */
-.metodrad{display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:13px 16px;background:var(--yta);border:1px solid var(--linje);border-radius:14px;color:var(--text);text-decoration:none;transition:border-color 150ms ease-out,box-shadow 150ms ease-out}
-.metodrad:hover{border-color:var(--accent-kant);box-shadow:0 2px 8px rgba(47,91,211,.08);color:var(--text)}
+.metodrad,.rknapp{padding:13px 16px;background:var(--yta);border:1px solid var(--linje);border-radius:14px;color:var(--text);text-decoration:none;transition:border-color 150ms ease-out,box-shadow 150ms ease-out}
+.metodrad:hover,.rknapp:hover{border-color:var(--accent-kant);box-shadow:0 2px 8px rgba(47,91,211,.08);color:var(--text)}
+.metodrad{display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:4px 14px;align-items:center}
 .metodrad .pill{justify-self:start;padding:0 8px;min-width:38px;justify-content:center}
 .metodmitt{min-width:0;display:flex;flex-direction:column;gap:3px}
 .metodnamn{font-weight:600;min-width:0;overflow-wrap:anywhere}
@@ -162,7 +163,7 @@ main{flex:999 1 560px;min-width:0;padding:36px max(16px,env(safe-area-inset-righ
 .byggrad .byggknapprad{margin-top:0;flex:0 0 auto;max-width:330px;gap:6px 10px}.byggrad .byggknapprad .chip{white-space:nowrap}
 /* Pluggvyn (pluggvy 07, godkänd skiss, DESIGN.md 12) */
 .pluggvy{display:flex;flex-direction:column;gap:16px;container-type:inline-size}
-.pluggvy .ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .pvnav{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}
 .tillb{color:var(--accent-mork);font-weight:600;text-decoration:none;padding:6px 0;font-size:15px}
 .pvgrannar{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--svag)}.pvgrannar .chip{height:34px;text-decoration:none;font-family:var(--mono);font-size:13px}
@@ -191,8 +192,8 @@ main{flex:999 1 560px;min-width:0;padding:36px max(16px,env(safe-area-inset-righ
 @container (max-width:560px){.uppdrag{grid-template-columns:1fr}.gs{grid-template-columns:1fr}.gs>.ic{transform:rotate(90deg)}.seg button{flex-direction:column;height:54px;gap:1px;font-size:12px}.seg .n{display:none}.pvhuvud h1{font-size:24px}}
 /* Steg (pluggvy 08): Gör så här som tidslinje, varför och fallgrop vid steget, Därför hopfällt, exemplet i eget kort */
 .pluggvy .sh{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.pluggvy .sh h2{font-size:19px;line-height:1.3;margin:0}
-.pluggvy .ib{width:34px;height:34px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;background:var(--accent-ljus);color:var(--accent-mork);flex:none}
-.pluggvy .ib.g{background:var(--sjalv-ljus);color:var(--sjalv)}
+.ib{width:34px;height:34px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;background:var(--accent-ljus);color:var(--accent-mork);flex:none}
+.ib.g{background:var(--sjalv-ljus);color:var(--sjalv)}.ib.o{background:var(--hjalp-ljus);color:var(--hjalp)}
 .pluggvy .nr{width:34px;height:34px;border-radius:50%;background:var(--accent);color:#fff;display:inline-flex;align-items:center;justify-content:center;font:500 15px var(--mono);flex:none}
 .pluggvy .tl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 .pluggvy .tl>li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:0 14px;position:relative;padding-bottom:18px}.pluggvy .tl>li:last-child{padding-bottom:4px}
@@ -223,8 +224,22 @@ main{flex:999 1 560px;min-width:0;padding:36px max(16px,env(safe-area-inset-righ
 .pluggvy .exsteg.dolt{border-style:dashed;background:transparent}
 .pluggvy .ex .svar{background:var(--sjalv-ljus);border:1px solid var(--sjalv-kant);border-radius:12px;padding:10px 14px}
 .kalla{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--accent);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
-.regler li{display:flex;flex-direction:column;gap:2px;padding:6px 0;border-bottom:1px solid var(--linje2)}
-.regler ul{list-style:none;margin:0;padding:0}
+/* Räkneregler (pluggvy 11): raden i Metodlistan och den egna vyn, efter godkänd skiss (A2) */
+.rknapp{display:flex;align-items:center;gap:12px}
+.rkmitt{flex:1;display:flex;flex-direction:column;min-width:0}.rkmitt b{font-weight:600}.rkmitt small{color:var(--dampad);font-size:13px}
+.rkantal{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;padding:0 7px;border-radius:13px;background:var(--accent);color:#fff;font:500 13px var(--mono);flex:none}
+.rknapp>.ic{color:var(--svag)}
+.rvy header{display:flex;flex-direction:column;gap:4px}
+.rblocken{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+@container (max-width:700px){.rblocken{grid-template-columns:1fr}}
+.rblock{display:flex;flex-direction:column;gap:8px;min-width:0}.rblock h2,.rovriga{font:700 12px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--svag);margin:0}
+.rovriga{margin-top:8px}
+.rlista{display:flex;flex-direction:column;gap:8px}
+.rruta{padding:12px 14px;border-radius:12px;background:var(--yta);border:1px solid var(--linje2);display:flex;flex-direction:column;gap:4px;min-width:0}
+.rformel{font-size:17px;overflow-x:auto;overflow-y:hidden;padding:2px 0}.rsager{font-size:14px;color:var(--dampad);margin:0}
+.ranv{font-size:12px;color:var(--svag);display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.metodlank{display:inline-flex;align-items:center;min-height:24px;background:var(--accent-ljus);color:var(--accent-mork);font:500 13px var(--mono);border-radius:6px;padding:0 8px;text-decoration:none}
+.metodlank:hover{background:var(--accent-kant);color:var(--accent-mork)}
 
 /* Uppgiftsvy och chatt */
 .delad{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}

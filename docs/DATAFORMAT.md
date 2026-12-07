@@ -150,7 +150,7 @@ om tentan kommer från en annan kurs. `kurs` är bara koden som står tryckt på
    "videor": [{"video": "<id>", "tid": "3:20"}], "figur": "<svg>…", "figur3d": {"objekt": […]},
    "kontroll": {"auto": true, "granskad": "…"}}],
  "regler": [{"grupp": "Determinanter", "regel": "$\\det(AB) = \\det A \\det B$", "karna": true, "kalla": {"ruta": "Sats 7.10"},
-   "anvands_i": ["M19", "M20"]}]}
+   "text": "Determinanten av en produkt är produkten av determinanterna.", "anvands_i": ["M19", "M20"]}]}
 ```
 En post i `metoder` är en metod (`docs/GLOSSARY.md`). **Gamla namnet:** före BESLUT 2026-12-06 hette listorna
 `operationer`, både i karna.json (också i grupperna och i granskningarnas filer) och på tentauppgifterna. Bygget och
@@ -161,6 +161,8 @@ En regel i `regler`: `grupp` (ämnet), `regel` (formeln), `karna` (en regel att 
 `anvands_i`: id:n på metoderna regeln används i (pluggvy 06, BESLUT 2026-12-06). Bygget tar bort id:n som inte finns
 bland `metoder`, dubbletter och fältet om det blir tomt; regler utan fältet går igenom oförändrade och visas utan
 raden "Används i". Inget uppdrag i körningen skriver regler i dag (LA2:s är gjorda i chatt).
+Valfritt `text`: en mening om vad regeln säger (formler med `$…$`); Räknereglernas vy (pluggvy 11) visar den under
+formeln, och regler utan fältet visas utan raden. Gamla `K<n>` i `anvands_i` läses som `M<n>` i bygget och på sidan.
 
 Ett steg i `steg` är en text, eller ett objekt `{"text": "…", "varfor": "…", "fallgrop": "…"}` där `varfor` och
 `fallgrop` är valfria (pluggvy 08). Pluggvyn visar dem vid steget i tidslinjen; text-steg visas som förut. Ett

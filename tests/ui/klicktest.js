@@ -596,6 +596,79 @@ const LATSAS = `
     await p5.close();
   }
 
+  // Räknereglernas vy (pluggvy 11): raden i Metodlistan → egen vy (#regler) → metod via "Används i" → tillbaka.
+  // Fixturens regler: två ämnen, fyra att kunna och en övrig; tre med "används i", en utan (gamla portaler).
+  for (const w of [1280, 390]) {
+    const p6 = await browser.newPage({ viewport: { width: w, height: 844 } });
+    p6.on('pageerror', (e) => sidfel.push('regler ' + w + ': ' + e));
+    await p6.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+    const bred = () => p6.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    await p6.goto(bas + '#karna'); await p6.waitForTimeout(600);
+    kolla(await p6.evaluate(() => { const r = document.querySelector('.metodlista > a.rknapp[href="#regler"]'); return !!r && r.nextElementSibling && r.nextElementSibling.matches('a.metodrad'); }), w + ': raden Räkneregler att kunna står före metoderna');
+    kolla(/^Räkneregler att kunna Regler som metoderna räknar med, per ämne 4$/.test((await p6.innerText('a.rknapp')).replace(/\s+/g, ' ').trim()), w + ': raden har namn, förklaring och antal regler att kunna (' + (await p6.innerText('a.rknapp')).replace(/\s+/g, ' ') + ')');
+    kolla(!(await p6.$('.metodlista details')) && !(await p6.$('.metodlista .katex')), w + ': inga regler kvar i själva listan');
+    await p6.click('a.rknapp'); await p6.waitForTimeout(400);
+    kolla(await p6.evaluate(() => location.hash) === '#regler' && (await p6.innerText('#main h1')).trim() === 'Räkneregler att kunna', w + ': raden öppnar vyn med egen adress');
+    kolla(/^Räkneregler att kunna · /.test(await p6.title()), w + ': flikens titel (' + await p6.title() + ')');
+    kolla(/Tentakärnan/.test(await p6.innerText('nav .nl.aktiv')), w + ': menyn visar Tentakärnan som vald');
+    kolla((await p6.innerText('.rvy header p')).trim() === 'Regler som metoderna räknar med. Tryck på en metod för att se var regeln används.', w + ': ingressen som skissen');
+    kolla(await p6.$('.rvy .pvnav a.tillb[href="#karna"]') !== null && /← Alla metoder/.test(await p6.innerText('.rvy .pvnav')), w + ': ← Alla metoder');
+    kolla(JSON.stringify(await p6.$$eval('.rvy .rblock > h2', (h) => h.map((x) => x.textContent))) === '["Vektorer","Linjära ekvationssystem"]', w + ': ämnesblock i datans ordning');
+    const pos = await p6.$$eval('.rvy .rblock', (b) => b.map((x) => { const r = x.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.bottom)]; }));
+    if (w > 500) kolla(pos[0][1] === pos[1][1] && pos[1][0] > pos[0][0], w + ': ämnesblocken två och två bredvid varandra (' + JSON.stringify(pos) + ')');
+    else kolla(pos[0][0] === pos[1][0] && pos[1][1] >= pos[0][2], w + ': ämnesblocken under varandra (' + JSON.stringify(pos) + ')');
+    kolla((await p6.$$('.rvy .rruta')).length === 4 && (await p6.$$('.rvy .rruta .rformel .katex')).length === 4, w + ': reglerna att kunna, var och en med formeln i KaTeX');
+    const ruta = (txt) => p6.evaluate((t) => { const r = [...document.querySelectorAll('.rvy .rruta')].find((x) => x.innerText.includes(t)); return r ? { anv: [...r.querySelectorAll('.ranv a.metodlank')].map((a) => a.getAttribute('href')), ranv: !!r.querySelector('.ranv'), sager: (r.querySelector('.rsager') || {}).textContent || '', kalla: !!r.querySelector('button.kalla[data-sida]') } : null; }, txt);
+    const r1 = await ruta('samma lösningar'), r2 = await ruta('saknar lösning');
+    kolla(r1 && JSON.stringify(r1.anv) === '["#k-M2","#k-M3"]' && r1.sager === 'En radoperation ger ett system med samma lösningar.' && r1.kalla, w + ': regel med "Används i" M2 M3, raden om vad regeln säger och källknapp');
+    kolla(r2 && !r2.ranv && r2.kalla, w + ': regel utan fältet visas utan raden "Används i"');
+    kolla(await p6.$eval('.rvy a.metodlank[href="#k-M2"]', (a) => a.title) === 'Radreducera totalmatrisen och läs av lösningen', w + ': metodlänken har metodens namn som title');
+    kolla(await bred() <= 1, w + ': regelvyn inte bredare än skärmen');
+    await p6.click('.rvy .rruta button.kalla'); await p6.waitForTimeout(300);
+    kolla(await p6.evaluate(() => !document.getElementById('visare').hidden), w + ': källknappen öppnar boksidan');
+    await p6.keyboard.press('Escape'); await p6.waitForTimeout(150);
+    // Visa alla: resten under "Övriga regler", samma knapp döljer dem igen
+    kolla(await p6.$eval('[data-allaregler]', (b) => b.textContent + '|' + b.getAttribute('aria-expanded')) === 'Visa alla 5 regler|false', w + ': Visa alla 5 regler');
+    await p6.click('[data-allaregler]'); await p6.waitForTimeout(150);
+    kolla((await p6.$$('.rvy .rruta')).length === 5 && (await p6.innerText('.rvy h2.rovriga')).toLowerCase() === 'övriga regler' && await p6.$eval('[data-allaregler]', (b) => b.textContent + '|' + b.getAttribute('aria-expanded')) === 'Dölj de övriga|true', w + ': Visa alla visar den övriga regeln');
+    kolla(await p6.evaluate(() => document.activeElement && document.activeElement.hasAttribute('data-allaregler')), w + ': fokus kvar på knappen');
+    kolla(await bred() <= 1, w + ': med alla regler inte bredare än skärmen');
+    await p6.click('[data-allaregler]'); await p6.waitForTimeout(150);
+    kolla((await p6.$$('.rvy .rruta')).length === 4, w + ': Dölj de övriga');
+    // Metod via "Används i", sedan webbläsarens bakåt
+    await p6.click('.rvy a.metodlank[href="#k-M2"]'); await p6.waitForTimeout(400);
+    kolla(await p6.evaluate(() => location.hash) === '#k-M2' && /Radreducera totalmatrisen/.test(await p6.innerText('#metoddetalj h1')), w + ': "Används i" öppnar metoden i Pluggvyn');
+    kolla(await p6.getAttribute('#bakpil', 'title') === 'Tillbaka till Räkneregler att kunna', w + ': bakåtpilen leder till räknereglerna (' + await p6.getAttribute('#bakpil', 'title') + ')');
+    await p6.goBack(); await p6.waitForTimeout(400);
+    kolla(await p6.evaluate(() => location.hash) === '#regler' && (await p6.innerText('#main h1')).trim() === 'Räkneregler att kunna', w + ': bakåt till räknereglerna');
+    await p6.click('.rvy a.tillb'); await p6.waitForTimeout(400);
+    kolla(await p6.evaluate(() => location.hash) === '#karna' && (await p6.$$('a.metodrad')).length === 4, w + ': ← Alla metoder till Metodlistan');
+    await p6.goBack(); await p6.waitForTimeout(400);
+    kolla(await p6.evaluate(() => location.hash) === '#regler' && await p6.$('.rvy') !== null, w + ': bakåt igen till räknereglerna');
+    await p6.close();
+  }
+  // Räkneregler i ovanliga kurser (pluggvy 11): bara övriga regler, och inga regler alls. Testkursens data ändrad i sidan.
+  {
+    const medRegler = (f) => html.replace(/(<script id="kursdata" type="application\/json">)([\s\S]*?)(<\/script>)/, (m, a, d, b) => { const D = JSON.parse(d); f(D.karna.regler); return a + JSON.stringify(D).replace(/</g, '\\u003c') + b; });
+    const p7 = await browser.newPage({ viewport: { width: 1280, height: 844 } });
+    p7.on('pageerror', (e) => sidfel.push('regler varianter: ' + e));
+    await p7.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+    const variant = bas + 'regelvariant.html';
+    let sida = '';
+    await p7.route(/regelvariant\.html/, (r) => r.fulfill({ contentType: 'text/html', body: SKAL('<script>' + LATSAS + '</script>' + sida) }));
+    sida = medRegler((R) => R.forEach((r) => { r.karna = false; }));
+    await p7.goto(variant + '?a#karna'); await p7.waitForTimeout(500);
+    kolla((await p7.innerText('a.rknapp .rkantal')).trim() === '5', 'bara övriga regler: raden visar alla 5, inte 0');
+    await p7.click('a.rknapp'); await p7.waitForTimeout(300);
+    kolla((await p7.$$('.rvy .rruta')).length === 5 && !(await p7.$('[data-allaregler]')) && !(await p7.$('.rvy h2.rovriga')), 'bara övriga regler: alla visas direkt, utan knappen och utan rubriken Övriga');
+    sida = medRegler((R) => R.splice(0));
+    await p7.goto(variant + '?b#regler'); await p7.waitForTimeout(500);
+    kolla((await p7.innerText('#main .rvy')).replace(/\s+/g, ' ').trim() === '← Alla metoder Räkneregler att kunna Kursen har inga räkneregler.', 'inga regler: #regler säger bara att kursen saknar dem (' + (await p7.innerText('#main .rvy')).replace(/\s+/g, ' ') + ')');
+    await p7.goto(variant + '?c#karna'); await p7.waitForTimeout(400);
+    kolla(!(await p7.$('a.rknapp')), 'inga regler: ingen rad i Metodlistan');
+    await p7.close();
+  }
+
   // Utan claude: sidan fungerar ändå
   const p2 = await browser.newPage();
   p2.on('pageerror', (e) => sidfel.push('utan claude: ' + e));

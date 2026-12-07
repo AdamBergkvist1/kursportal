@@ -54,8 +54,8 @@ def _hanvisningar(v, gamla):
 
 def karna_metoder(ka):
     """Tentakärnan-data med gamla namnet operationer (före BESLUT 2026-12-06) läst som metoder, också i grupperna,
-    och gamla id K<n> läsa som M<n> (pluggvy 13). Det enda stället i bygget där gamla namn och id läses (spec pluggvy,
-    Namnbytet); allt efter ser bara metoder och M<n>. Finns båda namnen gäller metoder. Annat än en dict lämnas."""
+    och gamla id K<n> läsa som M<n> (pluggvy 13), också i räknereglernas anvands_i. Det enda stället i bygget där
+    gamla namn och id läses (spec pluggvy, Namnbytet); allt efter ser bara metoder och M<n>. Finns båda namnen gäller metoder. Annat än en dict lämnas."""
     if not isinstance(ka, dict):
         return ka
     ut = {k: v for k, v in ka.items() if k != 'operationer'}
@@ -67,6 +67,9 @@ def karna_metoder(ka):
                          if isinstance(x, dict) and 'id' in x else metod_id(x) for x in ut['metoder']]
     if isinstance(ut.get('grupper'), list):
         ut['grupper'] = [karna_metoder(g) for g in ut['grupper']]
+    if isinstance(ut.get('regler'), list):   # räknereglernas anvands_i (pluggvy 06) med samma id som metoderna
+        ut['regler'] = [dict(r, anvands_i=[metod_id(x) for x in r['anvands_i']])
+                        if isinstance(r, dict) and isinstance(r.get('anvands_i'), list) else r for r in ut['regler']]
     return ut
 
 

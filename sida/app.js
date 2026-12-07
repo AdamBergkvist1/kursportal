@@ -227,14 +227,13 @@
     if (!I.metodOrdning.length) return '<header><h1>Tentakärnan</h1></header><div class="tom">Tentakärnan byggs när kursens gamla tentor och kursbok har lästs in.</div>';
     // Två lägen (pluggvy 07): med vald metod tar Pluggvyn hela ytan, annars Metodlistan.
     if (vy.id && I.metoder[vy.id]) return '<div class="pluggvy" id="metoddetalj">' + metodDetalj(I.metoder[vy.id]) + '</div>';
+    if (vy.regler) return renderRegler();
     var ord = karnaOrdning(), V = L.metodVikter(I, new Date());
     var h = '<header class="karnahuvud"><div style="display:flex;flex-direction:column;gap:4px"><h1>Tentakärnan</h1><p class="dampad">Kursens viktigaste metoder, ' + I.metodOrdning.length + ' stycken, ' + (ord === 'amne' ? 'i kursens ordning' : 'tyngst först') + '.</p></div>' +
       '<div class="ordningrad"><span class="ordningetikett" id="ordningetikett">Sortera</span><div class="ordning" role="group" aria-labelledby="ordningetikett">' + [['vikt', 'Efter vikt', IKON.vikt], ['amne', 'Per ämne', IKON.amne]].map(function (x) { return '<button type="button" data-karnaordning="' + x[0] + '" aria-pressed="' + (ord === x[0]) + '">' + x[2] + x[1] + '</button>'; }).join('') + '</div></div></header><div class="metodlista">';
-    if (I.regler.length) {
-      h += '<details class="kort" style="padding:12px 16px"><summary>Räkneregler att kunna (' + I.regler.filter(function (r) { return r.karna; }).length + ')</summary><div class="regler"><ul>' +
-        I.regler.filter(function (r) { return r.karna; }).map(function (r) { return '<li><span>' + f(r.regel) + '</span>' + kallaKnapp(r.kalla) + '</li>'; }).join('') + '</ul>' +
-        (I.regler.some(function (r) { return !r.karna; }) ? '<details><summary>Visa alla ' + I.regler.length + '</summary><ul>' + I.regler.filter(function (r) { return !r.karna; }).map(function (r) { return '<li><span>' + f(r.regel) + '</span>' + kallaKnapp(r.kalla) + '</li>'; }).join('') + '</ul></details>' : '') + '</div></details>';
-    }
+    // Pluggvy 11: räknereglerna i en egen vy (#regler); här bara raden dit, med antalet regler att kunna.
+    var R = L.reglerPerAmne(I);
+    if (R.antal) h += '<a class="rknapp" href="#regler"><span class="ib o">' + pik('regel') + '</span><span class="rkmitt"><b>Räkneregler att kunna</b><small>Regler som metoderna räknar med, per ämne</small></span><span class="rkantal" aria-label="' + R.bricka + (R.antalKarna ? ' regler att kunna' : ' regler') + '">' + R.bricka + '</span>' + pik('hog') + '</a>';
     // Pluggvy 10: raderna är mjuka kort (id-etikett, namn, ★, lösta tentauppgifter, kap vid Efter vikt, vikt med stapel).
     L.karnaLista(I, V, ord).forEach(function (g) {
       h += (g.rubrik ? '<div class="metodgrupp">' + esc(g.rubrik) + '</div>' : '') + g.metoder.map(function (oid) {
@@ -251,6 +250,28 @@
           '<span class="metodvikt" title="Finns på ' + v.antal + ' av ' + I.tentor.length + ' tentor"><b>' + decimal(v.vikt) + '</b>' + matare(v.andel, 'vikt') + 'vikt</span></a>';
       }).join('');
     });
+    return h + '</div>';
+  }
+  // Räknereglernas vy (pluggvy 11, skissens A2): ämnesblock två och två (under varandra på smal skärm), formel i KaTeX,
+  // raden om vad regeln säger när datan har den (text), källknapp, "Används i" med metoderna när datan har fältet.
+  // Reglerna att kunna först; "Visa alla" tar fram resten.
+  function regelBlock(grupper) {
+    return grupper.map(function (g) {
+      return '<section class="rblock">' + (g.amne ? '<h2>' + esc(g.amne) + '</h2>' : '') + '<div class="rlista">' + g.regler.map(function (r) {
+        return '<div class="rruta"><div class="rformel">' + f(r.regel) + '</div>' + (r.text ? '<p class="rsager">' + f(r.text) + '</p>' : '') +
+          (r.anvands_i.length ? '<div class="ranv">Används i' + r.anvands_i.map(function (id) { return '<a class="metodlank" href="#k-' + esc(id) + '" title="' + esc(I.metoder[id].namn) + '">' + esc(id) + '</a>'; }).join('') + '</div>' : '') +
+          (r.kalla ? '<div>' + kallaKnapp(r.kalla) + '</div>' : '') + '</div>';
+      }).join('') + '</div></section>';
+    }).join('');
+  }
+  function renderRegler() {
+    var R = L.reglerPerAmne(I, ui.allaRegler), alla = R.visaOvriga;
+    var h = '<div class="pluggvy rvy"><nav class="pvnav" aria-label="Metoder"><a class="tillb" href="#karna">← Alla metoder</a></nav><header><h1>Räkneregler att kunna</h1>';
+    if (!R.antal) return h + '</header><div class="tom">Kursen har inga räkneregler.</div></div>';
+    h += '<p class="dampad">Regler som metoderna räknar med.' + (R.harAnvands ? ' Tryck på en metod för att se var regeln används.' : '') + '</p></header>';
+    if (R.karna.length) h += '<div class="rblocken">' + regelBlock(R.karna) + '</div>';
+    if (R.ovriga.length && alla) h += (R.karna.length ? '<h2 class="rovriga">Övriga regler</h2>' : '') + '<div class="rblocken">' + regelBlock(R.ovriga) + '</div>';
+    if (R.ovriga.length && R.antalKarna) h += '<div><button type="button" class="chip" data-allaregler aria-expanded="' + alla + '">' + (alla ? 'Dölj de övriga' : 'Visa alla ' + R.antal + ' regler') + '</button></div>';
     return h + '</div>';
   }
   /* Byggknapparna (BESLUT 2026-11-30): ett avsnitt eller ett kapitel, två steg, kö när ett bygge pågår eller väntar.
@@ -307,7 +328,7 @@
   var PIK = { steg: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01', las: 'M3 5.5C5 4 8 4 12 6c4-2 7-2 9-.5V19c-2-1.5-5-1.5-9 .5-4-2-7-2-9-.5zM12 6v13.5',
     titta: 'M3 5h18v14H3zM10 9v6l5-3z', ova: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4', tenta: 'M8 3h8v3H8zM6 4.5H5V21h14V4.5h-1M9 14l2 2 4-4', vikt: 'M5 20v-7M12 20V4M19 20v-11',
     kal: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5', doc: 'M6 3h9l4 4v14H6zM14 3v5h5', mal: 'M12 3a9 9 0 1 0 .01 0zM12 8a4 4 0 1 0 .01 0z', pil: 'M5 12h14M13 6l6 6-6 6',
-    varn: 'M12 4L2.5 20h19zM12 10v4.5M12 17.5v.01', lamp: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3z', ex: 'M4 4h16v16H4zM8 9h8M8 13h8M8 17h4', ned: 'M6 9l6 6 6-6', bygg: 'M4 20h16M6 16l9-9 3 3-9 9H6z' };
+    varn: 'M12 4L2.5 20h19zM12 10v4.5M12 17.5v.01', lamp: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3z', ex: 'M4 4h16v16H4zM8 9h8M8 13h8M8 17h4', ned: 'M6 9l6 6 6-6', hog: 'M9 6l6 6-6 6', regel: 'M6 3h12v18H6zM9 7h6M9 11h.01M12 11h.01M15 11h.01M9 15h.01M12 15h.01M15 15h.01', bygg: 'M4 20h16M6 16l9-9 3 3-9 9H6z' };
   function pik(n, kl) { return '<svg class="ic' + (kl ? ' ' + kl : '') + '" viewBox="0 0 24 24" aria-hidden="true"><path d="' + PIK[n] + '"/></svg>'; }
   function pluggNav(o) {
     var g = L.metodGrannar(I, L.metodVikter(I, new Date()), karnaOrdning(), o.id); if (!g) return '';
@@ -1090,6 +1111,7 @@
     }
     if (t.hasAttribute('data-filter')) { ljud('klick'); ui.filter = t.getAttribute('data-filter'); ui.oppna = {}; render(false); return; }
     if (t.hasAttribute('data-oppna')) { ljud('mjuk'); var r = t.getAttribute('data-oppna'); ui.oppna[r] = t.getAttribute('aria-expanded') !== 'true'; render(false); return; }
+    if (t.hasAttribute('data-allaregler')) { ljud('klick'); ui.allaRegler = !ui.allaRegler; render(false); var ar = mainEl.querySelector('[data-allaregler]'); if (ar) ar.focus(); return; }
     if (t.hasAttribute('data-karnaordning')) { ljud('klick'); lsSkriv('kursportal-karna-ordning', t.getAttribute('data-karnaordning')); render(false); return; }
     if (t.hasAttribute('data-bygg')) { var bid = t.getAttribute('data-bygg'); ui.bygg = ui.bygg || {}; if (ui.bygg[bid] === 'bekrafta') bestallBygge(idPost(bid)); else { ui.bygg = {}; ui.bygg[bid] = 'bekrafta'; ritaOmBygg(); } return; }
     if (t.hasAttribute('data-byggbort')) { KO = L.koTaBort(KO, idPost(t.getAttribute('data-byggbort'))); sparaKO(); ritaOmBygg(); return; }

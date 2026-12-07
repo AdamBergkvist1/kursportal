@@ -1121,3 +1121,64 @@ test('lostaText (pluggvy 10): singular vid en tentauppgift, annars plural', () =
   assert.strictEqual(L.lostaText(0, 2), '0 av 2 tentauppgifter lösta');
   assert.strictEqual(L.lostaText(2, 3), '2 av 3 tentauppgifter lösta');
 });
+
+test('reglerPerAmne (pluggvy 11): per ämne i datans ordning, reglerna att kunna först och resten för sig', () => {
+  const r = (grupp, regel, karna, extra) => Object.assign({ grupp, regel, karna, kalla: { ruta: 'Definition 1.2' } }, extra || {});
+  const J = L.index(Object.assign({}, D, { karna: Object.assign({}, D.karna, { regler: [
+    r('Vektorer', 'a', true), r('Matriser', 'b', false), r('Matriser', 'c', true), r('Vektorer', 'd', false), r('Vektorer', 'e', true, { text: 'Ordningen spelar ingen roll.' })] }) }));
+  const R = L.reglerPerAmne(J);
+  assert.deepStrictEqual(R.karna.map((g) => [g.amne, g.regler.map((x) => x.regel)]), [['Vektorer', ['a', 'e']], ['Matriser', ['c']]]);
+  assert.deepStrictEqual(R.ovriga.map((g) => [g.amne, g.regler.map((x) => x.regel)]), [['Vektorer', ['d']], ['Matriser', ['b']]], 'samma ämnesordning som reglerna att kunna');
+  assert.strictEqual(R.antalKarna, 3); assert.strictEqual(R.antal, 5);
+  assert.strictEqual(R.karna[0].regler[1].text, 'Ordningen spelar ingen roll.', 'raden om vad regeln säger följer med');
+  assert.deepStrictEqual(R.karna[0].regler[0].kalla, { ruta: 'Definition 1.2' }, 'källan följer med');
+  const T = L.reglerPerAmne(L.index(Object.assign({}, D, { karna: Object.assign({}, D.karna, { regler: [] }) })));
+  assert.deepStrictEqual([T.karna, T.ovriga, T.antalKarna, T.antal], [[], [], 0, 0]);
+});
+
+test('reglerPerAmne (pluggvy 11): "används i" bara med metoder som finns, utan fältet en tom lista; gamla K-id som M', () => {
+  const r = (regel, anv) => Object.assign({ grupp: 'Vektorer', regel, karna: true, kalla: { ruta: 'Definition 1.2' } }, anv === undefined ? {} : { anvands_i: anv });
+  const J = L.index(Object.assign({}, D, { karna: Object.assign({}, D.karna, { regler: [r('a', ['M2', 'M9', 'M1', 'M2']), r('b'), r('c', ['M9']), r('d', ['K3'])] }) }));
+  const R = L.reglerPerAmne(J).karna[0].regler;
+  assert.deepStrictEqual(R.map((x) => x.anvands_i), [['M2', 'M1'], [], [], ['M3']], 'okända och dubbla bort, utan fältet tomt, K3 läses som M3');
+  const gammal = JSON.parse(JSON.stringify(D.karna).replace(/"M(\d+)"/g, '"K$1"'));
+  gammal.regler = [r('a', ['K1', 'K2'])];
+  assert.deepStrictEqual(L.reglerPerAmne(L.index(Object.assign({}, D, { karna: gammal }))).karna[0].regler[0].anvands_i, ['M1', 'M2'], 'helt gammal kärna med K-id');
+});
+
+test('lasHash (pluggvy 11): #regler är Räknereglernas vy i Tentakärnan', () => {
+  assert.deepStrictEqual(L.lasHash('#regler'), { vy: 'karna', id: null, regler: true });
+  assert.deepStrictEqual(L.lasHash('#karna'), { vy: 'karna', id: null });
+});
+
+test('hashTitel (pluggvy 11): #regler heter Räkneregler att kunna (bakåtpilen och Fortsätt)', () => {
+  assert.strictEqual(L.hashTitel(I, '#regler'), 'Räkneregler att kunna');
+  assert.strictEqual(L.hashTitel(I, '#karna'), 'Tentakärnan');
+});
+
+test('reglerPerAmne (pluggvy 11): regel utan grupp, null i listan, regel utan karna räknas som övrig', () => {
+  const J = L.index(Object.assign({}, D, { karna: Object.assign({}, D.karna, { regler: [
+    null, { regel: 'a', karna: true }, { grupp: 'Vektorer', regel: 'b' }, { regel: 'c', karna: false }] }) }));
+  const R = L.reglerPerAmne(J);
+  assert.deepStrictEqual(R.karna.map((g) => [g.amne, g.regler.map((x) => x.regel)]), [['', ['a']]], 'utan grupp: ämnet tomt');
+  assert.deepStrictEqual(R.ovriga.map((g) => [g.amne, g.regler.map((x) => x.regel)]), [['', ['c']], ['Vektorer', ['b']]], 'utan karna: övrig');
+  assert.strictEqual(R.antal, 3, 'null räknas inte');
+  assert.strictEqual(R.antalKarna, 1);
+});
+
+test('reglerPerAmne (pluggvy 11): harAnvands, brickan och om de övriga visas', () => {
+  const mk = (regler) => L.index(Object.assign({}, D, { karna: Object.assign({}, D.karna, { regler }) }));
+  const med = mk([{ regel: 'a', karna: true, anvands_i: ['M1'] }, { regel: 'b' }]);
+  const utan = mk([{ regel: 'a', karna: true, anvands_i: ['M9'] }, { regel: 'b' }]);
+  assert.strictEqual(L.reglerPerAmne(med).harAnvands, true);
+  assert.strictEqual(L.reglerPerAmne(utan).harAnvands, false, 'bara okända metoder räknas inte');
+  assert.strictEqual(L.reglerPerAmne(mk([])).harAnvands, false);
+  // Brickan i Metodlistan: antalet att kunna, eller alla när ingen regel är att kunna (aldrig 0).
+  assert.strictEqual(L.reglerPerAmne(med).bricka, 1);
+  const bara = mk([{ regel: 'a' }, { regel: 'b', grupp: 'Matriser' }]);
+  assert.strictEqual(L.reglerPerAmne(bara).bricka, 2, 'bara övriga regler: brickan visar alla');
+  // De övriga visas när knappen Visa alla är tryckt, eller direkt när ingen regel är att kunna.
+  assert.strictEqual(L.reglerPerAmne(med).visaOvriga, false);
+  assert.strictEqual(L.reglerPerAmne(med, true).visaOvriga, true);
+  assert.strictEqual(L.reglerPerAmne(bara).visaOvriga, true, 'bara övriga regler: alla visas direkt');
+});
