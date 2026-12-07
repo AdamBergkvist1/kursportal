@@ -72,7 +72,22 @@
     });
     I.provtentor = (D.tentor && D.tentor.provtentor) || [];
     var K = karnaMetoder(D.karna);
-    K.metoder.forEach(function (o) { I.metoder[o.id] = o; });
+    // En metods tentauppgifter (pluggvy 10): bara de som finns i kursen, och var och en en gång. Då säger Tenta-flikens
+    // antal, listan, "n av m tentauppgifter lösta" och vikten samma sak. Metoden kopieras i stället för att ändras.
+    K.metoder.forEach(function (o) {
+      if (Array.isArray(o.tentor)) {
+        var sett = {};
+        var tentor = o.tentor.filter(function (t) {
+          if (!t) return false;
+          var n = tentaNyckel(t.tenta, t.nr);
+          var finns = !!I.tenta[n], forst = !sett[n];
+          sett[n] = true;
+          return finns && forst;
+        });
+        o = Object.assign({}, o, { tentor: tentor });
+      }
+      I.metoder[o.id] = o;
+    });
     I.grupper = K.grupper.map(function (g) { return { rubrik: g.rubrik, metoder: g.metoder.filter(function (id) { return I.metoder[id]; }) }; });
     I.grupper.forEach(function (g) { g.metoder.forEach(function (id) { I.metodOrdning.push(id); }); });
     I.regler = (D.karna && D.karna.regler) || [];
@@ -774,7 +789,15 @@
     var kp = flik === 'las' ? null : I.kapitel.filter(function (k) { return kps.indexOf(String(k.nr)) >= 0 && kapitelOlast(I, st, k.nr); })[0];
     return kp ? { typ: 'ej-byggt', kapitel: String(kp.nr) } : { typ: 'tomt' };
   }
-  var Logik = { lasForst: lasForst, oppnaLista: oppnaLista, tomLage: tomLage, metodGrannar: metodGrannar, metodFlikar: metodFlikar, kartaRad: kartaRad, harKarta: harKarta, KARTTYP: KARTTYP, naturligt: naturligt, index: index, fyllPa: fyllPa, byggrad: byggrad, tentaNyckel: tentaNyckel, lasHash: lasHash, STATUS: STATUS, statusFor: statusFor, sattStatus: sattStatus,
+  // Pluggvy 10: lösta tentauppgifter per metod, för Metodlistans mätare och Tenta-fliken. Löst självständigt eller med
+  // hjälp räknas som löst (som rutstatusen). Okända tentauppgifter och dubbletter tar index bort. Varför en metod
+  // saknar tentauppgifter ger tomLage(..., 'tenta').
+  function metodLosta(o, lagring) {
+    var n = (o.tentor || []).map(function (t) { return tentaNyckel(t.tenta, t.nr); });
+    return { losta: n.filter(function (x) { return !!lost(lagring, x); }).length, antal: n.length };
+  }
+  function lostaText(losta, antal) { return losta + ' av ' + antal + (antal === 1 ? ' tentauppgift löst' : ' tentauppgifter lösta'); }
+  var Logik = { metodLosta: metodLosta, lostaText: lostaText, lasForst: lasForst, oppnaLista: oppnaLista, tomLage: tomLage, metodGrannar: metodGrannar, metodFlikar: metodFlikar, kartaRad: kartaRad, harKarta: harKarta, KARTTYP: KARTTYP, naturligt: naturligt, index: index, fyllPa: fyllPa, byggrad: byggrad, tentaNyckel: tentaNyckel, lasHash: lasHash, STATUS: STATUS, statusFor: statusFor, sattStatus: sattStatus,
     markeraHjalp: markeraHjalp, hjalpTagen: hjalpTagen, osakra: osakra, kapitelRakning: kapitelRakning, oppetKapitel: oppetKapitel, vaxlaKapitel: vaxlaKapitel,
     grannar: grannar, flikar: flikar, tillbakaLagg: tillbakaLagg, tentaGrannar: tentaGrannar, synligaSteg: synligaSteg, stjarnmarkt: stjarnmarkt, videoLista: videoLista, kallor: kallor, utdrag: utdrag,
     lost: lost, sattLost: sattLost, migreraST: migreraST, nyHash: nyHash, taBortLost: taBortLost, harStjarna: harStjarna, vaxlaStjarna: vaxlaStjarna, loggaVy: loggaVy,

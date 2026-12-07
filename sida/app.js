@@ -219,24 +219,36 @@
   }
 
   /* ---------- Tentakärnan ---------- */
+  function decimal(x) { return x.toFixed(1).replace('.', ','); }
+  // Mätare (pluggvy 10): lösta tentauppgifter (grön) eller vikten ('vikt', blå); andel 0–1.
+  function matare(andel, sort) { return '<span class="matare' + (sort ? ' ' + sort : '') + '" aria-hidden="true"><i style="width:' + Math.round(andel * 100) + '%"></i></span>'; }
+  function losMatare(lt) { return matare(lt.antal ? lt.losta / lt.antal : 0); }
   function renderKarna() {
     if (!I.metodOrdning.length) return '<header><h1>Tentakärnan</h1></header><div class="tom">Tentakärnan byggs när kursens gamla tentor och kursbok har lästs in.</div>';
     // Två lägen (pluggvy 07): med vald metod tar Pluggvyn hela ytan, annars Metodlistan.
     if (vy.id && I.metoder[vy.id]) return '<div class="pluggvy" id="metoddetalj">' + metodDetalj(I.metoder[vy.id]) + '</div>';
     var ord = karnaOrdning(), V = L.metodVikter(I, new Date());
-    var h = '<header class="karnahuvud"><div style="display:flex;flex-direction:column;gap:4px"><h1>Tentakärnan</h1><p class="dampad">Kursens viktigaste metoder, ' + I.metodOrdning.length + ' stycken, ' + (ord === 'amne' ? 'i kursens ordning' : 'tyngst först') + '. Stapeln visar hur mycket metoden väger på tentorna.</p></div>' +
+    var h = '<header class="karnahuvud"><div style="display:flex;flex-direction:column;gap:4px"><h1>Tentakärnan</h1><p class="dampad">Kursens viktigaste metoder, ' + I.metodOrdning.length + ' stycken, ' + (ord === 'amne' ? 'i kursens ordning' : 'tyngst först') + '.</p></div>' +
       '<div class="ordningrad"><span class="ordningetikett" id="ordningetikett">Sortera</span><div class="ordning" role="group" aria-labelledby="ordningetikett">' + [['vikt', 'Efter vikt', IKON.vikt], ['amne', 'Per ämne', IKON.amne]].map(function (x) { return '<button type="button" data-karnaordning="' + x[0] + '" aria-pressed="' + (ord === x[0]) + '">' + x[2] + x[1] + '</button>'; }).join('') + '</div></div></header><div class="metodlista">';
     if (I.regler.length) {
       h += '<details class="kort" style="padding:12px 16px"><summary>Räkneregler att kunna (' + I.regler.filter(function (r) { return r.karna; }).length + ')</summary><div class="regler"><ul>' +
         I.regler.filter(function (r) { return r.karna; }).map(function (r) { return '<li><span>' + f(r.regel) + '</span>' + kallaKnapp(r.kalla) + '</li>'; }).join('') + '</ul>' +
         (I.regler.some(function (r) { return !r.karna; }) ? '<details><summary>Visa alla ' + I.regler.length + '</summary><ul>' + I.regler.filter(function (r) { return !r.karna; }).map(function (r) { return '<li><span>' + f(r.regel) + '</span>' + kallaKnapp(r.kalla) + '</li>'; }).join('') + '</ul></details>' : '') + '</div></details>';
     }
+    // Pluggvy 10: raderna är mjuka kort (id-etikett, namn, ★, lösta tentauppgifter, kap vid Efter vikt, vikt med stapel).
     L.karnaLista(I, V, ord).forEach(function (g) {
       h += (g.rubrik ? '<div class="metodgrupp">' + esc(g.rubrik) + '</div>' : '') + g.metoder.map(function (oid) {
-        var o = I.metoder[oid], kap = ord === 'vikt' ? L.metodKapitel(I, o) : null, v = V[oid];
-        return '<a class="metodrad" href="#k-' + esc(oid) + '"><span class="mono">' + esc(oid) + '</span><span class="metodnamn">' + f(o.namn) + (L.harStjarna(ST, 'op:' + oid) ? ' <span aria-label="stjärnmärkt">★</span>' : '') + '</span>' +
-          (kap ? '<span class="metodkap">kap ' + esc(kap) + '</span>' : '<span></span>') +
-          '<span class="metodstapel" title="Vikt ' + v.vikt.toFixed(1).replace('.', ',') + ' · ' + v.antal + ' av ' + I.tentor.length + ' tentor"><i style="width:' + Math.round(v.andel * 100) + '%"></i></span></a>';
+        var o = I.metoder[oid], kap = ord === 'vikt' ? L.metodKapitel(I, o) : null, v = V[oid], lt = L.metodLosta(o, ST);
+        // Varför metoden saknar tentauppgifter: samma regel som Tenta-flikens tomläge.
+        var tom = !lt.antal && L.tomLage(I, BYGG, o, 'tenta');
+        // Texten och "· kap N" i samma textföljd (som skissen), så mittpunkten aldrig börjar en rad.
+        var text = lt.antal ? L.lostaText(lt.losta, lt.antal) : '';
+        if (tom && tom.typ === 'ej-byggt') text = 'Tentauppgifterna kommer när kapitel ' + esc(tom.kapitel) + ' byggs';
+        // Klassen metodkap har ingen egen stil: den är krok för proven (klicktest.js).
+        var tx = [text, kap ? '<span class="metodkap">kap&nbsp;' + esc(kap) + '</span>' : ''].filter(Boolean).join(' · ');
+        return '<a class="metodrad" href="#k-' + esc(oid) + '"><span class="pill">' + esc(oid) + '</span><span class="metodmitt"><span class="metodnamn">' + f(o.namn) + (L.harStjarna(ST, 'op:' + oid) ? ' <span class="stjm" aria-label="stjärnmärkt">★</span>' : '') + '</span>' +
+          (tx ? '<span class="metodsub">' + (lt.antal ? losMatare(lt) : '') + '<span class="metodtext">' + tx + '</span></span>' : '') + '</span>' +
+          '<span class="metodvikt" title="Finns på ' + v.antal + ' av ' + I.tentor.length + ' tentor"><b>' + decimal(v.vikt) + '</b>' + matare(v.andel, 'vikt') + 'vikt</span></a>';
       }).join('');
     });
     return h + '</div>';
@@ -305,7 +317,7 @@
   function metodChips(o) {
     var v = L.metodVikter(I, new Date())[o.id];
     if (!v || !I.tentor.length) return '';
-    return '<div class="mchips"><span class="mc">' + pik('vikt') + 'Vikt <b>' + v.vikt.toFixed(1).replace('.', ',') + '</b></span><span class="mc g">' + pik('doc') + '<b>' + v.antal + '</b> av ' + I.tentor.length + ' tentor</span>' +
+    return '<div class="mchips"><span class="mc">' + pik('vikt') + 'Vikt <b>' + decimal(v.vikt) + '</b></span><span class="mc g">' + pik('doc') + '<b>' + v.antal + '</b> av ' + I.tentor.length + ' tentor</span>' +
       (v.senast ? '<span class="mc o">' + pik('kal') + 'Senast <b>' + esc(v.senast) + '</b></span>' : '') + '</div>';
   }
   // Bilden (platt eller 3D enligt inställningen) och Uppdraget bredvid varandra; bara Uppdraget utan bild.
@@ -333,7 +345,8 @@
       h += !tlo ? '<p class="liten dampad">Bokens uppgifter som övar just det här.</p><div class="rutnat" style="padding:0">' + o.ova.map(function (nr) { return ruta(nr, nr, '#u-' + nr); }).join('') + '</div>' : tomFlik(tlo, 'Inga uppgifter kopplade.');
     } else {
       var tle = fx.tenta.tom;
-      h += !tle ? '<ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px">' + o.tentor.map(function (t) {
+      var tls = L.metodLosta(o, ST);
+      h += !tle ? '<div class="pvlosta">' + losMatare(tls) + L.lostaText(tls.losta, tls.antal) + '</div><ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px">' + o.tentor.map(function (t) {
         var n = L.tentaNyckel(t.tenta, t.nr), x = I.tenta[n];
         return '<li class="avsrad radlank" style="grid-template-columns:auto minmax(0,1fr) auto"><span>' + ikon(rutStatus(n)) + '</span><a class="radmal" href="#' + esc(n) + '">Tenta ' + esc(t.tenta) + ' · uppgift ' + esc(t.nr) + '</a><span class="liten svag">' + esc((x && x.u.typ) || '') + (I.provtentor.indexOf(t.tenta) >= 0 ? ' · provtenta' : '') + '</span></li>';
       }).join('') + '</ul>' : tomFlik(tle, 'Inga tentauppgifter kopplade.');

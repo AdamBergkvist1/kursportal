@@ -354,7 +354,8 @@ test('tentaVikter: samma regel som bygg/tentavikt.py', () => {
 
 function karnaKurs() {
   const tentor = T7.map((id) => ({ id, uppgifter: [{ nr: 1 }, { nr: 2 }] }));
-  const metod = (id, avs, ts, steg) => ({ id, namn: id, avsnitt: avs, tentor: ts.map((t) => ({ tenta: t, nr: '1' })), steg });
+  // En tentauppgift är tentans id (uppgift 1) eller [id, nr].
+  const metod = (id, avs, ts, steg) => ({ id, namn: id, avsnitt: avs, tentor: ts.map((t) => (Array.isArray(t) ? { tenta: t[0], nr: t[1] } : { tenta: t, nr: '1' })), steg });
   return L.index({
     struktur: { kapitel: [{ nr: '1', avsnitt: [{ nr: '1.1' }] }, { nr: '2', avsnitt: [{ nr: '2.1' }] }] },
     tentor: { tentor },
@@ -362,7 +363,7 @@ function karnaKurs() {
       grupper: [{ rubrik: 'Ett', metoder: ['M1', 'M2'] }, { rubrik: 'Två', metoder: ['M3', 'M4'] }],
       metoder: [
         metod('M1', ['1.1'], ['20-03-16', '21-01-08', '22-01-12'], ['s']),
-        metod('M2', ['1.1'], ['24-01-05', '25-10-23', '25-10-23']),
+        metod('M2', ['1.1'], ['24-01-05', '25-10-23', ['25-10-23', '2']]), // två uppgifter ur samma tenta
         metod('M3', ['2.1'], ['25-10-23', '25-03-17', '23-08-15']),
         metod('M4', [], [])
       ]
@@ -1071,4 +1072,52 @@ test('metodFlikar (granskning 09): varje flik har sitt tomläge och sin visade s
   const K = L.index(Object.assign({}, D, { videor: { serier: [], videor: [v('f1'), v('f2')] } }));
   const t = L.metodFlikar(K, { id: 'M9', avsnitt: ['2.3'], tentor: [] }, null)[2];
   assert.deepStrictEqual([t.antal, t.visa, t.tom.typ], [0, 2, 'forslag'], 'förslagens antal visas');
+});
+
+// Pluggvy 10: lösta tentauppgifter per metod (Metodlistan och Tenta-fliken).
+test('metodLosta (pluggvy 10): självständigt eller med hjälp räknas som löst, som rutstatusen', () => {
+  const J = karnaKurs(), o = J.metoder.M3; // tentor 25-10-23, 25-03-17, 23-08-15, uppgift 1
+  let st = L.sattLost({}, 't-25-10-23-1', false, '2026-12-01');
+  st = L.sattLost(st, 't-23-08-15-1', true, '2026-12-02');
+  st = L.sattLost(st, 't-25-10-23-2', false, '2026-12-02'); // annan uppgift i samma tenta
+  assert.deepStrictEqual(L.metodLosta(o, st), { losta: 2, antal: 3 });
+  assert.deepStrictEqual(L.metodLosta(o, null), { losta: 0, antal: 3 }, 'inget sparat');
+  assert.deepStrictEqual(L.metodLosta(o, L.taBortLost(st, 't-25-10-23-1')), { losta: 1, antal: 3 }, 'borttagen markering');
+  assert.deepStrictEqual(L.metodLosta(J.metoder.M4, st), { losta: 0, antal: 0 }, 'utan tentauppgifter');
+});
+
+test('index (pluggvy 10, granskning): samma tentauppgift två gånger i en metod finns en gång; två uppgifter ur samma tenta är två', () => {
+  const J = karnaKurs(); // M2: 24-01-05 nr 1, 25-10-23 nr 1 och nr 2
+  assert.deepStrictEqual(J.metoder.M2.tentor.map((t) => t.tenta + '/' + t.nr), ['24-01-05/1', '25-10-23/1', '25-10-23/2']);
+  assert.strictEqual(L.metodFlikar(J, J.metoder.M2, null).find((x) => x.id === 'tenta').antal, 3, 'Tenta-flikens antal');
+  const st = L.sattLost({}, 't-25-10-23-1', false, '2026-12-01');
+  assert.deepStrictEqual(L.metodLosta(J.metoder.M2, st), { losta: 1, antal: 3 });
+  const K = L.index({ tentor: { tentor: [{ id: 'x', uppgifter: [{ nr: 2 }, { nr: 3 }] }] }, karna: { metoder: [{ id: 'M1', namn: 'a', tentor: [{ tenta: 'x', nr: 2 }, { tenta: 'x', nr: '2' }, { tenta: 'x', nr: '3' }] }] } });
+  assert.strictEqual(K.metoder.M1.tentor.length, 2, 'nr som tal och text är samma uppgift');
+});
+
+test('index (pluggvy 10, granskning 2): tentor och uppgiftsnr som inte finns i kursen tas bort, så flik, lista, mätare och vikt säger samma sak', () => {
+  const D = {
+    tentor: { tentor: [{ id: '25-10-23', uppgifter: [{ nr: 1 }, { nr: 2 }] }] },
+    karna: { metoder: [
+      { id: 'M9', namn: 'a', tentor: [{ tenta: '25-10-23', nr: '1' }, null, { tenta: '99-01-01', nr: '1' }, { tenta: '25-10-23', nr: '7' }] },
+      { id: 'M8', namn: 'b', tentor: [{ tenta: '25-10-23', nr: '7' }] } // bara ett okänt nr i en känd tenta
+    ] }
+  };
+  const K = L.index(D), o = K.metoder.M9;
+  assert.deepStrictEqual(o.tentor.map((t) => t.tenta + '/' + t.nr), ['25-10-23/1'], 'null, okänd tenta och okänt nr borta');
+  assert.deepStrictEqual(L.metodLosta(K.metoder.M8, null), { losta: 0, antal: 0 }, 'bara okänt nr: inga tentauppgifter');
+  assert.deepStrictEqual([L.metodVikter(K, IDAG).M8.antal, L.metodVikter(K, IDAG).M8.vikt], [0, 0], 'bara okänt nr: ingen vikt');
+  const st = L.sattLost({}, 't-99-01-01-1', false, '2026-12-01');
+  assert.strictEqual(L.metodFlikar(K, o, null).find((x) => x.id === 'tenta').antal, L.metodLosta(o, st).antal, 'flikens antal == metodLosta().antal');
+  assert.deepStrictEqual(L.metodLosta(o, st), { losta: 0, antal: 1 });
+  assert.strictEqual(L.metodVikter(K, IDAG).M9.antal, 1, 'vikten räknar samma tenta');
+  assert.strictEqual(D.karna.metoder[0].tentor.length, 4, 'kursens data orörd');
+});
+
+test('lostaText (pluggvy 10): singular vid en tentauppgift, annars plural', () => {
+  assert.strictEqual(L.lostaText(1, 1), '1 av 1 tentauppgift löst');
+  assert.strictEqual(L.lostaText(0, 1), '0 av 1 tentauppgift löst');
+  assert.strictEqual(L.lostaText(0, 2), '0 av 2 tentauppgifter lösta');
+  assert.strictEqual(L.lostaText(2, 3), '2 av 3 tentauppgifter lösta');
 });

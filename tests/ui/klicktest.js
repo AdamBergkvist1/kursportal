@@ -73,9 +73,50 @@ const LATSAS = `
   kolla(/Räkneregler/.test(t), 'räknereglerna finns');
   kolla(!(await page.$('#metoddetalj')) && (await page.$$('a.metodrad')).length === 4, 'Metodlistan ensam, utan pluggvy (pluggvy 07)');
   kolla(await page.$('[data-karnaordning="vikt"][aria-pressed="true"]') && !(await page.$('.metodlista .metodgrupp')), 'förvalt: efter vikt, utan grupprubriker');
-  kolla((await page.$$('.metodrad .metodstapel i')).length === 4, 'en stapel per metod');
+  kolla((await page.$$('.metodrad .metodvikt .matare.vikt i')).length === 4, 'en stapel per metod');
+  // Metodlistan som kort (pluggvy 10): id-etikett, namn, lösta tentauppgifter med mätare, kap vid Efter vikt, vikt med stapel
+  const radText = (id) => page.$eval('a.metodrad[href="#k-' + id + '"]', (a) => a.innerText.replace(/\s+/g, ' ').trim());
+  kolla((await page.$$('a.metodrad > .pill')).length === 4 && /^M1 Räkna vinkeln/.test(await radText('M1')), 'id som etikett före namnet');
+  kolla(await page.evaluate(() => { const x = [...document.querySelectorAll('a.metodrad .metodnamn')].map((e) => e.getBoundingClientRect().left); return /^46px /.test(getComputedStyle(document.querySelector('a.metodrad')).gridTemplateColumns) && x.every((l) => Math.abs(l - x[0]) < 1); }), 'id-kolumnen fast 46px: namnen i linje');
+  const matBredd = (id) => page.$eval('a.metodrad[href="#k-' + id + '"] .metodsub .matare i', (i) => i.style.width);
+  const viktBredd = (id) => page.$eval('a.metodrad[href="#k-' + id + '"] .metodvikt .matare.vikt i', (i) => i.style.width);
+  let r1 = await radText('M1'), r3 = await radText('M3'), r2, r4 = await radText('M4');
+  kolla(/0 av 1 tentauppgift löst · kap 1/.test(r1) && (await page.$$('a.metodrad .metodsub .matare i')).length === 3 && await matBredd('M1') === '0%', 'mätare (tom) och "0 av 1 tentauppgift löst" med kap (' + r1 + ')');
+  kolla(/0 av 2 tentauppgifter lösta · kap 2/.test(r3), 'plural: "0 av 2 tentauppgifter lösta" (' + r3 + ')');
+  kolla(await page.$eval('a.metodrad[href="#k-M1"] .metodtext', (e) => /· kap\u00a01$/.test(e.textContent) && !!e.querySelector('.metodkap')), '"· kap N" i samma textföljd som texten, kap&nbsp;N');
+  kolla(/0,7 vikt$/.test(r1) && /0,0 vikt$/.test(r4), 'vikten som tal med stapel');
+  kolla(await viktBredd('M1') === '100%' && await viktBredd('M4') === '0%', 'viktstapeln: tyngsta full, M4 tom');
+  const sub4 = await page.$eval('a.metodrad[href="#k-M4"] .metodsub', (e) => e.innerText.replace(/\s+/g, ' ').trim());
+  kolla(!/tentauppgift/i.test(r4) && sub4 === 'kap 2', 'byggt kapitel utan tentauppgifter: ingen mätare, ingen ensam "· kap" (' + sub4 + ')');
+  await gaTill('#t-26-01-15-1'); await page.click('[data-lost="hjalp"]'); await page.waitForTimeout(80);
+  await gaTill('#karna');
+  r1 = await radText('M1'); r3 = await radText('M3');
+  kolla(/1 av 1 tentauppgift löst/.test(r1) && await matBredd('M1') === '100%', 'löst med hjälp räknas som löst, mätaren full (' + r1 + ')');
+  kolla(/1 av 2 tentauppgifter lösta/.test(r3) && await matBredd('M3') === '50%', 'samma uppgift i en annan metod: 1 av 2, halv mätare (' + r3 + ')');
+  // Delad tentauppgift (M2 och M3 delar 26-01-15 nr 2): markeringen syns på båda.
+  await gaTill('#t-26-01-15-2'); await page.click('[data-lost="sjalv"]'); await page.waitForTimeout(80);
+  await gaTill('#karna');
+  r2 = await radText('M2'); r3 = await radText('M3');
+  kolla(/1 av 1 tentauppgift löst/.test(r2) && /2 av 2 tentauppgifter lösta/.test(r3), 'delad tentauppgift räknas på båda metoderna (' + r2 + ' | ' + r3 + ')');
+  await gaTill('#k-M3'); await page.click('[data-flik="tenta"]'); await page.waitForTimeout(60);
+  const pv3 = (await page.innerText('#metoddetalj .pvlosta')).trim();
+  kolla(pv3 === '2 av 2 tentauppgifter lösta' && await page.$eval('#metoddetalj .pvlosta .matare i', (i) => i.style.width) === '100%', 'Tenta-fliken: alla lösta, mätaren full (' + pv3 + ')');
+  // Två uppgifter ur samma tenta: tentan räknas en gång i vikten (M3 finns på 1 av 1 tentor).
+  const ch3 = (await page.innerText('#metoddetalj .mchips')).replace(/\s+/g, ' ');
+  kolla(/1 av 1 tentor/.test(ch3), 'M3: två uppgifter ur samma tenta, "1 av 1 tentor" (' + ch3 + ')');
+  await gaTill('#t-26-01-15-2'); await page.click('[data-lost="ej"]'); await page.waitForTimeout(80);
+  await gaTill('#karna');
+  r2 = await radText('M2'); r3 = await radText('M3');
+  kolla(/0 av 1 tentauppgift löst/.test(r2) && /1 av 2 tentauppgifter lösta/.test(r3), 'delad tentauppgift ångrad (' + r2 + ' | ' + r3 + ')');
+  await gaTill('#k-M1'); await page.click('[data-flik="tenta"]'); await page.waitForTimeout(60);
+  kolla(/^1 av 1 tentauppgift löst$/.test((await page.innerText('#metoddetalj .pvlosta')).trim()) && await page.$('#metoddetalj .pvpanel .ikon-hjalp') !== null, 'Tenta-fliken: hur många som är lösta, och status per uppgift');
+  await gaTill('#t-26-01-15-1'); await page.click('[data-lost="ej"]'); await page.waitForTimeout(80);
+  await gaTill('#karna');
+  r1 = await radText('M1'); r3 = await radText('M3');
+  kolla(/0 av 1 tentauppgift löst/.test(r1) && await matBredd('M1') === '0%' && /0 av 2 tentauppgifter lösta/.test(r3), 'markeringen borttagen: 0 av 1 igen (' + r1 + ' | ' + r3 + ')');
   await page.click('[data-karnaordning="amne"]'); await page.waitForTimeout(150);
   kolla((await page.$$('.metodlista .metodgrupp')).length === 2 && await page.evaluate(() => localStorage.getItem('kursportal-karna-ordning')) === 'amne', 'per ämne: grupperna och valet sparas');
+  kolla(!(await page.$('.metodlista .metodkap')) && !(await page.$('a.metodrad[href="#k-M4"] .metodsub')), 'per ämne: utan kap, och M4 utan underrad');
   await page.click('[data-karnaordning="vikt"]'); await page.waitForTimeout(150);
   kolla(!(await page.$('.metodlista .metodgrupp')), 'tillbaka till efter vikt');
   await page.click('a.metodrad[href="#k-M2"]'); await page.waitForTimeout(150);
@@ -119,6 +160,15 @@ const LATSAS = `
   kolla(await page.$('#metoddetalj .fk.ingen') !== null && await page.$('#metoddetalj .svtab') !== null, 'fallkort och svarstabell i M3');
   await page.click('#metoddetalj [data-stj]'); await page.waitForTimeout(60);
   kolla(await page.$('#metoddetalj [data-stj][aria-pressed="true"]'), 'stjärnmärk en metod');
+  // ★ i Metodlistans rad (pluggvy 10): syns efter stjärnmärkning, försvinner när den tas bort.
+  await gaTill('#karna');
+  kolla(await page.$('a.metodrad[href="#k-M3"] .metodnamn .stjm') !== null && (await page.$$('a.metodrad .stjm')).length === 1, '★ på den stjärnmärkta metodens rad i Metodlistan');
+  await gaTill('#k-M3'); await page.click('#metoddetalj [data-stj]'); await page.waitForTimeout(60);
+  await gaTill('#karna');
+  kolla(!(await page.$('a.metodrad .stjm')), 'stjärnan borttagen: ingen ★ i Metodlistan');
+  // Stjärnan på M3 sätts tillbaka: Start-filtret "stjarna" (.stjgrupp med M3) och "stjärnan sparad" (stjarnor['op:M3']) längre ned behöver den.
+  await gaTill('#k-M3'); await page.click('#metoddetalj [data-stj]'); await page.waitForTimeout(60);
+  kolla(await page.$('#metoddetalj [data-stj][aria-pressed="true"]'), 'stjärnmärkt igen');
 
   // Steg pedagogiskt uppdelat (pluggvy 08): tidslinje, varför/fallgrop vid steget, Därför hopfällt, exemplets kort, Börja om
   const stegKoll = async (bredd) => {
@@ -436,6 +486,7 @@ const LATSAS = `
   }
   await page.click('#metoddetalj .tillb'); await page.waitForTimeout(150);
   kolla(await page.$('.metodlista') !== null, 'telefon: ← Alla metoder');
+  kolla(await page.evaluate(() => [...document.querySelectorAll('a.metodrad, a.metodrad > *')].every((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth; })), 'telefon: Metodlistans kort och deras delar ryms på skärmen');
   await page.setViewportSize({ width: 1280, height: 860 });
 
   // Alla vyer på telefonbredd: ingen sidledes scroll
@@ -496,7 +547,14 @@ const LATSAS = `
     p4.on('pageerror', (e) => sidfel.push('obyggt ' + w + ': ' + e));
     await p4.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
     await p4.addInitScript((l) => { if (!sessionStorage.getItem('__lager')) sessionStorage.setItem('__lager', JSON.stringify(l)); }, lagerM4);
-    await p4.goto(bas + '#k-M4'); await p4.waitForTimeout(600);
+    await p4.goto(bas + '#karna'); await p4.waitForTimeout(600);
+    // Metodlistan i ett obyggt kapitel (pluggvy 10): M4 utan tentauppgifter väntar på kapitlet, M2 räknar sina ändå.
+    const rad4 = (id) => p4.$eval('a.metodrad[href="#k-' + id + '"]', (a) => a.innerText.replace(/\s+/g, ' ').trim());
+    const t4 = await rad4('M4'), t2 = await rad4('M2');
+    kolla(/Tentauppgifterna kommer när kapitel 2 byggs · kap 2/.test(t4) && !(await p4.$('a.metodrad[href="#k-M4"] .metodsub .matare')), w + ': Metodlistan: M4 i obyggt kapitel utan tentauppgifter (' + t4 + ')');
+    kolla(/0 av 1 tentauppgift löst/.test(t2) && !/kommer när/.test(t2), w + ': Metodlistan: M2 i obyggt kapitel visar sina tentauppgifter (' + t2 + ')');
+    kolla(await p4.evaluate(() => document.documentElement.scrollWidth - window.innerWidth) <= 1, w + ': Metodlistan inte bredare än skärmen');
+    await p4.goto(bas + '#k-M4'); await p4.waitForTimeout(400);
     const panel = () => p4.innerText('#metoddetalj .pvpanel'), bred = () => p4.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     const knapp = async () => ((await p4.$$eval('#metoddetalj .pvpanel [data-bygg]', (b) => b.map((x) => x.textContent.trim()))).join('|'));
     kolla(/Påhittad metod utan innehåll/.test(await p4.innerText('#metoddetalj h1')), w + ': M4 öppnas');
