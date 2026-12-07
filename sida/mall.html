@@ -152,7 +152,7 @@ main{flex:999 1 560px;min-width:0;padding:36px max(16px,env(safe-area-inset-righ
 .ruta.olast{color:var(--svag);border-style:dashed}
 .chip.smal{height:30px;padding:0 10px;font-size:13px}
 .vsokpille.hog{bottom:76px}
-.inteinlast{padding:18px;text-align:left}.byggknapprad{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}
+.byggknapprad{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}
 .byggrad .byggknapprad{margin-top:0;flex:0 0 auto;max-width:330px;gap:6px 10px}.byggrad .byggknapprad .chip{white-space:nowrap}
 /* Pluggvyn (pluggvy 07, godkänd skiss, DESIGN.md 12) */
 .pluggvy{display:flex;flex-direction:column;gap:16px;container-type:inline-size}
@@ -200,6 +200,14 @@ main{flex:999 1 560px;min-width:0;padding:36px max(16px,env(safe-area-inset-righ
 .pluggvy .vik{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:0;text-align:left;cursor:pointer;font:inherit;color:inherit}
 .pluggvy .vik b{flex:1;font-weight:inherit}.pluggvy .vik .pv{color:var(--svag);transition:transform 150ms ease-out}.pluggvy .vik[aria-expanded="true"] .pv{transform:rotate(180deg)}
 .pluggvy .shkalla{margin-left:auto}
+/* Läs först och tomma flikar (pluggvy 09) */
+.pluggvy .lasf{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.pluggvy .lask{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid var(--accent-kant);background:var(--accent-ljus);border-radius:12px;color:var(--text);text-align:left;font:inherit;min-width:0}
+.pluggvy button.lask{cursor:pointer}.pluggvy button.lask:hover{border-color:var(--accent)}.pluggvy .lask .ic{color:var(--accent-mork);flex:none;margin-top:2px}
+.pluggvy .lask>span{display:flex;flex-direction:column;gap:2px;min-width:0}.pluggvy .lask b{font-weight:600}
+.pluggvy .lasvik{width:auto;color:var(--accent-mork);font-size:14px;font-weight:600}.pluggvy .lasvik .pv{color:var(--accent-mork)}
+.pluggvy .pvtom{display:flex;flex-direction:column;align-items:center;gap:10px;padding:24px}.pluggvy .pvtom>.ic{color:var(--svag)}
+.pluggvy .pvtom .byggknapprad{margin-top:0;justify-content:center}.pluggvy .lasavs{grid-template-columns:auto minmax(0,1fr)}.pluggvy .lasrest{margin-top:8px}.pluggvy .lasavs .rad{margin-top:6px}
 .pluggvy .ex .uppg{padding:12px 14px;border-radius:12px;background:var(--yta2)}
 .pluggvy .lagen{display:inline-flex;flex-wrap:wrap;gap:2px;padding:3px;border-radius:10px;background:var(--reglage);align-self:flex-start;max-width:100%}
 .pluggvy .lagen button{height:32px;padding:0 12px;border-radius:8px;font:inherit;font-size:14px}.pluggvy .lagen button[aria-pressed="true"]{font-weight:600}

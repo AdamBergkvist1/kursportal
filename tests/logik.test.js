@@ -923,3 +923,152 @@ test('metodInlast och metodFlikar (pluggvy 08): steg utan text räknas inte', ()
   assert.ok(L.metodInlast(J.metoder.M4));
   assert.strictEqual(L.metodFlikar(J, J.metoder.M4)[0].antal, 1, 'ett steg med text');
 });
+
+// Pluggvy 09: Läs först och tomlägen. Kurs med rutor i avsnitt 1.1 (kapitel 1) och 2.1 (kapitel 2); M2 ligger i båda.
+function lasKurs() {
+  const J = karnaKurs();
+  J.rutor = [
+    { typ: 'Definition', nr: '1.1', avsnitt: '1.1', sida: 1 }, { typ: 'Sats', nr: '1.1', avsnitt: '1.1', sida: 1 }, { typ: 'Sats', nr: '1.2', avsnitt: '1.1', sida: 2 },
+    { typ: 'Exempel', nr: '1.3', avsnitt: '1.1', sida: 2 }, { typ: 'Sats', nr: '1.4', avsnitt: '1.1', sida: 3 },
+    { typ: 'Sats', nr: '1.12', avsnitt: '1.1', sida: 4 }, { typ: 'Sats', nr: '2.1', avsnitt: '2.1', sida: 9 }
+  ];
+  J.metoder.M2.avsnitt = ['1.1', '2.1'];
+  return J;
+}
+const namn = (l) => l.map((r) => r.typ + ' ' + r.nr);
+
+test('lasForst (pluggvy 09): varför-källan, exemplets källa, rutor i stegen; resten för sig', () => {
+  const J = lasKurs(), o = J.metoder.M1;
+  o.varfor = { text: 'x', kalla: { ruta: 'Sats 1.4' } };
+  o.exempel = { uppgift: 'x', steg: [], kalla: { ruta: 'Exempel 1.3' } };
+  o.steg = ['Använd Definition 1.1 och sedan Sats 1.2.', { text: 'Enligt Sats 1.4 är det klart.' }];
+  const l = L.lasForst(J, o);
+  assert.deepStrictEqual(namn(l.forst), ['Sats 1.4', 'Exempel 1.3', 'Definition 1.1', 'Sats 1.2'], 'källorna först, sedan stegen i ordning, inga dubbletter');
+  assert.deepStrictEqual(namn(l.resten), ['Sats 1.1', 'Sats 1.12'], 'resten av avsnittets rutor');
+  assert.strictEqual(l.forst[0].sida, 3, 'rutorna är rutorna ur strukturen (med sida)');
+});
+
+test('lasForst (pluggvy 09): bara rutor i metodens avsnitt, ingen falsk träff på längre nummer', () => {
+  const J = lasKurs(), o = J.metoder.M1;
+  o.varfor = { text: 'x', kalla: { ruta: 'Sats 2.1' } };
+  o.exempel = { uppgift: 'x', steg: [], kalla: { sida: 2 } };
+  o.steg = ['Som Sats 2.1 och Sats 1.12 säger.', 'Sats 9.9 finns inte.'];
+  const l = L.lasForst(J, o);
+  assert.deepStrictEqual(namn(l.forst), ['Sats 1.12'], 'Sats 2.1 ligger i ett annat avsnitt; Sats 9.9 finns inte; Sats 1.12 ger inte Sats 1.1');
+  assert.deepStrictEqual(namn(l.resten), ['Definition 1.1', 'Sats 1.1', 'Sats 1.2', 'Exempel 1.3', 'Sats 1.4']);
+  assert.deepStrictEqual(L.lasForst(J, J.metoder.M4), { forst: [], resten: [] }, 'metod utan avsnitt');
+  assert.deepStrictEqual(namn(L.lasForst(J, J.metoder.M3).resten), ['Sats 2.1'], 'utan källor och steg: allt i resten');
+});
+
+test('tomLage (pluggvy 09): ej-byggt med kapitel när kapitlet inte är inläst och fliken saknar innehåll', () => {
+  const J = lasKurs(), o = J.metoder.M3; // avsnitt 2.1, tentor men inga steg eller Öva
+  const olast = { klar: false, kapitel: [1, 2] };
+  assert.deepStrictEqual(L.tomLage(J, olast, o, 'ova'), { typ: 'ej-byggt', kapitel: '2' });
+  assert.deepStrictEqual(L.tomLage(J, olast, o, 'steg'), { typ: 'ej-byggt', kapitel: '2' });
+  assert.deepStrictEqual(L.tomLage(J, olast, o, 'titta'), { typ: 'ej-byggt', kapitel: '2' });
+  assert.strictEqual(L.tomLage(J, olast, o, 'tenta'), null, 'kopplade tentauppgifter visas också före bygget');
+  assert.strictEqual(L.tomLage(J, olast, o, 'las'), null, 'rutorna finns före bygget');
+  assert.deepStrictEqual(L.tomLage(J, olast, J.metoder.M1, 'ova'), { typ: 'tomt' }, 'kapitel 1 är inläst');
+  J.metoder.M3.tentor = [];
+  assert.deepStrictEqual(L.tomLage(J, olast, o, 'tenta'), { typ: 'ej-byggt', kapitel: '2' });
+});
+
+test('tomLage (pluggvy 09): tomt eller innehåll när allt är inläst', () => {
+  const J = lasKurs(), o = J.metoder.M1;
+  assert.strictEqual(L.tomLage(J, null, o, 'steg'), null, 'M1 har ett steg');
+  assert.strictEqual(L.tomLage(J, null, o, 'tenta'), null);
+  assert.strictEqual(L.tomLage(J, null, o, 'las'), null);
+  assert.deepStrictEqual(L.tomLage(J, null, o, 'ova'), { typ: 'tomt' });
+  assert.deepStrictEqual(L.tomLage(J, null, o, 'titta'), { typ: 'tomt' });
+  assert.deepStrictEqual(L.tomLage(J, null, J.metoder.M4, 'las'), { typ: 'tomt' }, 'inga rutor');
+  assert.deepStrictEqual(L.tomLage(J, { klar: true }, J.metoder.M3, 'steg'), { typ: 'tomt' }, 'byggt men utan steg');
+  J.metoder.M1.ova = ['1.2'];
+  assert.strictEqual(L.tomLage(J, null, o, 'ova'), null);
+});
+
+test('tomLage (pluggvy 09): Titta med obesvarade videoförslag ger antal och avsnittet där de besvaras', () => {
+  const v = (id, avs, x) => Object.assign({ id, titel: id, avsnitt: avs, forslag: true, lage: 'forslag' }, x);
+  const J = L.index(Object.assign({}, D, { videor: { serier: D.videor.serier, videor: D.videor.videor.concat([
+    v('f1', ['2.3']), v('f2', ['2.3', '2.2']), v('f3', ['2.3'], { lage: 'borttagen' }), v('f4', ['1.2'])]) } }));
+  const o = { id: 'M9', avsnitt: ['2.2', '2.3'], tentor: [] };
+  assert.deepStrictEqual(L.tomLage(J, null, o, 'titta'), { typ: 'forslag', antal: 2, avsnitt: ['2.2', '2.3'] }, 'varje förslag en gång; alla avsnitt med förslag');
+  assert.deepStrictEqual(L.tomLage(J, { klar: false, kapitel: [1, 2] }, o, 'titta'), { typ: 'forslag', antal: 2, avsnitt: ['2.2', '2.3'] }, 'förslagen före ej-byggt');
+  assert.deepStrictEqual(L.tomLage(J, null, { id: 'M9', avsnitt: ['1.1', '2.3'], tentor: [] }, 'titta'), { typ: 'forslag', antal: 2, avsnitt: ['2.3'] }, 'avsnitt utan förslag kommer inte med');
+  assert.strictEqual(L.tomLage(J, null, J.metoder.M1, 'titta'), null, 'M1 har en video; förslag i 1.2 gör den inte tom');
+  const K = L.index(Object.assign({}, D, { videor: { serier: [], videor: [v('f1', ['2.3'], { lage: 'godkand' })] } }));
+  assert.strictEqual(L.tomLage(K, null, { id: 'M9', avsnitt: ['2.3'], tentor: [] }, 'titta'), null, 'godkänt förslag är en video');
+});
+
+// Granskning 09: kraven på Läs först prövade ett i taget.
+const forstMed = (J, id, steg) => namn(L.lasForst(J, Object.assign({}, J.metoder[id], { steg })).forst);
+
+test('lasForst (granskning 09): Sats 1.12 i stegen ger inte Sats 1.1', () => {
+  const J = lasKurs();
+  assert.deepStrictEqual(forstMed(J, 'M1', ['Enligt Sats 1.12 gäller det.']), ['Sats 1.12']);
+  assert.deepStrictEqual(forstMed(J, 'M1', ['Sats 1.1.']), ['Sats 1.1'], 'punkt efter numret är slutet på meningen');
+});
+
+test('lasForst (granskning 09): rutorna i textens ordning, inte strukturens', () => {
+  const J = lasKurs();
+  assert.deepStrictEqual(forstMed(J, 'M1', ['Först Sats 1.4, sedan Sats 1.2 och Definition 1.1.']), ['Sats 1.4', 'Sats 1.2', 'Definition 1.1']);
+  assert.deepStrictEqual(forstMed(J, 'M1', ['Sats 1.4.', 'Sats 1.2 och Sats 1.4.']), ['Sats 1.4', 'Sats 1.2'], 'stegen i ordning, inga dubbletter');
+});
+
+test('lasForst (granskning 09): ingen träff inuti ett ord', () => {
+  const J = lasKurs();
+  assert.deepStrictEqual(forstMed(J, 'M1', ['XSats 1.2 och ÄSats 1.4 är inga rutor.']), []);
+  assert.deepStrictEqual(forstMed(J, 'M1', ['(Sats 1.2)']), ['Sats 1.2'], 'parentes före går bra');
+});
+
+test('lasForst (granskning 09): ruta i metodens andra avsnitt', () => {
+  const J = lasKurs();
+  assert.deepStrictEqual(forstMed(J, 'M2', ['Använd Sats 2.1.']), ['Sats 2.1']);
+  assert.deepStrictEqual(forstMed(J, 'M1', ['Använd Sats 2.1.']), [], 'utanför metodens avsnitt');
+});
+
+test('lasForst (granskning 09): skiftläge, blanksteg och stegets varför', () => {
+  const J = lasKurs();
+  assert.deepStrictEqual(forstMed(J, 'M1', ['enligt sats 1.2 och DEFINITION 1.1']), ['Sats 1.2', 'Definition 1.1'], 'skiftläget spelar ingen roll');
+  assert.deepStrictEqual(forstMed(J, 'M1', ['Sats\u00a01.4, Sats  1.2 och Sats1.12']), ['Sats 1.4', 'Sats 1.2', 'Sats 1.12'], 'hårt mellanslag, flera eller inget blanksteg');
+  assert.deepStrictEqual(forstMed(J, 'M1', [{ text: 'Räkna.', varfor: 'Det följer av Sats 1.4.' }, 'Sats 1.2']), ['Sats 1.4', 'Sats 1.2'], 'stegets varför räknas');
+  assert.deepStrictEqual(forstMed(J, 'M1', [{ text: 'Sats 1.2.', varfor: 'Sats 1.4.' }]), ['Sats 1.2', 'Sats 1.4'], 'texten före varför');
+});
+
+test('tomLage (granskning 09): metod i flera kapitel är ej-byggt om något av dem inte är byggt', () => {
+  const J = lasKurs(), st = { klar: false, kapitel_lista: [{ nr: '1', klar: true }, { nr: '2', klar: false }] };
+  const o = (avs) => ({ id: 'M9', avsnitt: avs, tentor: [] });
+  assert.deepStrictEqual(L.tomLage(J, st, o(['1.1', '2.1']), 'ova'), { typ: 'ej-byggt', kapitel: '2' }, 'det byggda kapitlet först');
+  assert.deepStrictEqual(L.tomLage(J, st, o(['2.1', '1.1']), 'ova'), { typ: 'ej-byggt', kapitel: '2' }, 'det obyggda först');
+  const inget = { klar: false, kapitel_lista: [{ nr: '1', klar: false }, { nr: '2', klar: false }] };
+  assert.deepStrictEqual(L.tomLage(J, inget, o(['2.1', '1.1']), 'ova'), { typ: 'ej-byggt', kapitel: '1' }, 'första obyggda kapitlet i bokens ordning');
+  assert.deepStrictEqual(L.tomLage(J, { klar: true }, o(['2.1', '1.1']), 'ova'), { typ: 'tomt' });
+});
+
+test('metodFlikar (granskning 09): Läs räknar Läs först, och alla rutor när Läs först är tomt', () => {
+  const J = lasKurs(), o = Object.assign({}, J.metoder.M1, { steg: ['Sats 1.2 och Sats 1.4'] });
+  assert.strictEqual(L.metodFlikar(J, o)[1].antal, 2);
+  assert.strictEqual(L.metodFlikar(J, J.metoder.M1)[1].antal, 6, 'utan Läs först: alla rutor i avsnittet');
+  assert.strictEqual(L.tomLage(J, null, J.metoder.M1, 'las'), null);
+});
+
+test('tomLage (granskning 09): Läs blir aldrig ej-byggt, också i ett obyggt kapitel utan rutor', () => {
+  const J = lasKurs(), olast = { klar: false, kapitel: [1, 2] };
+  J.rutor = J.rutor.filter((r) => r.avsnitt !== '2.1');
+  assert.deepStrictEqual(L.tomLage(J, olast, J.metoder.M3, 'ova'), { typ: 'ej-byggt', kapitel: '2' }, 'kapitel 2 är inte inläst');
+  assert.deepStrictEqual(L.tomLage(J, olast, J.metoder.M3, 'las'), { typ: 'tomt' });
+});
+
+test('metodFlikar (granskning 09): varje flik har sitt tomläge och sin visade siffra', () => {
+  const J = lasKurs(), olast = { klar: false, kapitel: [1, 2] }, o = J.metoder.M3; // 2.1: tentor och en ruta, inget annat
+  const f = L.metodFlikar(J, o, olast);
+  assert.deepStrictEqual(f.map((x) => x.tom), [{ typ: 'ej-byggt', kapitel: '2' }, null, { typ: 'ej-byggt', kapitel: '2' }, { typ: 'ej-byggt', kapitel: '2' }, null]);
+  assert.deepStrictEqual(f.map((x) => x.visa), ['–', 1, '–', '–', 3], 'streck när kapitlet inte är byggt');
+  assert.deepStrictEqual(f.map((x) => x.antal), [0, 1, 0, 0, 3]);
+  assert.deepStrictEqual(f[1].rutor, L.lasForst(J, o), 'Läs bär Läs först och resten');
+  assert.deepStrictEqual(f[2].videor, L.tittaFor(J, o), 'Titta bär videorna');
+  assert.deepStrictEqual(L.metodFlikar(J, J.metoder.M1, null).map((x) => x.tom), [null, null, { typ: 'tomt' }, { typ: 'tomt' }, null]);
+  const v = (id) => ({ id, titel: id, avsnitt: ['2.3'], forslag: true, lage: 'forslag' });
+  const K = L.index(Object.assign({}, D, { videor: { serier: [], videor: [v('f1'), v('f2')] } }));
+  const t = L.metodFlikar(K, { id: 'M9', avsnitt: ['2.3'], tentor: [] }, null)[2];
+  assert.deepStrictEqual([t.antal, t.visa, t.tom.typ], [0, 2, 'forslag'], 'förslagens antal visas');
+});

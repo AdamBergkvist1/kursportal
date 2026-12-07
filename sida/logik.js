@@ -729,13 +729,52 @@
     var l = [].concat.apply([], karnaLista(I, v, ordning).map(function (g) { return g.metoder; })), i = l.indexOf(id);
     return i < 0 ? null : { fore: i > 0 ? l[i - 1] : null, nasta: i < l.length - 1 ? l[i + 1] : null, plats: i + 1, antal: l.length };
   }
-  // Pluggvyns flikar med antal: steg, rutor i metodens avsnitt, videor, bokens uppgifter, tentauppgifter.
-  function metodFlikar(I, o) {
-    var t = tittaFor(I, o), las = (o.avsnitt || []).reduce(function (s, nr) { return s + I.rutorI(nr).length; }, 0);
-    return [['steg', 'Steg', metodSteg(o).length], ['las', 'Läs', las], ['titta', 'Titta', t.valda.length + t.fler.length],
-      ['ova', 'Öva', (o.ova || []).length], ['tenta', 'Tenta', (o.tentor || []).length]].map(function (x) { return { id: x[0], namn: x[1], antal: x[2] }; });
+  // Pluggvyns flikar: {id, namn, antal, tom, visa}. antal: steg, Läs först (alla rutor i metodens avsnitt när Läs först
+  // är tomt), videor, bokens uppgifter, tentauppgifter. Antalet är regeln för om fliken har innehåll: tom = null med
+  // innehåll, annars varför (tomLage). visa = siffran på fliken: '–' när kapitlet inte är byggt, förslagens antal.
+  // Läs bär rutor (lasForst) och Titta videor (tittaFor), så vyn inte räknar dem igen.
+  function metodFlikar(I, o, st) {
+    var t = tittaFor(I, o), lf = lasForst(I, o);
+    return [['steg', 'Steg', metodSteg(o).length], ['las', 'Läs', lf.forst.length || lf.resten.length], ['titta', 'Titta', t.valda.length + t.fler.length],
+      ['ova', 'Öva', (o.ova || []).length], ['tenta', 'Tenta', (o.tentor || []).length]].map(function (x) {
+      var tom = x[2] ? null : tomOrsak(I, st, o, x[0]), f = { id: x[0], namn: x[1], antal: x[2], tom: tom, visa: !tom ? x[2] : tom.typ === 'ej-byggt' ? '–' : tom.typ === 'forslag' ? tom.antal : x[2] };
+      if (x[0] === 'las') f.rutor = lf;
+      if (x[0] === 'titta') f.videor = t;
+      return f;
+    });
   }
-  var Logik = { metodGrannar: metodGrannar, metodFlikar: metodFlikar, kartaRad: kartaRad, harKarta: harKarta, KARTTYP: KARTTYP, naturligt: naturligt, index: index, fyllPa: fyllPa, byggrad: byggrad, tentaNyckel: tentaNyckel, lasHash: lasHash, STATUS: STATUS, statusFor: statusFor, sattStatus: sattStatus,
+  // Pluggvy 09: Läs först = rutorna metoden bygger på, i ordning: varför-källan, exemplets källa, rutor som stegen
+  // nämner (text och varför, "Sats 1.3" i valfritt skiftläge och blanksteg), utan dubbletter och bara rutor i metodens
+  // avsnitt. "Sats 1.12" och "XSats 1.1" är inte Sats 1.1. Resten av avsnittens rutor för sig.
+  function regexEsc(x) { return x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+  function lasForst(I, o) {
+    var alla = [];
+    (o.avsnitt || []).forEach(function (nr) { I.rutorI(nr).forEach(function (r) { if (alla.indexOf(r) < 0) alla.push(r); }); });
+    var forst = [], ta = function (r) { if (r && alla.indexOf(r) >= 0 && forst.indexOf(r) < 0) forst.push(r); };
+    var monster = alla.map(function (r) { return [new RegExp('(^|[^\\wåäöÅÄÖ])' + regexEsc(r.typ) + '\\s*' + regexEsc(r.nr) + '(?!\\d|\\.\\d)', 'i'), r]; });
+    ta(I.ruta(o.varfor && o.varfor.kalla && o.varfor.kalla.ruta)); ta(I.ruta(o.exempel && o.exempel.kalla && o.exempel.kalla.ruta));
+    metodSteg(o).forEach(function (s) {
+      var text = s.text + (s.varfor ? '\n' + s.varfor : ''), traffar = [];
+      monster.forEach(function (m) { var x = m[0].exec(text); if (x) traffar.push([x.index + x[1].length, m[1]]); });
+      traffar.sort(function (a, b) { return a[0] - b[0]; }).forEach(function (x) { ta(x[1]); });
+    });
+    return { forst: forst, resten: alla.filter(function (r) { return forst.indexOf(r) < 0; }) };
+  }
+  // Pluggvy 09: varför en flik i Pluggvyn är tom, eller null när den har innehåll (fliken i metodFlikar).
+  function tomLage(I, st, o, flik) { return metodFlikar(I, o, st).filter(function (x) { return x.id === flik; })[0].tom; }
+  // Orsaken för en flik utan innehåll: forslag = obesvarade videoförslag i metodens avsnitt (Titta; antal och alla
+  // avsnitt med förslag), ej-byggt = något av metodens kapitel är inte inläst (steg, Titta, Öva och Tenta kommer med
+  // kapitlet; första obyggda i bokens ordning), tomt = verkligen tomt. Läs blir aldrig ej-byggt: rutorna finns.
+  function tomOrsak(I, st, o, flik) {
+    if (flik === 'titta') {
+      var id = {}, avs = (o.avsnitt || []).filter(function (nr) { var f = forslagFor(I, nr); f.forEach(function (v) { id[v.id] = true; }); return f.length; });
+      if (avs.length) return { typ: 'forslag', antal: Object.keys(id).length, avsnitt: avs };
+    }
+    var kps = (o.avsnitt || []).map(function (nr) { return I.avsnitt[nr] && String(I.avsnitt[nr].kapitel.nr); });
+    var kp = flik === 'las' ? null : I.kapitel.filter(function (k) { return kps.indexOf(String(k.nr)) >= 0 && kapitelOlast(I, st, k.nr); })[0];
+    return kp ? { typ: 'ej-byggt', kapitel: String(kp.nr) } : { typ: 'tomt' };
+  }
+  var Logik = { lasForst: lasForst, oppnaLista: oppnaLista, tomLage: tomLage, metodGrannar: metodGrannar, metodFlikar: metodFlikar, kartaRad: kartaRad, harKarta: harKarta, KARTTYP: KARTTYP, naturligt: naturligt, index: index, fyllPa: fyllPa, byggrad: byggrad, tentaNyckel: tentaNyckel, lasHash: lasHash, STATUS: STATUS, statusFor: statusFor, sattStatus: sattStatus,
     markeraHjalp: markeraHjalp, hjalpTagen: hjalpTagen, osakra: osakra, kapitelRakning: kapitelRakning, oppetKapitel: oppetKapitel, vaxlaKapitel: vaxlaKapitel,
     grannar: grannar, flikar: flikar, tillbakaLagg: tillbakaLagg, tentaGrannar: tentaGrannar, synligaSteg: synligaSteg, stjarnmarkt: stjarnmarkt, videoLista: videoLista, kallor: kallor, utdrag: utdrag,
     lost: lost, sattLost: sattLost, migreraST: migreraST, nyHash: nyHash, taBortLost: taBortLost, harStjarna: harStjarna, vaxlaStjarna: vaxlaStjarna, loggaVy: loggaVy,

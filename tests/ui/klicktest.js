@@ -11,19 +11,21 @@ const SKAL = (innehall) => '<!doctype html><html><head><meta charset=utf8><meta 
 
 const LATSAS = `
 (function(){
-  var lager = {}, lyss = {};
+  var lager = {}, lyss = {}, klyss = {};
   try { lager = JSON.parse(sessionStorage.getItem('__lager') || '{}'); } catch (e) {}
   function snap(p){ var d = lager[p]; return { id: p.split('/').pop(), exists: d !== undefined, data: function(){ return d && JSON.parse(JSON.stringify(d)); }, metadata: { hasPendingWrites: false } }; }
   function doc(p){ return {
     get: function(){ return Promise.resolve(snap(p)); },
-    set: function(d){ lager[p] = JSON.parse(JSON.stringify(d)); try { sessionStorage.setItem('__lager', JSON.stringify(lager)); } catch (e) {} window.__skrivningar = (window.__skrivningar||0)+1; (lyss[p]||[]).forEach(function(f){ f(snap(p)); }); return Promise.resolve(); },
+    set: function(d){ lager[p] = JSON.parse(JSON.stringify(d)); try { sessionStorage.setItem('__lager', JSON.stringify(lager)); } catch (e) {} window.__skrivningar = (window.__skrivningar||0)+1; (lyss[p]||[]).forEach(function(f){ f(snap(p)); }); var c = p.split('/').slice(0, -1).join('/'); (klyss[c]||[]).forEach(function(f){ f(samling(c)); }); return Promise.resolve(); },
     onSnapshot: function(f){ (lyss[p] = lyss[p]||[]).push(f); setTimeout(function(){ f(snap(p)); }, 0); return function(){}; }
   }; }
-  var db = { doc: doc };
+  function samling(c){ return { docs: Object.keys(lager).filter(function(p){ return p.indexOf(c + '/') === 0 && p.split('/').length === c.split('/').length + 1; }).map(snap), metadata: { hasPendingWrites: false } }; }
+  var db = { doc: doc, collection: function(c){ return { onSnapshot: function(f){ (klyss[c] = klyss[c]||[]).push(f); setTimeout(function(){ f(samling(c)); }, 0); return function(){}; } }; } };
+  var mcp = { callTool: function(){ return Promise.resolve({ payload: { ok: true } }); } };
   function sample(turer, o){ window.__fragor = (window.__fragor||[]).concat([turer]); var svar = 'Börja med $\\\\vek{u} \\\\bullet \\\\vek{v}$ och se s. 5 och video V1 1:30.\\n\\n- steg ett\\n- steg två';
     return new Promise(function(res){ var i = 0; var t = setInterval(function(){ i += 12; if (o && o.onText) o.onText({ text: svar.slice(0, i), delta: '' }); if (i >= svar.length) { clearInterval(t); res({ text: svar, truncated: false }); } }, 10); }); }
   window.__lager = lager;
-  window.claude = { use: function(n){ return Promise.resolve(n === 'db' ? db : n === 'sample' ? sample : null); } };
+  window.claude = { use: function(n){ return Promise.resolve(n === 'db' ? db : n === 'sample' ? sample : n === 'mcp' ? mcp : null); } };
 })();`;
 
 (async () => {
@@ -69,9 +71,9 @@ const LATSAS = `
   t = await text();
   kolla(/Tentakärnan/.test(t) && /M1/.test(t) && /M3/.test(t), 'Tentakärnan listar metoderna');
   kolla(/Räkneregler/.test(t), 'räknereglerna finns');
-  kolla(!(await page.$('#metoddetalj')) && (await page.$$('a.metodrad')).length === 3, 'Metodlistan ensam, utan pluggvy (pluggvy 07)');
+  kolla(!(await page.$('#metoddetalj')) && (await page.$$('a.metodrad')).length === 4, 'Metodlistan ensam, utan pluggvy (pluggvy 07)');
   kolla(await page.$('[data-karnaordning="vikt"][aria-pressed="true"]') && !(await page.$('.metodlista .metodgrupp')), 'förvalt: efter vikt, utan grupprubriker');
-  kolla((await page.$$('.metodrad .metodstapel i')).length === 3, 'en stapel per metod');
+  kolla((await page.$$('.metodrad .metodstapel i')).length === 4, 'en stapel per metod');
   await page.click('[data-karnaordning="amne"]'); await page.waitForTimeout(150);
   kolla((await page.$$('.metodlista .metodgrupp')).length === 2 && await page.evaluate(() => localStorage.getItem('kursportal-karna-ordning')) === 'amne', 'per ämne: grupperna och valet sparas');
   await page.click('[data-karnaordning="vikt"]'); await page.waitForTimeout(150);
@@ -93,9 +95,9 @@ const LATSAS = `
   }
   kolla(/Tenta 26-01-15/.test(await page.innerText('#metoddetalj')), 'fliken Tenta visar tentauppgiften');
   {
-    const g = await page.innerText('#metoddetalj .pvgrannar'), m = /(\d) av 3/.exec(g), plats = m && +m[1];
+    const g = await page.innerText('#metoddetalj .pvgrannar'), m = /(\d) av 4/.exec(g), plats = m && +m[1];
     const nasta = await page.$('#metoddetalj .pvgrannar a[aria-label^="Nästa"]'), fore = await page.$('#metoddetalj .pvgrannar a[aria-label^="Föregående"]');
-    kolla(plats && (plats === 1) === !fore && (plats === 3) === !nasta, 'plats ' + g.replace(/\s+/g, ' ') + ': pilar bara inåt');
+    kolla(plats && (plats === 1) === !fore && (plats === 4) === !nasta, 'plats ' + g.replace(/\s+/g, ' ') + ': pilar bara inåt');
     const ga = nasta || fore, mal = await ga.getAttribute('href');
     await ga.click(); await page.waitForTimeout(150);
     kolla(await page.evaluate(() => location.hash) === mal && (await page.getAttribute('[data-flik="steg"]', 'aria-selected')) === 'true', 'nästa/föregående byter metod och nollställer fliken');
@@ -326,6 +328,26 @@ const LATSAS = `
   kolla(/Originalet/.test(await page.innerText('#visare')), 'originalet öppnas stort');
   await page.keyboard.press('Escape'); await page.waitForTimeout(60);
 
+  // Läs först och tomma flikar (pluggvy 09)
+  await gaTill('#k-M1'); await page.click('[data-flik="las"]'); await page.waitForTimeout(80);
+  kolla(/Läs först/i.test(await page.innerText('#metoddetalj .pvpanel')) && JSON.stringify(await page.$$eval('#metoddetalj .lasf .lask b', (b) => b.map((x) => x.textContent))) === '["Sats 1.3"]', 'Läs först: varför-källan Sats 1.3');
+  kolla(await page.$eval('[data-lasalla]', (b) => b.getAttribute('aria-expanded')) === 'false' && /Resten av avsnitt 1\.2 \(1 ruta\)/.test(await page.innerText('[data-lasalla]')) && await page.$('#metoddetalj .pvpanel a[href="#a-1.2"]') !== null && await page.$('#lasrest-M1') === null && !/Definition 1\.2/.test(await page.innerText('#metoddetalj .pvpanel')), 'resten hopfällt med antal; avsnittslänken med sidor syns ändå');
+  kolla(await page.$eval('[data-lasalla]', (b) => b.getAttribute('aria-controls')) === 'lasrest-M1', 'Läs: fällknappen styr resten (aria-controls)');
+  await page.click('[data-lasalla]'); await page.waitForTimeout(80);
+  kolla(await page.$eval('[data-lasalla]', (b) => b.getAttribute('aria-expanded')) === 'true' && await page.$('#metoddetalj .pvpanel a[href="#a-1.2"]') !== null &&
+    JSON.stringify(await page.$$eval('#lasrest-M1 .chip', (c) => c.map((x) => x.textContent))) === '["Definition 1.2 · Skalärprodukt"]' && await page.$('#lasrest-M1 a') === null, 'utfällt: resten som chips, utan dubbletter och utan textlänkar');
+  await page.click('#lasrest-M1 .chip[data-sida="4"]'); await page.waitForTimeout(150);
+  kolla(!(await page.$eval('#visare', (v) => v.hidden)) && /4/.test(await page.innerText('#visare')), 'chipet öppnar boksidan');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(60);
+  await page.click('#metoddetalj .lasf .lask'); await page.waitForTimeout(150);
+  kolla(!(await page.$eval('#visare', (v) => v.hidden)) && /5/.test(await page.innerText('#visare')), 'Läs först öppnar boksidan');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(60);
+  kolla(/^1$/.test((await page.innerText('#metoddetalj .seg [data-flik="las"] .n')).trim()), 'Läs-fliken räknar Läs först');
+  await gaTill('#k-M2'); await gaTill('#k-M1'); await page.click('[data-flik="las"]'); await page.waitForTimeout(80);
+  kolla(await page.$eval('[data-lasalla]', (b) => b.getAttribute('aria-expanded')) === 'false', 'Läs fälls ihop igen vid byte av metod');
+  await gaTill('#k-M3'); await page.click('[data-flik="titta"]'); await page.waitForTimeout(60);
+  kolla(/Inga videor kopplade\./.test(await page.innerText('#metoddetalj .pvpanel .pvtom')) && !(await page.$('#metoddetalj .pvpanel [data-bygg]')), 'Titta verkligen tom: kort text utan knapp');
+
   // Adams val 2026-11-02: tillbaka, lektionsuppgifter, direkt till satsen, 3D
   await gaTill('#k-M1');
   await page.click('[data-flik="ova"]'); await page.waitForTimeout(60);
@@ -461,6 +483,60 @@ const LATSAS = `
   kolla(await p3.$eval('.vradhuv', (b) => b.getAttribute('aria-expanded')) === 'true', 'raden förblir utfälld efter valet');
   await p3.reload(); await p3.waitForTimeout(500);
   kolla(/^1 sak/.test(await p3.innerText('.vradhuv')), 'valet gäller efter omladdning');
+
+  // Metod i ett kapitel som inte är byggt (pluggvy 09): fixturens M4 i 2.3 utan innehåll, kapitel 2 inte inläst enligt
+  // statusdokumentet, obesvarade videoförslag i 2.3 (ett också i 2.2). Byggknappens flöde (bekräfta, startad) prövas i underbygget.js.
+  const lagerM4 = { 'installning/bygg': { trigger: 'trig_x', sida: 'https://claude.ai/artifact/MinaKurserTest1', kurs: 'kurs-ab1', motor: 'm' },
+    'innehall/status': { klar: false, kapitel: [1, 2], tentor: [1, 1], blad: [0, 0] },
+    'innehall/videor-kap2': { typ: 'videor', kapitel: '2', sokt: '2026-12-01T10:00:00Z', videor: [
+      { id: 'forslag0091', titel: 'Påhittat förslag ett', kanal: 'Kanal', avsnitt: ['2.3'], skal: 'Passar.', langd: '5:00', kalla: 'webb', foreslagen: '2026-12-01T10:00:00Z' },
+      { id: 'forslag0092', titel: 'Påhittat förslag två', kanal: 'Kanal', avsnitt: ['2.2', '2.3'], skal: 'Passar.', langd: '6:00', kalla: 'webb', foreslagen: '2026-12-01T10:00:00Z' }] } };
+  for (const w of [1280, 390]) {
+    const p4 = await browser.newPage({ viewport: { width: w, height: 844 } });
+    p4.on('pageerror', (e) => sidfel.push('obyggt ' + w + ': ' + e));
+    await p4.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+    await p4.addInitScript((l) => { if (!sessionStorage.getItem('__lager')) sessionStorage.setItem('__lager', JSON.stringify(l)); }, lagerM4);
+    await p4.goto(bas + '#k-M4'); await p4.waitForTimeout(600);
+    const panel = () => p4.innerText('#metoddetalj .pvpanel'), bred = () => p4.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    const knapp = async () => ((await p4.$$eval('#metoddetalj .pvpanel [data-bygg]', (b) => b.map((x) => x.textContent.trim()))).join('|'));
+    kolla(/Påhittad metod utan innehåll/.test(await p4.innerText('#metoddetalj h1')), w + ': M4 öppnas');
+    if (w > 500) kolla(JSON.stringify(await p4.$$eval('#metoddetalj .seg .n', (n) => n.map((x) => x.textContent))) === '["–","0","2","–","–"]', w + ': flikarna: – för det som kommer med kapitlet (' + await p4.$$eval('#metoddetalj .seg .n', (n) => n.map((x) => x.textContent).join(' ')) + ')');
+    kolla(await p4.$('#metoddetalj .seg [title]') === null, w + ': flikraden har inga title-attribut');
+    kolla(/Kapitel 2 är inte inläst än\./.test(await panel()) && await knapp() === 'Bygg kapitel 2' && await p4.$('#metoddetalj .pvpanel .pvtom .ic') !== null, w + ': Steg: samma tomruta med ikon och knappen Bygg kapitel 2');
+    for (const fl of ['ova', 'tenta']) {
+      await p4.click('[data-flik="' + fl + '"]'); await p4.waitForTimeout(80);
+      kolla(/Innehållet kommer när kapitel 2 byggs\./.test(await panel()) && await knapp() === 'Bygg kapitel 2' && !/Inga/.test(await panel()), w + ': ' + fl + ': kommer när kapitel 2 byggs, med byggknappen');
+      kolla(await bred() <= 1, w + ': ' + fl + ' inte bredare än skärmen');
+    }
+    await p4.click('[data-flik="titta"]'); await p4.waitForTimeout(80);
+    kolla(/2 videoförslag till avsnitt 2\.3 väntar på svar\./.test(await panel()) && JSON.stringify(await p4.$$eval('#metoddetalj .pvpanel a[data-rulla]', (a) => a.map((x) => x.getAttribute('href')))) === '["#a-2.3"]', w + ': Titta: antal förslag (varje en gång) och länk till avsnittet');
+    kolla(await bred() <= 1, w + ': Titta inte bredare än skärmen');
+    await p4.click('#metoddetalj .pvpanel a[href="#a-2.3"]'); await p4.waitForTimeout(400);
+    kolla(await p4.evaluate(() => { const t = document.getElementById('titta-2.3'); if (!t) return false; const r = t.getBoundingClientRect(); return location.hash === '#a-2.3' && window.scrollY > 0 && r.top >= -2 && r.top < window.innerHeight / 2; }), w + ': länken landar vid Titta på avsnittssidan');
+    kolla(await p4.evaluate(() => document.activeElement === document.querySelector('#titta-2\\.3 h2')), w + ': fokus på Tittas rubrik');
+    await p4.goBack(); await p4.waitForTimeout(300); await p4.goForward(); await p4.waitForTimeout(400);
+    kolla(await p4.evaluate(() => window.scrollY === 0), w + ': samma sida igen utan länken: överst');
+    await p4.goto(bas + '#k-M4'); await p4.waitForTimeout(400);
+    await p4.click('[data-flik="las"]'); await p4.waitForTimeout(80);
+    kolla((await p4.innerText('#metoddetalj .pvpanel .pvtom')).trim() === 'Avsnittet har inga satser, definitioner eller exempel.' && await p4.$('#metoddetalj .pvpanel a[href="#a-2.3"]') !== null, w + ': Läs utan rutor: exakt text och avsnittet');
+    await p4.close();
+  }
+
+  // Förslag i två avsnitt (granskning 09): M4 kopplad till 2.2 och 2.3 genom ett karna-dokument, förslag i båda.
+  {
+    const karna = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'fixtur', 'kurs', 'karna.json'), 'utf8'));
+    karna.metoder.forEach((o) => { if (o.id === 'M4') o.avsnitt = ['2.2', '2.3']; });
+    const p5 = await browser.newPage({ viewport: { width: 1280, height: 844 } });
+    p5.on('pageerror', (e) => sidfel.push('två avsnitt: ' + e));
+    await p5.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+    await p5.addInitScript((l) => { if (!sessionStorage.getItem('__lager')) sessionStorage.setItem('__lager', JSON.stringify(l)); }, Object.assign({ 'innehall/karna': { typ: 'karna', karna } }, lagerM4));
+    await p5.goto(bas + '#k-M4'); await p5.waitForTimeout(600); await p5.click('[data-flik="titta"]'); await p5.waitForTimeout(80);
+    kolla(/2 videoförslag till avsnitt 2\.2 och 2\.3 väntar på svar\./.test(await p5.innerText('#metoddetalj .pvpanel')) &&
+      JSON.stringify(await p5.$$eval('#metoddetalj .pvpanel a[data-rulla]', (a) => a.map((x) => x.getAttribute('href')))) === '["#a-2.2","#a-2.3"]', 'Titta: förslag i två avsnitt, en länk per avsnitt');
+    await p5.click('[data-flik="las"]'); await p5.waitForTimeout(80);
+    kolla(!/har inga satser/.test(await p5.innerText('#metoddetalj .pvpanel')), 'Läs: avsnitt 2.2 har en ruta, så inget tomläge');
+    await p5.close();
+  }
 
   // Utan claude: sidan fungerar ändå
   const p2 = await browser.newPage();

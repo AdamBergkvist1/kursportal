@@ -10,7 +10,8 @@
    "rubrik": "Ekvationssystem",
    "metoder": [
     "M2",
-    "M3"
+    "M3",
+    "M4"
    ]
   }
  ],
@@ -301,6 +302,17 @@
    "kontroll": {
     "auto": true,
     "granskad": "2026-11-02"
+   }
+  },
+  {
+   "id": "M4",
+   "namn": "Påhittad metod utan innehåll",
+   "avsnitt": [
+    "2.3"
+   ],
+   "tentor": [],
+   "kontroll": {
+    "granskad": "2026-12-07"
    }
   }
  ],

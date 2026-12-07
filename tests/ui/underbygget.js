@@ -282,8 +282,19 @@ const SKAL = (x) => '<!doctype html><html><head><meta charset=utf8><meta name=vi
   // Steg i en metod vars kapitel inte är inläst (pluggvy 08): beskedet och byggknappen som förut, ingen tom tidslinje
   await gaTill('#k-M9'); await page.waitForTimeout(150);
   const st9 = await page.innerText('#metoddetalj .pvpanel');
-  kolla(/Kapitel 2 är inte inläst än/.test(st9) && /Bygg kapitel 2 nu/.test(st9) && !(await page.$('#metoddetalj .stegkort')), 'Steg: kapitel inte inläst ger beskedet och byggknappen (390 px)');
+  kolla(/Kapitel 2 är inte inläst än/.test(st9) && /Bygg kapitel 2(?! nu)/.test(st9) && !(await page.$('#metoddetalj .stegkort')), 'Steg: kapitel inte inläst ger beskedet och byggknappen (390 px)');
   kolla(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'Steg utan inläst kapitel: ingen sidledsscroll på mobil');
+  // Tom flik i ett obyggt kapitel (pluggvy 09): byggknappen som de andra, bekräfta och sedan startad
+  await page.click('[data-flik="ova"]'); await page.waitForTimeout(100);
+  const ova9 = () => page.innerText('#metoddetalj .pvpanel');
+  kolla(/Innehållet kommer när kapitel 2 byggs\./.test(await ova9()) && (await page.innerText('#metoddetalj .pvpanel [data-bygg]')).trim() === 'Bygg kapitel 2', 'Öva: kommer när kapitel 2 byggs, med byggknappen');
+  const n9 = await page.evaluate(() => window.__anrop.length);
+  await page.click('#metoddetalj .pvpanel [data-bygg]'); await page.waitForTimeout(100);
+  kolla(/Bekräfta: bygg kapitel 2/.test(await ova9()) && await page.$('#metoddetalj .pvpanel [data-byggavbryt]') !== null && (await page.evaluate(() => window.__anrop.length)) === n9, 'Öva: byggknappen frågar först (bekräfta, avbryt)');
+  await page.click('#metoddetalj .pvpanel [data-bygg]'); await page.waitForTimeout(250);
+  const a9 = await page.evaluate(() => window.__anrop.slice(-1)[0]);
+  kolla((await page.evaluate(() => window.__anrop.length)) === n9 + 1 && a9.tool === 'fire_trigger' && JSON.stringify(JSON.parse(a9.input.text).kapitel) === '["2"]', 'Öva: bekräftat startar bygget av kapitel 2');
+  kolla(/Bygget är startat/.test(await ova9()), 'Öva: fliken säger att bygget är startat');
 
   kolla(sidfel.length === 0, 'sidfel: ' + sidfel.join(' | '));
   console.log(ok + ' ok, ' + fel + ' fel');
