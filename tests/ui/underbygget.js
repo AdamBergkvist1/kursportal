@@ -279,6 +279,12 @@ const SKAL = (x) => '<!doctype html><html><head><meta charset=utf8><meta name=vi
   await page.setViewportSize({ width: 390, height: 800 }); await gaTill('#start'); await page.waitForTimeout(150);
   kolla(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'ingen sidledsscroll på mobil');
 
+  // Steg i en metod vars kapitel inte är inläst (pluggvy 08): beskedet och byggknappen som förut, ingen tom tidslinje
+  await gaTill('#k-M9'); await page.waitForTimeout(150);
+  const st9 = await page.innerText('#metoddetalj .pvpanel');
+  kolla(/Kapitel 2 är inte inläst än/.test(st9) && /Bygg kapitel 2 nu/.test(st9) && !(await page.$('#metoddetalj .stegkort')), 'Steg: kapitel inte inläst ger beskedet och byggknappen (390 px)');
+  kolla(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'Steg utan inläst kapitel: ingen sidledsscroll på mobil');
+
   kolla(sidfel.length === 0, 'sidfel: ' + sidfel.join(' | '));
   console.log(ok + ' ok, ' + fel + ' fel');
   await browser.close(); server.close(); fs.rmSync(tmp, { recursive: true, force: true });

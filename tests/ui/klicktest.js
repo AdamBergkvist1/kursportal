@@ -118,6 +118,65 @@ const LATSAS = `
   await page.click('#metoddetalj [data-stj]'); await page.waitForTimeout(60);
   kolla(await page.$('#metoddetalj [data-stj][aria-pressed="true"]'), 'stjärnmärk en metod');
 
+  // Steg pedagogiskt uppdelat (pluggvy 08): tidslinje, varför/fallgrop vid steget, Därför hopfällt, exemplets kort, Börja om
+  const stegKoll = async (bredd) => {
+    await gaTill('#karna'); await gaTill('#k-M1');
+    const sk = await page.evaluate(() => {
+      const k = document.querySelector('#metoddetalj .pvpanel .stegkort'); if (!k) return null;
+      const li = [...k.querySelectorAll('ol.tl > li')];
+      return { rubrik: k.querySelector('.sh h2').textContent, antal: li.length, nr: li.map((l) => l.querySelector('.nr').textContent).join(''),
+        v: li.map((l) => !!l.querySelector('.stegruta.varfor')), f: li.map((l) => !!l.querySelector('.stegruta.fallgrop')), vtext: (li[0].querySelector('.stegruta.varfor') || {}).textContent || '',
+        fkatex: !!(li[1] && li[1].querySelector('.stegruta.fallgrop .katex')),
+        sist: [...k.children].slice(-2).map((e) => e.textContent), linje: getComputedStyle(li[0], '::before').width };
+    });
+    kolla(sk && sk.rubrik === 'Gör så här' && sk.antal === 3 && sk.nr === '123' && sk.linje === '2px', bredd + ': kortet Gör så här med numrerad tidslinje');
+    kolla(sk && sk.v.join() === 'true,false,false' && sk.f.join() === 'false,true,false' && /Varför: Skalärprodukten/.test(sk.vtext), bredd + ': varför och fallgrop vid sitt steg, text-steg utan');
+    kolla(sk && sk.fkatex, bredd + ': matten i fallgropsrutan ritas (KaTeX)');
+    kolla(sk && /^Vanligaste misstaget:/.test(sk.sist[0]) && /^Din fälla:/.test(sk.sist[1]), bredd + ': vanligaste misstaget och Din fälla sist i samma kort');
+    kolla(await page.$eval('#metoddetalj [data-dfor]', (b) => b.getAttribute('aria-expanded')) === 'false' && !/Formeln är Sats 1\.3/.test(await page.innerText('#metoddetalj')), bredd + ': Därför fungerar det hopfällt från början');
+    kolla(await page.$('#metoddetalj .dfor .sh > h2 > button[data-dfor]') !== null && await page.$('#metoddetalj .dfor .sh > .shkalla button.kalla[data-sida]') !== null, bredd + ': Därför: fällknappen i en h2, källknappen i rubrikraden även hopfällt');
+    await page.click('#metoddetalj [data-dfor]'); await page.waitForTimeout(80);
+    kolla(await page.evaluate(() => document.activeElement && document.activeElement.hasAttribute('data-dfor')), bredd + ': Därför: fokus kvar på fällknappen');
+    kolla(await page.$eval('#metoddetalj [data-dfor]', (b) => b.getAttribute('aria-expanded')) === 'true' && /Formeln är Sats 1\.3/.test(await page.innerText('#metoddetalj .dfor')) && await page.$('#metoddetalj .dfor button.kalla[data-sida]') !== null, bredd + ': Därför fälls ut med text och källknapp');
+    kolla(await page.$eval('#metoddetalj [data-dfor]', (b) => { const id = b.getAttribute('aria-controls'), m = id && document.getElementById(id); return !!m && m.closest('.dfor') !== null; }), bredd + ': Därför: aria-controls pekar på den utfällda texten');
+    await page.click('#metoddetalj .dfor button.kalla'); await page.waitForTimeout(300);
+    kolla(await page.evaluate(() => !document.getElementById('visare').hidden), bredd + ': källknappen öppnar boksidan');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+    kolla(await page.$('#metoddetalj section.kort.ex .sh h2') !== null && await page.$('#metoddetalj .ex .lagen [aria-pressed="true"]') !== null && await page.$('#metoddetalj .ex .uppg') !== null, bredd + ': exemplet i eget kort med lägen och uppgift');
+    // Börja om i läget Steg för steg
+    await page.click('[data-exalla="M1"]'); await page.waitForTimeout(80);
+    kolla(await page.$('#metoddetalj .ex .svar') !== null && await page.$('[data-exom="M1"]') !== null && !(await page.$('[data-exsteg="M1"]')), bredd + ': alla steg visade: svar och ↺ Börja om');
+    kolla(await page.$('#metoddetalj .ex .svar .katex') !== null, bredd + ': svaret i exemplet ritas (KaTeX)');
+    await page.click('[data-exom="M1"]'); await page.waitForTimeout(80);
+    kolla(await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-exsteg') === 'M1'), bredd + ': Börja om: fokus på Nästa steg');
+    kolla((await page.$$('#metoddetalj .exsteg:not(.dolt)')).length === 1 && await page.$('[data-exsteg="M1"]') !== null && await page.$('[data-exlage="M1|visa"][aria-pressed="true"]') !== null, bredd + ': Börja om i Steg för steg: första steget igen, samma läge');
+    // Börja om i läget Öva två sista
+    await page.click('[data-exlage="M1|2"]'); await page.waitForTimeout(60);
+    kolla(await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-exlage') === 'M1|2'), bredd + ': byte av läge: fokus på det valda läget');
+    await page.click('[data-exsteg="M1"]'); await page.waitForTimeout(60); await page.click('[data-exsteg="M1"]'); await page.waitForTimeout(60);
+    kolla(await page.$('[data-exom="M1"]') !== null, bredd + ': öva två sista: Börja om när allt visas');
+    await page.click('[data-exom="M1"]'); await page.waitForTimeout(80);
+    kolla((await page.$$('#metoddetalj .exsteg:not(.dolt)')).length === 1 && await page.$('#metoddetalj .exsteg.dolt') !== null && await page.$('[data-exlage="M1|2"][aria-pressed="true"]') !== null && !(await page.$('#metoddetalj .ex .svar')), bredd + ': Börja om i Öva två sista: två steg dolda igen, samma läge');
+    await page.click('[data-exalla="M1"]'); await page.waitForTimeout(80);
+    const rull = await page.evaluate(() => {
+      const r = [...document.querySelectorAll('#metoddetalj .pvpanel *')].filter((e) => { const c = getComputedStyle(e); return /auto|scroll/.test(c.overflowX) || /auto|scroll/.test(c.overflowY); });
+      return { lodrat: r.filter((e) => e.scrollHeight - e.clientHeight > 1 && getComputedStyle(e).overflowY !== 'hidden').map((e) => e.className), sidled: r.filter((e) => e.scrollWidth - e.clientWidth > 1).length };
+    });
+    kolla(rull.lodrat.length === 0, bredd + ': ingen lodrät list i Steg (' + rull.lodrat.join(' ') + ')');
+    if (bredd === '390') kolla(rull.sidled >= 1, '390: den breda formeln rullar i sidled i sin ruta');
+    const br = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    kolla(br <= 1, bredd + ': Steg inte bredare än skärmen (' + br + ' px)');
+    await page.click('[data-exlage="M1|visa"]'); await page.waitForTimeout(60);
+  };
+  await stegKoll('dator');
+  await page.setViewportSize({ width: 390, height: 844 }); await stegKoll('390'); await page.setViewportSize({ width: 1280, height: 860 });
+  // Därför fälls ihop vid byte av metod: fäll ut, byt metod och tillbaka, kontrollera hopfällt
+  await gaTill('#k-M1');
+  if (await page.$eval('#metoddetalj [data-dfor]', (b) => b.getAttribute('aria-expanded')) === 'false') { await page.click('#metoddetalj [data-dfor]'); await page.waitForTimeout(80); }
+  kolla(await page.$eval('#metoddetalj [data-dfor]', (b) => b.getAttribute('aria-expanded')) === 'true', 'Därför utfällt före metodbytet');
+  await gaTill('#k-M2'); await gaTill('#k-M1');
+  kolla(await page.$eval('#metoddetalj [data-dfor]', (b) => b.getAttribute('aria-expanded')) === 'false' && !/Formeln är Sats 1\.3/.test(await page.innerText('#metoddetalj')), 'ny metod: Därför fungerar det hopfällt igen');
+
   // Gamla tentor och tentauppgift
   await gaTill('#tentor');
   kolla(/Uppgift 1/.test(await text()), 'tentalistan');

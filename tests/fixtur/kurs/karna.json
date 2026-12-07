@@ -25,9 +25,15 @@
    "givet": "Två vektorer $\\vek{u}, \\vek{v} \\neq \\vek{0}$.",
    "sokt": "Vinkeln $\\theta$ mellan dem.",
    "steg": [
-    "Räkna $\\vek{u} \\bullet \\vek{v}$ koordinatvis.",
-    "Räkna längderna $|\\vek{u}|$ och $|\\vek{v}|$.",
-    "Sätt in i $\\cos\\theta = \\frac{\\vek{u} \\bullet \\vek{v}}{|\\vek{u}||\\vek{v}|}$ och lös ut $\\theta$."
+    {
+     "text": "Räkna $\\vek{u} \\bullet \\vek{v}$ koordinatvis: ${\\vek{u} \\bullet \\vek{v} = u_1 v_1 + u_2 v_2 + u_3 v_3 + u_4 v_4 + u_5 v_5 + u_6 v_6 + u_7 v_7 + u_8 v_8}.$",
+     "varfor": "Skalärprodukten är summan av produkterna av koordinaterna."
+    },
+    {
+     "text": "Räkna längderna $|\\vek{u}|$ och $|\\vek{v}|$.",
+     "fallgrop": "Att glömma roten: $|\\vek{u}|^2$ är inte längden."
+    },
+    "Sätt in i $\\cos\\theta = \\frac{\\vek{u} \\bullet \\vek{v}}{|\\vek{u}||\\vek{v}|}$ och lös ut $\\theta.$"
    ],
    "varfor": {
     "text": "Formeln är Sats 1.3.",
@@ -36,7 +42,9 @@
     }
    },
    "fallgrop": "Att glömma att dela med båda längderna.",
-   "fallor_fran_dig": [],
+   "fallor_fran_dig": [
+    "Att svara i grader när frågan vill ha radianer."
+   ],
    "exempel": {
     "uppgift": "Bestäm vinkeln mellan $(3, 0)$ och $(1, 1)$.",
     "steg": [

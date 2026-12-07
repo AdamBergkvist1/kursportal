@@ -162,6 +162,12 @@ En regel i `regler`: `grupp` (ämnet), `regel` (formeln), `karna` (en regel att 
 bland `metoder`, dubbletter och fältet om det blir tomt; regler utan fältet går igenom oförändrade och visas utan
 raden "Används i". Inget uppdrag i körningen skriver regler i dag (LA2:s är gjorda i chatt).
 
+Ett steg i `steg` är en text, eller ett objekt `{"text": "…", "varfor": "…", "fallgrop": "…"}` där `varfor` och
+`fallgrop` är valfria (pluggvy 08). Pluggvyn visar dem vid steget i tidslinjen; text-steg visas som förut. Ett
+objektsteg utan `text` hoppas över. Metodens `fallgrop` (vanligaste misstaget) och `varfor` gäller hela metoden.
+Körningens kontroll av kapitlet (`karna_kapitel_kontroll` i `bygg/grund.py`) tar än så länge bara textsteg: ett
+objektsteg tas bort där, så inget uppdrag i körningen kan skriva objektsteg ännu.
+
 Ersätter både metodboken och tentakarna.json. `ova` = bokens uppgifter för fliken Öva,
 `tentor` = fliken Tenta, `videor` = fliken Titta, avsnitten = fliken Läs.
 

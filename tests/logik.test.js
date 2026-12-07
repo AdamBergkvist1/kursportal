@@ -874,3 +874,52 @@ test('metodernas id (pluggvy 13): hänvisningar i texten till gamla id översät
   const n = { grupper: [{ rubrik: 'G', metoder: ['M1'] }], metoder: [{ id: 'M1', namn: 'x', avsnitt: ['1.1'], tentor: [], nar: 'Kretsen K1.' }] };
   assert.strictEqual(L.index(Object.assign({}, D, { karna: n })).metoder.M1.nar, 'Kretsen K1.', 'ny data rörs inte');
 });
+
+test('exempelStart (pluggvy 08): Börja om ger början i samma läge', () => {
+  // Steg för steg: första steget syns. Öva: de dolda stegen döljs igen.
+  assert.strictEqual(L.synligaSteg(3, 'visa', L.exempelStart('visa')), 1, 'steg för steg börjar med första steget');
+  assert.strictEqual(L.synligaSteg(3, 1, L.exempelStart(1)), 2, 'öva sista steget: sista dolt igen');
+  assert.strictEqual(L.synligaSteg(3, 2, L.exempelStart(2)), 1, 'öva två sista: två dolda igen');
+  assert.strictEqual(L.synligaSteg(3, 3, L.exempelStart(3)), 0, 'öva hela: inget steg syns');
+});
+
+test('exempelKanBorjaOm (pluggvy 08): Börja om bara när början döljer något', () => {
+  assert.strictEqual(L.exempelKanBorjaOm(1, 'visa'), false, 'ett steg, steg för steg: början visar allt');
+  assert.strictEqual(L.exempelKanBorjaOm(1, 3), true, 'ett steg, öva själv: steget döljs igen');
+  assert.strictEqual(L.exempelKanBorjaOm(3, 'visa'), true, 'tre steg, steg för steg: bara första steget i början');
+  assert.strictEqual(L.exempelKanBorjaOm(3, 1), true, 'öva sista steget');
+});
+
+test('metodSteg (pluggvy 08): steg som text eller objekt med varför och fallgrop', () => {
+  const o = { steg: ['Räkna $a$.', { text: 'Dela med $b$.', varfor: 'Annars fel längd.', fallgrop: 'Att dela med noll.' }, { text: 'Svara.', varfor: ' ' }, { text: 'Bara text.', fallgrop: '' }] };
+  assert.deepStrictEqual(L.metodSteg(o), [
+    { text: 'Räkna $a$.', varfor: null, fallgrop: null },
+    { text: 'Dela med $b$.', varfor: 'Annars fel längd.', fallgrop: 'Att dela med noll.' },
+    { text: 'Svara.', varfor: null, fallgrop: null },
+    { text: 'Bara text.', varfor: null, fallgrop: null }
+  ]);
+  assert.deepStrictEqual(L.metodSteg({}), [], 'utan steg');
+  assert.deepStrictEqual(L.metodSteg({ steg: [{ varfor: 'x' }, '', null] }), [], 'steg utan text hoppas över');
+});
+
+test('metodSteg (pluggvy 08): sökningen och samtalet läser texten i objektsteg', () => {
+  const D2 = JSON.parse(JSON.stringify(D));
+  D2.karna.metoder[0].steg = [{ text: 'Räkna kvasiprodukten.', varfor: 'Ett skäl.' }];
+  const J = L.index(D2);
+  const t = L.sok(L.sokIndex(J), 'kvasiprodukten');
+  assert.ok(t.some((g) => g.traffar.some((x) => x.hash === '#k-M1')), 'metoden hittas på stegets text');
+  assert.ok(!JSON.stringify(t).includes('[object Object]'));
+  const c = L.avsnittsFraga(J, '1.2', [], 'x')[0].content;
+  assert.match(c, /M1 [^\n]*: Räkna kvasiprodukten\./, 'samtalet får stegets text');
+  assert.ok(!c.includes('[object Object]'));
+});
+
+test('metodInlast och metodFlikar (pluggvy 08): steg utan text räknas inte', () => {
+  const J = karnaKurs();
+  J.metoder.M4.steg = [{ varfor: 'Bara ett skäl.' }, '', { text: ' ' }];
+  assert.ok(!L.metodInlast(J.metoder.M4), 'bara tomma steg: inte inläst');
+  assert.strictEqual(L.metodFlikar(J, J.metoder.M4)[0].antal, 0, 'fliken Steg räknar 0');
+  J.metoder.M4.steg.push({ text: 'Räkna.', fallgrop: 'x' });
+  assert.ok(L.metodInlast(J.metoder.M4));
+  assert.strictEqual(L.metodFlikar(J, J.metoder.M4)[0].antal, 1, 'ett steg med text');
+});

@@ -488,7 +488,7 @@
   function sokIndex(I) {
     var e = [], lagg = function (typ, titel, text, hash) { e.push({ typ: typ, titel: titel, hash: hash, n: sokNorm(titel), t: sokNorm(text) }); };
     I.avsnittOrdning.forEach(function (nr) { lagg('avsnitt', nr + ' ' + I.avsnitt[nr].titel, '', '#a-' + nr); });
-    I.metodOrdning.forEach(function (id) { var o = I.metoder[id]; lagg('metod', id + ' ' + o.namn, [o.nar, o.givet, o.sokt].concat(o.steg || []).join(' '), '#k-' + id); });
+    I.metodOrdning.forEach(function (id) { var o = I.metoder[id]; lagg('metod', id + ' ' + o.namn, [o.nar, o.givet, o.sokt].concat(metodSteg(o).map(function (s) { return s.text; })).join(' '), '#k-' + id); });
     I.rutor.forEach(function (r) { lagg('ruta', r.typ + ' ' + r.nr + ' ' + (r.namn || ''), '', '#a-' + r.avsnitt); });
     Object.keys(I.uppgifter).forEach(function (nr) { lagg('uppgift', 'Uppgift ' + nr, I.uppgifter[nr].text, '#u-' + nr); });
     I.tentauppgifter.forEach(function (x) { lagg('tenta', 'Tenta ' + x.tenta + ' · ' + x.nr + (x.u.typ ? ' · ' + x.u.typ : ''), x.u.text, '#' + x.nyckel); });
@@ -553,7 +553,7 @@
   function avsnittsHuvud(I, nr) {
     var a = I.avsnitt[nr]; if (!a) return '';
     var r = I.rutorI(nr).map(function (x) { return x.typ + ' ' + x.nr + (x.namn ? ' (' + x.namn + ')' : '') + ', s. ' + x.sida; });
-    var met = I.metoderFor(nr).map(function (o) { return o.id + ' ' + o.namn + ': ' + (o.steg || []).join(' '); });
+    var met = I.metoderFor(nr).map(function (o) { return o.id + ' ' + o.namn + ': ' + metodSteg(o).map(function (s) { return s.text; }).join(' '); });
     var v = videoLista(I, nr).map(function (x) { return x.etikett + ': ' + x.titel + (x.nedslag.length ? ' (' + x.nedslag.map(function (n) { return n.tid + ' ' + n.etikett; }).join(', ') + ')' : ''); });
     return '=== AVSNITT ' + nr + ' ' + a.titel + (a.sidor ? ' (s. ' + a.sidor[0] + '–' + a.sidor[1] + ')' : '') + ' ===' +
       (r.length ? '\nRutor: ' + r.join('; ') : '') + (met.length ? '\nTentakärnans metoder här:\n' + met.join('\n') : '') + (v.length ? '\nVideor:\n' + v.join('\n') : '');
@@ -651,7 +651,20 @@
     var a = (o.avsnitt || []).map(function (nr) { return I.avsnitt[nr]; }).filter(Boolean)[0];
     return a ? a.kapitel.nr : null;
   }
-  function metodInlast(o) { return (o.steg || []).length > 0; }
+  function metodInlast(o) { return metodSteg(o).length > 0; }
+  // Pluggvy 08: ett steg i karna.json är text eller ett objekt {text, varfor, fallgrop} (varför och fallgrop valfria).
+  // Alla steg blir objekt; tom text hoppas över, tomt varför/fallgrop blir null.
+  function metodSteg(o) {
+    var t = function (x) { return typeof x === 'string' && x.trim() ? x : null; };
+    return (o.steg || []).map(function (s) {
+      return s && typeof s === 'object' ? { text: t(s.text), varfor: t(s.varfor), fallgrop: t(s.fallgrop) } : { text: t(s), varfor: null, fallgrop: null };
+    }).filter(function (s) { return s.text; });
+  }
+  // Pluggvy 08: hur många exempelsteg som är visade när läget börjar (och efter "Börja om"): steg för steg visar
+  // första steget, övningslägena inget av de dolda.
+  function exempelStart(lage) { return lage === 'visa' ? 1 : 0; }
+  // Pluggvy 08: "Börja om" visas bara när början av läget döljer något (n steg i exemplet).
+  function exempelKanBorjaOm(n, lage) { return synligaSteg(n, lage, exempelStart(lage)) < n; }
 
   // Kort 6.7/05 (BESLUT 2026-12-02): varningarna på Start. Varning med känt steg = åtgärd (räknas i raden),
   // utan steg = upplysning ("Om kursen"); upplysning om en viss tenta visas i Gamla tentor, inte här.
@@ -719,7 +732,7 @@
   // Pluggvyns flikar med antal: steg, rutor i metodens avsnitt, videor, bokens uppgifter, tentauppgifter.
   function metodFlikar(I, o) {
     var t = tittaFor(I, o), las = (o.avsnitt || []).reduce(function (s, nr) { return s + I.rutorI(nr).length; }, 0);
-    return [['steg', 'Steg', (o.steg || []).length], ['las', 'Läs', las], ['titta', 'Titta', t.valda.length + t.fler.length],
+    return [['steg', 'Steg', metodSteg(o).length], ['las', 'Läs', las], ['titta', 'Titta', t.valda.length + t.fler.length],
       ['ova', 'Öva', (o.ova || []).length], ['tenta', 'Tenta', (o.tentor || []).length]].map(function (x) { return { id: x[0], namn: x[1], antal: x[2] }; });
   }
   var Logik = { metodGrannar: metodGrannar, metodFlikar: metodFlikar, kartaRad: kartaRad, harKarta: harKarta, KARTTYP: KARTTYP, naturligt: naturligt, index: index, fyllPa: fyllPa, byggrad: byggrad, tentaNyckel: tentaNyckel, lasHash: lasHash, STATUS: STATUS, statusFor: statusFor, sattStatus: sattStatus,
@@ -730,6 +743,6 @@
     sokNorm: sokNorm, sokIndex: sokIndex, sok: sok, SOKRUBRIK: SOKRUBRIK,
     uppgiftsFraga: uppgiftsFraga, avsnittsFraga: avsnittsFraga, LEDTRAD: LEDTRAD, LOSNING: LOSNING, samtalDok: samtalDok,
     tentaVikter: tentaVikter, metodVikter: metodVikter, karnaLista: karnaLista, kapitelSaknas: kapitelSaknas, nastaKapitel: nastaKapitel, inlasta: inlasta, avsnittOlast: avsnittOlast, kapitelLage: kapitelLage, kapitelOlast: kapitelOlast,
-    koTom: koTom, koId: koId, koNamn: koNamn, koLagg: koLagg, koTaBort: koTaBort, koPlats: koPlats, koUpptagen: koUpptagen, koAutoStart: koAutoStart, knappLage: knappLage, byggNotis: byggNotis, metodKapitel: metodKapitel, metodInlast: metodInlast, varningsLage: varningsLage, datumText: datumText, VSTEG: VSTEG, nedrakning: nedrakning, valtTentadatum: valtTentadatum, idagLokal: idagLokal };
+    koTom: koTom, koId: koId, koNamn: koNamn, koLagg: koLagg, koTaBort: koTaBort, koPlats: koPlats, koUpptagen: koUpptagen, koAutoStart: koAutoStart, knappLage: knappLage, byggNotis: byggNotis, metodKapitel: metodKapitel, metodInlast: metodInlast, metodSteg: metodSteg, exempelStart: exempelStart, exempelKanBorjaOm: exempelKanBorjaOm, varningsLage: varningsLage, datumText: datumText, VSTEG: VSTEG, nedrakning: nedrakning, valtTentadatum: valtTentadatum, idagLokal: idagLokal };
   if (typeof module !== 'undefined' && module.exports) module.exports = Logik; else root.Logik = Logik;
 })(this);

@@ -10,7 +10,7 @@
   --bg:#F3F3EF; --yta:#FFFFFF; --yta2:#F6F6F3; --text:#1F2328; --dampad:#4B5563; --svag:#6B7280; --linje:#E2E2DC; --linje2:#ECECE7;
   --accent:#2F5BD3; --accent-mork:#1E3F9E; --accent-ljus:#E6ECFB; --accent-kant:#B9C6EE;
   --sjalv:#1F7A4D; --sjalv-ljus:#F1FAF4; --sjalv-kant:#BFE0CC;
-  --hjalp:#B45309; --hjalp-ljus:#FFF8EF; --hjalp-kant:#F0D9BE;
+  --hjalp:#B45309; --hjalp-ljus:#FFF8EF; --hjalp-kant:#F0D9BE; --hjalp-mork:#7A3A06; --reglage:#E7E7E1;
   --rod:#A3262A; --rod-ljus:#FDECEC;
   --serif:'Source Serif 4',Georgia,serif; --sans:'Public Sans',system-ui,sans-serif; --mono:'IBM Plex Mono',ui-monospace,monospace;
   color-scheme:light;
@@ -89,7 +89,7 @@ main{flex:999 1 560px;min-width:0;padding:36px max(16px,env(safe-area-inset-righ
 .stj{border:0;background:none;cursor:pointer;font-size:20px;line-height:1;color:#B8B8B0;padding:4px}
 .stj[aria-pressed="true"]{color:#D99A00}
 .tagg{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:6px;background:var(--yta2);color:var(--dampad)}
-.vrad{border-radius:12px;background:var(--hjalp-ljus);border:1px solid var(--hjalp-kant);color:#7A3A06}
+.vrad{border-radius:12px;background:var(--hjalp-ljus);border:1px solid var(--hjalp-kant);color:var(--hjalp-mork)}
 .vradhuv{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:8px 10px 8px 16px;border:0;background:none;color:inherit;font:inherit;font-size:15px;font-weight:600;text-align:left;cursor:pointer;border-radius:12px}
 .vradhuv:hover{background:rgba(180,83,9,.05)}.vradtext{flex:1;min-width:0}
 .vchev{flex:none;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:8px;background:#fff;border:1px solid var(--hjalp-kant);transition:transform 200ms ease-out}
@@ -101,7 +101,7 @@ main{flex:999 1 560px;min-width:0;padding:36px max(16px,env(safe-area-inset-righ
 .omkursen{border:1px solid var(--linje);border-radius:12px;background:var(--yta);font-size:14px}
 .omkursen summary{padding:12px 16px;cursor:pointer;font-weight:600;color:var(--dampad)}
 .omkursen ul{margin:0;padding:0 16px 14px 34px;display:flex;flex-direction:column;gap:6px}
-.varning{padding:10px 14px;border-radius:10px;background:var(--hjalp-ljus);border:1px solid var(--hjalp-kant);color:#7A3A06;font-size:14px}
+.varning{padding:10px 14px;border-radius:10px;background:var(--hjalp-ljus);border:1px solid var(--hjalp-kant);color:var(--hjalp-mork);font-size:14px}
 
 /* Start */
 .fortsatt{flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#F4F7FE;border-color:#D6DDF3}
@@ -175,19 +175,40 @@ main{flex:999 1 560px;min-width:0;padding:36px max(16px,env(safe-area-inset-righ
 .gs>.ic{align-self:center;justify-self:center;color:var(--svag)}.gs.lod>.ic{transform:rotate(90deg)}
 .gb{border-radius:12px;padding:11px 14px;display:flex;flex-direction:column;gap:3px;min-width:0;overflow-x:auto;overflow-y:hidden}.gb small{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase}
 .gb.giv{background:var(--accent-ljus);border:1px solid var(--accent-kant)}.gb.giv small{color:var(--accent-mork)}.gb.sok{background:var(--sjalv-ljus);border:1px solid var(--sjalv-kant)}.gb.sok small{color:var(--sjalv)}
-.seg{display:flex;gap:4px;padding:5px;background:#E7E7E1;border-radius:14px;position:sticky;top:0;z-index:5;box-shadow:0 0 0 8px var(--bg)}
-.seg button{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;height:44px;border:0;border-radius:10px;background:none;color:var(--dampad);font-weight:500;font-size:14px;cursor:pointer;min-width:0;transition:background 160ms ease-out}
-.seg button:hover{color:var(--text)}.seg button[aria-selected="true"]{background:var(--yta);color:var(--accent-mork);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.seg{display:flex;gap:4px;padding:5px;background:var(--reglage);border-radius:14px;position:sticky;top:0;z-index:5;box-shadow:0 0 0 8px var(--bg)}
+.seg button,.pluggvy .lagen button{border:0;background:none;color:var(--dampad);cursor:pointer}
+.seg button{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;height:44px;border-radius:10px;font-weight:500;font-size:14px;min-width:0;transition:background 160ms ease-out}
+.seg button:hover,.pluggvy .lagen button:hover{color:var(--text)}.seg button[aria-selected="true"],.pluggvy .lagen button[aria-pressed="true"]{background:var(--yta);color:var(--accent-mork);box-shadow:0 1px 3px rgba(0,0,0,.14)}.seg button[aria-selected="true"]{font-weight:700}
 .seg .n{font:500 11px var(--mono);min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:rgba(0,0,0,.08);display:inline-flex;align-items:center;justify-content:center}
 .seg [aria-selected="true"] .n{background:var(--accent);color:#fff}
 .pvpanel{display:flex;flex-direction:column;gap:14px;min-width:0}
 @container (max-width:560px){.uppdrag{grid-template-columns:1fr}.gs{grid-template-columns:1fr}.gs>.ic{transform:rotate(90deg)}.seg button{flex-direction:column;height:54px;gap:1px;font-size:12px}.seg .n{display:none}.pvhuvud h1{font-size:24px}}
-.steglista{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:6px}
+/* Steg (pluggvy 08): Gör så här som tidslinje, varför och fallgrop vid steget, Därför hopfällt, exemplet i eget kort */
+.pluggvy .sh{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.pluggvy .sh h2{font-size:19px;line-height:1.3;margin:0}
+.pluggvy .ib{width:34px;height:34px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;background:var(--accent-ljus);color:var(--accent-mork);flex:none}
+.pluggvy .ib.g{background:var(--sjalv-ljus);color:var(--sjalv)}
+.pluggvy .nr{width:34px;height:34px;border-radius:50%;background:var(--accent);color:#fff;display:inline-flex;align-items:center;justify-content:center;font:500 15px var(--mono);flex:none}
+.pluggvy .tl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.pluggvy .tl>li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:0 14px;position:relative;padding-bottom:18px}.pluggvy .tl>li:last-child{padding-bottom:4px}
+.pluggvy .tl>li:not(:last-child)::before{content:'';position:absolute;left:16px;top:38px;bottom:4px;width:2px;border-radius:1px;background:var(--accent-kant)}
+.pluggvy .tl .txt{padding-top:5px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.pluggvy .rull{min-width:0;overflow-x:auto;overflow-y:hidden;padding-bottom:2px}
+.pluggvy .stegruta{font-size:14px;padding:8px 12px;border-radius:10px;display:flex;gap:8px;align-items:flex-start;min-width:0}.pluggvy .stegruta .ic{width:16px;height:16px;margin-top:3px}.pluggvy .stegruta>.rull{flex:1}
+.pluggvy .stegruta.fallgrop{background:var(--hjalp-ljus);border:1px solid var(--hjalp-kant);color:var(--hjalp-mork)}.pluggvy .stegruta.varfor{background:var(--accent-ljus);border:1px solid var(--accent-kant);color:var(--accent-mork)}
+.pluggvy .stegruta.stor{font-size:15px;padding:12px 14px}
+.pluggvy .dfor .sh h2{flex:1 1 240px;min-width:0}
+.pluggvy .vik{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:0;text-align:left;cursor:pointer;font:inherit;color:inherit}
+.pluggvy .vik b{flex:1;font-weight:inherit}.pluggvy .vik .pv{color:var(--svag);transition:transform 150ms ease-out}.pluggvy .vik[aria-expanded="true"] .pv{transform:rotate(180deg)}
+.pluggvy .shkalla{margin-left:auto}
+.pluggvy .ex .uppg{padding:12px 14px;border-radius:12px;background:var(--yta2)}
+.pluggvy .lagen{display:inline-flex;flex-wrap:wrap;gap:2px;padding:3px;border-radius:10px;background:var(--reglage);align-self:flex-start;max-width:100%}
+.pluggvy .lagen button{height:32px;padding:0 12px;border-radius:8px;font:inherit;font-size:14px}.pluggvy .lagen button[aria-pressed="true"]{font-weight:600}
+.pluggvy .exsteg{display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;padding:10px 12px;border-radius:12px;background:var(--yta);border:1px solid var(--linje2)}
+.pluggvy .exsteg>.nr{width:26px;height:26px;font-size:13px;background:var(--accent-ljus);color:var(--accent-mork)}
+.pluggvy .exsteg>div{display:flex;flex-direction:column;gap:8px;min-width:0;padding-top:1px}
+.pluggvy .exsteg.dolt{border-style:dashed;background:transparent}
+.pluggvy .ex .svar{background:var(--sjalv-ljus);border:1px solid var(--sjalv-kant);border-radius:12px;padding:10px 14px}
 .kalla{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--accent);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
-.ex{display:flex;flex-direction:column;gap:12px;padding:14px 16px;border-radius:12px;background:var(--yta2)}
-.exsteg.dolt{border-style:dashed;background:transparent}
-.lagen .chip{height:32px;padding:0 12px;font-size:13px}
-.exsteg{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:10px;background:var(--yta);border:1px solid var(--linje2)}
 .regler li{display:flex;flex-direction:column;gap:2px;padding:6px 0;border-bottom:1px solid var(--linje2)}
 .regler ul{list-style:none;margin:0;padding:0}
 
@@ -220,7 +241,7 @@ details.original .bokbild{margin-top:6px}
 .chattknapp{color:var(--accent-mork)}.chattknapp svg{flex:none}
 .uhuvud .chattknapp{padding-left:12px;margin-left:4px;position:relative}.uhuvud .chattknapp::before{content:'';position:absolute;left:-8px;top:8px;bottom:8px;border-left:1px solid var(--linje)}
 @media (max-width:720px){.uhuvud .klar{margin-left:0}}
-.hjalpnot{padding:8px 12px;border-radius:9px;background:var(--hjalp-ljus);border:1px solid var(--hjalp-kant);color:#7A3A06}
+.hjalpnot{padding:8px 12px;border-radius:9px;background:var(--hjalp-ljus);border:1px solid var(--hjalp-kant);color:var(--hjalp-mork)}
 .klar .knapp.foreslagen[aria-pressed="false"]{border-color:var(--hjalp);color:var(--hjalp)}
 .kallrad{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid var(--linje)}
 .kallrad .kl{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--dampad);margin-right:2px}
@@ -359,7 +380,7 @@ button.lank{border:0;background:none;padding:0;font:inherit;color:var(--accent);
 .rgrid .rl{color:var(--dampad);font-size:13px;white-space:nowrap}
 .rgrid .rtext,.eqg .rtext{grid-column:1/-1}
 .req{color:var(--dampad)}
-.exvarning{align-self:flex-start;background:var(--hjalp-ljus);border:1px solid var(--hjalp-kant);color:#7A3A06;font-weight:600;font-size:14px;border-radius:999px;padding:3px 12px}
+.exvarning{align-self:flex-start;background:var(--hjalp-ljus);border:1px solid var(--hjalp-kant);color:var(--hjalp-mork);font-weight:600;font-size:14px;border-radius:999px;padding:3px 12px}
 details.exvarfor summary{font-size:13px}
 .fallrad{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
 .fk{border:1px solid var(--linje);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;background:var(--yta);min-width:0}
