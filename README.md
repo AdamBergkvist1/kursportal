@@ -35,6 +35,7 @@ Under uppbyggnad. Se `docs/PLAN.md` för vad som är klart och `docs/BESLUT.md` 
     node --test tests/*.test.js                      # matte och logik
     python3 bygg/bygg.py tests/fixtur/kurs dist      # bygg testkursen
     node tests/ui/klicktest.js dist                  # klicktest av alla vyer (Playwright)
+    node tests/ui/rullning.js dist                   # inga rutor som rullar lodrätt i onödan, dator och telefon
     node tests/ui/varianter.js dist-varianter        # alla vyer i 8 varianter av uppstartens val
     npm install && python3 bygg/bygg_uppstart.py dist-uppstart && node tests/ui/uppstart.js dist-uppstart   # Mina kurser
 

@@ -835,8 +835,9 @@
       knappar.push('<button type="button" class="chip" data-chattfraga="Vilka misstag är vanliga i det här avsnittet?">Vanliga misstag</button>');
     }
     if (chatt.meddelanden.length && !chatt.svarar) knappar.push('<button type="button" class="chip" data-chattrensa>Börja om</button>');
+    // Uppgiftschattens platshållare är lång: rutans höjd vid smal skrivrad sätts i mall.html (@container skriv). Ändras texten, kör tests/ui/rullning.js.
     h += (knappar.length ? '<div class="forslag">' + knappar.join('') + '</div>' : '') +
-      '<form class="skriv" id="chattform"><label for="chattfalt" class="liten" style="position:absolute;left:-9999px">Skriv en fråga</label><textarea id="chattfalt" rows="2" placeholder="' + (c.uppg ? 'Fråga om uppgiften, eller skriv hur du har räknat' : 'Fråga om avsnittet') + '"' + (chatt.svarar ? ' disabled' : '') + '></textarea>' +
+      '<form class="skriv" id="chattform"><label for="chattfalt" class="liten" style="position:absolute;left:-9999px">Skriv en fråga</label><textarea id="chattfalt" rows="2"' + (c.uppg ? ' class="uppg"' : '') + ' placeholder="' + (c.uppg ? 'Fråga om uppgiften, eller skriv hur du har räknat' : 'Fråga om avsnittet') + '"' + (chatt.svarar ? ' disabled' : '') + '></textarea>' +
       (chatt.svarar ? '<button type="button" class="knapp sek" id="chattstopp">Stoppa</button>' : '<button type="submit" class="knapp prim">Skicka</button>') + '</form>';
     el.innerHTML = h;
     var b = document.getElementById('bubblor'); if (b) b.scrollTop = b.scrollHeight;
