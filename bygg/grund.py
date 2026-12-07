@@ -1173,10 +1173,24 @@ def _text(x):
     return isinstance(x, str) and bool(x.strip())
 
 
+def _karna_steg(x):
+    """Ett steg i metodens Steg: en text, eller ett objekt {text, varfor, fallgrop} (DATAFORMAT karna.json, pluggvy 08)
+    där varfor och fallgrop är valfria. Trimmas; tomma fält och okända nycklar tas bort. None om steget saknar text."""
+    if _text(x):
+        return x.strip()
+    if not isinstance(x, dict) or not _text(x.get('text')):
+        return None
+    s = {'text': x['text'].strip()}
+    for f in ('varfor', 'fallgrop'):
+        if _text(x.get(f)):
+            s[f] = x[f].strip()
+    return s
+
+
 def karna_kapitel_kontroll(r, ops, uppg_per_avsnitt, rutor, provtentor, sympy):
     """Kontrollen av kapitlets innehåll, utan AI (kort karna-korning/02). ops = {id: avsnitt} för kapitlets
     metoder, uppg_per_avsnitt = {avsnitt: [bokens uppgifter]}, rutor = {"Sats 1.2", …}, sympy = karna_sympy.
-    Ger ({id: innehåll}, skäl). Lagas: Öva behåller bara kända uppgifter i metodens avsnitt, exemplets källa blir
+    Ger ({id: innehåll}, skäl). Lagas: steg är text eller {text, varfor, fallgrop} (tomma fält bort), Öva behåller bara kända uppgifter i metodens avsnitt, exemplets källa blir
     {"egen": true}, sympy tas bort. Operationen blir utan kapitelinnehåll vid tomma steg, varför utan text eller
     med en källa som inte finns, exempel utan uppgift, steg eller svar, sympy saknas eller underkänd, eller
     exempel som nämner en provtenta. Gamla namnet operationer läses som metoder."""
@@ -1194,7 +1208,7 @@ def karna_kapitel_kontroll(r, ops, uppg_per_avsnitt, rutor, provtentor, sympy):
             continue
         sedda.add(oid)
         fel = []
-        steg = [x.strip() for x in o.get('steg') or [] if _text(x)] if isinstance(o.get('steg'), list) else []
+        steg = [s for s in map(_karna_steg, o['steg']) if s] if isinstance(o.get('steg'), list) else []
         if not steg:
             fel.append('steg saknas')
         v = o.get('varfor')

@@ -1151,6 +1151,21 @@ class KarnaKapitel(unittest.TestCase):
         a = self.kontroll([self.innehall('K1')])[0]
         self.assertEqual(sorted(a), ['M1'])
 
+    def test_stegobjekt_slapps_igenom(self):
+        # förslag metodtext (natt-forslag-metodtext): steg som {text, varfor, fallgrop}, DATAFORMAT karna.json
+        steg = ['  Addera koordinatvis. ',
+                {'text': ' Skriv vektorerna som kolonner. ', 'varfor': ' Då står koordinaterna bredvid varandra. ', 'okant': 1},
+                {'text': 'Läs av summan.', 'varfor': '', 'fallgrop': 'Att byta plats på $x$ och $y$.'},
+                {'varfor': 'Utan text.'}, {'text': '  '}, 7, '']
+        k, skal = self.kontroll([self.innehall(steg=steg)])
+        self.assertEqual(k['M1']['steg'], [
+            'Addera koordinatvis.',
+            {'text': 'Skriv vektorerna som kolonner.', 'varfor': 'Då står koordinaterna bredvid varandra.'},
+            {'text': 'Läs av summan.', 'fallgrop': 'Att byta plats på $x$ och $y$.'}])
+        k, skal = self.kontroll([self.innehall(steg=[{'varfor': 'Bara varför.'}])])
+        self.assertEqual(k, {})
+        self.assertIn('steg saknas', skal[0])
+
     def kapitelgrupp(self, arb, **val):
         return [x for x in grund.grupper(arb, 'bild', **val) if x['avsnitt'] in ('karna-kapitel', 'karna-kapitel-granska')]
 
