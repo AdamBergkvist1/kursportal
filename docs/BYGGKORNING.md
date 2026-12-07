@@ -220,7 +220,7 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
   - `karna-skriv`: Tentakärnans överblick (kort karna-korning/01), **en gång**: när alla tentors uppgifter är inlästa
     (alla `tentauppgifter` klara) och `resultat/karna.json` saknas. Även i ett avsnittsbygge. Modell enligt `modell_skriv`.
   - `karna-granska`: granskaren av överblicken, när `karna-skriv` är klar. **Alltid körningens egen modell**, aldrig `modell_skriv`.
-  - `karna-kapitel`: Tentakärnans innehåll för kapitlets metoder (Steg, Varför, Fallgrop, Exempel, Öva; kort
+  - `karna-kapitel`: Tentakärnans innehåll för kapitlets metoder (Steg med varför och fallgrop vid steget, Varför, Fallgrop, Exempel, Öva; kort
     karna-korning/02). Som `karta`: bara i ett kapitelbygge och bara med en kursbok. Kräver överblicken
     (`resultat/karna.json`); metoderna är de vars första avsnitt ligger i kapitlet och som saknar steg. Modell
     enligt `modell_skriv`.

@@ -167,8 +167,9 @@ formeln, och regler utan fältet visas utan raden. Gamla `K<n>` i `anvands_i` l�
 Ett steg i `steg` är en text, eller ett objekt `{"text": "…", "varfor": "…", "fallgrop": "…"}` där `varfor` och
 `fallgrop` är valfria (pluggvy 08). Pluggvyn visar dem vid steget i tidslinjen; text-steg visas som förut. Ett
 objektsteg utan `text` hoppas över. Metodens `fallgrop` (vanligaste misstaget) och `varfor` gäller hela metoden.
-Körningens kontroll av kapitlet (`karna_kapitel_kontroll` i `bygg/grund.py`) tar än så länge bara textsteg: ett
-objektsteg tas bort där, så inget uppdrag i körningen kan skriva objektsteg ännu.
+Körningens kontroll av kapitlet (`karna_kapitel_kontroll` i `bygg/grund.py`) släpper igenom objektsteg (förslaget
+`docs/forslag/metodtext.md`; före: bara textsteg, ett objektsteg togs bort): ett steg utan `text` tas bort, tomma
+`varfor` och `fallgrop` likaså, okända nycklar tas bort.
 
 Ersätter både metodboken och tentakarna.json. `ova` = bokens uppgifter för fliken Öva,
 `tentor` = fliken Tenta, `videor` = fliken Titta, avsnitten = fliken Läs.

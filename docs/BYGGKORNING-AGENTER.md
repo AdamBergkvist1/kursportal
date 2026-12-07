@@ -161,8 +161,16 @@ för att klara tentorna. Skriv `resultat`:
   sätt; dela upp det som kräver olika lösningsgång. En uppgiftstyp som bara kommer en gång får vara utan metod.
 - `id`: `M1`, `M2`, … i den ordning metoderna står i grupperna. Varje metod i exakt en grupp.
 - `namn`: verb först, kort (högst ~60 tecken), som en student säger det.
-- `nar`: en mening om när metoden används, det man känner igen i uppgiften. `givet`: vad uppgiften ger.
-  `sokt`: vad som ska fram. Formler med `$…$` och skrivreglerna i `bokuppgifter`. Korrekt svenska, sakligt, inga värdeord.
+- `nar`, `givet` och `sokt` står överst i Pluggvyn under rubriken Uppdraget, före stegen. De ska gå att läsa på
+  några sekunder:
+  - `nar`: **en** kort mening, högst ~100 tecken, som börjar med "När": det man känner igen i uppgiften (orden
+    eller formen i uppgiftstexten), inte vad metoden gör. "När antalet lösningar beror på en parameter."
+  - `givet`: vad uppgiften ger, som en kort fras (högst ~60 tecken), inte en hel mening om uppgiften.
+    "Ett system där en koefficient är en parameter $a$."
+  - `sokt`: vad som ska fram, som en kort fras (högst ~60 tecken). Har svaret flera former, skriv dem:
+    "$P$ och $D$, eller beskedet att $A$ inte är diagonaliserbar."
+  - Inga steg, inga skäl och inga varningar här: de hör till `karna-kapitel`.
+  Formler med `$…$` och skrivreglerna i `bokuppgifter`. Korrekt svenska, sakligt, inga värdeord.
 - `avsnitt`: de avsnitt i `kapitel` där metoden lärs ut, som nummer, det första först. Bara nummer som finns.
 - `tentor`: tentauppgifterna där metoden används. **Kopplingsregeln** (BESLUT 2026-11-11): koppla när
   metoden är en uttalad deluppgift eller uppgiftens huvudsak, inte när den bara är ett mellansteg (ett system
@@ -215,9 +223,12 @@ Tentakärnan vars första avsnitt ligger i kapitlet: `id`, `namn`, `avsnitt`, `n
 
 ```json
 {"metoder": [{"id": "M4",
-  "steg": ["Skriv totalmatrisen $(A \\mid \\vek{b})$.", "Radreducera till trappstegsform.", "Läs av lösningarna bakifrån."],
-  "varfor": {"text": "Radoperationer ändrar inte lösningsmängden.", "kalla": {"ruta": "Sats 2.3"}},
-  "fallgrop": "Att glömma högerledet när en rad multipliceras.",
+  "steg": [{"text": "Skriv totalmatrisen $(A \\mid \\vek{b})$."},
+           {"text": "Radreducera till trappstegsform.", "varfor": "Radoperationer ändrar inte lösningsmängden (Sats 2.3).",
+            "fallgrop": "Att bara ändra vänsterledet när en rad multipliceras."},
+           {"text": "Läs av lösningarna bakifrån, med en parameter för varje fri variabel."}],
+  "varfor": {"text": "Varje radoperation går att göra ogjord, så systemen före och efter har samma lösningar.", "kalla": {"ruta": "Sats 2.3"}},
+  "fallgrop": "Att ta en rad med nollor i vänsterledet men inte i högerledet för en lösning.",
   "exempel": {"uppgift": "Lös systemet $x + 2y = 5$, $3x + y = 5$.",
     "steg": [{"gor": "Skriv totalmatrisen och nolla under det ledande elementet",
               "kedja": "[[1, 2 | 5], [3, 1 | 5]]{r2 − 3r1} ∼ [[1, 2 | 5], [0, −5 | −10]]"},
@@ -229,10 +240,29 @@ Tentakärnan vars första avsnitt ligger i kapitlet: `id`, `namn`, `avsnitt`, `n
 ```
 
 - **Alla** metoder i filen ska med, inga andra. Ändra inte `id`, namn, När, Givet eller Sökt.
-- `steg`: 2–6 korta steg i ordning, en mening var, som en student följer på tentan. Allmänt, inte för ett visst tal.
-- `varfor`: en till tre meningar om varför metoden fungerar, med `kalla`: helst `{"ruta": "<typ> <nr>"}` exakt som i
-  `rutor` (till exempel `"Sats 2.3"`), annars `{"sida": N}` där det står i texten. Bara källor som finns i filen.
-- `fallgrop`: det vanligaste misstaget, en mening. Utelämna hellre än att gissa.
+- **Hur Pluggvyn visar metoden** (DESIGN.md 12: det som hör ihop står ihop): Uppdraget (När, Givet, Sökt) överst,
+  sedan kortet "Gör så här" med stegen som en numrerad tidslinje. Ett stegs `varfor` och `fallgrop` visas i små
+  rutor direkt under just det steget. Under tidslinjen står metodens `fallgrop` som "Vanligaste misstaget", och sist
+  den hopfällda rutan "Därför fungerar det" med `varfor`. Skriv så att varje bit står på sin plats och inget sägs två
+  gånger.
+- `steg`: 2–6 steg i ordning, som en student följer på tentan. Allmänt, inte för ett visst tal. Varje steg är ett
+  objekt `{"text", "varfor", "fallgrop"}` där bara `text` krävs (DATAFORMAT karna.json):
+  - `text`: **en handling** per steg, i imperativ ("Räkna", "Ställ upp", "Läs av"), en mening, högst ~120 tecken
+    utom formeln. Formeln som behövs står i steget. Två saker som görs var för sig blir två steg; en sak som bara är
+    en del av en annan hör till samma steg. Slutar metoden naturligt med en kontroll ("Kontrollera $AP = PD$") är
+    den ett eget sista steg.
+  - `varfor` vid steget: **bara när steget inte är självklart** för den som kan avsnittet: varför steget görs eller
+    varför det är tillåtet, en mening, högst ~120 tecken, gärna med rutan i parentes ("(Sats 2.3)"). Upprepa inte
+    stegets text med andra ord. Ofta har ett eller två steg ett varför, sällan alla.
+  - `fallgrop` vid steget: **bara ett misstag som faktiskt görs i just det steget** (det syns i tentauppgifternas
+    form eller boken varnar för det), en mening, högst ~100 tecken, som börjar med "Att …". Ingen fallgrop för något
+    som inte händer, och inte samma misstag som metodens `fallgrop`. De flesta steg har ingen.
+- `varfor` ("Därför fungerar det"): idén bakom hela metoden, en till tre meningar, högst ~300 tecken: varför stegen
+  tillsammans ger det som söks. Inte en upprepning av stegens varför. `kalla`: helst `{"ruta": "<typ> <nr>"}` exakt
+  som i `rutor` (till exempel `"Sats 2.3"`), annars `{"sida": N}` där det står i texten. Bara källor som finns i filen.
+- `fallgrop` ("Vanligaste misstaget"): det misstag i metoden som oftast kostar poäng, en mening, högst ~120 tecken,
+  som börjar med "Att …". Hör det till ett visst steg, skriv det där i stället och utelämna fältet. Utelämna hellre
+  än att gissa.
 - `exempel`: **en egen uppgift** av samma form som metodens tentauppgifter men med andra tal. Nämn inga tentor.
   Räkna den helt, i 1–5 steg. Varje steg enligt mattetillägget (DATAFORMAT): `gor` = kort mening (högst 140 tecken)
   utan matris; `kedja` = matriskedja `[[…]]{r2 − 3r1} ∼ [[…]]` (flera radoperationer med `;`, bara matriser,
@@ -249,8 +279,8 @@ Tentakärnan vars första avsnitt ligger i kapitlet: `id`, `namn`, `avsnitt`, `n
 - `ova`: 2–6 av `bokuppgifter` som övar just metoden, i metodens avsnitt, lättast först. Bara nummer som finns.
 - Formler med `$…$` och skrivreglerna i `bokuppgifter` (vektorer som `$\vek{u}$`, operatorer som `$\det$`). Korrekt
   svenska, sakligt, inga värdeord, ingen inledning som "I den här metoden".
-- Ett skript kontrollerar efteråt (utan AI): tomma steg, varför utan källa som finns, exempel utan uppgift, steg
-  eller svar, och sympy. Det som inte klarar sig blir utan innehåll (bara överblicken visas). Öva-nummer som inte
+- Ett skript kontrollerar efteråt (utan AI): tomma steg (ett steg utan `text` tas bort, tomma `varfor` och `fallgrop`
+  vid ett steg likaså), varför utan källa som finns, exempel utan uppgift, steg eller svar, och sympy. Det som inte klarar sig blir utan innehåll (bara överblicken visas). Öva-nummer som inte
   finns i metodens avsnitt tas bort.
 - Svara med en rad: antal metoder, antal exempel med `sympy: null`, och det du var osäker på.
 
@@ -267,10 +297,13 @@ utkastet; granska det oberoende. Skriv `resultat`:
 
 - **Varje** metod i utkastet ska ha ett omdöme. En metod som inte står med räknas som underkänd.
 - Räkna om exemplet själv, steg för steg (varje radoperation, varje rad i `rakning`). Kontrollera att stegen och
-  varför stämmer med kapitlets text och att källan säger det som påstås.
+  varför stämmer med kapitlets text och att källan säger det som påstås. Kontrollera också varje stegs `varfor` och
+  `fallgrop`: att de är riktiga och hör till just det steget.
 - **Underkänn** (`godkand: false`, med `skal`) när något är matematiskt fel, när stegen inte leder till svaret, när
   exemplet inte liknar metodens tentauppgifter, när källan inte stöder varför, eller när svenskan är så fel att
   det stör. Godkänn när det är riktigt, även om du hade skrivit annorlunda. Ändra inte texten.
+- Formen (längder, hur många steg som har varför eller fallgrop, en fallgrop som sällan händer) underkänner inte en
+  metod. Skriv sådant i `sammanfattning`, så att Adam ser om instruktionerna behöver skärpas.
 - En underkänd metod blir kvar som ren överblick (När, Givet, Sökt, tentor); den byggs inte om. Bara det du
   godkänt visas med Steg, Exempel och Öva.
 - Svara med en rad: godkända och underkända metoder, med skälen i korthet.
