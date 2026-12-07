@@ -184,7 +184,7 @@ const LATSAS = `
     kolla(sk && sk.rubrik === 'Gör så här' && sk.antal === 3 && sk.nr === '123' && sk.linje === '2px', bredd + ': kortet Gör så här med numrerad tidslinje');
     kolla(sk && sk.v.join() === 'true,false,false' && sk.f.join() === 'false,true,false' && /Varför: Skalärprodukten/.test(sk.vtext), bredd + ': varför och fallgrop vid sitt steg, text-steg utan');
     kolla(sk && sk.fkatex, bredd + ': matten i fallgropsrutan ritas (KaTeX)');
-    kolla(sk && /^Vanligaste misstaget:/.test(sk.sist[0]) && /^Din fälla:/.test(sk.sist[1]), bredd + ': vanligaste misstaget och Din fälla sist i samma kort');
+    kolla(sk && /^Vanligaste misstaget:/.test(sk.sist[0]) && /^Vanligt misstag:/.test(sk.sist[1]), bredd + ': vanligaste misstaget och vanligt misstag sist i samma kort');
     kolla(await page.$eval('#metoddetalj [data-dfor]', (b) => b.getAttribute('aria-expanded')) === 'false' && !/Formeln är Sats 1\.3/.test(await page.innerText('#metoddetalj')), bredd + ': Därför fungerar det hopfällt från början');
     kolla(await page.$('#metoddetalj .dfor .sh > h2 > button[data-dfor]') !== null && await page.$('#metoddetalj .dfor .sh > .shkalla button.kalla[data-sida]') !== null, bredd + ': Därför: fällknappen i en h2, källknappen i rubrikraden även hopfällt');
     await page.click('#metoddetalj [data-dfor]'); await page.waitForTimeout(80);
@@ -548,11 +548,11 @@ const LATSAS = `
     await p4.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
     await p4.addInitScript((l) => { if (!sessionStorage.getItem('__lager')) sessionStorage.setItem('__lager', JSON.stringify(l)); }, lagerM4);
     await p4.goto(bas + '#karna'); await p4.waitForTimeout(600);
-    // Metodlistan i ett obyggt kapitel (pluggvy 10): M4 utan tentauppgifter väntar på kapitlet, M2 räknar sina ändå.
+    // Metodlistan i ett obyggt kapitel (pluggvy 10; Adam 2026-12-07): M4 och M2 väntar båda på kapitlet, också M2 med tentauppgifter.
     const rad4 = (id) => p4.$eval('a.metodrad[href="#k-' + id + '"]', (a) => a.innerText.replace(/\s+/g, ' ').trim());
     const t4 = await rad4('M4'), t2 = await rad4('M2');
     kolla(/Tentauppgifterna kommer när kapitel 2 byggs · kap 2/.test(t4) && !(await p4.$('a.metodrad[href="#k-M4"] .metodsub .matare')), w + ': Metodlistan: M4 i obyggt kapitel utan tentauppgifter (' + t4 + ')');
-    kolla(/0 av 1 tentauppgift löst/.test(t2) && !/kommer när/.test(t2), w + ': Metodlistan: M2 i obyggt kapitel visar sina tentauppgifter (' + t2 + ')');
+    kolla(/Tentauppgifterna kommer när kapitel 2 byggs/.test(t2) && !/löst/.test(t2) && !(await p4.$('a.metodrad[href="#k-M2"] .metodsub .matare')), w + ': Metodlistan: M2 i obyggt kapitel med tentauppgifter säger också att de kommer (Adam 2026-12-07) (' + t2 + ')');
     kolla(await p4.evaluate(() => document.documentElement.scrollWidth - window.innerWidth) <= 1, w + ': Metodlistan inte bredare än skärmen');
     await p4.goto(bas + '#k-M4'); await p4.waitForTimeout(400);
     const panel = () => p4.innerText('#metoddetalj .pvpanel'), bred = () => p4.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -560,10 +560,10 @@ const LATSAS = `
     kolla(/Påhittad metod utan innehåll/.test(await p4.innerText('#metoddetalj h1')), w + ': M4 öppnas');
     if (w > 500) kolla(JSON.stringify(await p4.$$eval('#metoddetalj .seg .n', (n) => n.map((x) => x.textContent))) === '["–","0","2","–","–"]', w + ': flikarna: – för det som kommer med kapitlet (' + await p4.$$eval('#metoddetalj .seg .n', (n) => n.map((x) => x.textContent).join(' ')) + ')');
     kolla(await p4.$('#metoddetalj .seg [title]') === null, w + ': flikraden har inga title-attribut');
-    kolla(/Kapitel 2 är inte inläst än\./.test(await panel()) && await knapp() === 'Bygg kapitel 2' && await p4.$('#metoddetalj .pvpanel .pvtom .ic') !== null, w + ': Steg: samma tomruta med ikon och knappen Bygg kapitel 2');
+    kolla(/Kapitel 2 är inte inläst än\./.test(await panel()) && await knapp() === 'Bygg kapitel 2 nu' && await p4.$('#metoddetalj .pvpanel .pvtom .ic') !== null, w + ': Steg: samma tomruta med ikon och knappen Bygg kapitel 2 nu');
     for (const fl of ['ova', 'tenta']) {
       await p4.click('[data-flik="' + fl + '"]'); await p4.waitForTimeout(80);
-      kolla(/Innehållet kommer när kapitel 2 byggs\./.test(await panel()) && await knapp() === 'Bygg kapitel 2' && !/Inga/.test(await panel()), w + ': ' + fl + ': kommer när kapitel 2 byggs, med byggknappen');
+      kolla(/Innehållet kommer när kapitel 2 byggs\./.test(await panel()) && await knapp() === 'Bygg kapitel 2 nu' && !/Inga/.test(await panel()), w + ': ' + fl + ': kommer när kapitel 2 byggs, med byggknappen');
       kolla(await bred() <= 1, w + ': ' + fl + ' inte bredare än skärmen');
     }
     await p4.click('[data-flik="titta"]'); await p4.waitForTimeout(80);

@@ -800,6 +800,15 @@
     var n = (o.tentor || []).map(function (t) { return tentaNyckel(t.tenta, t.nr); });
     return { losta: n.filter(function (x) { return !!lost(lagring, x); }).length, antal: n.length };
   }
+  // Metodlistans rad (pluggvy 10; Adam 2026-12-07): är något av metodens kapitel inte byggt säger raden alltid att
+  // tentauppgifterna kommer med kapitlet, också när metoden redan har kopplade tentauppgifter (Tenta-fliken visar dem
+  // ändå). Annars "n av m lösta" med mätare, eller ingen text utan tentauppgifter. matare = visa lösta-mätaren.
+  function metodRadText(I, st, o, lagring) {
+    var tom = tomOrsak(I, st, o, 'tenta');
+    if (tom.typ === 'ej-byggt') return { text: 'Tentauppgifterna kommer när kapitel ' + tom.kapitel + ' byggs', matare: false };
+    var lt = metodLosta(o, lagring);
+    return lt.antal ? { text: lostaText(lt.losta, lt.antal), matare: true } : { text: '', matare: false };
+  }
   function lostaText(losta, antal) { return losta + ' av ' + antal + (antal === 1 ? ' tentauppgift löst' : ' tentauppgifter lösta'); }
   // Pluggvy 11: Räknereglernas vy. Reglerna per ämne (regelns grupp, i den ordning ämnena först står i datan; utan grupp
   // ämnet ''), de att kunna (karna) för sig och resten (övriga, "Visa alla") för sig. "Används i" (anvands_i) bara med
@@ -823,7 +832,7 @@
     return { karna: kunna, ovriga: ovriga, antalKarna: antalKarna, antal: regler.length, bricka: antalKarna || regler.length,
       harAnvands: harAnvands, visaOvriga: !!visaAlla || !antalKarna };
   }
-  var Logik = { reglerPerAmne: reglerPerAmne, metodLosta: metodLosta, lostaText: lostaText, lasForst: lasForst, oppnaLista: oppnaLista, tomLage: tomLage, metodGrannar: metodGrannar, metodFlikar: metodFlikar, kartaRad: kartaRad, harKarta: harKarta, KARTTYP: KARTTYP, naturligt: naturligt, index: index, fyllPa: fyllPa, byggrad: byggrad, tentaNyckel: tentaNyckel, lasHash: lasHash, STATUS: STATUS, statusFor: statusFor, sattStatus: sattStatus,
+  var Logik = { reglerPerAmne: reglerPerAmne, metodLosta: metodLosta, metodRadText: metodRadText, lostaText: lostaText, lasForst: lasForst, oppnaLista: oppnaLista, tomLage: tomLage, metodGrannar: metodGrannar, metodFlikar: metodFlikar, kartaRad: kartaRad, harKarta: harKarta, KARTTYP: KARTTYP, naturligt: naturligt, index: index, fyllPa: fyllPa, byggrad: byggrad, tentaNyckel: tentaNyckel, lasHash: lasHash, STATUS: STATUS, statusFor: statusFor, sattStatus: sattStatus,
     markeraHjalp: markeraHjalp, hjalpTagen: hjalpTagen, osakra: osakra, kapitelRakning: kapitelRakning, oppetKapitel: oppetKapitel, vaxlaKapitel: vaxlaKapitel,
     grannar: grannar, flikar: flikar, tillbakaLagg: tillbakaLagg, tentaGrannar: tentaGrannar, synligaSteg: synligaSteg, stjarnmarkt: stjarnmarkt, videoLista: videoLista, kallor: kallor, utdrag: utdrag,
     lost: lost, sattLost: sattLost, migreraST: migreraST, nyHash: nyHash, taBortLost: taBortLost, harStjarna: harStjarna, vaxlaStjarna: vaxlaStjarna, loggaVy: loggaVy,

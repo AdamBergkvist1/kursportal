@@ -1182,3 +1182,15 @@ test('reglerPerAmne (pluggvy 11): harAnvands, brickan och om de övriga visas', 
   assert.strictEqual(L.reglerPerAmne(med, true).visaOvriga, true);
   assert.strictEqual(L.reglerPerAmne(bara).visaOvriga, true, 'bara övriga regler: alla visas direkt');
 });
+
+test('metodRadText (pluggvy 10, Adam 2026-12-07): obyggt kapitel säger alltid när tentauppgifterna kommer, också med tentauppgifter', () => {
+  const J = lasKurs(), o = J.metoder.M3; // avsnitt 2.1, tentauppgifter
+  const olast = { klar: false, kapitel: [1, 2] };
+  assert.deepStrictEqual(L.metodRadText(J, olast, o, null), { text: 'Tentauppgifterna kommer när kapitel 2 byggs', matare: false });
+  const n = o.tentor.length;
+  assert.deepStrictEqual(L.metodRadText(J, null, o, null), { text: L.lostaText(0, n), matare: true }, 'allt byggt: lösta med mätare');
+  assert.deepStrictEqual(L.metodRadText(J, olast, J.metoder.M1, null).text, J.metoder.M1.tentor.length ? L.lostaText(0, J.metoder.M1.tentor.length) : '', 'kapitel 1 är inläst');
+  J.metoder.M3.tentor = [];
+  assert.deepStrictEqual(L.metodRadText(J, olast, o, null), { text: 'Tentauppgifterna kommer när kapitel 2 byggs', matare: false }, 'utan tentauppgifter');
+  assert.deepStrictEqual(L.metodRadText(J, null, o, null), { text: '', matare: false }, 'byggt och utan tentauppgifter: ingen text');
+});

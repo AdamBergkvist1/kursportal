@@ -238,15 +238,13 @@
     L.karnaLista(I, V, ord).forEach(function (g) {
       h += (g.rubrik ? '<div class="metodgrupp">' + esc(g.rubrik) + '</div>' : '') + g.metoder.map(function (oid) {
         var o = I.metoder[oid], kap = ord === 'vikt' ? L.metodKapitel(I, o) : null, v = V[oid], lt = L.metodLosta(o, ST);
-        // Varför metoden saknar tentauppgifter: samma regel som Tenta-flikens tomläge.
-        var tom = !lt.antal && L.tomLage(I, BYGG, o, 'tenta');
-        // Texten och "· kap N" i samma textföljd (som skissen), så mittpunkten aldrig börjar en rad.
-        var text = lt.antal ? L.lostaText(lt.losta, lt.antal) : '';
-        if (tom && tom.typ === 'ej-byggt') text = 'Tentauppgifterna kommer när kapitel ' + esc(tom.kapitel) + ' byggs';
+        // Obyggt kapitel: alltid "kommer när kapitel N byggs" (L.metodRadText); texten och "· kap N" i samma textföljd
+        // (som skissen), så mittpunkten aldrig börjar en rad.
+        var rt = L.metodRadText(I, BYGG, o, ST), text = esc(rt.text);
         // Klassen metodkap har ingen egen stil: den är krok för proven (klicktest.js).
         var tx = [text, kap ? '<span class="metodkap">kap&nbsp;' + esc(kap) + '</span>' : ''].filter(Boolean).join(' · ');
         return '<a class="metodrad" href="#k-' + esc(oid) + '"><span class="pill">' + esc(oid) + '</span><span class="metodmitt"><span class="metodnamn">' + f(o.namn) + (L.harStjarna(ST, 'op:' + oid) ? ' <span class="stjm" aria-label="stjärnmärkt">★</span>' : '') + '</span>' +
-          (tx ? '<span class="metodsub">' + (lt.antal ? losMatare(lt) : '') + '<span class="metodtext">' + tx + '</span></span>' : '') + '</span>' +
+          (tx ? '<span class="metodsub">' + (rt.matare ? losMatare(lt) : '') + '<span class="metodtext">' + tx + '</span></span>' : '') + '</span>' +
           '<span class="metodvikt" title="Finns på ' + v.antal + ' av ' + I.tentor.length + ' tentor"><b>' + decimal(v.vikt) + '</b>' + matare(v.andel, 'vikt') + 'vikt</span></a>';
       }).join('');
     });
@@ -378,7 +376,7 @@
   // ejText ersätter "Innehållet kommer när kapitel N byggs." (Steg behåller sin text från pluggvy 08).
   function tomRuta(inre) { return '<div class="tom pvtom">' + inre + '</div>'; }
   function tomFlik(tl, tomText, ejText) {
-    if (tl.typ === 'ej-byggt') return tomRuta(pik('bygg') + '<span>' + esc(ejText || 'Innehållet kommer när kapitel ' + tl.kapitel + ' byggs.') + '</span>' + byggRad([byggKnapp(byggPost('kapitel', tl.kapitel), 'Bygg kapitel ' + tl.kapitel)]));
+    if (tl.typ === 'ej-byggt') return tomRuta(pik('bygg') + '<span>' + esc(ejText || 'Innehållet kommer när kapitel ' + tl.kapitel + ' byggs.') + '</span>' + byggRad([byggKnapp(byggPost('kapitel', tl.kapitel), 'Bygg kapitel ' + tl.kapitel + ' nu')]));
     if (tl.typ === 'forslag') return tomRuta(pik('titta') + '<span>' + tl.antal + ' videoförslag till avsnitt ' + esc(L.oppnaLista(tl.avsnitt)) + ' väntar på svar.</span>' +
       tl.avsnitt.map(function (nr) { return '<a href="#a-' + esc(nr) + '" data-rulla="titta-' + esc(nr) + '">Svara på förslagen i avsnitt ' + esc(nr) + '</a>'; }).join(''));
     return tomRuta(esc(tomText));
@@ -421,11 +419,11 @@
     });
   }
   // Steg (pluggvy 08, DESIGN.md 12): kortet "Gör så här" med tidslinjen (varför och fallgrop vid sitt steg), metodens
-  // vanligaste misstag och Din fälla sist i kortet; "Därför fungerar det" hopfällt med källan; exemplet i eget kort.
+  // vanligaste misstaget och vanliga misstag (fallor_fran_dig) sist i kortet; "Därför fungerar det" hopfällt med källan; exemplet i eget kort.
   // Kapitel som inte är inläst: beskedet och byggknappen i stället för stegen.
   function stegRuta(kl, ikon, rubrik, text) { return '<div class="stegruta ' + kl + '">' + pik(ikon) + '<span class="rull"><b>' + rubrik + '</b> ' + f(text) + '</span></div>'; }
   function stegFlik(o, tls) {
-    var h = '', fall = (o.fallgrop ? stegRuta('fallgrop stor', 'varn', 'Vanligaste misstaget:', o.fallgrop) : '') + (o.fallor_fran_dig || []).map(function (x) { return stegRuta('fallgrop stor', 'varn', 'Din fälla:', x); }).join('');
+    var h = '', fall = (o.fallgrop ? stegRuta('fallgrop stor', 'varn', 'Vanligaste misstaget:', o.fallgrop) : '') + (o.fallor_fran_dig || []).map(function (x) { return stegRuta('fallgrop stor', 'varn', 'Vanligt misstag:', x); }).join('');
     if (L.metodInlast(o)) {
       h += '<section class="kort stegkort"><div class="sh"><span class="ib">' + pik('steg') + '</span><h2>Gör så här</h2></div><ol class="tl">' + L.metodSteg(o).map(function (s, i) {
         return '<li><span class="nr">' + (i + 1) + '</span><div class="txt"><span class="rull">' + f(s.text) + '</span>' + (s.varfor ? stegRuta('varfor', 'lamp', 'Varför:', s.varfor) : '') + (s.fallgrop ? stegRuta('fallgrop', 'varn', 'Fallgrop:', s.fallgrop) : '') + '</div></li>';
