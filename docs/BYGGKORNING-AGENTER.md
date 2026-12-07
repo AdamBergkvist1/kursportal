@@ -184,7 +184,7 @@ för att klara tentorna. Skriv `resultat`:
 
 **Räkneregler** skrivs inte av `karna-skriv` i dag (BESLUT 2026-12-05). Skriver ett uppdrag `regler` ska varje
 regel ha `anvands_i` med id:n på metoderna den används i (`["M3", "M7"]`, bara id:n i `metoder`), se DATAFORMAT
-karna.json. Ett skript tar bort okända id:n och tomma fält. Fältet `text` (valfritt) är en mening om vad regeln säger.
+karna.json. Ett skript tar bort okända id:n och tomma fält.
 
 ## `karna-granska`: granskning av Tentakärnans överblick (körningens egen modell)
 

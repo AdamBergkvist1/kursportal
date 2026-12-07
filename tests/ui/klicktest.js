@@ -618,9 +618,10 @@ const LATSAS = `
     if (w > 500) kolla(pos[0][1] === pos[1][1] && pos[1][0] > pos[0][0], w + ': ämnesblocken två och två bredvid varandra (' + JSON.stringify(pos) + ')');
     else kolla(pos[0][0] === pos[1][0] && pos[1][1] >= pos[0][2], w + ': ämnesblocken under varandra (' + JSON.stringify(pos) + ')');
     kolla((await p6.$$('.rvy .rruta')).length === 4 && (await p6.$$('.rvy .rruta .rformel .katex')).length === 4, w + ': reglerna att kunna, var och en med formeln i KaTeX');
-    const ruta = (txt) => p6.evaluate((t) => { const r = [...document.querySelectorAll('.rvy .rruta')].find((x) => x.innerText.includes(t)); return r ? { anv: [...r.querySelectorAll('.ranv a.metodlank')].map((a) => a.getAttribute('href')), ranv: !!r.querySelector('.ranv'), sager: (r.querySelector('.rsager') || {}).textContent || '', kalla: !!r.querySelector('button.kalla[data-sida]') } : null; }, txt);
-    const r1 = await ruta('samma lösningar'), r2 = await ruta('saknar lösning');
-    kolla(r1 && JSON.stringify(r1.anv) === '["#k-M2","#k-M3"]' && r1.sager === 'En radoperation ger ett system med samma lösningar.' && r1.kalla, w + ': regel med "Används i" M2 M3, raden om vad regeln säger och källknapp');
+    // Regelrutorna i ämnet Linjära ekvationssystem (block 2), i datans ordning
+    const ruta = (i) => p6.evaluate((i) => { const r = document.querySelectorAll('.rvy .rblock')[1].querySelectorAll('.rruta')[i]; return r ? { anv: [...r.querySelectorAll('.ranv a.metodlank')].map((a) => a.getAttribute('href')), ranv: !!r.querySelector('.ranv'), kalla: !!r.querySelector('button.kalla[data-sida]') } : null; }, i);
+    const r1 = await ruta(0), r2 = await ruta(1);
+    kolla(r1 && JSON.stringify(r1.anv) === '["#k-M2","#k-M3"]' && r1.kalla, w + ': regel med "Används i" M2 M3 och källknapp');
     kolla(r2 && !r2.ranv && r2.kalla, w + ': regel utan fältet visas utan raden "Används i"');
     kolla(await p6.$eval('.rvy a.metodlank[href="#k-M2"]', (a) => a.title) === 'Radreducera totalmatrisen och läs av lösningen', w + ': metodlänken har metodens namn som title');
     kolla(await bred() <= 1, w + ': regelvyn inte bredare än skärmen');

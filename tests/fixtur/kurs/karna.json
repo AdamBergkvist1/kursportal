@@ -328,7 +328,6 @@
    "kalla": {
     "ruta": "Definition 1.2"
    },
-   "text": "Ordningen spelar ingen roll i skalärprodukten.",
    "anvands_i": [
     "M1"
    ]
@@ -351,7 +350,6 @@
    "kalla": {
     "ruta": "Sats 1.3"
    },
-   "text": "Vinkeln mellan två vektorer ur skalärprodukten och längderna.",
    "anvands_i": [
     "M1"
    ]
@@ -363,7 +361,6 @@
    "kalla": {
     "ruta": "Sats 2.2"
    },
-   "text": "En radoperation ger ett system med samma lösningar.",
    "anvands_i": [
     "M2",
     "M3"
@@ -375,8 +372,7 @@
    "karna": true,
    "kalla": {
     "ruta": "Metod 2.1"
-   },
-   "text": "En sådan rad betyder att systemet saknar lösning."
+   }
   }
  ]
 }

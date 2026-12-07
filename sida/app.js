@@ -251,12 +251,12 @@
     return h + '</div>';
   }
   // Räknereglernas vy (pluggvy 11, skissens A2): ämnesblock två och två (under varandra på smal skärm), formel i KaTeX,
-  // raden om vad regeln säger när datan har den (text), källknapp, "Används i" med metoderna när datan har fältet.
+  // källknapp, "Används i" med metoderna när datan har fältet. Bara formeln, ingen mening om vad regeln säger (Adam 2026-12-07).
   // Reglerna att kunna först; "Visa alla" tar fram resten.
   function regelBlock(grupper) {
     return grupper.map(function (g) {
       return '<section class="rblock">' + (g.amne ? '<h2>' + esc(g.amne) + '</h2>' : '') + '<div class="rlista">' + g.regler.map(function (r) {
-        return '<div class="rruta"><div class="rformel">' + f(r.regel) + '</div>' + (r.text ? '<p class="rsager">' + f(r.text) + '</p>' : '') +
+        return '<div class="rruta"><div class="rformel">' + f(r.regel) + '</div>' +
           (r.anvands_i.length ? '<div class="ranv">Används i' + r.anvands_i.map(function (id) { return '<a class="metodlank" href="#k-' + esc(id) + '" title="' + esc(I.metoder[id].namn) + '">' + esc(id) + '</a>'; }).join('') + '</div>' : '') +
           (r.kalla ? '<div>' + kallaKnapp(r.kalla) + '</div>' : '') + '</div>';
       }).join('') + '</div></section>';

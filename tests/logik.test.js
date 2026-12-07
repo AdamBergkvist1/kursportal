@@ -1125,12 +1125,11 @@ test('lostaText (pluggvy 10): singular vid en tentauppgift, annars plural', () =
 test('reglerPerAmne (pluggvy 11): per ämne i datans ordning, reglerna att kunna först och resten för sig', () => {
   const r = (grupp, regel, karna, extra) => Object.assign({ grupp, regel, karna, kalla: { ruta: 'Definition 1.2' } }, extra || {});
   const J = L.index(Object.assign({}, D, { karna: Object.assign({}, D.karna, { regler: [
-    r('Vektorer', 'a', true), r('Matriser', 'b', false), r('Matriser', 'c', true), r('Vektorer', 'd', false), r('Vektorer', 'e', true, { text: 'Ordningen spelar ingen roll.' })] }) }));
+    r('Vektorer', 'a', true), r('Matriser', 'b', false), r('Matriser', 'c', true), r('Vektorer', 'd', false), r('Vektorer', 'e', true)] }) }));
   const R = L.reglerPerAmne(J);
   assert.deepStrictEqual(R.karna.map((g) => [g.amne, g.regler.map((x) => x.regel)]), [['Vektorer', ['a', 'e']], ['Matriser', ['c']]]);
   assert.deepStrictEqual(R.ovriga.map((g) => [g.amne, g.regler.map((x) => x.regel)]), [['Vektorer', ['d']], ['Matriser', ['b']]], 'samma ämnesordning som reglerna att kunna');
   assert.strictEqual(R.antalKarna, 3); assert.strictEqual(R.antal, 5);
-  assert.strictEqual(R.karna[0].regler[1].text, 'Ordningen spelar ingen roll.', 'raden om vad regeln säger följer med');
   assert.deepStrictEqual(R.karna[0].regler[0].kalla, { ruta: 'Definition 1.2' }, 'källan följer med');
   const T = L.reglerPerAmne(L.index(Object.assign({}, D, { karna: Object.assign({}, D.karna, { regler: [] }) })));
   assert.deepStrictEqual([T.karna, T.ovriga, T.antalKarna, T.antal], [[], [], 0, 0]);
