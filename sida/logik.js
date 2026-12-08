@@ -673,6 +673,13 @@
   function metodInlast(o) { return metodSteg(o).length > 0; }
   // Pluggvy 08: ett steg i karna.json är text eller ett objekt {text, varfor, fallgrop} (varför och fallgrop valfria).
   // Alla steg blir objekt; tom text hoppas över, tomt varför/fallgrop blir null.
+  // Steg-flikens vanliga misstag (Adam 2026-12-08): metodens fallgrop och fallor_fran_dig i en kategori, i den
+  // ordningen, utan tomma texter och dubbletter.
+  function vanligaMisstag(o) {
+    var ut = [];
+    [o.fallgrop].concat(o.fallor_fran_dig || []).forEach(function (x) { if (typeof x === 'string' && x.trim() && ut.indexOf(x) < 0) ut.push(x); });
+    return ut;
+  }
   function metodSteg(o) {
     var t = function (x) { return typeof x === 'string' && x.trim() ? x : null; };
     return (o.steg || []).map(function (s) {
@@ -783,14 +790,15 @@
   function tomLage(I, st, o, flik) { return metodFlikar(I, o, st).filter(function (x) { return x.id === flik; })[0].tom; }
   // Orsaken för en flik utan innehåll: forslag = obesvarade videoförslag i metodens avsnitt (Titta; antal och alla
   // avsnitt med förslag), ej-byggt = något av metodens kapitel är inte inläst (steg, Titta, Öva och Tenta kommer med
-  // kapitlet; första obyggda i bokens ordning), tomt = verkligen tomt. Läs blir aldrig ej-byggt: rutorna finns.
+  // kapitlet; första obyggda i bokens ordning), tomt = verkligen tomt. Läs har innehåll när rutorna finns (de kan
+  // finnas före bygget); utan rutor i ett obyggt kapitel är Läs ej-byggt som de andra (Adam 2026-12-08; före: aldrig).
   function tomOrsak(I, st, o, flik) {
     if (flik === 'titta') {
       var id = {}, avs = (o.avsnitt || []).filter(function (nr) { var f = forslagFor(I, nr); f.forEach(function (v) { id[v.id] = true; }); return f.length; });
       if (avs.length) return { typ: 'forslag', antal: Object.keys(id).length, avsnitt: avs };
     }
     var kps = (o.avsnitt || []).map(function (nr) { return I.avsnitt[nr] && String(I.avsnitt[nr].kapitel.nr); });
-    var kp = flik === 'las' ? null : I.kapitel.filter(function (k) { return kps.indexOf(String(k.nr)) >= 0 && kapitelOlast(I, st, k.nr); })[0];
+    var kp = I.kapitel.filter(function (k) { return kps.indexOf(String(k.nr)) >= 0 && kapitelOlast(I, st, k.nr); })[0];
     return kp ? { typ: 'ej-byggt', kapitel: String(kp.nr) } : { typ: 'tomt' };
   }
   // Pluggvy 10: lösta tentauppgifter per metod, för Metodlistans mätare och Tenta-fliken. Löst självständigt eller med
@@ -840,6 +848,6 @@
     sokNorm: sokNorm, sokIndex: sokIndex, sok: sok, SOKRUBRIK: SOKRUBRIK,
     uppgiftsFraga: uppgiftsFraga, avsnittsFraga: avsnittsFraga, LEDTRAD: LEDTRAD, LOSNING: LOSNING, samtalDok: samtalDok,
     tentaVikter: tentaVikter, metodVikter: metodVikter, karnaLista: karnaLista, kapitelSaknas: kapitelSaknas, nastaKapitel: nastaKapitel, inlasta: inlasta, avsnittOlast: avsnittOlast, kapitelLage: kapitelLage, kapitelOlast: kapitelOlast,
-    koTom: koTom, koId: koId, koNamn: koNamn, koLagg: koLagg, koTaBort: koTaBort, koPlats: koPlats, koUpptagen: koUpptagen, koAutoStart: koAutoStart, knappLage: knappLage, byggNotis: byggNotis, metodKapitel: metodKapitel, metodInlast: metodInlast, metodSteg: metodSteg, exempelStart: exempelStart, exempelKanBorjaOm: exempelKanBorjaOm, varningsLage: varningsLage, datumText: datumText, VSTEG: VSTEG, nedrakning: nedrakning, valtTentadatum: valtTentadatum, idagLokal: idagLokal };
+    koTom: koTom, koId: koId, koNamn: koNamn, koLagg: koLagg, koTaBort: koTaBort, koPlats: koPlats, koUpptagen: koUpptagen, koAutoStart: koAutoStart, knappLage: knappLage, byggNotis: byggNotis, metodKapitel: metodKapitel, metodInlast: metodInlast, metodSteg: metodSteg, vanligaMisstag: vanligaMisstag, exempelStart: exempelStart, exempelKanBorjaOm: exempelKanBorjaOm, varningsLage: varningsLage, datumText: datumText, VSTEG: VSTEG, nedrakning: nedrakning, valtTentadatum: valtTentadatum, idagLokal: idagLokal };
   if (typeof module !== 'undefined' && module.exports) module.exports = Logik; else root.Logik = Logik;
 })(this);

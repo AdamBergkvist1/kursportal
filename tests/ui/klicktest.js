@@ -179,12 +179,13 @@ const LATSAS = `
       return { rubrik: k.querySelector('.sh h2').textContent, antal: li.length, nr: li.map((l) => l.querySelector('.nr').textContent).join(''),
         v: li.map((l) => !!l.querySelector('.stegruta.varfor')), f: li.map((l) => !!l.querySelector('.stegruta.fallgrop')), vtext: (li[0].querySelector('.stegruta.varfor') || {}).textContent || '',
         fkatex: !!(li[1] && li[1].querySelector('.stegruta.fallgrop .katex')),
-        sist: [...k.children].slice(-2).map((e) => e.textContent), linje: getComputedStyle(li[0], '::before').width };
+        sist: [...k.children].slice(-2).map((e) => e.textContent), misstag: k.querySelectorAll(':scope > .stegruta.fallgrop.stor').length,
+        misstagLi: k.querySelectorAll(':scope > .stegruta.fallgrop.stor li').length, alla: k.textContent, linje: getComputedStyle(li[0], '::before').width };
     });
     kolla(sk && sk.rubrik === 'Gör så här' && sk.antal === 3 && sk.nr === '123' && sk.linje === '2px', bredd + ': kortet Gör så här med numrerad tidslinje');
     kolla(sk && sk.v.join() === 'true,false,false' && sk.f.join() === 'false,true,false' && /Varför: Skalärprodukten/.test(sk.vtext), bredd + ': varför och fallgrop vid sitt steg, text-steg utan');
     kolla(sk && sk.fkatex, bredd + ': matten i fallgropsrutan ritas (KaTeX)');
-    kolla(sk && /^Vanligaste misstaget:/.test(sk.sist[0]) && /^Vanligt misstag:/.test(sk.sist[1]), bredd + ': vanligaste misstaget och vanligt misstag sist i samma kort');
+    kolla(sk && /^Vanliga misstag:\s*Att glömma att dela med båda längderna\.\s*Att svara i grader/.test(sk.sist[1]) && sk.misstag === 1 && sk.misstagLi === 2 && !/Vanligaste|Vanligt misstag/.test(sk.alla), bredd + ': vanliga misstag i en ruta sist i kortet, båda i en lista (Adam 2026-12-08)');
     kolla(await page.$eval('#metoddetalj [data-dfor]', (b) => b.getAttribute('aria-expanded')) === 'false' && !/Formeln är Sats 1\.3/.test(await page.innerText('#metoddetalj')), bredd + ': Därför fungerar det hopfällt från början');
     kolla(await page.$('#metoddetalj .dfor .sh > h2 > button[data-dfor]') !== null && await page.$('#metoddetalj .dfor .sh > .shkalla button.kalla[data-sida]') !== null, bredd + ': Därför: fällknappen i en h2, källknappen i rubrikraden även hopfällt');
     await page.click('#metoddetalj [data-dfor]'); await page.waitForTimeout(80);
@@ -558,7 +559,7 @@ const LATSAS = `
     const panel = () => p4.innerText('#metoddetalj .pvpanel'), bred = () => p4.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     const knapp = async () => ((await p4.$$eval('#metoddetalj .pvpanel [data-bygg]', (b) => b.map((x) => x.textContent.trim()))).join('|'));
     kolla(/Påhittad metod utan innehåll/.test(await p4.innerText('#metoddetalj h1')), w + ': M4 öppnas');
-    if (w > 500) kolla(JSON.stringify(await p4.$$eval('#metoddetalj .seg .n', (n) => n.map((x) => x.textContent))) === '["–","0","2","–","–"]', w + ': flikarna: – för det som kommer med kapitlet (' + await p4.$$eval('#metoddetalj .seg .n', (n) => n.map((x) => x.textContent).join(' ')) + ')');
+    if (w > 500) kolla(JSON.stringify(await p4.$$eval('#metoddetalj .seg .n', (n) => n.map((x) => x.textContent))) === '["–","–","2","–","–"]', w + ': flikarna: – för det som kommer med kapitlet (' + await p4.$$eval('#metoddetalj .seg .n', (n) => n.map((x) => x.textContent).join(' ')) + ')');
     kolla(await p4.$('#metoddetalj .seg [title]') === null, w + ': flikraden har inga title-attribut');
     kolla(/Kapitel 2 är inte inläst än\./.test(await panel()) && await knapp() === 'Bygg kapitel 2 nu' && await p4.$('#metoddetalj .pvpanel .pvtom .ic') !== null, w + ': Steg: samma tomruta med ikon och knappen Bygg kapitel 2 nu');
     for (const fl of ['ova', 'tenta']) {
@@ -576,7 +577,7 @@ const LATSAS = `
     kolla(await p4.evaluate(() => window.scrollY === 0), w + ': samma sida igen utan länken: överst');
     await p4.goto(bas + '#k-M4'); await p4.waitForTimeout(400);
     await p4.click('[data-flik="las"]'); await p4.waitForTimeout(80);
-    kolla((await p4.innerText('#metoddetalj .pvpanel .pvtom')).trim() === 'Avsnittet har inga satser, definitioner eller exempel.' && await p4.$('#metoddetalj .pvpanel a[href="#a-2.3"]') !== null, w + ': Läs utan rutor: exakt text och avsnittet');
+    kolla(/Innehållet kommer när kapitel 2 byggs\./.test(await p4.innerText('#metoddetalj .pvpanel .pvtom')) && await knapp() === 'Bygg kapitel 2 nu' && await p4.$('#metoddetalj .pvpanel a[href="#a-2.3"]') !== null, w + ': Läs utan rutor i obyggt kapitel: kommer när kapitel 2 byggs, med byggknappen och avsnittet (Adam 2026-12-08)');
     await p4.close();
   }
 
@@ -611,7 +612,7 @@ const LATSAS = `
     kolla(await p6.evaluate(() => location.hash) === '#regler' && (await p6.innerText('#main h1')).trim() === 'Räkneregler att kunna', w + ': raden öppnar vyn med egen adress');
     kolla(/^Räkneregler att kunna · /.test(await p6.title()), w + ': flikens titel (' + await p6.title() + ')');
     kolla(/Tentakärnan/.test(await p6.innerText('nav .nl.aktiv')), w + ': menyn visar Tentakärnan som vald');
-    kolla((await p6.innerText('.rvy header p')).trim() === 'Regler som metoderna räknar med. Tryck på en metod för att se var regeln används.', w + ': ingressen som skissen');
+    kolla((await p6.innerText('.rvy header p')).trim() === 'Regler som metoderna räknar med. Tryck på en metod för att öppna den.', w + ': ingressen som skissen');
     kolla(await p6.$('.rvy .pvnav a.tillb[href="#karna"]') !== null && /← Alla metoder/.test(await p6.innerText('.rvy .pvnav')), w + ': ← Alla metoder');
     kolla(JSON.stringify(await p6.$$eval('.rvy .rblock > h2', (h) => h.map((x) => x.textContent))) === '["Vektorer","Linjära ekvationssystem"]', w + ': ämnesblock i datans ordning');
     const pos = await p6.$$eval('.rvy .rblock', (b) => b.map((x) => { const r = x.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.bottom)]; }));

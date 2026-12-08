@@ -266,7 +266,7 @@
     var R = L.reglerPerAmne(I, ui.allaRegler), alla = R.visaOvriga;
     var h = '<div class="pluggvy rvy"><nav class="pvnav" aria-label="Metoder"><a class="tillb" href="#karna">← Alla metoder</a></nav><header><h1>Räkneregler att kunna</h1>';
     if (!R.antal) return h + '</header><div class="tom">Kursen har inga räkneregler.</div></div>';
-    h += '<p class="dampad">Regler som metoderna räknar med.' + (R.harAnvands ? ' Tryck på en metod för att se var regeln används.' : '') + '</p></header>';
+    h += '<p class="dampad">Regler som metoderna räknar med.' + (R.harAnvands ? ' Tryck på en metod för att öppna den.' : '') + '</p></header>';
     if (R.karna.length) h += '<div class="rblocken">' + regelBlock(R.karna) + '</div>';
     if (R.ovriga.length && alla) h += (R.karna.length ? '<h2 class="rovriga">Övriga regler</h2>' : '') + '<div class="rblocken">' + regelBlock(R.ovriga) + '</div>';
     if (R.ovriga.length && R.antalKarna) h += '<div><button type="button" class="chip" data-allaregler aria-expanded="' + alla + '">' + (alla ? 'Dölj de övriga' : 'Visa alla ' + R.antal + ' regler') + '</button></div>';
@@ -419,11 +419,12 @@
     });
   }
   // Steg (pluggvy 08, DESIGN.md 12): kortet "Gör så här" med tidslinjen (varför och fallgrop vid sitt steg), metodens
-  // vanligaste misstaget och vanliga misstag (fallor_fran_dig) sist i kortet; "Därför fungerar det" hopfällt med källan; exemplet i eget kort.
+  // vanliga misstag (fallgrop och fallor_fran_dig i en ruta, Adam 2026-12-08) sist i kortet; "Därför fungerar det" hopfällt med källan; exemplet i eget kort.
   // Kapitel som inte är inläst: beskedet och byggknappen i stället för stegen.
   function stegRuta(kl, ikon, rubrik, text) { return '<div class="stegruta ' + kl + '">' + pik(ikon) + '<span class="rull"><b>' + rubrik + '</b> ' + f(text) + '</span></div>'; }
   function stegFlik(o, tls) {
-    var h = '', fall = (o.fallgrop ? stegRuta('fallgrop stor', 'varn', 'Vanligaste misstaget:', o.fallgrop) : '') + (o.fallor_fran_dig || []).map(function (x) { return stegRuta('fallgrop stor', 'varn', 'Vanligt misstag:', x); }).join('');
+    var vm = L.vanligaMisstag(o), h = '', fall = !vm.length ? '' : vm.length === 1 ? stegRuta('fallgrop stor', 'varn', 'Vanligt misstag:', vm[0]) :
+      '<div class="stegruta fallgrop stor">' + pik('varn') + '<div class="rull"><b>Vanliga misstag:</b><ul>' + vm.map(function (x) { return '<li>' + f(x) + '</li>'; }).join('') + '</ul></div></div>';
     if (L.metodInlast(o)) {
       h += '<section class="kort stegkort"><div class="sh"><span class="ib">' + pik('steg') + '</span><h2>Gör så här</h2></div><ol class="tl">' + L.metodSteg(o).map(function (s, i) {
         return '<li><span class="nr">' + (i + 1) + '</span><div class="txt"><span class="rull">' + f(s.text) + '</span>' + (s.varfor ? stegRuta('varfor', 'lamp', 'Varför:', s.varfor) : '') + (s.fallgrop ? stegRuta('fallgrop', 'varn', 'Fallgrop:', s.fallgrop) : '') + '</div></li>';

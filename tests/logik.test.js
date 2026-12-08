@@ -903,6 +903,13 @@ test('metodSteg (pluggvy 08): steg som text eller objekt med varför och fallgro
   assert.deepStrictEqual(L.metodSteg({ steg: [{ varfor: 'x' }, '', null] }), [], 'steg utan text hoppas över');
 });
 
+test('vanligaMisstag (Adam 2026-12-08): fallgrop och fallor_fran_dig i en kategori, utan tomma och dubbletter', () => {
+  assert.deepStrictEqual(L.vanligaMisstag({ fallgrop: 'A', fallor_fran_dig: ['B', ' ', 'A', 'C'] }), ['A', 'B', 'C']);
+  assert.deepStrictEqual(L.vanligaMisstag({ fallor_fran_dig: ['B'] }), ['B'], 'bara vanliga misstag');
+  assert.deepStrictEqual(L.vanligaMisstag({ fallgrop: 'A' }), ['A'], 'bara metodens fallgrop');
+  assert.deepStrictEqual(L.vanligaMisstag({}), [], 'inga');
+});
+
 test('metodSteg (pluggvy 08): sökningen och samtalet läser texten i objektsteg', () => {
   const D2 = JSON.parse(JSON.stringify(D));
   D2.karna.metoder[0].steg = [{ text: 'Räkna kvasiprodukten.', varfor: 'Ett skäl.' }];
@@ -1052,11 +1059,13 @@ test('metodFlikar (granskning 09): Läs räknar Läs först, och alla rutor när
   assert.strictEqual(L.tomLage(J, null, J.metoder.M1, 'las'), null);
 });
 
-test('tomLage (granskning 09): Läs blir aldrig ej-byggt, också i ett obyggt kapitel utan rutor', () => {
+test('tomLage (Adam 2026-12-08): Läs utan rutor i ett obyggt kapitel är ej-byggt, som de andra flikarna', () => {
   const J = lasKurs(), olast = { klar: false, kapitel: [1, 2] };
   J.rutor = J.rutor.filter((r) => r.avsnitt !== '2.1');
   assert.deepStrictEqual(L.tomLage(J, olast, J.metoder.M3, 'ova'), { typ: 'ej-byggt', kapitel: '2' }, 'kapitel 2 är inte inläst');
-  assert.deepStrictEqual(L.tomLage(J, olast, J.metoder.M3, 'las'), { typ: 'tomt' });
+  assert.deepStrictEqual(L.tomLage(J, olast, J.metoder.M3, 'las'), { typ: 'ej-byggt', kapitel: '2' });
+  assert.strictEqual(L.metodFlikar(J, J.metoder.M3, olast)[1].visa, '–', 'Läs visar – som de andra');
+  assert.deepStrictEqual(L.tomLage(J, null, J.metoder.M3, 'las'), { typ: 'tomt' }, 'byggt kapitel utan rutor: verkligen tomt');
 });
 
 test('metodFlikar (granskning 09): varje flik har sitt tomläge och sin visade siffra', () => {
