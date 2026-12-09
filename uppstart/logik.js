@@ -220,50 +220,113 @@
     if (!v || !v.kapitel || !(v.antal > 0) || bl === 'kor' || bl === 'startar' || bl === 'vantar') return null;
     return { text: 'Videoförslag till kapitel ' + v.kapitel, hash: '#kap-' + v.kapitel };
   }
-  // Byggrutans rad om vad som händer nu, samma uppställning i alla lägen (kort 6.6/05, förslag; stilen från "Kapitel N
-  // står på tur", BESLUT 2026-12-01). u = uppskattning(), bara för första bygget. Ger
-  // {ton: nu|klar|fel|vila, rubrik, under, chips, marken: [{nr, lage}] eller null, ko: [{typ, nr, text}], koEfter}.
-  // Märkenas lägen är CSS-klasserna: klar, byggs, iko (Mina kursers kö), patur (portalens kö), avbrot, ''.
-  // koEfter = texten vid "Bygg kapitel N · lägg i kö": när det nya i kön startar. Knapparna ritar app.js.
-  function byggVy(b, bl, ko, u) {
+  // Byggrutan, variant B (kort 6.6/05, BESLUT 2026-12-09): läget till vänster (Nu-blocket med stegmätare, Detaljer
+  // under), det man kan göra till höger (ett block med huvudknappen och vad varje val betyder, och Kön medan bygget
+  // pågår). Skiss: docs/forslag/byggruta/skiss-2.html. b = bygg/<kurs>, bl = byggLage(), ko = byggko/<kurs>,
+  // o = {u: uppskattning(), nu, sett (som i byggLage), pakopplat, kanKo, kanBygga}; de tre sista är sanna om de saknas.
+  // Ger {ton: nu|patur|klar|fel|vila, ikon, rubrik, titel, innehall, chips, mater, marken, portal, video, gor, ko}:
+  //   chips/val.chips = [{text, ikon?, stil?}] (ikon: klocka|moln|gnista|spara, stil: bra);
+  //   mater = {steg: [{namn, lage: klar|kor|fel|''}], nr, av, namn, text, del} eller null;
+  //   marken = [{nr, lage}] eller null, lägena är CSS-klasserna klar, byggs, iko (Mina kursers kö), patur, avbrot, '';
+  //   portal = '' | 'prim' | 'sek' (Öppna portalen i Nu medan bygget pågår);
+  //   gor = {rubrik, val: [{vad: bygg|kurs|portal, stil, text, kapitel?, av?, chips}]} eller null;
+  //   ko = {rader: [{typ, nr, namn, text}], lagg: {nr, stil, text, efter} eller null} eller null.
+  // Knapparna, Detaljer och HTML ritar app.js.
+  function byggVy(b, bl, ko, o) {
+    o = o || {};
     var namn = function (typ, nr) { return (typ === 'avsnitt' ? 'avsnitt ' : 'kapitel ') + nr; };
     var stor = function (t) { return t.charAt(0).toUpperCase() + t.slice(1); };
     var kap = b && b.kapitel && b.kapitel.length ? String(b.kapitel[0]) : null;
     var vadLiten = kap ? namn(kap.indexOf('.') > 0 ? 'avsnitt' : 'kapitel', kap) : 'grunden', vad = stor(vadLiten);
     var poster = (ko && ko.poster) || [], t = bl === 'vantar' ? paTur(b) : null, kl = kapitelLage(b), pagar = bl === 'kor' || bl === 'startar';
+    var felLage = bl === 'fel' || bl === 'tyst', portal = !!(b && b.portal), pakopplat = o.pakopplat !== false;
     var iKo = poster.map(function (p) { return String(p.nr).split('.')[0]; }), aktiv = kap && kap.split('.')[0];
     var marken = kl ? kl.lista.map(function (x) {
       var nr = String(x.nr), l = x.klar ? 'klar' : '';
       if (!x.klar && pagar && nr === aktiv) l = 'byggs';
-      else if (!x.klar && (bl === 'fel' || bl === 'tyst') && nr === aktiv) l = 'avbrot';
+      else if (!x.klar && felLage && nr === aktiv) l = 'avbrot';
       else if (!x.klar && t && nr === t.kapitel) l = 'patur';
       else if (!x.klar && pagar && iKo.indexOf(nr) >= 0) l = 'iko';
       return { nr: nr, lage: l };
     }) : null;
-    var v = { ton: 'nu', rubrik: '', under: '', chips: [], marken: marken, ko: [] };
-    if (bl === 'startar') { v.rubrik = vad + ' startar'; v.under = 'Sidan kan stängas under tiden.'; }
-    else if (bl === 'kor') {
-      var ord = (b.ordning && b.ordning.length ? b.ordning : BYGGORDNING), st = b.steg || {}, i = -1;
-      for (var j = 0; j < ord.length && i < 0; j++) if ((st[ord[j]] || {}).lage === 'kor') i = j;
-      if (i < 0) for (j = 0; j < ord.length && i < 0; j++) if (!st[ord[j]] || st[ord[j]].lage === 'vantar') i = j;
-      v.rubrik = vad + ' byggs';
-      v.under = i < 0 ? 'Sidan kan stängas under tiden.' : 'Steg ' + (i + 1) + ' av ' + ord.length + ': ' + (BYGGSTEG[ord[i]] || ord[i]) + ((st[ord[i]] || {}).text ? ' · ' + st[ord[i]].text : '');
-    } else if (bl === 'vantar') { v.rubrik = t.rubrik; v.under = 'Startar av sig självt när portalen är öppen. Är den redan öppen tar det någon minut.'; }
-    else if (bl === 'klar') { v.ton = 'klar'; v.rubrik = (b && b.sammanfattning) || 'Grunden är byggd.'; v.under = byggVal(b, bl) ? '' : 'Alla kapitel är byggda.'; }
-    else if (bl === 'fel') { v.ton = 'fel'; v.rubrik = 'Bygget ' + (kap ? 'av ' + vadLiten + ' ' : '') + 'avbröts'; v.under = ((b && b.fel) ? b.fel + ' ' : '') + 'Det som är gjort sparas.'; }
-    else if (bl === 'tyst') { v.ton = 'fel'; v.rubrik = 'Inget har hörts från bygget på ett tag'; v.under = 'Det kan ha stannat; det som är gjort sparas.'; }
-    else {
-      // Första bygget: inget har startat, så rubriken säger inte "byggs"; innehållet står som chips (DESIGN 12).
-      var n = u || {};
-      v.ton = 'vila'; v.rubrik = 'Inget är byggt än'; v.under = 'Först grunden, sedan Tentakärnan ett kapitel i taget.';
-      v.chips = ['Kapitel och satser', 'Uppgifter med facit'].concat(n.tentor ? [n.tentor + (n.tentor === 1 ? ' tenta' : ' tentor')] : [], n.blad ? [n.blad + ' blad'] : [], ['Avgränsning']);
+    var kostnad = function () { return (o.u ? [{ ikon: 'klocka', text: tidText(o.u.minuter) }] : []).concat([{ ikon: 'gnista', text: 'Claude-användning' }]); };
+    // Startknappen ur byggVal; grå med skälet när bygget inte är påkopplat, grå utan kursnamn.
+    var bygg = function (val, stil, chips) {
+      var x = { vad: 'bygg', stil: stil, text: val.text, chips: chips };
+      if (val.kapitel) x.kapitel = val.kapitel;
+      if (!pakopplat) { x.av = true; x.chips = [{ text: 'Bygget är inte påkopplat för den här sidan' }]; } else if (o.kanBygga === false) x.av = true;
+      return x;
+    };
+    var v = { ton: 'nu', ikon: '', rubrik: 'Nu', titel: '', innehall: [], chips: [], mater: null, marken: marken, portal: '', video: null, gor: null, ko: null };
+    // Stegmätaren: ett segment per steg; steget som kör (eller stannade), annars det första som inte är klart.
+    var st = (b && b.steg) || {};
+    if (pagar || (felLage && Object.keys(st).length)) {
+      var ord = b.ordning && b.ordning.length ? b.ordning : BYGGORDNING, i = -1;
+      var seg = ord.map(function (sid) {
+        var l = (st[sid] || {}).lage;
+        return { namn: BYGGSTEG[sid] || sid, lage: l === 'klar' || l === 'hoppad' ? 'klar' : l === 'kor' ? (bl === 'tyst' ? 'fel' : 'kor') : l === 'fel' ? 'fel' : '' };
+      });
+      for (var j = 0; j < seg.length && i < 0; j++) if (seg[j].lage === 'kor' || seg[j].lage === 'fel') i = j;
+      for (j = 0; j < seg.length && i < 0; j++) if (seg[j].lage === '') i = j;
+      if (i < 0) i = seg.length - 1;
+      else if (felLage) seg[i].lage = 'fel';
+      var text = felLage ? '' : ((st[ord[i]] || {}).text || ''), m = /(\d+) av (\d+)/.exec(text);
+      v.mater = { steg: seg, nr: i + 1, av: seg.length, namn: seg[i].namn, text: text, del: m && +m[2] > 0 ? Math.min(1, m[1] / m[2]) : 0 };
     }
     if (pagar) {
-      // Varje post startar efter den före; den första när det som byggs är klart.
-      var forst = 'startar när ' + vadLiten + ' är klar' + (kap ? 't' : '');
-      v.ko = poster.map(function (p, k) { return { typ: p.typ, nr: String(p.nr), text: stor(namn(p.typ, p.nr)) + ' i kö · ' + (k ? 'startar efter ' + namn(poster[k - 1].typ, poster[k - 1].nr) : forst) }; });
-      v.koEfter = poster.length ? 'startar efter ' + namn(poster[poster.length - 1].typ, poster[poster.length - 1].nr) : forst;
+      v.titel = vad + (bl === 'startar' ? ' startar' : ' byggs');
+      if (bl === 'startar' && klocka(b.startad)) v.chips.push({ ikon: 'klocka', text: 'startade ' + klocka(b.startad) });
+      v.chips.push({ ikon: 'moln', text: 'körs i molnet · sidan kan stängas' });
+      // Kön (BESLUT 2026-11-30): ett bygge i taget, varje post startar efter den före.
+      var rader = poster.map(function (p, k) { return { typ: p.typ, nr: String(p.nr), namn: stor(namn(p.typ, p.nr)), text: 'startar efter ' + (k ? namn(poster[k - 1].typ, poster[k - 1].nr) : vadLiten) }; });
+      var kk = o.kanKo !== false ? koKapitel(b, ko) : null, sist = poster[poster.length - 1];
+      var lagg = kk ? { nr: kk, stil: rader.length ? 'sek' : 'prim', text: 'Lägg kapitel ' + kk + ' i kö', efter: sist ? 'startar efter ' + namn(sist.typ, sist.nr) : 'startar när ' + vadLiten + ' är klar' + (kap ? 't' : '') } : null;
+      if (rader.length || lagg) v.ko = { rader: rader, lagg: lagg };
+      if (portal) v.portal = rader.length ? 'prim' : 'sek';
+    } else if (bl === 'vantar') {
+      v.ton = 'patur'; v.titel = t.rubrik;
+      var nar = klocka(b.uppdaterad);
+      v.chips.push({ ikon: 'spara', text: vadLiten + ' klar' + (kap ? 't' : '') + (nar ? ' ' + nar : '') });
+      if (portal) {
+        var klara = kl ? kl.lista.filter(function (x) { return x.klar; }).map(function (x) { return String(x.nr); }) : [];
+        var lopande = klara.length > 1 && klara.every(function (n, k) { return +n === +klara[0] + k; });
+        var plugga = !klara.length ? 'det som är byggt går att plugga' : klara.length === 1 ? 'kapitel ' + klara[0] + ' är klart att plugga'
+          : 'kapitel ' + (lopande ? klara[0] + '–' + klara[klara.length - 1] : klara.slice(0, -1).join(', ') + ' och ' + klara[klara.length - 1]) + ' är klara att plugga';
+        v.gor = { rubrik: 'Plugga under tiden', val: [{ vad: 'portal', stil: 'prim', text: 'Öppna portalen', chips: [{ ikon: 'spara', stil: 'bra', text: plugga },
+          { ikon: 'moln', text: t.rubrik.replace(/ står på tur$/, '').toLowerCase() + ' byggs under tiden; startar inom någon minut när portalen är öppen' }] }] };
+      }
+    } else if (bl === 'klar') {
+      var nastaVal = byggVal(b, bl);
+      v.ton = 'klar';
+      v.titel = kl && !nastaVal ? 'Alla ' + kl.totalt + ' kapitel är byggda' : kap ? vad + ' byggt' : 'Grunden byggd';
+      var sm = String((b && b.sammanfattning) || '').replace(/\.\s*$/, '');
+      if (sm && sm !== v.titel && sm !== 'Grunden är byggd') v.chips.push({ text: sm });
+      if (kl && !nastaVal) delarRader({ tentor: (b.delar || {}).tentor, blad: (b.delar || {}).blad }).forEach(function (d) { v.chips.push({ text: d }); });
+      var val = [];
+      if (portal) val.push({ vad: 'kurs', stil: 'prim', text: 'Öppna kursen' });
+      if (nastaVal) val.push(bygg(nastaVal, portal ? 'sek' : 'prim', kostnad()));
+      if (val.length) v.gor = { rubrik: 'Nästa steg', val: val };
+    } else if (felLage) {
+      v.ton = 'fel'; v.ikon = bl === 'tyst' ? '?' : '!';
+      if (bl === 'fel') v.titel = kap ? vad + ' stannade' : 'Bygget av grunden stannade';
+      else {
+        var senast = Math.max(Date.parse(b.uppdaterad || b.startad || 0) || 0, o.sett || 0), min = Math.max(0, Math.floor(((o.nu || Date.now()) - senast) / 60000));
+        v.titel = senast ? 'Inget hörts från bygget på ' + min + ' min' : 'Inget hörts från bygget på en stund';
+        if (senast) v.chips.push({ ikon: 'klocka', text: 'senast hört ' + klocka(senast) });
+      }
+      var fv = [bygg(byggVal(b, bl), 'prim', [{ ikon: 'spara', stil: 'bra', text: 'det som är gjort sparas' }].concat(kostnad()))];
+      if (portal) fv.push({ vad: 'portal', stil: 'sek', text: 'Öppna portalen', chips: [{ text: 'visar det som redan är byggt' }] });
+      v.gor = { rubrik: 'Gör så här:', val: fv };
+    } else {
+      // Första bygget: inget har startat, så rubriken säger inte "byggs" och inte att sidan kan stängas.
+      var n = o.u || {};
+      v.ton = 'vila'; v.rubrik = 'Första bygget'; v.titel = 'Grunden byggs först';
+      v.chips = [{ text: 'sedan ett kapitel i taget' }];
+      v.innehall = ['Kapitel och satser', 'Uppgifter med facit'].concat(n.tentor ? [n.tentor + (n.tentor === 1 ? ' tenta' : ' tentor')] : [], n.blad ? [n.blad + ' blad'] : [], ['Avgränsning']);
+      v.gor = { rubrik: 'Nästa steg', val: [bygg({ text: 'Bygg grunden', kapitel: null }, 'prim', kostnad())] };
     }
+    var vr = videoRad(b, bl);
+    if (vr) v.video = { text: vr.text, hash: vr.hash, iDetaljer: felLage };
     return v;
   }
   // Rader som 'Kapitel 2 av 5' ur delar.kapitel/tentor/blad (par [klara, totalt]); delar utan totalt hoppas över.

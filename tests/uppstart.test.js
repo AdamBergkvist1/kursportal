@@ -346,46 +346,89 @@ test('kort 6.7/02 ticket 02: "Hör de till samma bok?" när flera kursböcker li
   assert.strictEqual(U.bokFraga({ filer: { bok: ihop } }), null, 'efter Ja: en bok, ingen fråga');
 });
 
-test('byggVy: samma uppställning i alla lägen, ikon, rad om nu och kapitelmärken (kort 6.6/05, förslag)', () => {
+test('byggVy: variant B, läget till vänster och det man kan göra till höger (kort 6.6/05, BESLUT 2026-12-09)', () => {
   const lista = [{ nr: '1', klar: true }, { nr: '2', klar: true }, { nr: '3', klar: false }, { nr: '4', klar: false }];
   const delar = { kapitel_lista: lista };
   const ord = ['motor', 'hamta', 'uppgifter', 'portal'];
-  const kor = { status: 'kör', kapitel: ['3'], ordning: ord, steg: { motor: { lage: 'klar' }, hamta: { lage: 'klar', text: '14 filer' }, uppgifter: { lage: 'kor', text: '18 av 42 uppgifter' } }, delar };
-  let v = U.byggVy(Object.assign({}, kor, { status: 'startar', steg: {} }), 'startar', null);
-  assert.deepStrictEqual([v.ton, v.rubrik, v.under], ['nu', 'Kapitel 3 startar', 'Sidan kan stängas under tiden.'], '"startar" bara en gång');
+  const P = 'https://claude.ai/artifact/p';
+  const kor = { status: 'kör', kapitel: ['3'], startad: '2026-12-09T13:03:00Z', ordning: ord, steg: { motor: { lage: 'klar' }, hamta: { lage: 'klar', text: '14 filer' }, uppgifter: { lage: 'kor', text: '18 av 42 uppgifter' } }, delar, portal: P };
+  const u = { minuter: 15, tentor: 3, blad: 1 };
+  const texter = (c) => (c || []).map((x) => x.text);
+  // startar: Nu med tom stegmätare, klockslag och "sidan kan stängas"; ingen startknapp
+  let v = U.byggVy(Object.assign({}, kor, { status: 'startar', steg: {} }), 'startar', null, { u });
+  assert.deepStrictEqual([v.ton, v.rubrik, v.titel], ['nu', 'Nu', 'Kapitel 3 startar']);
+  assert.deepStrictEqual(texter(v.chips), ['startade ' + U.klocka(kor.startad), 'körs i molnet · sidan kan stängas']);
+  assert.deepStrictEqual([v.mater.nr, v.mater.av, v.mater.namn, v.mater.steg.map((s) => s.lage)], [1, 4, 'Hämtar mallen', ['', '', '', '']]);
   assert.deepStrictEqual(v.marken.map((m) => m.lage), ['klar', 'klar', 'byggs', ''], 'märkenas lägen är klassnamnen');
-  v = U.byggVy(kor, 'kor', null);
-  assert.deepStrictEqual([v.ton, v.rubrik, v.under], ['nu', 'Kapitel 3 byggs', 'Steg 3 av 4: Bokens uppgifter · 18 av 42 uppgifter']);
-  v = U.byggVy(kor, 'kor', { poster: [{ typ: 'kapitel', nr: '4' }] });
+  assert.strictEqual(v.gor, null, 'ingen startknapp medan bygget pågår');
+  // kör: stegmätaren med steget som kör och delen inom steget; Öppna portalen liten i Nu; Kön till höger
+  v = U.byggVy(kor, 'kor', null, { u });
+  assert.deepStrictEqual([v.titel, texter(v.chips)], ['Kapitel 3 byggs', ['körs i molnet · sidan kan stängas']]);
+  assert.deepStrictEqual([v.mater.nr, v.mater.av, v.mater.namn, v.mater.text, v.mater.steg.map((s) => s.lage)], [3, 4, 'Bokens uppgifter', '18 av 42 uppgifter', ['klar', 'klar', 'kor', '']]);
+  assert.ok(Math.abs(v.mater.del - 18 / 42) < 1e-9, 'delen inom steget ur "18 av 42"');
+  assert.strictEqual(v.portal, 'sek');
+  assert.deepStrictEqual(v.ko, { rader: [], lagg: { nr: '4', stil: 'prim', text: 'Lägg kapitel 4 i kö', efter: 'startar när kapitel 3 är klart' } });
+  assert.strictEqual(U.byggVy(kor, 'kor', null, { u, kanKo: false }).ko, null, 'utan connector: ingen kö att lägga i');
+  // i kö: raderna med Ta bort ur kön, portalen blir huvudknappen, köknappen sekundär
+  v = U.byggVy(kor, 'kor', { poster: [{ typ: 'kapitel', nr: '4' }] }, { u });
   assert.deepStrictEqual(v.marken.map((m) => m.lage), ['klar', 'klar', 'byggs', 'iko'], 'det som står i kön märks');
-  assert.deepStrictEqual(v.ko, [{ typ: 'kapitel', nr: '4', text: 'Kapitel 4 i kö · startar när kapitel 3 är klart' }]);
-  assert.strictEqual(v.koEfter, 'startar efter kapitel 4', 'texten vid köknappen: efter det sista i kön');
-  assert.strictEqual(U.byggVy(kor, 'kor', null).koEfter, 'startar när kapitel 3 är klart', 'tom kö: när det som byggs är klart');
-  v = U.byggVy(kor, 'kor', { poster: [{ typ: 'kapitel', nr: '4' }, { typ: 'avsnitt', nr: '5.2' }] });
-  assert.deepStrictEqual(v.ko.map((p) => p.text), ['Kapitel 4 i kö · startar när kapitel 3 är klart', 'Avsnitt 5.2 i kö · startar efter kapitel 4'], 'två i kön: den andra startar efter den första');
-  assert.strictEqual(v.koEfter, 'startar efter avsnitt 5.2');
-  v = U.byggVy({ status: 'kör', kapitel: null, ordning: ord, steg: {} }, 'kor', null);
-  assert.deepStrictEqual([v.rubrik, v.marken, v.under], ['Grunden byggs', null, 'Steg 1 av 4: Hämtar mallen'], 'första bygget: inga märken, steget som står på tur');
-  v = U.byggVy(Object.assign({}, kor, { status: 'klar', delar: { kapitel_lista: lista.map((x) => Object.assign({}, x, { klar: x.nr !== '4' })) }, ko_portal: [{ typ: 'kapitel', nr: '4' }] }), 'vantar', null);
-  assert.deepStrictEqual([v.ton, v.rubrik], ['nu', 'Kapitel 4 står på tur']);
-  assert.match(v.under, /Startar av sig självt när portalen är öppen/);
+  assert.deepStrictEqual(v.ko, { rader: [{ typ: 'kapitel', nr: '4', namn: 'Kapitel 4', text: 'startar efter kapitel 3' }], lagg: null });
+  assert.strictEqual(v.portal, 'prim');
+  v = U.byggVy(Object.assign({}, kor, { delar: { kapitel_lista: lista.concat([{ nr: '5', klar: false }, { nr: '6', klar: false }]) } }), 'kor', { poster: [{ typ: 'kapitel', nr: '4' }, { typ: 'avsnitt', nr: '5.2' }] }, { u });
+  assert.deepStrictEqual(v.ko.rader.map((r) => r.namn + ' ' + r.text), ['Kapitel 4 startar efter kapitel 3', 'Avsnitt 5.2 startar efter kapitel 4']);
+  assert.deepStrictEqual(v.ko.lagg, { nr: '5', stil: 'sek', text: 'Lägg kapitel 5 i kö', efter: 'startar efter avsnitt 5.2' });
+  // första bygget som kör: inga märken, steget som står på tur, inget att öppna
+  v = U.byggVy({ status: 'kör', kapitel: null, ordning: ord, steg: {} }, 'kor', null, { u });
+  assert.deepStrictEqual([v.titel, v.marken, v.mater.nr, v.mater.namn, v.portal, v.ko], ['Grunden byggs', null, 1, 'Hämtar mallen', '', null]);
+  // står på tur: Plugga under tiden med Öppna portalen; inget "Gör så här"
+  const klar3 = lista.map((x) => Object.assign({}, x, { klar: x.nr !== '4' }));
+  v = U.byggVy(Object.assign({}, kor, { status: 'klar', uppdaterad: '2026-12-09T13:41:00Z', delar: { kapitel_lista: klar3 }, ko_portal: [{ typ: 'kapitel', nr: '4' }] }), 'vantar', null, { u });
+  assert.deepStrictEqual([v.ton, v.titel, v.mater], ['patur', 'Kapitel 4 står på tur', null]);
+  assert.deepStrictEqual(texter(v.chips), ['kapitel 3 klart ' + U.klocka('2026-12-09T13:41:00Z')]);
   assert.deepStrictEqual(v.marken.map((m) => m.lage), ['klar', 'klar', 'klar', 'patur']);
-  v = U.byggVy(Object.assign({}, kor, { status: 'klar', sammanfattning: 'Kapitel 3 byggt.', delar: { kapitel_lista: lista.map((x) => Object.assign({}, x, { klar: x.nr !== '4' })) } }), 'klar', null);
-  assert.deepStrictEqual([v.ton, v.rubrik, v.under], ['klar', 'Kapitel 3 byggt.', '']);
-  v = U.byggVy({ status: 'klar', portal: 'https://claude.ai/artifact/p', delar: { kapitel_lista: lista.map((x) => Object.assign({}, x, { klar: true })) } }, 'klar', null);
-  assert.deepStrictEqual([v.rubrik, v.under], ['Grunden är byggd.', 'Alla kapitel är byggda.']);
-  v = U.byggVy(Object.assign({}, kor, { status: 'fel', fel: 'Körningen stannade.' }), 'fel', null);
-  assert.deepStrictEqual([v.ton, v.rubrik], ['fel', 'Bygget av kapitel 3 avbröts']);
-  assert.strictEqual(v.under, 'Körningen stannade. Det som är gjort sparas.', 'felet och en mening');
+  assert.strictEqual(v.gor.rubrik, 'Plugga under tiden');
+  assert.deepStrictEqual(v.gor.val.map((x) => [x.vad, x.stil, x.text]), [['portal', 'prim', 'Öppna portalen']]);
+  assert.deepStrictEqual(texter(v.gor.val[0].chips), ['kapitel 1–3 är klara att plugga', 'kapitel 4 byggs under tiden; startar inom någon minut när portalen är öppen']);
+  // klar: blå med grön bock; Öppna kursen huvudknapp, nästa kapitel bredvid med tid och kostnad
+  v = U.byggVy(Object.assign({}, kor, { status: 'klar', sammanfattning: '6 avsnitt, 42 uppgifter.', delar: { kapitel_lista: klar3, tentor: [3, 3] }, videoforslag: { kapitel: '3', antal: 4 } }), 'klar', null, { u });
+  assert.deepStrictEqual([v.ton, v.rubrik, v.titel, texter(v.chips)], ['klar', 'Nu', 'Kapitel 3 byggt', ['6 avsnitt, 42 uppgifter']]);
+  assert.deepStrictEqual(v.video, { text: 'Videoförslag till kapitel 3', hash: '#kap-3', iDetaljer: false });
+  assert.strictEqual(v.gor.rubrik, 'Nästa steg');
+  assert.deepStrictEqual(v.gor.val.map((x) => [x.vad, x.stil, x.text, x.kapitel || null]), [['kurs', 'prim', 'Öppna kursen', null], ['bygg', 'sek', 'Bygg kapitel 4', ['4']]]);
+  assert.deepStrictEqual(texter(v.gor.val[1].chips), ['ca 15 minuter', 'Claude-användning']);
+  assert.strictEqual(U.byggVy(Object.assign({}, kor, { status: 'klar', sammanfattning: 'Kapitel 3 byggt.', delar: { kapitel_lista: klar3 } }), 'klar', null, { u }).chips.length, 0, 'sammanfattningen upprepar inte rubriken');
+  v = U.byggVy({ status: 'klar', portal: P, sammanfattning: 'Grunden är byggd.', delar: { kapitel_lista: lista.map((x) => Object.assign({}, x, { klar: true })), tentor: [6, 6], blad: [4, 4] } }, 'klar', null, { u });
+  assert.deepStrictEqual([v.titel, texter(v.chips)], ['Alla 4 kapitel är byggda', ['Tentor 6 av 6', 'Blad 4 av 4']], 'allt byggt: delarna i Nu');
+  assert.deepStrictEqual(v.gor.val.map((x) => x.text), ['Öppna kursen']);
+  assert.strictEqual(U.byggVy({ status: 'klar', portal: P, sammanfattning: '5 kapitel, 22 avsnitt.' }, 'klar', null, { u }).titel, 'Grunden byggd');
+  // fel: rubriken säger vad som hände, "Gör så här:" vad som ska göras; felet och videon i Detaljer
+  const felb = Object.assign({}, kor, { status: 'fel', fel: 'Tidsgränsen nåddes.', steg: Object.assign({}, kor.steg, { uppgifter: { lage: 'fel', text: '18 av 42 uppgifter' } }), videoforslag: { kapitel: '2', antal: 3 } });
+  v = U.byggVy(felb, 'fel', null, { u });
+  assert.deepStrictEqual([v.ton, v.ikon, v.titel, v.chips], ['fel', '!', 'Kapitel 3 stannade', []]);
+  assert.deepStrictEqual([v.mater.nr, v.mater.text, v.mater.steg.map((s) => s.lage)], [3, '', ['klar', 'klar', 'fel', '']]);
   assert.deepStrictEqual(v.marken.map((m) => m.lage), ['klar', 'klar', 'avbrot', '']);
-  v = U.byggVy(kor, 'tyst', null);
-  assert.deepStrictEqual([v.ton, v.rubrik], ['fel', 'Inget har hörts från bygget på ett tag']);
-  assert.strictEqual(v.under, 'Det kan ha stannat; det som är gjort sparas.');
-  assert.strictEqual(U.byggVy({ status: 'kör', kapitel: ['2.4'], steg: {} }, 'kor', null).rubrik, 'Avsnitt 2.4 byggs');
-  v = U.byggVy(null, 'ingen', null, { tentor: 3, blad: 1 });
-  assert.deepStrictEqual([v.ton, v.rubrik, v.under, v.marken], ['vila', 'Inget är byggt än', 'Först grunden, sedan Tentakärnan ett kapitel i taget.', null], 'första bygget: en rad, inget "byggs" innan något startat');
-  assert.deepStrictEqual(v.chips, ['Kapitel och satser', 'Uppgifter med facit', '3 tentor', '1 blad', 'Avgränsning'], 'innehållet som chips');
-  assert.deepStrictEqual(U.byggVy(null, 'ingen', null, { tentor: 1, blad: 0 }).chips, ['Kapitel och satser', 'Uppgifter med facit', '1 tenta', 'Avgränsning']);
-  assert.deepStrictEqual(U.byggVy(kor, 'kor', null).chips, []);
-  assert.ok(!/\b(jag|mig)\b/i.test(JSON.stringify(U.byggVy(kor, 'kor', { poster: [{ typ: 'kapitel', nr: '4' }] }))), 'opersonlig ton');
+  assert.strictEqual(v.gor.rubrik, 'Gör så här:');
+  assert.deepStrictEqual(v.gor.val.map((x) => [x.vad, x.stil, x.text]), [['bygg', 'prim', 'Fortsätt bygget'], ['portal', 'sek', 'Öppna portalen']]);
+  assert.deepStrictEqual(texter(v.gor.val[0].chips), ['det som är gjort sparas', 'ca 15 minuter', 'Claude-användning']);
+  assert.deepStrictEqual(texter(v.gor.val[1].chips), ['visar det som redan är byggt']);
+  assert.deepStrictEqual([v.video.iDetaljer, v.portal], [true, '']);
+  assert.strictEqual(U.byggVy(Object.assign({}, felb, { steg: {} }), 'fel', null, { u }).mater, null, 'fel innan något steg körts: ingen mätare');
+  assert.strictEqual(U.byggVy(Object.assign({}, felb, { kapitel: null }), 'fel', null, { u }).titel, 'Bygget av grunden stannade');
+  // tyst: hur länge och när det senast hördes; steget som körde blir fel
+  v = U.byggVy(Object.assign({}, kor, { uppdaterad: '2026-12-09T13:18:00Z' }), 'tyst', null, { u, nu: Date.parse('2026-12-09T13:43:30Z') });
+  assert.deepStrictEqual([v.ton, v.ikon, v.titel, texter(v.chips)], ['fel', '?', 'Inget hörts från bygget på 25 min', ['senast hört ' + U.klocka('2026-12-09T13:18:00Z')]]);
+  assert.deepStrictEqual(v.mater.steg.map((s) => s.lage), ['klar', 'klar', 'fel', '']);
+  assert.strictEqual(v.gor.rubrik, 'Gör så här:');
+  // första bygget: grunden först, innehållet som block, Bygg grunden med tid och kostnad; ingen "sidan kan stängas"
+  v = U.byggVy(null, 'ingen', null, { u });
+  assert.deepStrictEqual([v.ton, v.rubrik, v.titel, texter(v.chips), v.marken, v.mater], ['vila', 'Första bygget', 'Grunden byggs först', ['sedan ett kapitel i taget'], null, null]);
+  assert.deepStrictEqual(v.innehall, ['Kapitel och satser', 'Uppgifter med facit', '3 tentor', '1 blad', 'Avgränsning']);
+  assert.deepStrictEqual(U.byggVy(null, 'ingen', null, { u: { minuter: 5, tentor: 1, blad: 0 } }).innehall, ['Kapitel och satser', 'Uppgifter med facit', '1 tenta', 'Avgränsning']);
+  assert.deepStrictEqual(v.gor.val.map((x) => [x.vad, x.stil, x.text, !!x.av]), [['bygg', 'prim', 'Bygg grunden', false]]);
+  v = U.byggVy(null, 'ingen', null, { u, pakopplat: false });
+  assert.deepStrictEqual([v.gor.val[0].av, texter(v.gor.val[0].chips)], [true, ['Bygget är inte påkopplat för den här sidan']], 'inte påkopplat: grå knapp med skälet');
+  assert.strictEqual(U.byggVy(null, 'ingen', null, { u, kanBygga: false }).gor.val[0].av, true, 'utan kursnamn: grå');
+  assert.ok(!/sidan kan stängas/.test(JSON.stringify(U.byggVy(null, 'ingen', null, { u }))), '"sidan kan stängas" bara när bygget körs (BESLUT 2026-12-09)');
+  assert.strictEqual(U.byggVy({ status: 'kör', kapitel: ['2.4'], steg: {} }, 'kor', null, { u }).titel, 'Avsnitt 2.4 byggs');
+  assert.ok(!/\b(jag|mig)\b/i.test(JSON.stringify(U.byggVy(kor, 'kor', { poster: [{ typ: 'kapitel', nr: '4' }] }, { u }))), 'opersonlig ton');
 });

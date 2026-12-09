@@ -129,35 +129,76 @@ details.om p{margin-top:6px;font-size:14px;color:var(--dampad)}
 .summa .m{width:10px;height:10px;border-radius:5px;background:#CFCFC8;align-self:center}
 .summa .m.klart{background:var(--gron)}.summa .m.hoppat{background:#E3A35B}
 .summa .f{font-size:14px;color:var(--dampad);grid-column:2/4}
-.byggsteg{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
-.byggsteg li{display:flex;align-items:baseline;gap:10px;padding:5px 0;color:var(--svag)}
-.byggsteg li b{font-weight:500}
-.byggsteg li.klar,.byggsteg li.kor{color:var(--text)}.byggsteg li.kor b{font-weight:700}
-.byggsteg .bi{flex:none;width:20px;height:20px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;border:1.5px solid #D6D6D0;align-self:center}
-.byggsteg li.klar .bi{background:var(--gron);border-color:var(--gron);color:#fff;animation:pop 280ms ease-out}
-.byggsteg li.fel .bi{background:var(--rod-ljus);border-color:#EBC3C4;color:var(--rod)}
-.byggsteg li.kor .bi{border-color:var(--accent-kant)}.byggsteg li.kor .snurr{width:12px;height:12px}
-.byggsteg li.hoppad .bi{color:var(--svag)}
-.bygglogg{margin:6px 0 0;padding-left:0;list-style:none;display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--dampad)}
+/* Byggrutan, variant B (kort 6.6/05, BESLUT 2026-12-09; skiss docs/forslag/byggruta/skiss-2.html): läget till vänster,
+   det man kan göra till höger, rubricerade block. På smal skärm staplas spalterna. */
+.byggruta{display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:14px;background:var(--yta2);border:1px solid var(--linje)}
+.byggruta svg.i{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .byggruta .rubrikrad{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.byggruta .rubrikrad b{font-size:17px}
 .byggruta .kapmarken{display:flex;gap:6px;flex-wrap:wrap}
-.byggruta .kapmarke{padding:2px 9px;border-radius:999px;border:1px solid var(--linje);background:var(--yta);font-size:.85em;color:var(--dampad,#555)}
-.byggruta .kapmarke.patur,.byggruta .kapmarke.byggs{background:var(--accent-yta);border-color:var(--accent-kant);color:var(--accent-mork);font-weight:600}
+.byggruta .kapmarke{display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;border:1px solid var(--linje);background:var(--yta);font-size:13px;color:var(--dampad)}
+.byggruta .kapmarke.patur,.byggruta .kapmarke.byggs{background:var(--accent-yta);border-color:var(--accent-kant);color:var(--accent-mork);font-weight:700}
 .byggruta .kapmarke.iko{border-style:dashed;border-color:var(--accent-kant);color:var(--accent-mork)}
-.byggruta .kapmarke.avbrot{background:var(--orange-ljus);border-color:var(--orange-kant);color:#7A3A06;font-weight:600}
-/* Raden om vad som händer nu: samma ruta i alla lägen, bara ikonen och texten byter (kort 6.6/05, förslag A) */
-.byggruta .nurad{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:10px;background:var(--accent-yta);border:1px solid #D6DDF3}
-.byggruta .nurad.varnar{background:var(--orange-ljus);border-color:var(--orange-kant)}
-.byggruta .nurad .innehall,.byggruta .nutext{display:flex;flex-direction:column;min-width:0}.byggruta .nurad .innehall{gap:6px}
-.nuikon{flex:none;width:12px;height:12px;border-radius:6px;margin-top:6px;display:inline-flex;align-items:center;justify-content:center;background:var(--svag)}
-.nuikon.t-nu{background:var(--accent);animation:paturpuls 1.4s ease-in-out infinite}
-.nuikon.t-klar,.nuikon.t-fel{width:18px;height:18px;border-radius:9px;margin-top:3px;color:#fff;font-size:11px;font-weight:700}
-.nuikon.t-klar{background:var(--gron)}.nuikon.t-fel{background:var(--orange)}
-.byggruta .korad{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;font-size:14px;color:var(--dampad)}
-.byggruta .byggknappar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.byggruta .detaljer{display:flex;flex-direction:column;gap:8px;margin-top:8px}
-.byggruta .chips{display:flex;gap:6px;flex-wrap:wrap}
-.byggruta .chips span{padding:1px 8px;border-radius:6px;background:var(--yta);border:1px solid var(--linje);font-size:13px;color:var(--dampad)}
+.byggruta .kapmarke.avbrot{background:var(--orange-ljus);border-color:var(--orange-kant);color:#7A3A06;font-weight:700}
+.byggruta .spalter{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:10px;align-items:start}
+.byggruta .spalter.en{grid-template-columns:minmax(0,1fr)}
+.byggruta .vanster,.byggruta .hoger{display:flex;flex-direction:column;gap:10px;min-width:0}
+.byggruta .block{background:var(--yta);border:1px solid var(--linje);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.byggruta .blockrubrik{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--svag)}
+.byggruta .block.nu{background:var(--accent-yta);border-color:#D6DDF3}
+.byggruta .block.nu.t-fel{background:var(--orange-ljus);border-color:var(--orange-kant)}
+.byggruta .block.nu.t-vila{background:var(--yta)}
+.byggruta .block.gor{border-color:var(--accent-kant)}
+.byggruta .block.gor.t-fel{border-color:var(--orange-kant)}.byggruta .block.gor.t-fel .blockrubrik{color:#7A3A06}
+.byggruta .lage{display:flex;align-items:center;gap:12px}
+.byggruta .lage .titel{flex:1;min-width:0;font-size:17px;font-weight:700;line-height:1.3}
+.byggruta .block.nu.t-fel .titel{color:#7A3A06}
+.byggruta .lageikon{flex:none;width:26px;height:26px;border-radius:13px;display:inline-flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;color:#fff}
+.byggruta .lageikon.t-klar{background:var(--gron)}.byggruta .lageikon.t-fel{background:var(--orange)}
+.byggruta .lageikon.t-vila{background:var(--yta2);border:1.5px solid #D6D6D0;color:var(--svag)}
+.byggruta .lageikon.t-patur::before{content:"";width:12px;height:12px;border-radius:6px;background:var(--accent);animation:paturpuls 1.4s ease-in-out infinite}
+.byggruta .chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.byggruta .chip{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:7px;background:var(--yta);border:1px solid var(--linje);font-size:13px;color:var(--dampad);line-height:1.6}
+.byggruta .block.nu .chip{background:rgba(255,255,255,.8)}
+.byggruta .chip.stark{color:var(--text);font-weight:600}
+.byggruta .chip.bra{background:var(--gron-ljus);border-color:var(--gron-kant);color:#14522F}
+.byggruta .chip.lankchip{color:var(--accent);border-color:var(--accent-kant);text-decoration:none}.byggruta .chip.lankchip:hover{background:var(--accent-ljus)}
+.byggruta .segment{display:grid;gap:4px}
+.byggruta .segment i{height:8px;border-radius:3px;background:#DCE3F5;position:relative;overflow:hidden}
+.byggruta .segment i.klar{background:var(--accent)}
+.byggruta .segment i.kor::after{content:"";position:absolute;inset:0;width:var(--del,0%);background:var(--accent)}
+.byggruta .block.nu.t-fel .segment i{background:#F2E2CF}.byggruta .block.nu.t-fel .segment i.klar{background:#D9A066}.byggruta .block.nu .segment i.stopp{background:var(--orange)}
+.byggruta .byggval{display:flex;flex-direction:column;gap:6px}
+.byggruta .hoger .knapp{width:100%}
+.byggruta .hoger .byggval+.byggval{padding-top:10px;border-top:1px solid var(--linje2)}
+.byggruta .korad{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 10px;border-radius:9px;background:var(--yta2);border:1px solid var(--linje2)}
+.byggruta .korad .nr{flex:none;width:22px;height:22px;border-radius:11px;border:1.5px dashed var(--accent-kant);color:var(--accent-mork);font-size:12px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
+.byggruta .korad .namn{font-weight:600}
+.byggruta .hoger .korad .knapp{width:auto;margin-left:32px}
+.byggruta .innehall{display:flex;flex-wrap:wrap;gap:6px}
+.byggruta .innehall span{flex:1 1 auto;display:flex;align-items:center;gap:7px;padding:7px 10px;border-radius:9px;background:var(--yta2);border:1px solid var(--linje2);font-size:14px;font-weight:600;color:var(--text2)}
+.byggruta details.byggdetaljer{background:var(--yta);border:1px solid var(--linje);border-radius:12px}
+.byggruta details.byggdetaljer summary{list-style:none;cursor:pointer;padding:10px 14px;display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--svag)}
+.byggruta details.byggdetaljer summary::-webkit-details-marker{display:none}
+.byggruta details.byggdetaljer summary .pil{transition:transform .15s}
+.byggruta details.byggdetaljer[open] summary .pil{transform:rotate(90deg)}
+.byggruta details.byggdetaljer summary .chips{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:500}
+.byggruta .detaljinnehall{display:flex;flex-direction:column;gap:14px;padding:0 14px 14px}
+.byggruta .detaljinnehall h4{margin:0 0 6px;font-size:13px;font-weight:700;color:var(--dampad)}
+.byggsteg{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:1px}
+.byggsteg li{display:flex;align-items:center;gap:9px;padding:2px 0;color:var(--svag);font-size:14px}
+.byggsteg li b{font-weight:500}
+.byggsteg li.klar,.byggsteg li.kor,.byggsteg li.stopp{color:var(--text)}.byggsteg li.kor b,.byggsteg li.stopp b{font-weight:700}
+.byggsteg .bi{flex:none;width:17px;height:17px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;border:1.5px solid #D6D6D0}
+.byggsteg li.klar .bi{background:var(--gron);border-color:var(--gron);color:#fff;animation:pop 280ms ease-out}
+.byggsteg li.stopp .bi{background:var(--orange-ljus);border-color:var(--orange-kant);color:var(--orange)}
+.byggsteg li.kor .bi{border:0}.byggsteg li.kor .snurr{width:14px;height:14px}
+.byggsteg li.hoppad .bi{color:var(--svag)}
+.bygglogg{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:3px;font-size:14px;color:var(--text2)}
+.bygglogg .mono{font-size:12px;color:var(--svag);margin-right:6px}
+.byggruta .felkod{font-family:var(--mono);font-size:12px;padding:6px 8px;border-radius:8px;background:var(--orange-ljus);border:1px solid var(--orange-kant);color:#7A3A06}
+/* smal skärm: en spalt i ordningen Nu, det man kan göra, Detaljer */
+@media (max-width:700px){.byggruta .spalter{display:flex;flex-direction:column}.byggruta .vanster{display:contents}.byggruta .hoger{order:1}.byggruta details.byggdetaljer{order:2}}
 @keyframes paturpuls{50%{opacity:.3;transform:scale(.8)}}
 /* Ny kurs på en sida (kort 6.7/02, BESLUT 2026-12-05) */
 .ensida{max-width:760px;margin:0 auto;width:100%;display:flex;flex-direction:column;gap:12px}
@@ -177,8 +218,6 @@ details.om p{margin-top:6px;font-size:14px;color:var(--dampad)}
 .kontroll{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--orange-kant);background:var(--orange-ljus);border-radius:10px;font-size:14px}
 .kontroll>span{flex:1 1 220px}
 @media (prefers-reduced-motion:reduce){.delrad .pil{transition:none}}
-.byggruta .kapmarke.klar{background:var(--gron-ljus);border-color:var(--gron-kant);color:#14522F}
-.byggruta{display:flex;flex-direction:column;gap:10px;padding:18px;border-radius:14px;background:var(--yta2);border:1px solid var(--linje)}
 .ut{animation:ut 160ms ease-in forwards}
 @keyframes ut{to{opacity:0;transform:translateX(calc(var(--rikt,1) * -14px))}}
 .in{animation:in 260ms cubic-bezier(.22,.8,.24,1)}
