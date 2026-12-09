@@ -4,40 +4,13 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
-const http = require('http');
+const { latsas, CHATTSVAR, skal, startaServer } = require('./hjalp');
 
 const UT = path.resolve(process.argv[2] || 'dist');
-const SKAL = (innehall) => '<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light}body{margin:0}</style></head><body>' + innehall + '</body></html>';
-
-const LATSAS = `
-(function(){
-  var lager = {}, lyss = {}, klyss = {};
-  try { lager = JSON.parse(sessionStorage.getItem('__lager') || '{}'); } catch (e) {}
-  function snap(p){ var d = lager[p]; return { id: p.split('/').pop(), exists: d !== undefined, data: function(){ return d && JSON.parse(JSON.stringify(d)); }, metadata: { hasPendingWrites: false } }; }
-  function doc(p){ return {
-    get: function(){ return Promise.resolve(snap(p)); },
-    set: function(d){ lager[p] = JSON.parse(JSON.stringify(d)); try { sessionStorage.setItem('__lager', JSON.stringify(lager)); } catch (e) {} window.__skrivningar = (window.__skrivningar||0)+1; (lyss[p]||[]).forEach(function(f){ f(snap(p)); }); var c = p.split('/').slice(0, -1).join('/'); (klyss[c]||[]).forEach(function(f){ f(samling(c)); }); return Promise.resolve(); },
-    onSnapshot: function(f){ (lyss[p] = lyss[p]||[]).push(f); setTimeout(function(){ f(snap(p)); }, 0); return function(){}; }
-  }; }
-  function samling(c){ return { docs: Object.keys(lager).filter(function(p){ return p.indexOf(c + '/') === 0 && p.split('/').length === c.split('/').length + 1; }).map(snap), metadata: { hasPendingWrites: false } }; }
-  var db = { doc: doc, collection: function(c){ return { onSnapshot: function(f){ (klyss[c] = klyss[c]||[]).push(f); setTimeout(function(){ f(samling(c)); }, 0); return function(){}; } }; } };
-  var mcp = { callTool: function(){ return Promise.resolve({ payload: { ok: true } }); } };
-  function sample(turer, o){ window.__fragor = (window.__fragor||[]).concat([turer]); var svar = 'Börja med $\\\\vek{u} \\\\bullet \\\\vek{v}$ och se s. 5 och video V1 1:30.\\n\\n- steg ett\\n- steg två';
-    return new Promise(function(res){ var i = 0; var t = setInterval(function(){ i += 12; if (o && o.onText) o.onText({ text: svar.slice(0, i), delta: '' }); if (i >= svar.length) { clearInterval(t); res({ text: svar, truncated: false }); } }, 10); }); }
-  window.__lager = lager;
-  window.claude = { use: function(n){ return Promise.resolve(n === 'db' ? db : n === 'sample' ? sample : n === 'mcp' ? mcp : null); } };
-})();`;
+const LATSAS = latsas(CHATTSVAR);
 
 (async () => {
-  const html = fs.readFileSync(path.join(UT, 'index.html'), 'utf8');
-  const server = http.createServer((req, res) => {
-    const u = decodeURIComponent(req.url.split('?')[0]);
-    if (u === '/' || u === '/index.html') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(SKAL('<script>' + LATSAS + '</script>' + html)); return; }
-    const p = path.join(UT, u);
-    if (p.startsWith(UT) && fs.existsSync(p)) { res.writeHead(200); res.end(fs.readFileSync(p)); return; }
-    res.writeHead(404); res.end();
-  }).listen(0);
-  const bas = 'http://localhost:' + server.address().port + '/';
+  const { server, bas, html } = startaServer(UT, LATSAS);
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
   const sidfel = [];
@@ -657,7 +630,7 @@ const LATSAS = `
     await p7.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
     const variant = bas + 'regelvariant.html';
     let sida = '';
-    await p7.route(/regelvariant\.html/, (r) => r.fulfill({ contentType: 'text/html', body: SKAL('<script>' + LATSAS + '</script>' + sida) }));
+    await p7.route(/regelvariant\.html/, (r) => r.fulfill({ contentType: 'text/html', body: skal(sida, LATSAS) }));
     sida = medRegler((R) => R.forEach((r) => { r.karna = false; }));
     await p7.goto(variant + '?a#karna'); await p7.waitForTimeout(500);
     kolla((await p7.innerText('a.rknapp .rkantal')).trim() === '5', 'bara övriga regler: raden visar alla 5, inte 0');
@@ -674,9 +647,7 @@ const LATSAS = `
   // Utan claude: sidan fungerar ändå
   const p2 = await browser.newPage();
   p2.on('pageerror', (e) => sidfel.push('utan claude: ' + e));
-  const ren = 'http://localhost:' + server.address().port + '/ren.html';
-  await p2.route(ren, (r) => r.fulfill({ contentType: 'text/html', body: SKAL(html) }));
-  await p2.goto(ren); await p2.waitForTimeout(300);
+  await p2.goto(bas + 'ren'); await p2.waitForTimeout(300);
   kolla(/Start/.test(await p2.innerText('#main')), 'sidan ritas utan claude');
 
   kolla(sidfel.length === 0, 'inga sidfel: ' + sidfel.join(' | '));

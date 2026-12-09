@@ -5,8 +5,8 @@ const { chromium } = require('playwright');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const http = require('http');
 const { execFileSync } = require('child_process');
+const { latsas, startaServer } = require('./hjalp');
 
 const ROT = path.resolve(__dirname, '..', '..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'underbygget-'));
@@ -26,35 +26,11 @@ fs.rmSync(path.join(KM, 'karna.json'));
 execFileSync('python3', [path.join(ROT, 'bygg', 'validera.py'), KM], { stdio: 'inherit' });
 execFileSync('python3', [path.join(ROT, 'bygg', 'bygg.py'), KM, UT], { stdio: 'ignore' });
 
-// låtsad window.claude: db i minnet med doc och collection, sample med fast svar
-const LATSAS = `
-(function(){
-  var lager = {}, lyss = {}, klyss = {};
-  function snap(p){ var d = lager[p]; return { id: p.split('/').pop(), exists: d !== undefined, data: function(){ return d && Object.freeze(JSON.parse(JSON.stringify(d))); }, metadata: { hasPendingWrites: false } }; }
-  function samling(c){ return { docs: Object.keys(lager).filter(function(p){ return p.indexOf(c + '/') === 0 && p.split('/').length === c.split('/').length + 1; }).map(snap), metadata: { hasPendingWrites: false } }; }
-  function doc(p){ return {
-    get: function(){ return Promise.resolve(snap(p)); },
-    set: function(d){ lager[p] = JSON.parse(JSON.stringify(d)); (lyss[p]||[]).forEach(function(f){ f(snap(p)); }); var c = p.split('/').slice(0, -1).join('/'); (klyss[c]||[]).forEach(function(f){ f(samling(c)); }); return Promise.resolve(); },
-    onSnapshot: function(f){ (lyss[p] = lyss[p]||[]).push(f); setTimeout(function(){ f(snap(p)); }, 0); return function(){}; }
-  }; }
-  var db = { doc: doc, collection: function(c){ return { onSnapshot: function(f){ (klyss[c] = klyss[c]||[]).push(f); setTimeout(function(){ f(samling(c)); }, 0); return function(){}; } }; } };
-  function sample(){ return Promise.resolve({ text: 'Svar.', truncated: false }); }
-  window.__db = db;
-  window.__anrop = [];
-  var mcp = { callTool: function(server, tool, input){ window.__anrop.push({ server: server, tool: tool, input: input }); return Promise.resolve({ payload: { ok: true } }); } };
-  window.claude = { use: function(n){ return Promise.resolve(n === 'db' ? db : n === 'sample' ? sample : n === 'mcp' ? mcp : null); } };
-})();`;
-const SKAL = (x) => '<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>body{margin:0}</style></head><body>' + x + '</body></html>';
+// låtsad window.claude (hjalp.js) med svaret 'Svar.'
+const LATSAS = latsas();
 
 (async () => {
-  const html = fs.readFileSync(path.join(UT, 'index.html'), 'utf8');
-  const server = http.createServer((req, res) => {
-    const u = decodeURIComponent(req.url.split('?')[0]);
-    if (u === '/') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(SKAL('<script>' + LATSAS + '</script>' + html)); return; }
-    const p = path.join(UT, u);
-    if (p.startsWith(UT) && fs.existsSync(p)) { res.writeHead(200); res.end(fs.readFileSync(p)); return; }
-    res.writeHead(404); res.end();
-  }).listen(0);
+  const { server, bas } = startaServer(UT, LATSAS);
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
   const sidfel = [];
@@ -66,7 +42,7 @@ const SKAL = (x) => '<!doctype html><html><head><meta charset=utf8><meta name=vi
   const satt = (p, d) => page.evaluate(([p, d]) => window.__db.doc(p).set(d), [p, d]);
   const synlig = (sel) => page.evaluate((s) => { const e = document.querySelector(s); return !!e && !e.hidden && e.offsetHeight > 0; }, sel);
 
-  await page.goto('http://localhost:' + server.address().port + '/');
+  await page.goto(bas);
   await page.waitForTimeout(400);
 
   // Inget bygge: ingen rad

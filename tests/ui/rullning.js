@@ -7,17 +7,12 @@
 // Mina kurser (uppstartssidan) har inga rullande rutor och prövas inte här.
 // Körs: node tests/ui/rullning.js <utmapp med index.html>   (bygg först med bygg/bygg.py)
 const { chromium } = require('playwright');
-const fs = require('fs');
 const path = require('path');
-const http = require('http');
+const { latsas, CHATTSVAR, startaServer, vyer } = require('./hjalp');
 
 const UT = path.resolve(process.argv[2] || 'dist');
-const kt = fs.readFileSync(path.join(__dirname, 'klicktest.js'), 'utf8');
-// Samma låtsas-claude som klicktestet, läst ur dess källtext: skört, och faller med ett tydligt fel om LATSAS byter form där.
-const traff = kt.match(/const LATSAS = (`[\s\S]*?`);/);
-if (!traff) throw new Error('rullning.js: hittar inte `const LATSAS = `...`;` i tests/ui/klicktest.js');
-const LATSAS = eval(traff[1]);
-const SKAL = (innehall) => '<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light}body{margin:0}</style></head><body>' + innehall + '</body></html>';
+// Samma låtsas-claude som klicktestet; testet byter svaret med window.__svar.
+const LATSAS = latsas(CHATTSVAR);
 
 // Ytor som ska rulla lodrätt, med skäl.
 const UNDANTAG = [
@@ -34,10 +29,6 @@ const BRETT_SVAR = 'Totalmatrisen blir\n$$\n' + MATRIS5 + '\n$$\nStäll upp $$\\
   'där $u_1v_1 + u_2v_2 + u_3v_3 + u_4v_4 + u_5v_5 + u_6v_6 + u_7v_7 + u_8v_8 + u_9v_9$ är summan.';
 // Ett långt svar (många stycken), två i rad: listan ska rulla, bubblorna ska inte krympa och klippa texten.
 const LANGT_SVAR = Array.from({ length: 14 }, (_, i) => 'Stycke ' + (i + 1) + ': räkna skalärprodukten $\\vek{u} \\bullet \\vek{v}$ och jämför med längderna.').join('\n\n');
-// Låter testet byta låtsas-claudes svar (window.__svar) utan att ändra klicktestets LATSAS.
-const BYT_SVAR = `(function(){ var c; Object.defineProperty(window, 'claude', { configurable: true, get: function(){ return c; }, set: function(v){
-  c = { use: function(n){ return v.use(n).then(function(f){ if (n !== 'sample') return f; return function(t, o){ if (!window.__svar) return f(t, o); var s = window.__svar; if (o && o.onText) o.onText({ text: s, delta: '' }); return Promise.resolve({ text: s, truncated: false }); }; }); } }; } }); })();`;
-
 // Körs i sidan. Fel ges som [element, mått] så att samma ruta i flera vyer blir ett fel.
 // - lodrat: element som kan rulla lodrätt utan att vara undantag, och en tom skrivruta där platshållaren inte får plats;
 // - klipper: rutor som bara rullar i sidled (overflow-y hidden) men vars innehåll är högre än rutan;
@@ -77,15 +68,7 @@ function rullar(sel) {
 }
 
 (async () => {
-  const html = fs.readFileSync(path.join(UT, 'index.html'), 'utf8');
-  const server = http.createServer((req, res) => {
-    const u = decodeURIComponent(req.url.split('?')[0]);
-    if (u === '/' || u === '/index.html') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(SKAL('<script>' + LATSAS + '</script>' + html)); return; }
-    const p = path.join(UT, u);
-    if (p.startsWith(UT) && fs.existsSync(p) && fs.statSync(p).isFile()) { res.writeHead(200); res.end(fs.readFileSync(p)); return; }
-    res.writeHead(404); res.end();
-  }).listen(0);
-  const bas = 'http://localhost:' + server.address().port + '/';
+  const { server, bas } = startaServer(UT, LATSAS);
   const browser = await chromium.launch();
   let ok = 0, fel = 0;
   const kolla = (villkor, text) => { if (villkor) ok++; else { fel++; console.log('FEL:', text); } };
@@ -95,43 +78,48 @@ function rullar(sel) {
     const sidfel = [];
     page.on('pageerror', (e) => sidfel.push(String(e)));
     page.on('console', (m) => { if (m.type() === 'error' && !/fonts\.googleapis|ERR_|Failed to load resource/.test(m.text())) sidfel.push(m.text()); });
-    await page.addInitScript(BYT_SVAR);
     await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
     await page.goto(bas); await page.waitForSelector('main h1');
     const D = await page.evaluate(() => JSON.parse(document.getElementById('kursdata').textContent));
     const klicka = async (sel) => { if (await page.$(sel)) { await page.click(sel); await page.waitForTimeout(120); } };
-    // Chattsvaret är klart när skrivrutan går att använda igen.
+    // Chattsvaret är klart när skrivrutan går att använda igen. Sista bubblan ska visa svaret (text, annars
+    // CHATTSVAR), så att vägen genom window.__svar prövas; annars ett fel i lagen.
+    const fattSvar = [];
     const svar = async (text, gor) => {
       const n = await page.evaluate((x) => { window.__svar = x; return document.querySelectorAll('.bubbla.assistant').length; }, text);
       await gor();
       await page.waitForFunction((n) => document.querySelectorAll('.bubbla.assistant').length > n && !document.getElementById('chattfalt').disabled, n);
       await page.evaluate(() => { window.__svar = null; });
+      const vantat = (text || CHATTSVAR).slice(0, 9), sist = await page.evaluate(() => [...document.querySelectorAll('.bubbla.assistant')].pop().innerText);
+      if (!sist.includes(vantat)) fattSvar.push(['.bubbla.assistant', 'väntade "' + vantat + '", fick "' + sist.slice(0, 40) + '"']);
     };
     const fraga = async (text) => { await page.fill('#chattfalt', 'Varför?'); await svar(text, () => page.press('#chattfalt', 'Enter')); };
-    // Vyerna som i tests/ui/varianter.js, plus lägen inne i vyerna (flikar, hela exemplet, chatt, sidvisare).
+    // Alla vyer (hjalp.js vyer), plus lägen inne i vyerna (flikar, hela exemplet, chatt, sidvisare).
     // [hash, gör (väntar själv tills vyn är klar), beskrivning, undantag som ska rulla i vyn]
-    const vyer = [['#start'], ['#karna'], ['#regler'], ['#tentor'], ['#sok', async () => { await page.fill('#sokfalt', 'vektor'); await page.waitForTimeout(120); }]];
-    for (const f of ['ej', 'hjalp', 'tentor', 'stjarna']) vyer.push(['#start', () => klicka('[data-filter="' + f + '"]'), 'filter ' + f]);
-    ((D.karna || {}).metoder || []).forEach((o) => {
-      for (const f of ['steg', 'las', 'titta', 'ova', 'tenta']) vyer.push(['#k-' + o.id, () => klicka('[data-flik="' + f + '"]'), 'flik ' + f]);
-      vyer.push(['#k-' + o.id, async () => { await klicka('[data-flik="steg"]'); await klicka('[data-exalla]'); }, 'hela exemplet']); // fallkorten (.fkb) och svaret
-    });
-    ((D.tentor || {}).tentor || []).forEach((t) => t.uppgifter.forEach((u) => vyer.push(['#t-' + t.id + '-' + u.nr])));
-    D.struktur.kapitel.forEach((k) => { vyer.push(['#kap-' + k.nr]); k.avsnitt.forEach((a) => vyer.push(['#a-' + a.nr])); });
-    Object.keys(D.uppgifter || {}).forEach((nr) => vyer.push(['#u-' + nr]));
-    vyer.push(['#a-1.2', () => svar(null, () => page.click('[data-chattfraga]')), 'chatten med svar']);
-    vyer.push(['#u-1.2', () => svar(BRETT_SVAR, () => page.click('[data-chattsnabb="ledtrad"]')), 'chatten med bred formel']);
-    vyer.push(['#u-1.4', () => svar(null, () => page.click('[data-chattsnabb="ledtrad"]')), 'chatten med svar']);
-    vyer.push(['#u-1.3', async () => { await svar(LANGT_SVAR, () => page.click('[data-chattsnabb="ledtrad"]')); await fraga(LANGT_SVAR); }, 'chatten med två långa svar', '.bubblor']);
-    vyer.push(['#a-1.2', async () => { await page.click('[data-sida="4"]'); await page.waitForFunction(() => { const i = document.querySelector('.vbild img'); return i && i.complete && i.naturalHeight; }); }, 'sidvisaren', '.vbild']);
+    const lagen = [];
+    for (const h of vyer(D)) {
+      if (h === '#sok') {
+        lagen.push([h, async () => { await page.fill('#sokfalt', 'vektor'); await page.waitForTimeout(120); }]);
+        for (const f of ['ej', 'hjalp', 'tentor', 'stjarna']) lagen.push(['#start', () => klicka('[data-filter="' + f + '"]'), 'filter ' + f]);
+      } else if (/^#k-/.test(h)) {
+        for (const f of ['steg', 'las', 'titta', 'ova', 'tenta']) lagen.push([h, () => klicka('[data-flik="' + f + '"]'), 'flik ' + f]);
+        lagen.push([h, async () => { await klicka('[data-flik="steg"]'); await klicka('[data-exalla]'); }, 'hela exemplet']); // fallkorten (.fkb) och svaret
+      } else lagen.push([h]);
+    }
+    lagen.push(['#a-1.2', () => svar(null, () => page.click('[data-chattfraga]')), 'chatten med svar']);
+    lagen.push(['#u-1.2', () => svar(BRETT_SVAR, () => page.click('[data-chattsnabb="ledtrad"]')), 'chatten med bred formel']);
+    lagen.push(['#u-1.4', () => svar(null, () => page.click('[data-chattsnabb="ledtrad"]')), 'chatten med svar']);
+    lagen.push(['#u-1.3', async () => { await svar(LANGT_SVAR, () => page.click('[data-chattsnabb="ledtrad"]')); await fraga(LANGT_SVAR); }, 'chatten med två långa svar', '.bubblor']);
+    lagen.push(['#a-1.2', async () => { await page.click('[data-sida="4"]'); await page.waitForFunction(() => { const i = document.querySelector('.vbild img'); return i && i.complete && i.naturalHeight; }); }, 'sidvisaren', '.vbild']);
 
     const funna = new Map(); // fel (slag och element) → vyer och mått
     const notera = (slag, lista, vy) => lista.forEach(([el, matt]) => { const k = slag + ': ' + el; if (!funna.has(k)) funna.set(k, []); const v = funna.get(k); if (!v.length || v[v.length - 1][0] !== vy) v.push([vy, matt]); });
-    for (const [hash, gor, beskr, ska] of vyer) {
+    for (const [hash, gor, beskr, ska] of lagen) {
       await page.keyboard.press('Escape').catch(() => {});
       if (await page.evaluate((x) => location.hash === x, hash)) { await page.evaluate(() => { location.hash = '#tentor'; }); await page.waitForTimeout(60); }
       await page.evaluate((x) => { location.hash = x; }, hash); await page.waitForTimeout(120);
       if (gor) await gor();
+      notera('chatten visar inte svaret', fattSvar.splice(0), hash + (beskr ? ' (' + beskr + ')' : ''));
       const r = await page.evaluate(granska, UNDANTAG.map((u) => u[0]));
       const vy = hash + (beskr ? ' (' + beskr + ')' : '');
       if (ska) { const f = await page.evaluate(rullar, ska); if (f) notera('undantag rullar inte', [[ska, f]], vy); }
@@ -155,7 +143,7 @@ function rullar(sel) {
     });
     kolla(!svep.length, w + ' px: tom skrivruta i uppgiftschatten rullar inte vid skrivradsbredd 240–420 px' + (svep.length ? ': ' + svep.join(', ') : ''));
     for (const [k, v] of funna) kolla(false, w + ' px: ' + k + ' i ' + v.length + ' vyer, t.ex. ' + v.slice(0, 3).map(([vy, m]) => vy + (m ? ' [' + m + ']' : '')).join(', '));
-    kolla(!funna.size, w + ' px: ' + vyer.length + ' vyer utan rutor som rullar i onödan eller klipper');
+    kolla(!funna.size, w + ' px: ' + lagen.length + ' vyer utan rutor som rullar i onödan eller klipper');
     kolla(!sidfel.length, w + ' px: inga sidfel (' + sidfel.slice(0, 3).join(' | ') + ')');
     await page.close();
   }

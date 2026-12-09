@@ -6,17 +6,11 @@ const { chromium } = require('playwright');
 const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
-const http = require('http');
+const { latsas, startaServer, vyer } = require('./hjalp');
 
 const UT = path.resolve(process.argv[2] || 'dist-varianter');
 execFileSync('python3', [path.join(__dirname, '..', 'varianter.py'), UT], { stdio: 'inherit' });
-const SKAL = (x) => '<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>body{margin:0}</style></head><body>' + x + '</body></html>';
-const LATSAS = `(function(){ var lager={}, lyss={};
-  function snap(p){ var d=lager[p]; return { exists: d!==undefined, data: function(){ return d && JSON.parse(JSON.stringify(d)); }, metadata:{hasPendingWrites:false} }; }
-  function doc(p){ return { get: function(){ return Promise.resolve(snap(p)); }, set: function(d){ lager[p]=JSON.parse(JSON.stringify(d)); (lyss[p]||[]).forEach(function(f){ f(snap(p)); }); return Promise.resolve(); },
-    onSnapshot: function(f){ (lyss[p]=lyss[p]||[]).push(f); setTimeout(function(){ f(snap(p)); },0); return function(){}; } }; }
-  function sample(t,o){ return Promise.resolve({ text: 'Se s. 1.', truncated:false }); }
-  window.claude = { use: function(n){ return Promise.resolve(n==='db'?{doc:doc}:n==='sample'?sample:null); } }; })();`;
+const LATSAS = latsas('Se s. 1.');
 
 // Vad varje variant ska visa (tomlägen och val).
 const FORVANTAT = {
@@ -36,27 +30,17 @@ const FORVANTAT = {
   let ok = 0, fel = 0;
   const kolla = (v, t) => { if (v) ok++; else { fel++; console.log('FEL:', t); } };
   for (const namn of varianter) {
-    const mapp = path.join(UT, namn), html = fs.readFileSync(path.join(mapp, 'index.html'), 'utf8');
-    const server = http.createServer((req, res) => {
-      const u = decodeURIComponent(req.url.split('?')[0]);
-      if (u === '/') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(SKAL('<script>' + LATSAS + '</script>' + html)); return; }
-      const p = path.join(mapp, u);
-      if (p.startsWith(mapp) && fs.existsSync(p) && fs.statSync(p).isFile()) { res.writeHead(200); res.end(fs.readFileSync(p)); return; }
-      res.writeHead(404); res.end();
-    }).listen(0);
+    const mapp = path.join(UT, namn);
+    const { server, bas } = startaServer(mapp, LATSAS);
     const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
     const sidfel = [];
     page.on('pageerror', (e) => sidfel.push(String(e)));
     page.on('console', (m) => { if (m.type() === 'error' && !/fonts\.g|ERR_|Failed to load/.test(m.text())) sidfel.push(m.text()); });
     page.on('response', (r) => { if (r.status() === 404 && !/favicon/.test(r.url())) sidfel.push('saknas: ' + r.url()); });
     await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
-    await page.goto('http://localhost:' + server.address().port + '/'); await page.waitForTimeout(300);
+    await page.goto(bas); await page.waitForTimeout(300);
     const D = await page.evaluate(() => JSON.parse(document.getElementById('kursdata').textContent));
-    const hashar = ['#start', '#karna', '#regler', '#tentor', '#sok'];
-    ((D.karna || {}).metoder || (D.karna || {}).operationer || []).forEach((o) => hashar.push('#k-' + o.id));
-    ((D.tentor || {}).tentor || []).forEach((t) => t.uppgifter.forEach((u) => hashar.push('#t-' + t.id + '-' + u.nr)));
-    D.struktur.kapitel.forEach((k) => { hashar.push('#kap-' + k.nr); k.avsnitt.forEach((a) => hashar.push('#a-' + a.nr)); });
-    Object.keys(D.uppgifter || {}).forEach((nr) => hashar.push('#u-' + nr));
+    const hashar = vyer(D);
     let trasiga = [], tomma = [];
     for (const h of hashar) {
       await page.evaluate((x) => { location.hash = x; }, h); await page.waitForTimeout(60);

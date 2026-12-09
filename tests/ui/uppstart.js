@@ -3,34 +3,13 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
-const http = require('http');
+const { latsas, startaServer } = require('./hjalp');
 const { PDFDocument } = require('pdf-lib');
 
 const UT = path.resolve(process.argv[2] || 'dist-uppstart');
 const PDFLIB = require.resolve('pdf-lib/dist/pdf-lib.min.js');
-const SKAL = (x) => '<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>body{margin:0}</style></head><body>' + x + '</body></html>';
-const LATSAS = `(function(){
-  var lager = {}, lyss = {}, klyss = [];
-  try { lager = JSON.parse(sessionStorage.getItem('__lager') || '{}'); } catch (e) {}
-  function spara(){ try { sessionStorage.setItem('__lager', JSON.stringify(lager)); } catch (e) {} }
-  function snap(p){ var d = lager[p]; return { id: p.split('/').pop(), exists: d !== undefined, data: function(){ return d && frys(JSON.parse(JSON.stringify(d))); }, metadata: { hasPendingWrites: false } }; }
-  function frys(o){ if (o && typeof o === 'object') { Object.keys(o).forEach(function(k){ frys(o[k]); }); Object.freeze(o); } return o; }
-  function ksnap(c){ var docs = Object.keys(lager).filter(function(p){ return p.indexOf(c + '/') === 0 && p.split('/').length === 2; }).map(snap); return { docs: docs, size: docs.length, empty: !docs.length, metadata: { hasPendingWrites: false } }; }
-  var dlyss = {};
-  function doc(p){ return { get: function(){ return Promise.resolve(snap(p)); },
-    set: function(d){ lager[p] = JSON.parse(JSON.stringify(d)); spara(); window.__skrivningar = (window.__skrivningar||0)+1; setTimeout(function(){ klyss.forEach(function(x){ x.f(ksnap(x.c)); }); (dlyss[p]||[]).forEach(function(f){ f(snap(p)); }); }, 5); return Promise.resolve(); },
-    onSnapshot: function(f){ (dlyss[p] = dlyss[p]||[]).push(f); setTimeout(function(){ f(snap(p)); }, 0); return function(){}; },
-    delete: function(){ delete lager[p]; spara(); return Promise.resolve(); } }; }
-  var db = { doc: doc, collection: function(c){ return { onSnapshot: function(f){ klyss.push({ c: c, f: f }); setTimeout(function(){ f(ksnap(c)); }, 0); return function(){}; } }; } };
-  window.__anrop = [];
-  var mcp = { callTool: function(server, tool, input){ window.__anrop.push({ server: server, tool: tool, input: input }); return window.__mcpfel ? Promise.reject({ code: window.__mcpfel }) : Promise.resolve({ payload: { ok: true } }); } };
-  window.__skriv = function(p, d){ return doc(p).set(d); };
-  var nr = 0; window.__uppladdat = []; window.__borttaget = [];
-  var assets = { upload: function(b, o){ var id = ('a' + (++nr)).padEnd(32, '0'); window.__uppladdat.push({ id: id, storlek: b.size, typ: o && o.type }); return Promise.resolve({ id: id, url: '/_blob/' + id, sizeBytes: b.size, contentType: (o && o.type) || b.type }); },
-    delete: function(id){ window.__borttaget.push(id); return Promise.resolve({ deleted: true }); }, list: function(){ return Promise.resolve({ assets: [], usage: {} }); } };
-  window.__lager = lager;
-  window.claude = { use: function(n){ return Promise.resolve(n === 'db' ? db : n === 'assets' ? assets : n === 'mcp' ? mcp : null); } };
-})();`;
+// låtsad window.claude (hjalp.js): db i minnet (sparad i sessionStorage, data() djupfryst, lyssnarna får skrivningar efter 5 ms), mcp och fillager
+const LATSAS = latsas();
 
 async function storPdf() {
   // en PDF på drygt 30 MB: åtta sidor med slumpbrus som inte går att komprimera
@@ -53,13 +32,7 @@ async function storPdf() {
 }
 
 (async () => {
-  const html = fs.readFileSync(path.join(UT, 'index.html'), 'utf8');
-  const server = http.createServer((req, res) => {
-    if (req.url === '/' || req.url.startsWith('/?')) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(SKAL('<script>' + LATSAS + '</script>' + html)); return; }
-    if (req.url === '/ren') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(SKAL(html)); return; }
-    res.writeHead(404); res.end();
-  }).listen(0);
-  const bas = 'http://localhost:' + server.address().port;
+  const { server, bas } = startaServer(UT, LATSAS);
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   const sidfel = [];
@@ -72,7 +45,7 @@ async function storPdf() {
   const text = () => page.innerText('#main');
   const vanta = (ms) => page.waitForTimeout(ms);
 
-  await page.goto(bas + '/'); await vanta(400);
+  await page.goto(bas); await vanta(400);
   kolla(/Inga kurser än/.test(await text()), 'tom lista');
   await page.click('[data-ny]'); await vanta(400);
   // Ny kurs på en sida (kort 6.7/02): namn, släppzon, fem delar, byggrutan
@@ -306,7 +279,7 @@ async function storPdf() {
 
   // utan claude
   const p2 = await browser.newPage(); p2.on('pageerror', (e) => sidfel.push('utan claude: ' + e)); await p2.route(/fonts/, (r) => r.abort());
-  await p2.goto(bas + '/ren'); await p2.waitForTimeout(500);
+  await p2.goto(bas + 'ren'); await p2.waitForTimeout(500);
   kolla(/öppen i Claude/.test(await p2.innerText('#main')), 'utan Claude: förklaring i stället för lista');
 
   kolla(!sidfel.length, 'inga sidfel: ' + sidfel.join(' | '));
