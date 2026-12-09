@@ -220,6 +220,52 @@
     if (!v || !v.kapitel || !(v.antal > 0) || bl === 'kor' || bl === 'startar' || bl === 'vantar') return null;
     return { text: 'Videoförslag till kapitel ' + v.kapitel, hash: '#kap-' + v.kapitel };
   }
+  // Byggrutans rad om vad som händer nu, samma uppställning i alla lägen (kort 6.6/05, förslag; stilen från "Kapitel N
+  // står på tur", BESLUT 2026-12-01). u = uppskattning(), bara för första bygget. Ger
+  // {ton: nu|klar|fel|vila, rubrik, under, chips, marken: [{nr, lage}] eller null, ko: [{typ, nr, text}], koEfter}.
+  // Märkenas lägen är CSS-klasserna: klar, byggs, iko (Mina kursers kö), patur (portalens kö), avbrot, ''.
+  // koEfter = texten vid "Bygg kapitel N · lägg i kö": när det nya i kön startar. Knapparna ritar app.js.
+  function byggVy(b, bl, ko, u) {
+    var namn = function (typ, nr) { return (typ === 'avsnitt' ? 'avsnitt ' : 'kapitel ') + nr; };
+    var stor = function (t) { return t.charAt(0).toUpperCase() + t.slice(1); };
+    var kap = b && b.kapitel && b.kapitel.length ? String(b.kapitel[0]) : null;
+    var vadLiten = kap ? namn(kap.indexOf('.') > 0 ? 'avsnitt' : 'kapitel', kap) : 'grunden', vad = stor(vadLiten);
+    var poster = (ko && ko.poster) || [], t = bl === 'vantar' ? paTur(b) : null, kl = kapitelLage(b), pagar = bl === 'kor' || bl === 'startar';
+    var iKo = poster.map(function (p) { return String(p.nr).split('.')[0]; }), aktiv = kap && kap.split('.')[0];
+    var marken = kl ? kl.lista.map(function (x) {
+      var nr = String(x.nr), l = x.klar ? 'klar' : '';
+      if (!x.klar && pagar && nr === aktiv) l = 'byggs';
+      else if (!x.klar && (bl === 'fel' || bl === 'tyst') && nr === aktiv) l = 'avbrot';
+      else if (!x.klar && t && nr === t.kapitel) l = 'patur';
+      else if (!x.klar && pagar && iKo.indexOf(nr) >= 0) l = 'iko';
+      return { nr: nr, lage: l };
+    }) : null;
+    var v = { ton: 'nu', rubrik: '', under: '', chips: [], marken: marken, ko: [] };
+    if (bl === 'startar') { v.rubrik = vad + ' startar'; v.under = 'Sidan kan stängas under tiden.'; }
+    else if (bl === 'kor') {
+      var ord = (b.ordning && b.ordning.length ? b.ordning : BYGGORDNING), st = b.steg || {}, i = -1;
+      for (var j = 0; j < ord.length && i < 0; j++) if ((st[ord[j]] || {}).lage === 'kor') i = j;
+      if (i < 0) for (j = 0; j < ord.length && i < 0; j++) if (!st[ord[j]] || st[ord[j]].lage === 'vantar') i = j;
+      v.rubrik = vad + ' byggs';
+      v.under = i < 0 ? 'Sidan kan stängas under tiden.' : 'Steg ' + (i + 1) + ' av ' + ord.length + ': ' + (BYGGSTEG[ord[i]] || ord[i]) + ((st[ord[i]] || {}).text ? ' · ' + st[ord[i]].text : '');
+    } else if (bl === 'vantar') { v.rubrik = t.rubrik; v.under = 'Startar av sig självt när portalen är öppen. Är den redan öppen tar det någon minut.'; }
+    else if (bl === 'klar') { v.ton = 'klar'; v.rubrik = (b && b.sammanfattning) || 'Grunden är byggd.'; v.under = byggVal(b, bl) ? '' : 'Alla kapitel är byggda.'; }
+    else if (bl === 'fel') { v.ton = 'fel'; v.rubrik = 'Bygget ' + (kap ? 'av ' + vadLiten + ' ' : '') + 'avbröts'; v.under = ((b && b.fel) ? b.fel + ' ' : '') + 'Det som är gjort sparas.'; }
+    else if (bl === 'tyst') { v.ton = 'fel'; v.rubrik = 'Inget har hörts från bygget på ett tag'; v.under = 'Det kan ha stannat; det som är gjort sparas.'; }
+    else {
+      // Första bygget: inget har startat, så rubriken säger inte "byggs"; innehållet står som chips (DESIGN 12).
+      var n = u || {};
+      v.ton = 'vila'; v.rubrik = 'Inget är byggt än'; v.under = 'Först grunden, sedan Tentakärnan ett kapitel i taget.';
+      v.chips = ['Kapitel och satser', 'Uppgifter med facit'].concat(n.tentor ? [n.tentor + (n.tentor === 1 ? ' tenta' : ' tentor')] : [], n.blad ? [n.blad + ' blad'] : [], ['Avgränsning']);
+    }
+    if (pagar) {
+      // Varje post startar efter den före; den första när det som byggs är klart.
+      var forst = 'startar när ' + vadLiten + ' är klar' + (kap ? 't' : '');
+      v.ko = poster.map(function (p, k) { return { typ: p.typ, nr: String(p.nr), text: stor(namn(p.typ, p.nr)) + ' i kö · ' + (k ? 'startar efter ' + namn(poster[k - 1].typ, poster[k - 1].nr) : forst) }; });
+      v.koEfter = poster.length ? 'startar efter ' + namn(poster[poster.length - 1].typ, poster[poster.length - 1].nr) : forst;
+    }
+    return v;
+  }
   // Rader som 'Kapitel 2 av 5' ur delar.kapitel/tentor/blad (par [klara, totalt]); delar utan totalt hoppas över.
   function delarRader(delar) {
     var rader = [];
@@ -321,7 +367,7 @@
     return tot + (tot === 1 ? ' fil: ' : ' filer: ') + delar.join(', ');
   }
 
-  var Uppstart = { gissaGrupp: gissaGrupp, HJUL: HJUL, hjulVinklar: hjulVinklar, hjulTraff: hjulTraff, hjulSektor: hjulSektor, sorteringsrad: sorteringsrad, STEG: STEG, BYGGSTEG: BYGGSTEG, BYGGORDNING: BYGGORDNING, uppskattning: uppskattning, klocka: klocka, kapitelLage: kapitelLage, paTur: paTur, koKapitel: koKapitel, byggVal: byggVal, videoRad: videoRad, delarRader: delarRader, tidText: tidText, byggLage: byggLage, GRUPPER: GRUPPER, MAXTEXT: MAXTEXT, MAX: MAX, filtyp: filtyp, delaPlan: delaPlan, storlek: storlek, lage: lage, sammanfattning: sammanfattning, kanBygga: kanBygga, DELAR: DELAR, delForSteg: delForSteg, delar: delar, fragor: fragor, bokFraga: bokFraga, slaIhopBocker: slaIhopBocker,
+  var Uppstart = { gissaGrupp: gissaGrupp, HJUL: HJUL, hjulVinklar: hjulVinklar, hjulTraff: hjulTraff, hjulSektor: hjulSektor, sorteringsrad: sorteringsrad, STEG: STEG, BYGGSTEG: BYGGSTEG, BYGGORDNING: BYGGORDNING, uppskattning: uppskattning, klocka: klocka, kapitelLage: kapitelLage, paTur: paTur, byggVy: byggVy, koKapitel: koKapitel, byggVal: byggVal, videoRad: videoRad, delarRader: delarRader, tidText: tidText, byggLage: byggLage, GRUPPER: GRUPPER, MAXTEXT: MAXTEXT, MAX: MAX, filtyp: filtyp, delaPlan: delaPlan, storlek: storlek, lage: lage, sammanfattning: sammanfattning, kanBygga: kanBygga, DELAR: DELAR, delForSteg: delForSteg, delar: delar, fragor: fragor, bokFraga: bokFraga, slaIhopBocker: slaIhopBocker,
     videolankar: videolankar, giltigtDatum: giltigtDatum, kursJson: kursJson, nyttId: nyttId, dagarKvar: dagarKvar };
   if (typeof module !== 'undefined' && module.exports) module.exports = Uppstart; else root.Uppstart = Uppstart;
 })(this);

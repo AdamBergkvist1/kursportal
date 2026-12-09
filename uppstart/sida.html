@@ -139,16 +139,25 @@ details.om p{margin-top:6px;font-size:14px;color:var(--dampad)}
 .byggsteg li.kor .bi{border-color:var(--accent-kant)}.byggsteg li.kor .snurr{width:12px;height:12px}
 .byggsteg li.hoppad .bi{color:var(--svag)}
 .bygglogg{margin:6px 0 0;padding-left:0;list-style:none;display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--dampad)}
-.byggklar{padding:10px 14px;border-radius:10px;background:var(--gron-ljus);border:1px solid var(--gron-kant);color:#14522F;font-weight:600}
 .byggruta .rubrikrad{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
-.byggruta .rad{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.byggruta .videorad{font-size:.92em;color:var(--dampad,#555)}
 .byggruta .kapmarken{display:flex;gap:6px;flex-wrap:wrap}
 .byggruta .kapmarke{padding:2px 9px;border-radius:999px;border:1px solid var(--linje);background:var(--yta);font-size:.85em;color:var(--dampad,#555)}
-.byggruta .kapmarke.patur{background:var(--accent-yta);border-color:var(--accent-kant);color:var(--accent-mork)}
-.byggruta .paturrad{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:10px;background:var(--accent-yta);border:1px solid #D6DDF3}
-.byggruta .paturrad b{display:block}
-.puls2{flex:none;width:10px;height:10px;border-radius:5px;background:var(--accent);margin-top:7px;animation:paturpuls 1.4s ease-in-out infinite}
+.byggruta .kapmarke.patur,.byggruta .kapmarke.byggs{background:var(--accent-yta);border-color:var(--accent-kant);color:var(--accent-mork);font-weight:600}
+.byggruta .kapmarke.iko{border-style:dashed;border-color:var(--accent-kant);color:var(--accent-mork)}
+.byggruta .kapmarke.avbrot{background:var(--orange-ljus);border-color:var(--orange-kant);color:#7A3A06;font-weight:600}
+/* Raden om vad som händer nu: samma ruta i alla lägen, bara ikonen och texten byter (kort 6.6/05, förslag A) */
+.byggruta .nurad{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:10px;background:var(--accent-yta);border:1px solid #D6DDF3}
+.byggruta .nurad.varnar{background:var(--orange-ljus);border-color:var(--orange-kant)}
+.byggruta .nurad .innehall,.byggruta .nutext{display:flex;flex-direction:column;min-width:0}.byggruta .nurad .innehall{gap:6px}
+.nuikon{flex:none;width:12px;height:12px;border-radius:6px;margin-top:6px;display:inline-flex;align-items:center;justify-content:center;background:var(--svag)}
+.nuikon.t-nu{background:var(--accent);animation:paturpuls 1.4s ease-in-out infinite}
+.nuikon.t-klar,.nuikon.t-fel{width:18px;height:18px;border-radius:9px;margin-top:3px;color:#fff;font-size:11px;font-weight:700}
+.nuikon.t-klar{background:var(--gron)}.nuikon.t-fel{background:var(--orange)}
+.byggruta .korad{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;font-size:14px;color:var(--dampad)}
+.byggruta .byggknappar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.byggruta .detaljer{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.byggruta .chips{display:flex;gap:6px;flex-wrap:wrap}
+.byggruta .chips span{padding:1px 8px;border-radius:6px;background:var(--yta);border:1px solid var(--linje);font-size:13px;color:var(--dampad)}
 @keyframes paturpuls{50%{opacity:.3;transform:scale(.8)}}
 /* Ny kurs på en sida (kort 6.7/02, BESLUT 2026-12-05) */
 .ensida{max-width:760px;margin:0 auto;width:100%;display:flex;flex-direction:column;gap:12px}
@@ -168,7 +177,6 @@ details.om p{margin-top:6px;font-size:14px;color:var(--dampad)}
 .kontroll{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--orange-kant);background:var(--orange-ljus);border-radius:10px;font-size:14px}
 .kontroll>span{flex:1 1 220px}
 @media (prefers-reduced-motion:reduce){.delrad .pil{transition:none}}
-@media (prefers-reduced-motion:reduce){.puls2{animation:none}}
 .byggruta .kapmarke.klar{background:var(--gron-ljus);border-color:var(--gron-kant);color:#14522F}
 .byggruta{display:flex;flex-direction:column;gap:10px;padding:18px;border-radius:14px;background:var(--yta2);border:1px solid var(--linje)}
 .ut{animation:ut 160ms ease-in forwards}

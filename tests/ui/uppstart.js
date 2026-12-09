@@ -164,7 +164,9 @@ async function storPdf() {
   await page.evaluate((x) => { location.hash = '#k-' + x + '/klart'; }, id1); await vanta(500);
   kolla(await page.isDisabled('.byggruta [disabled]') && /inte påkopplat/.test(await page.innerText('.byggruta')), 'utan inställning går bygget inte att starta');
   await page.evaluate(() => window.__skriv('installning/bygg', { trigger: 'trig_test', sida: 'https://claude.ai/artifact/sida', motor: 'https://claude.ai/artifact/motor' })); await vanta(300);
-  kolla(await page.$('[data-bygg="grund"]:not([disabled])') !== null && /Uppskattad tid: ca/.test(await page.innerText('.byggruta')), 'Bygg grunden med uppskattad tid');
+  kolla(await page.$('[data-bygg="grund"]:not([disabled])') !== null && /^ca \d+ minuter · använder din Claude-användning$/.test(await page.$eval('.byggruta [data-bygg] + span', (s) => s.textContent)), 'Bygg grunden med uppskattad tid direkt efter knappen');
+  const nr0 = await page.innerText('.byggruta .nurad');
+  kolla(/Inget är byggt än/.test(nr0) && !/byggs/.test(nr0) && (await page.$$('.byggruta .nurad .chips span')).length >= 3 && (await page.$eval('.byggruta .nurad .nutext', (n) => n.getBoundingClientRect().height)) < 60, 'första bygget: kort rad, inget "byggs" innan start, innehållet som chips (kort 6.6/05)');
   await page.click('[data-bygg="grund"]'); await vanta(400);
   const an = await page.evaluate(() => window.__anrop[0]);
   kolla(an && an.server === 'Claude Code Remote' && an.tool === 'fire_trigger' && an.input.trigger_id === 'trig_test' && JSON.parse(an.input.text).kurs === id1 && JSON.parse(an.input.text).del === 'grund', 'knappen startar uppgiften med kursens id');
@@ -173,15 +175,21 @@ async function storPdf() {
   let bt = await page.innerText('.byggruta');
   kolla(/Hämtar filerna/.test(bt) && /12 av 37 filer/.test(bt) && await page.$('.byggsteg li.kor .snurr') !== null, 'framsteget syns live');
   kolla(await page.$('[data-bygg]') === null, 'ingen startknapp medan bygget pågår');
+  kolla((await page.innerText('.byggruta .nurad')).includes('Grunden byggs') && /Steg 2 av 3: Hämtar filerna · 12 av 37 filer/.test(await page.innerText('.byggruta .nurad')) && !(await page.$eval('.byggruta .byggdetaljer', (d) => d.open)), 'kör: raden om nu säger steget; stegen bakom utfällningen (kort 6.6/05)');
+  await page.click('.byggruta .byggdetaljer summary'); await vanta(100);
+  await page.evaluate((x) => window.__skriv('bygg/' + x, Object.assign({}, window.__lager['bygg/' + x], { uppdaterad: new Date().toISOString(), steg: { motor: { lage: 'klar', text: '43 filer' }, hamta: { lage: 'klar', text: '37 filer' }, forbered: { lage: 'kor', text: '' } } })), id1); await vanta(300);
+  kolla(await page.$eval('.byggruta .byggdetaljer', (d) => d.open) && /Läser kursboken/.test(await page.innerText('.byggruta .nurad')), 'utfällningen står öppen när rutan ritas om live');
+  await page.click('.byggruta .byggdetaljer summary'); await vanta(100);
   await page.evaluate((x) => window.__skriv('bygg/' + x, { status: 'klar', del: 'grund', startad: new Date().toISOString(), uppdaterad: new Date().toISOString(), ordning: ['motor'], steg: { motor: { lage: 'klar', text: '' } }, logg: [], portal: 'https://claude.ai/artifact/portal', sammanfattning: '5 kapitel, 22 avsnitt.' }), id1); await vanta(300);
   bt = await page.innerText('.byggruta');
   kolla(/5 kapitel, 22 avsnitt/.test(bt) && await page.$('.byggruta a[href="https://claude.ai/artifact/portal"]') !== null && /Bygg nästa kapitel/.test(bt) && !/Bygg om grunden/.test(bt), 'klart utan delar: sammanfattning, länk till portalen och Bygg nästa kapitel');
   const klarMed = (delar) => page.evaluate(({ x, delar }) => window.__skriv('bygg/' + x, { status: 'klar', del: 'grund', startad: new Date().toISOString(), uppdaterad: new Date().toISOString(), ordning: ['motor'], steg: { motor: { lage: 'klar', text: '' } }, logg: [], portal: 'https://claude.ai/artifact/portal', sammanfattning: 'Grunden är byggd.', delar }), { x: id1, delar });
   await klarMed({ kapitel: [1, 2], tentor: [13, 13], blad: [0, 0], kapitel_lista: [{ nr: '1', klar: true }, { nr: '2', klar: false }] }); await vanta(300);
   bt = await page.innerText('.byggruta');
-  kolla(/Bygg kapitel 2/.test(bt) && /Kapitel 1 av 2 · Tentor 13 av 13/.test(bt) && await page.$$eval('.byggruta .klar', (n) => n.length) >= 1 && await page.$('.byggruta [data-kapitel="2"]') !== null, 'klar med delar: Bygg kapitel 2, delarrad och märke för klart kapitel');
+  kolla(/Bygg kapitel 2/.test(bt) && (await page.$$eval('.byggruta .byggdetaljer .chips span', (n) => n.map((x) => x.textContent).join(' · '))) === 'Tentor 13 av 13' && await page.$$eval('.byggruta .klar', (n) => n.length) >= 1 && await page.$('.byggruta [data-kapitel="2"]') !== null, 'klar med delar: Bygg kapitel 2, delar som chips utan kapitel (står i märkena) och märke för klart kapitel');
   kolla(/Öppna kursen/.test(await page.evaluate(() => { const a = document.querySelector('.byggruta a.knapp.prim'); return a ? a.textContent : ''; })) && await page.$('.byggruta [data-bygg].knapp.sek') !== null && (await page.$$('.byggruta a[href="https://claude.ai/artifact/portal"]')).length === 1, 'klar: Öppna kursen är huvudknappen, Bygg kapitel 2 bredvid, bara en länk (kort 6.7/04)');
   if (process.env.SKARMBILD) await (await page.$('.byggruta')).screenshot({ path: process.env.SKARMBILD + '-klar.png' });
+  kolla(await page.$('.byggruta .nurad .nuikon.t-klar') !== null && (await page.$$('.byggruta .byggsteg li')).length > 0 && !(await page.$eval('.byggruta .byggdetaljer', (d) => d.open)), 'klar: samma rad om nu med bock, stegen bakom utfällningen');
   const antal = await page.evaluate(() => window.__anrop.length);
   await page.click('[data-bygg="grund"]'); await vanta(400);
   const ak = await page.evaluate(() => window.__anrop[window.__anrop.length - 1]), pk = ak && JSON.parse(ak.input.text);
@@ -196,9 +204,14 @@ async function storPdf() {
   const ak0 = await page.evaluate(() => window.__anrop.length);
   await page.click('[data-kolagg="3"]'); await vanta(300);
   kolla((await page.evaluate(() => window.__anrop.length)) === ak0 && JSON.stringify(await page.evaluate((x) => window.__lager['byggko/' + x], id1)) === JSON.stringify({ poster: [{ typ: 'kapitel', nr: '3' }] }), 'i kön i byggko, inget startat');
-  kolla(/I kö: kapitel 3/.test(await page.innerText('.byggruta')) && await page.$('[data-kolagg]') === null, 'I kö: kapitel 3, ingen ny köknapp');
+  kolla(/Kapitel 3 i kö · startar när kapitel 2 är klart/.test(await page.innerText('.byggruta .nurad')) && await page.$('.byggruta .kapmarke.iko') !== null && await page.$('[data-kolagg]') === null, 'Kapitel 3 i kö i raden om nu, streckat märke, ingen ny köknapp (kort 6.6/05)');
   await page.click('[data-kobort="kapitel:3"]'); await vanta(300);
   kolla(JSON.stringify(await page.evaluate((x) => window.__lager['byggko/' + x], id1)) === JSON.stringify({ poster: [] }) && await page.$('[data-kolagg="3"]') !== null, 'Ta bort ur kön');
+  // Två i kön: den andra startar efter den första, köknappen finns kvar för nästa (kort 6.6/05)
+  await page.evaluate(({ x, l3 }) => { window.__skriv('bygg/' + x, { status: 'kör', del: 'grund', kapitel: ['2'], startad: new Date().toISOString(), uppdaterad: new Date().toISOString(), ordning: ['motor'], steg: { motor: { lage: 'kor', text: '' } }, logg: [], portal: 'https://claude.ai/artifact/portal', delar: { kapitel: [1, 5], kapitel_lista: l3.concat([{ nr: '4', klar: false }, { nr: '5', klar: false }]) } }); window.__skriv('byggko/' + x, { poster: [{ typ: 'kapitel', nr: '3' }, { typ: 'kapitel', nr: '4' }] }); }, { x: id1, l3 }); await vanta(300);
+  const nr2 = await page.innerText('.byggruta .nurad');
+  kolla(/Kapitel 3 i kö · startar när kapitel 2 är klart/.test(nr2) && /Kapitel 4 i kö · startar efter kapitel 3/.test(nr2) && /Bygg kapitel 5 · lägg i kö\s*startar efter kapitel 4/.test(await page.innerText('.byggruta .byggknappar')), 'två i kön: kapitel 4 startar efter kapitel 3, köknappen för kapitel 5');
+  await page.evaluate((x) => window.__skriv('byggko/' + x, { poster: [] }), id1); await vanta(200);
   // Mellan två köade kapitel (uppgiftskort 6.6/02, variant B): kapitel 3 står på tur i portalens kö, ingen Bygg-knapp
   await page.evaluate(({ x, l3 }) => window.__skriv('bygg/' + x, { status: 'klar', del: 'grund', kapitel: ['2'], startad: new Date().toISOString(), uppdaterad: new Date().toISOString(), ordning: ['motor'], steg: { motor: { lage: 'klar', text: '' } }, logg: [], portal: 'https://claude.ai/artifact/portal', sammanfattning: 'Kapitel 2 byggt.', delar: { kapitel: [2, 3], kapitel_lista: [l3[0], { nr: '2', klar: true }, l3[2]] }, ko_portal: [{ typ: 'kapitel', nr: '3' }] }), { x: id1, l3 }); await vanta(300);
   bt = await page.innerText('.byggruta');
@@ -220,7 +233,7 @@ async function storPdf() {
   kolla(await page.$('.kurskort a[href="https://claude.ai/artifact/portal"]') !== null && /Byggd/i.test(await text()), 'kurskortet länkar till portalen');
   await page.evaluate(() => { window.__mcpfel = 'server_not_connected'; }); await page.evaluate((x) => { location.hash = '#k-' + x + '/klart'; }, id1); await vanta(400);
   await page.click('[data-bygg="grund"]'); await vanta(400);
-  kolla(/Connectorn Claude Code Remote är inte tillagd/.test(await page.innerText('.byggruta')), 'fel från connectorn förklaras');
+  kolla(/Connectorn Claude Code Remote är inte tillagd/.test(await page.innerText('.byggruta .nurad.varnar')) && await page.$('.byggruta .nuikon.t-fel') !== null && /Fortsätt bygget/.test(await page.innerText('.byggruta .byggknappar')), 'fel från connectorn förklaras i raden om nu, Fortsätt bygget');
 
 
   // samlad släppzon med hjul (FORBATTRINGAR 15)

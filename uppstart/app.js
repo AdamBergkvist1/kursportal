@@ -150,59 +150,62 @@
     }).join('') + '</ul>' +
       byggRuta(k);
   }
-  // Bygget: knapp, uppskattning och framsteg live ur bygg/<kurs> (docs/BYGGKORNING.md)
+  // Bygget: knapp, uppskattning och framsteg live ur bygg/<kurs> (docs/BYGGKORNING.md).
+  // Förslag (kort 6.6/05, variant A, väntar på Adam): samma uppställning i alla lägen, i stilen från "Kapitel N står på
+  // tur" (BESLUT 2026-12-01): märkena uppe till höger, en rad om vad som händer nu, knapparna, och stegen och loggen
+  // bakom "Steg och händelser". Inventering: docs/forslag/byggruta/inventering.md.
+  // Utfällningens öppna läge per kurs, så att den står kvar genom omritningarna (live och var 60:e sekund).
+  var detaljerOppna = {};
+  document.addEventListener('toggle', function (e) { var d = e.target; if (d.classList && d.classList.contains('byggdetaljer')) detaljerOppna[d.getAttribute('data-kurs')] = d.open; }, true);
   function byggRuta(k) {
     var id = vy.id, b = bygg[id], bl = U.byggLage(b, Date.now(), byggSett[id]), u = U.uppskattning(k, !!(b && b.portal));
-    if (bl === 'vantar') return byggRutaPaTur(b);
-    // Klart: Öppna kursen blir huvudknappen längst ner, så länken uppe till höger behövs inte (kort 6.7/04).
-    var oppna = bl === 'klar' && b && b.portal ? '<a class="knapp prim" href="' + esc(b.portal) + '" target="_blank" rel="noopener">Öppna kursen</a>' : '';
-    var h = '<div class="byggruta" id="byggruta"><div class="rubrikrad"><b>Bygga portalen</b>' + (b && b.portal && !oppna ? '<a class="knapp sek liten" href="' + esc(b.portal) + '" target="_blank" rel="noopener">Öppna portalen</a>' : '') + '</div>';
+    var ko = byggko[id], v = U.byggVy(b, bl, ko, u), portal = b && b.portal;
+    var marken = v.marken ? '<div class="kapmarken" aria-label="Kapitel">' + v.marken.map(function (m) { return '<span class="kapmarke' + (m.lage ? ' ' + m.lage : '') + '">' + (m.lage === 'klar' ? '✓ ' : '') + esc(m.nr) + (m.lage === 'iko' ? ' · i kö' : '') + '</span>'; }).join('') + '</div>' : '';
     var vr = U.videoRad(b, bl);
-    if (vr && b.portal) h += '<div class="videorad"><span>' + esc(vr.text) + '</span> · <a href="' + esc(b.portal + vr.hash) + '" target="_blank" rel="noopener">Öppna portalen</a></div>';
-    if (bl === 'kor' || bl === 'startar' || ((bl === 'fel' || bl === 'tyst' || bl === 'klar') && b && b.steg && Object.keys(b.steg).length)) h += byggSteg(b, bl);
-    if (bl === 'klar') h += '<div class="byggklar">✓ ' + esc(b.sammanfattning || 'Grunden är byggd.') + '</div>';
-    if (bl === 'fel') h += '<div class="varning"><b>Bygget avbröts.</b> ' + esc(b.fel || '') + ' Det som redan är gjort sparas; ett nytt försök fortsätter där det slutade.</div>';
-    if (bl === 'tyst') h += '<div class="varning">Inget har hörts från bygget på ett tag. Det kan ha stannat. Ett nytt försök fortsätter där det slutade.</div>';
-    if (bl === 'kor' || bl === 'startar') {
+    var h = '<div class="byggruta" id="byggruta"><div class="rubrikrad"><b>Bygga portalen</b>' + marken + '</div>' +
+      '<div class="nurad' + (v.ton === 'fel' ? ' varnar' : '') + '" role="status"><span class="nuikon t-' + v.ton + '" aria-hidden="true">' + (v.ton === 'klar' ? '✓' : v.ton === 'fel' ? '!' : '') + '</span><span class="innehall"><span class="nutext"><b>' + esc(v.rubrik) + '</b>' +
+      (v.under ? '<span class="liten dampad">' + esc(v.under) + '</span>' : '') +
+      // .videorad har ingen egen stil; klassen är krok för proven (tests/ui/uppstart.js)
+      (vr && portal ? '<span class="videorad liten"><a href="' + esc(portal + vr.hash) + '" target="_blank" rel="noopener">' + esc(vr.text) + '</a></span>' : '') + '</span>' +
+      (v.chips.length ? '<span class="chips">' + v.chips.map(function (c) { return '<span>' + esc(c) + '</span>'; }).join('') + '</span>' : '') +
+      v.ko.map(function (p) { return '<span class="korad"><span>' + esc(p.text) + '</span><button type="button" class="lank" data-kobort="' + esc(p.typ + ':' + p.nr) + '">Ta bort ur kön</button></span>'; }).join('') + '</span></div>';
+    var lank = function (text, stil) { return '<a class="knapp ' + stil + '" href="' + esc(portal) + '" target="_blank" rel="noopener">' + text + '</a>'; };
+    var kn = [];
+    if (bl === 'vantar') kn.push(lank('Öppna portalen', 'prim'));
+    else if (bl === 'kor' || bl === 'startar') {
+      if (portal) kn.push(lank('Öppna portalen', 'sek liten'));
       // Kön (BESLUT 2026-11-30): ett bygge i taget, nästa startar av sig självt när det här är klart
-      var ko = byggko[id], kk = mcp && byggConf ? U.koKapitel(b, ko) : null, kp = (ko && ko.poster) || [];
-      if (kp.length) h += '<div class="rad">' + kp.map(function (p) { return '<span class="liten dampad">I kö: ' + (p.typ === 'avsnitt' ? 'avsnitt ' : 'kapitel ') + esc(p.nr) + '</span><button type="button" class="lank" data-kobort="' + esc(p.typ + ':' + p.nr) + '">Ta bort ur kön</button>'; }).join('') + '</div>';
-      if (kk) h += '<div class="rad"><button type="button" class="knapp sek liten" data-kolagg="' + esc(kk) + '">Bygg kapitel ' + esc(kk) + ' · lägg i kö</button><span class="liten svag">Startar när bygget som pågår är klart.</span></div>';
-      return h + '<span class="liten svag">Bygget pågår i molnet och fortsätter även om sidan stängs.</span></div>';
+      var kk = mcp && byggConf ? U.koKapitel(b, ko) : null;
+      if (kk) kn.push('<button type="button" class="knapp sek liten" data-kolagg="' + esc(kk) + '">Bygg kapitel ' + esc(kk) + ' · lägg i kö</button><span class="liten svag">' + esc(v.koEfter) + '</span>');
+    } else {
+      // Klart: Öppna kursen blir huvudknappen, så länken uppe till höger behövs inte (kort 6.7/04).
+      // Tiden och kostnaden står direkt efter knappen de gäller (DESIGN 12).
+      var oppna = bl === 'klar' && portal, val = U.byggVal(b, bl);
+      if (oppna) kn.push(lank('Öppna kursen', 'prim'));
+      if (!byggConf) kn.push('<button type="button" class="knapp prim" disabled>Bygg grunden</button><span class="liten svag">Bygget är inte påkopplat för den här sidan.</span>');
+      else if (val) kn.push('<button type="button" class="knapp ' + (oppna ? 'sek' : 'prim') + '" data-bygg="grund"' + (val.kapitel ? ' data-kapitel="' + esc(val.kapitel.join(',')) + '"' : '') + (U.kanBygga(k) ? '' : ' disabled') + '>' + esc(val.text) + '</button><span class="liten svag">' + U.tidText(u.minuter) + ' · använder din Claude-användning</span>');
+      if (portal && !oppna) kn.push(lank('Öppna portalen', 'sek liten'));
     }
-    if (!byggConf) return h + '<span class="liten dampad">Grunden byggs först: kapitel, avsnitt, satser, uppgifter, tentor och blad. Sedan Tentakärnan ett kapitel i taget.</span><div><button type="button" class="knapp prim" disabled>Bygg grunden</button></div><span class="liten svag">Bygget är inte påkopplat för den här sidan.</span></div>';
-    var val = U.byggVal(b, bl), kl = U.kapitelLage(b);
-    if (kl && bl === 'klar') {
-      h += '<div class="kapmarken" aria-label="Kapitel">' + kl.lista.map(function (x) { return '<span class="kapmarke' + (x.klar ? ' klar' : '') + '">' + (x.klar ? '✓ ' : '') + esc(x.nr) + '</span>'; }).join('') + '</div>';
-      var dr = U.delarRader(b.delar);
-      if (dr.length) h += '<span class="liten dampad">' + dr.map(esc).join(' · ') + '</span>';
-      if (!val) return h + '<span class="liten svag">Alla kapitel är byggda.</span>' + (oppna ? '<div class="rad">' + oppna + '</div>' : '') + '</div>';
-    }
-    var text = esc(val ? val.text : 'Bygg grunden');
-    return h + (bl === 'ingen' ? '<span class="liten dampad">Grunden: kapitel, avsnitt, satser och definitioner med sida, boksidorna, bokens uppgifter med facit, ' + (u.tentor ? u.tentor + (u.tentor === 1 ? ' tenta' : ' tentor') + ' med lösningar, ' : '') + (u.blad ? u.blad + ' blad, ' : '') + 'avgränsning mot kursplanen och examinationen. Tentakärnan byggs sedan ett kapitel i taget.</span>' : '') +
-      '<div class="rad">' + oppna + '<button type="button" class="knapp ' + (oppna ? 'sek' : 'prim') + '" data-bygg="grund"' + (val && val.kapitel ? ' data-kapitel="' + esc(val.kapitel.join(',')) + '"' : '') + (U.kanBygga(k) ? '' : ' disabled') + '>' + text + '</button><span class="liten dampad">Uppskattad tid: ' + U.tidText(u.minuter) + '</span></div>' +
-      '<span class="liten svag">Använder din Claude-användning. Bygget körs i molnet; sidan kan stängas under tiden.</span></div>';
+    if (kn.length) h += '<div class="byggknappar">' + kn.join('') + '</div>';
+    return h + byggDetaljer(b, bl, id) + '</div>';
   }
-  // Mellan två köade byggen (uppgiftskort 6.6/02, BESLUT 2026-12-01, variant B): nästa står på tur i portalens kö och
-  // startar när portalen är öppen. Ingen Bygg-knapp; portalen är det enda som behövs.
-  function byggRutaPaTur(b) {
-    var t = U.paTur(b), kl = U.kapitelLage(b);
-    return '<div class="byggruta" id="byggruta"><div class="rubrikrad"><b>Bygga portalen</b></div>' +
-      (kl ? '<div class="kapmarken" aria-label="Kapitel">' + kl.lista.map(function (x) { var p = !x.klar && String(x.nr) === t.kapitel; return '<span class="kapmarke' + (x.klar ? ' klar' : p ? ' patur' : '') + '">' + (x.klar ? '✓ ' : '') + esc(x.nr) + '</span>'; }).join('') + '</div>' : '') +
-      '<div class="paturrad" role="status"><span class="puls2" aria-hidden="true"></span><span><b>' + esc(t.rubrik) + '</b><span class="liten dampad">Startar av sig självt när portalen är öppen. Är den redan öppen tar det någon minut.</span></span></div>' +
-      '<div class="rad"><a class="knapp prim" href="' + esc(b.portal) + '" target="_blank" rel="noopener">Öppna portalen</a></div></div>';
-  }
-  function byggSteg(b, bl) {
-    var ord = (b.ordning && b.ordning.length ? b.ordning : U.BYGGORDNING), st = b.steg || {};
-    var ikon = { klar: '✓', kor: '', fel: '!', hoppad: '–', vantar: '' };
-    var h = '<ol class="byggsteg">' + ord.map(function (id) {
-      var x = st[id] || { lage: 'vantar' }, l = bl === 'tyst' && x.lage === 'kor' ? 'fel' : x.lage;
-      return '<li class="' + esc(l) + '"><span class="bi" aria-hidden="true">' + (l === 'kor' ? '<i class="snurr"></i>' : ikon[l] || '') + '</span><span><b>' + esc(U.BYGGSTEG[id] || id) + '</b>' + (x.text ? '<span class="liten dampad"> · ' + esc(x.text) + '</span>' : '') + '</span></li>';
+  // Steg och händelser: stegen, de senaste loggraderna och delarna (bakom utfällningen; kort 6.6/05). Kapitlen står i
+  // märkena och starttiden i loggen, så de blir chips bara när de annars inte syns.
+  function byggDetaljer(b, bl, id) {
+    if (!b || bl === 'ingen') return '';
+    var st = b.steg || {}, visaSteg = bl === 'kor' || bl === 'startar' || Object.keys(st).length, logg = (b.logg || []).slice(-4).reverse(), klar = bl === 'klar' || bl === 'vantar';
+    var chips = (b.startad && !klar && (b.logg || []).length > 4 ? ['Startade ' + new Date(b.startad).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' })] : [])
+      .concat(klar ? U.delarRader(U.kapitelLage(b) ? { tentor: (b.delar || {}).tentor, blad: (b.delar || {}).blad } : b.delar) : []);
+    if (!visaSteg && !logg.length && !chips.length) return '';
+    var ikon = { klar: '✓', kor: '', fel: '!', hoppad: '–', vantar: '' }, h = '';
+    if (visaSteg) h += '<ol class="byggsteg">' + (b.ordning && b.ordning.length ? b.ordning : U.BYGGORDNING).map(function (sid) {
+      var x = st[sid] || { lage: 'vantar' }, l = bl === 'tyst' && x.lage === 'kor' ? 'fel' : x.lage;
+      return '<li class="' + esc(l) + '"><span class="bi" aria-hidden="true">' + (l === 'kor' ? '<i class="snurr"></i>' : ikon[l] || '') + '</span><span><b>' + esc(U.BYGGSTEG[sid] || sid) + '</b>' + (x.text ? '<span class="liten dampad"> · ' + esc(x.text) + '</span>' : '') + '</span></li>';
     }).join('') + '</ol>';
-    var logg = (b.logg || []).slice(-4).reverse();
-    if (logg.length) h += '<details class="om"><summary>Senaste händelserna</summary><ul class="bygglogg">' + logg.map(function (r) { return '<li><span class="mono liten svag">' + esc(U.klocka(r.t)) + '</span> ' + esc(r.text) + '</li>'; }).join('') + '</ul></details>';
-    if (b.startad && bl !== 'klar') h += '<span class="liten svag">Startade ' + esc(new Date(b.startad).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' })) + '</span>';
-    return h;
+    if (logg.length) h += '<ul class="bygglogg">' + logg.map(function (r) { return '<li><span class="mono liten svag">' + esc(U.klocka(r.t)) + '</span> ' + esc(r.text) + '</li>'; }).join('') + '</ul>';
+    if (chips.length) h += '<div class="chips">' + chips.map(function (c) { return '<span>' + esc(c) + '</span>'; }).join('') + '</div>';
+    if (bl === 'kor') h += '<span class="liten svag">Bygget körs i molnet och fortsätter även om sidan stängs.</span>';
+    return '<details class="om byggdetaljer" data-kurs="' + esc(id) + '"' + (detaljerOppna[id] ? ' open' : '') + '><summary>Steg och händelser</summary><div class="detaljer">' + h + '</div></details>';
   }
   var MCPFEL = { server_not_connected: 'Connectorn Claude Code Remote är inte tillagd. Lägg till den under Inställningar → Connectors och försök igen.',
     needs_reauth: 'Claude Code Remote behöver anslutas igen under Inställningar → Connectors.', not_in_manifest: 'Sidan fick inte tillåtelse att starta bygget.',
@@ -573,7 +576,7 @@
         if (snap.metadata && snap.metadata.hasPendingWrites) return;
         snap.docs.forEach(function (d) { var ny = JSON.stringify(d.data() || {}); if (bygg[d.id] && JSON.stringify(bygg[d.id]) !== ny) byggSett[d.id] = Date.now(); bygg[d.id] = JSON.parse(ny); });
         var br = document.getElementById('byggruta'), aktiv = document.activeElement;
-        if (br && vy.vy === 'kurs' && kurser[vy.id]) { var t = document.createElement('div'); t.innerHTML = byggRuta(kurser[vy.id]); var o = document.querySelector('details.om[open]'); br.replaceWith(t.firstChild); if (o) { var n = document.querySelector('#byggruta details.om'); if (n) n.open = true; } }
+        if (br && vy.vy === 'kurs' && kurser[vy.id]) { var t = document.createElement('div'); t.innerHTML = byggRuta(kurser[vy.id]); br.replaceWith(t.firstChild); }
         else if (!aktiv || !/^(INPUT|TEXTAREA)$/.test(aktiv.tagName)) render(false);
       }, function () {});
       // tiden går: "inget hörts på ett tag" ska synas utan ny data
