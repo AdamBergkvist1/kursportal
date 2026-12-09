@@ -114,6 +114,7 @@ Ritas när användaren valt 3D i uppstarten, eller när metoden bara har en 3D-f
             {"typ": "punkt", "p": [2, 1, 0], "etikett": "P"}],
  "axlar": true}
 ```
+Koordinater är tre tal (inte `true`/`false`, NaN eller oändligt) med beloppet högst 1 000 000 (`validera.py`).
 
 ### tentor.json
 ```json

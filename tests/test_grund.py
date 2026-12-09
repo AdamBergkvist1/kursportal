@@ -1,5 +1,5 @@
 """Tester för bygg/grund.py: förbered -> (låtsade AI-resultat) -> sammanställ -> giltig kursmapp -> portal."""
-import json, os, shutil, sys, tempfile, unittest
+import json, os, re, shutil, sys, tempfile, unittest
 
 HAR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HAR, '..', 'bygg'))
@@ -1109,6 +1109,21 @@ class KarnaOverblick(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(km, 'karna.json')))
 
 
+SVG_BRA = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 260" role="img" aria-label="Vektorerna u och v">'
+           '<title>u och v</title><defs><marker id="pil-M1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" '
+           'markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#B45309"/></marker></defs>'
+           '<g stroke-width="3"><line x1="40" y1="220" x2="300" y2="220" stroke="#B45309" marker-end="url(#pil-M1)"/>'
+           '<polyline points="1,2 3,4" fill="none" stroke="#1F2328"/><circle cx="40" cy="220" r="3"/></g>'
+           '<text x="300" y="240" font-size="15" text-anchor="middle">u = (3, 0)</text>'
+           '<text x="10" y="20"><tspan font-style="italic">θ</tspan> = π/4</text></svg>')
+F3D_BRA = {'objekt': [{'typ': 'vektor', 'till': [3, 0, 0], 'etikett': 'u'},
+                      {'typ': 'vektor', 'fran': [0, 0, 0], 'till': [1, 1, 0], 'etikett': 'v'},
+                      {'typ': 'plan', 'normal': [0, 0, 1], 'punkt': [0, 0, 0]},
+                      {'typ': 'linje', 'punkt': [1, 0, 0], 'riktning': [0, 1, 1.5], 'etikett': 'L'},
+                      {'typ': 'punkt', 'p': [2, 1, -0.5], 'etikett': 'P'}], 'axlar': True}
+
+
+
 class KarnaKapitel(unittest.TestCase):
     """Kort karna-korning/02: kapitelbygget fyller operationernas innehåll (uppdragen karna-kapitel och
     karna-kapitel-granska, BESLUT 2026-12-05)."""
@@ -1328,3 +1343,201 @@ class KarnaKapitel(unittest.TestCase):
         finally:
             grund.karna_sympy = orig
         self.assertEqual(json.load(open(os.path.join(km, 'karna.json')))['metoder'][0]['kontroll']['granskad'], datum)
+
+    # Kort karna-korning/04: figurerna i kapitlets kontroll, uppdrag och granskning (rena kontrollen: KarnaFigur).
+
+    def test_figurvalet_i_uppdraget(self):
+        arb, upp = self.med_overblick()
+        d = json.load(open(self.kapitelgrupp(arb, kapitel=['1'])[0]['fil']))['karna_kapitel']
+        self.assertEqual(d['figur'], 'platta', 'kursens val (platta)')
+        for inst, vant in (({'figur': '3d'}, '3d'), ({}, 'platta'), (None, 'platta')):
+            u = json.load(open(os.path.join(arb, 'uppdrag.json')))
+            if inst is None:
+                u['kurs'].pop('installningar', None)
+            else:
+                u['kurs']['installningar'] = inst
+            json.dump(u, open(os.path.join(arb, 'uppdrag.json'), 'w'))
+            d = json.load(open(self.kapitelgrupp(arb, kapitel=['1'])[0]['fil']))['karna_kapitel']
+            self.assertEqual(d['figur'], vant, inst)
+        # granskaren får samma val
+        json.dump({'metoder': [self.innehall()]}, open(os.path.join(arb, 'resultat', 'karna-kap1.json'), 'w'))
+        gr = self.kapitelgrupp(arb, kapitel=['1'])
+        self.assertEqual(gr[0]['avsnitt'], 'karna-kapitel-granska')
+        self.assertEqual(json.load(open(gr[0]['fil']))['karna_kapitel']['figur'], 'platta')
+
+    def test_fel_figur_tar_bara_bort_figuren_i_kapitlets_kontroll(self):
+        bra = self.innehall(figur=SVG_BRA, figur3d=F3D_BRA)
+        k, skal = self.kontroll([bra, self.innehall('M3', ova=['1.3'])])
+        self.assertEqual(skal, [])
+        self.assertEqual((k['M1']['figur'], k['M1']['figur3d']), (SVG_BRA, F3D_BRA))
+        trasig = self.innehall(figur=SVG_BRA.replace('<circle ', '<circle onload="x" '), figur3d={'objekt': []})
+        k, skal = self.kontroll([trasig, self.innehall('M3', ova=['1.3'])])
+        self.assertEqual(sorted(k), ['M1', 'M3'], 'metoden står kvar')
+        self.assertEqual(k['M1']['steg'], ['Addera koordinatvis.'])
+        self.assertNotIn('figur', k['M1'])
+        self.assertNotIn('figur3d', k['M1'])
+        self.assertEqual(len(skal), 2)
+        self.assertTrue(all(s.startswith('M1: figur') for s in skal), skal)
+        # figurerna i en metod som stoppas av annat följer inte med
+        k, _ = self.kontroll([self.innehall(steg=[], figur=SVG_BRA)])
+        self.assertEqual(k, {})
+
+    def test_granskaren_underkanner_bara_figuren(self):
+        arb, upp = self.med_overblick()
+        rm = os.path.join(arb, 'resultat')
+        json.dump({'metoder': [self.innehall(figur=SVG_BRA, figur3d=F3D_BRA), self.innehall('M3', ova=['1.3'], figur=SVG_BRA.replace('M1', 'M3'))]},
+                  open(os.path.join(rm, 'karna-kap1.json'), 'w'))
+        json.dump({'metoder': [{'id': 'M1', 'godkand': True, 'skal': None, 'figur': False, 'figur_skal': 'Vektorn v ritas som (1, 2).'},
+                               {'id': 'M3', 'godkand': True, 'skal': None, 'figur': True}]},
+                  open(os.path.join(rm, 'karna-granskning-kap1.json'), 'w'))
+        km = os.path.join(arb, '..', 'kurs-figur')
+        grund.karna_sympy, orig = (lambda s: (True, None)), grund.karna_sympy
+        try:
+            rad = grund.fyll(arb, km, os.path.join(arb, '..', 'ut-figur'), os.path.join(arb, 'bilder.json'))
+        finally:
+            grund.karna_sympy = orig
+        self.assertEqual(rad['fel'], 0, rad)
+        ka = {o['id']: o for o in json.load(open(os.path.join(km, 'karna.json')))['metoder']}
+        self.assertEqual(ka['M1']['steg'], ['Addera koordinatvis.'], 'metoden godkänd')
+        self.assertNotIn('figur', ka['M1'])
+        self.assertNotIn('figur3d', ka['M1'])
+        self.assertEqual(ka['M3']['figur'], SVG_BRA.replace('M1', 'M3'), 'godkänd figur står kvar')
+        kk1 = json.load(open(os.path.join(rm, 'karna-kapitel-kontroll.json')))['1']
+        self.assertIn('M1: figuren borttagen av granskaren: Vektorn v ritas som (1, 2).', kk1['skal'])
+        self.assertEqual(kk1['godkanda'], ['M1', 'M3'])
+
+
+class KarnaFigur(unittest.TestCase):
+    """Kort karna-korning/04: figuren enligt figurvalet. Skrivaren får figurvalet i uppdraget; kontrollen i fyll
+    släpper bara igenom säkra figurer (SVG:n sätts rakt in i sidan), och ett fel tar bara bort figuren."""
+
+    def figur(self, **falt):
+        return grund.karna_figur(dict({'id': 'M1'}, **falt))
+
+
+    def test_bra_figurer_star_kvar_bada_typerna(self):
+        falt, skal = self.figur(figur='  ' + SVG_BRA + '\n', figur3d=F3D_BRA)
+        self.assertEqual(skal, [])
+        self.assertEqual(falt, {'figur': SVG_BRA, 'figur3d': F3D_BRA})
+        self.assertEqual(self.figur(), ({}, []), 'ingen figur: inget att säga')
+        self.assertEqual(self.figur(figur=None, figur3d=None), ({}, []))
+        self.assertEqual(self.figur(figur3d={'objekt': [{'typ': 'punkt', 'p': [0, 0, 0]}]})[0],
+                         {'figur3d': {'objekt': [{'typ': 'punkt', 'p': [0, 0, 0]}]}}, 'axlar är valfritt')
+        # svg utan namnrymd (som i HTML) går också
+        utan = SVG_BRA.replace(' xmlns="http://www.w3.org/2000/svg"', '')
+        self.assertEqual(self.figur(figur=utan)[0], {'figur': utan})
+        # transform med translate, rotate, scale och matrix med tal går
+        tr = SVG_BRA.replace('<g ', '<g transform="translate(10, -2.5) rotate(-30 5 5) scale(1.5) matrix(1 0 0 1 0 0)" ')
+        self.assertEqual(self.figur(figur=tr), ({'figur': tr}, []))
+        # aria-label är text (inte CSS), så parenteser går där
+        al = SVG_BRA.replace('aria-label="Vektorerna u och v"', 'aria-label="u = (3, 0) och v = (1, 1)"')
+        self.assertEqual(self.figur(figur=al), ({'figur': al}, []))
+
+    def test_instruktionen_raknar_upp_hela_vitlistan(self):
+        # skrivaren ska få veta alla regler kontrollen ställer (BYGGKORNING-AGENTER.md, karna-kapitel)
+        doc = open(os.path.join(os.path.dirname(HAR), 'docs', 'BYGGKORNING-AGENTER.md'), encoding='utf-8').read()
+        doc = doc[doc.index('- `figur` / `figur3d`'):doc.index('- Svara med en rad: antal metoder, antal figurer')]
+        for namn in sorted(grund.SVG_ELEMENT | grund.SVG_ATTRIBUT) + ['viewBox` krävs', 'class', 'style', '\\']:
+            self.assertIn('`%s' % namn, doc, namn)
+        # exemplet i instruktionen (utan utelämningen) klarar kontrollen
+        ex = json.loads('{' + re.search(r'`("figur": "<svg.*?</svg>")`', doc).group(1).replace('…', '') + '}')
+        self.assertEqual(self.figur(**ex)[1], [])
+
+    def underkand_svg(self, svg, ord=None):
+        falt, skal = self.figur(figur=svg, figur3d=F3D_BRA)
+        self.assertNotIn('figur', falt, str(svg)[:200])
+        self.assertEqual(falt.get('figur3d'), F3D_BRA, 'den andra figuren står kvar')
+        self.assertEqual(len(skal), 1, skal)
+        self.assertTrue(skal[0].startswith('figur (SVG) borttagen: '), skal)
+        if ord:
+            self.assertIn(ord, skal[0])
+
+    def test_svg_som_kan_kora_skript_eller_hamta_nagot_tas_bort(self):
+        B = SVG_BRA
+        for svg, ord in [
+                (B.replace('<title>', '<script>alert(1)</script><title>'), 'script'),
+                (B.replace('<circle ', '<circle onload="alert(1)" '), 'onload'),
+                (B.replace('<circle ', '<circle ONCLICK="alert(1)" '), 'ONCLICK'),
+                (B.replace('<circle ', '<circle style="fill:red" '), 'style'),
+                (B.replace('<title>', '<style>text{fill:red}</style><title>'), 'style'),
+                (B.replace('<title>', '<a href="https://exempel.se"><text>x</text></a><title>'), ' a'),
+                (B.replace('<circle ', '<circle href="#x" '), 'href'),
+                (B.replace('<svg ', '<svg xmlns:xlink="http://www.w3.org/1999/xlink" ').replace('<circle ', '<circle xlink:href="#x" '), 'href'),
+                (B.replace('<title>', '<image href="https://exempel.se/a.png"/><title>'), 'image'),
+                (B.replace('<title>', '<use href="#pil-M1"/><title>'), 'use'),
+                (B.replace('<title>', '<foreignObject><div>x</div></foreignObject><title>'), 'foreignObject'),
+                (B.replace('<title>', '<animate attributeName="x" to="1"/><title>'), 'animate'),
+                (B.replace('<title>', '<set attributeName="x" to="1"/><title>'), 'set'),
+                (B.replace('marker-end="url(#pil-M1)"', 'marker-end="url(https://exempel.se/a.svg#p)"'), 'url'),
+                (B.replace('marker-end="url(#pil-M1)"', 'marker-end="url(#finns-inte-M1)"'), 'finns-inte-M1'),
+                (B.replace('fill="#B45309"', 'fill="url(#pil-M1)"'), 'url'),
+                # CSS-escape och teckenreferenser förbi url(-kontrollen (presentationsattribut tolkas som CSS)
+                (B.replace('fill="#B45309"', 'fill="u\\72 l(https://exempel.se/f.svg#g)"'), 'tecknet \\'),
+                (B.replace('marker-end="url(#pil-M1)"', 'marker-end="\\75rl(https://exempel.se/m.svg#m)"'), 'tecknet \\'),
+                (B.replace('stroke="#1F2328"', 'stroke="ur\\l(https://exempel.se/s.svg#g)"'), 'tecknet \\'),
+                (B.replace('fill="#B45309"', 'fill="u&#92;72 l(https://exempel.se/f.svg#g)"'), 'tecknet \\'),
+                (B.replace('stroke="#1F2328"', 'stroke="ur&#92;l(#pil-M1)"'), 'tecknet \\'),
+                # parenteser bara i transform (med tal) och som url(#id) i marker-*
+                (B.replace('fill="#B45309"', 'fill="image-set(\'https://exempel.se/a.png\')"'), 'transform'),
+                (B.replace('fill="#B45309"', 'fill="src(https://exempel.se/a.png)"'), 'transform'),
+                (B.replace('fill="#B45309"', 'fill="ur&#108;&#40;https://exempel.se/a.svg#g)"'), 'transform'),
+                (B.replace('<g ', '<g transform="translate(url(https://exempel.se/a.svg))" '), 'transform'),
+                (B.replace('<g ', '<g transform="skewX(30)" '), 'transform'),
+                (B.replace('<g ', '<g transform="rotate(10" '), 'transform'),
+                (B.replace('<circle ', '<circle class="javascript:x" '), None),
+                (B.replace('u = (3, 0)', 'javascript:alert(1)'), 'javascript'),
+                (B.replace('aria-label="Vektorerna u och v"', 'aria-label="&#106;avascript:alert(1)"'), 'javascript'),
+                (B.replace('aria-label="Vektorerna u och v"', 'aria-label="java\tscript:x"'), 'javascript'),
+        ]:
+            self.underkand_svg(svg, ord)
+
+    def test_svg_med_fel_form_tas_bort(self):
+        B = SVG_BRA
+        for svg, ord in [
+                ('<!DOCTYPE svg [<!ENTITY x "y">]>' + B, '<!'),
+                (B.replace('<title>', '<!-- kommentar --><title>'), '<!'),
+                (B.replace('u = (3, 0)', '<![CDATA[u]]>'), '<!'),
+                ('<?xml version="1.0"?>' + B, '<?'),
+                (B.replace('<title>', '<?xml-stylesheet href="a.css"?><title>'), '<?'),
+                ('<div>' + B + '</div>', '<svg'),
+                (B + '<img src=x>', '</svg>'),
+                (B.replace('</g>', ''), 'XML'),
+                (B.replace(' viewBox="0 0 360 260"', '', 1), 'viewBox'),
+                (B.replace('xmlns="http://www.w3.org/2000/svg"', 'xmlns="http://www.w3.org/1999/xhtml"'), 'namnrymd'),
+                (B.replace('<title>', '<h:b xmlns:h="http://www.w3.org/1999/xhtml">x</h:b><title>'), 'namnrymd'),
+                (B.replace('<title>u och v</title>', '<title><text>u</text></title>'), 'title'),
+                (B.replace('id="pil-M1"', 'id="main"').replace('url(#pil-M1)', 'url(#main)'), 'id'),
+                (B.replace('</svg>', '<text>' + 'å' * 10000 + '</text></svg>'), '20000'),
+        ]:
+            self.underkand_svg(svg, ord)
+        for x in (7, ['<svg/>'], {'svg': 1}, ''):
+            self.underkand_svg(x)
+
+    def underkand_3d(self, f3d, ord=None):
+        falt, skal = self.figur(figur=SVG_BRA, figur3d=f3d)
+        self.assertEqual(falt, {'figur': SVG_BRA}, f3d)
+        self.assertEqual(len(skal), 1, skal)
+        self.assertTrue(skal[0].startswith('figur3d borttagen: '), skal)
+        if ord:
+            self.assertIn(ord, skal[0])
+
+    def test_figur3d_bara_kanda_objekt_och_tal(self):
+        def med(**o):
+            return {'objekt': [dict({'typ': 'vektor', 'till': [1, 2, 3]}, **o)]}
+        nan = float('nan')
+        for f3d, ord in [
+                ('<svg/>', None), ([], None), ({}, 'objekt'), ({'objekt': []}, 'objekt'),
+                ({'objekt': [{'typ': 'punkt', 'p': [0, 0, 0]}] * 13}, '12'),
+                (dict(F3D_BRA, farg='red'), 'farg'), (dict(F3D_BRA, axlar='ja'), 'axlar'),
+                ({'objekt': [{'typ': 'kub', 'p': [0, 0, 0]}]}, 'kub'), ({'objekt': ['vektor']}, None),
+                (med(farg='red'), 'farg'), (med(onclick='x'), 'onclick'),
+                ({'objekt': [{'typ': 'plan', 'normal': [0, 0, 1], 'punkt': [0, 0, 0], 'fran': [0, 0, 0]}]}, 'fran'),
+                ({'objekt': [{'typ': 'plan', 'normal': [0, 0, 1]}]}, 'punkt'),
+                (med(till=[1, 2]), 'till'), (med(till=[1, 2, '3']), 'till'), (med(till=[True, 0, 0]), 'till'),
+                (med(till=[nan, 0, 0]), 'till'), (med(till=[float('inf'), 0, 0]), 'till'),
+                (med(till=[10 ** 400, 0, 0]), 'till'), (med(till=[0, 2e6, 0]), 'till'),
+                (med(fran=[0, 0]), 'fran'), (med(fran=None), 'fran'),
+                (med(etikett='x' * 31), 'etikett'), (med(etikett=7), 'etikett'),
+        ]:
+            self.underkand_3d(f3d, ord)
+        self.assertEqual(self.figur(figur3d=med(etikett='x' * 30))[1], [], '30 tecken går')

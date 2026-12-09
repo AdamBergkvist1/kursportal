@@ -247,6 +247,16 @@ class Validera(unittest.TestCase):
         self.har_fel('M1', 'figur3d', 'kub')
         self.har_fel('M1', 'figur3d', 'till')
 
+    def test_figur3d_bara_andliga_tal_av_rimlig_storlek(self):
+        # kort karna-korning/04: inte bool, NaN, inf eller tal så stora att de inte går att rita (eller räkna med)
+        k = self.las('karna.json')
+        k['metoder'][0]['figur3d'] = {'objekt': [{'typ': 'punkt', 'p': p} for p in (
+            [True, 0, 0], [float('nan'), 0, 0], [float('inf'), 0, 0], [10 ** 400, 0, 0], [2e6, 0, 0], [-1e6, 0.5, 3])]}
+        self.skriv('karna.json', k)
+        for i in (1, 2, 3, 4, 5):
+            self.har_fel('M1', 'figur3d', 'objekt %d ' % i)
+        self.assertFalse([f for f in self.fel() if 'objekt 6 ' in f], 'gränsen 1e6 går')
+
 if __name__ == '__main__':
     unittest.main()
 

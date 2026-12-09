@@ -118,6 +118,7 @@ def _pos(x, var, fel):
 
 
 FIGUR3D = {'plan': ['normal', 'punkt'], 'vektor': ['till'], 'linje': ['punkt', 'riktning'], 'punkt': ['p']}
+FIGUR3D_MAX_TAL = 1e6  # större koordinater går inte att rita (och 10**400 går inte ens att göra om till flyttal)
 
 
 def _figur3d(f, var, fel):
@@ -126,7 +127,9 @@ def _figur3d(f, var, fel):
         fel.append('%s: figur3d ska ha en lista objekt' % var)
         return
     def tre(v):
-        return isinstance(v, list) and len(v) == 3 and all(isinstance(x, (int, float)) for x in v)
+        # inte bool, NaN eller inf; jämförelsen med en flyttalsgräns går även för mycket stora heltal
+        return isinstance(v, list) and len(v) == 3 and all(
+            isinstance(x, (int, float)) and not isinstance(x, bool) and abs(x) <= FIGUR3D_MAX_TAL for x in v)
     for i, o in enumerate(f['objekt']):
         typ = o.get('typ') if isinstance(o, dict) else None
         if typ not in FIGUR3D:
@@ -134,7 +137,7 @@ def _figur3d(f, var, fel):
             continue
         for falt in FIGUR3D[typ] + (['fran'] if typ == 'vektor' and 'fran' in o else []):
             if not tre(o.get(falt)):
-                fel.append('%s: figur3d objekt %d (%s) behöver %s med tre tal' % (var, i + 1, typ, falt))
+                fel.append('%s: figur3d objekt %d (%s) behöver %s med tre ändliga tal (beloppet högst %d)' % (var, i + 1, typ, falt, FIGUR3D_MAX_TAL))
 
 
 def validera(mapp):

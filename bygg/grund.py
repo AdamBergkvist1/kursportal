@@ -29,6 +29,7 @@ Byggkörningen (docs/BYGGKORNING.md) gör så här:
 Allt som går att göra med vanlig kod görs här, så att AI bara läser och skriver det som kräver AI.
 """
 import json, os, re, shutil, subprocess, sys, time
+import xml.etree.ElementTree as ET
 
 HAR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HAR)
@@ -1096,7 +1097,8 @@ def karna_kapitel_uppdrag(arbete, upp, utk, kap):
         return None
     nr_k = [a['nr'] for a in kapitlet['avsnitt']]
     text, tu = utk.get('kurstext') or {}, _tentauppgifter(upp)
-    data = {'kapitel': str(kap), 'titel': kapitlet['titel'],
+    figur = '3d' if ((upp.get('kurs') or {}).get('installningar') or {}).get('figur') == '3d' else 'platta'
+    data = {'kapitel': str(kap), 'titel': kapitlet['titel'], 'figur': figur,
             'avsnitt_kapitlet': [{'nr': a['nr'], 'titel': a['titel'], 'text': text.get(a['nr'], '')} for a in kapitlet['avsnitt']],
             'rutor': [{x: r.get(x) for x in ('typ', 'nr', 'namn', 'avsnitt', 'sida')} for r in utk.get('rutor') or [] if r.get('avsnitt') in nr_k],
             'bokuppgifter': [{'nr': nr, 'avsnitt': a, 't': t} for nr, (a, t) in _bokuppgifter_text(upp, utk).items() if a in nr_k],
@@ -1187,6 +1189,135 @@ def _karna_steg(x):
     return s
 
 
+# Figuren enligt figurvalet (kort karna-korning/04). SVG:n sätts rakt in i Pluggvyn (app.js uppdragKort), så
+# kontrollen är en säkerhetsspärr: bara vitlistade element och attribut, inget som kör skript eller hämtar något.
+FIGUR_MAX_BYTE = 20000
+FIGUR3D_MAX_OBJEKT = 12
+FIGUR3D_MAX_ETIKETT = 30
+SVG_NS = 'http://www.w3.org/2000/svg'
+SVG_ELEMENT = {'svg', 'g', 'defs', 'marker', 'path', 'line', 'polyline', 'polygon', 'circle', 'ellipse', 'rect',
+               'text', 'tspan', 'title', 'desc'}
+SVG_ATTRIBUT = {'id', 'viewBox', 'width', 'height', 'preserveAspectRatio', 'role', 'aria-label', 'aria-hidden',
+                'x', 'y', 'x1', 'y1', 'x2', 'y2', 'cx', 'cy', 'r', 'rx', 'ry', 'd', 'points', 'transform', 'dx', 'dy',
+                'fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-dasharray',
+                'stroke-dashoffset', 'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit', 'opacity',
+                'vector-effect', 'paint-order', 'font-size', 'font-family', 'font-weight', 'font-style',
+                'letter-spacing', 'text-anchor', 'dominant-baseline', 'marker-start', 'marker-mid', 'marker-end',
+                'markerWidth', 'markerHeight', 'markerUnits', 'refX', 'refY', 'orient'}
+SVG_URL_ATTRIBUT = {'marker-start', 'marker-mid', 'marker-end'}
+_TAL = r'[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?'
+SVG_TRANSFORM = re.compile(r'\s*(?:(?:translate|rotate|scale|matrix)\(\s*{t}(?:(?:\s*,\s*|\s+){t})*\s*\)[\s,]*)+'.format(t=_TAL))
+
+
+def _har_javascript(t):
+    """javascript: någonstans, även med blanktecken eller styrtecken insprängda."""
+    return 'javascript:' in re.sub(r'[\s\x00-\x1f]', '', t).lower()
+
+
+def _svg_fel(s, oid):
+    """Första felet i en SVG-figur, eller None. Allt efter tolkningen prövas på de tolkade värdena, så att
+    teckenreferenser (&#92; för bakstreck, &#40; för parentes) inte tar sig förbi."""
+    if not isinstance(s, str) or not s.strip():
+        return 'ska vara en text med <svg>…</svg>'
+    s = s.strip()
+    if len(s.encode('utf-8')) > FIGUR_MAX_BYTE:
+        return 'större än %d byte' % FIGUR_MAX_BYTE
+    if '<!' in s:
+        return 'innehåller <! (DOCTYPE, ENTITY, CDATA eller kommentar)'
+    if '<?' in s:
+        return 'innehåller <?'
+    if not s.startswith('<svg'):
+        return 'börjar inte med <svg'
+    if not s.endswith('</svg>'):
+        return 'slutar inte med </svg>'
+    try:
+        rot = ET.fromstring(s)
+    except ET.ParseError as e:
+        return 'går inte att tolka som XML (%s)' % e
+    if rot.tag.rpartition('}')[2] != 'svg':
+        return 'roten är inte svg'
+    if 'viewBox' not in rot.attrib:
+        return 'viewBox saknas'
+    ids, urls = set(), []
+    for el in rot.iter():
+        ns, _, namn = el.tag.rpartition('}')
+        if ns not in ('', '{' + SVG_NS):
+            return 'elementet %s har fel namnrymd (%s)' % (namn, ns[1:])
+        if namn not in SVG_ELEMENT:
+            return 'elementet %s är inte tillåtet' % namn
+        if namn in ('title', 'desc') and len(el):
+            return '%s får bara innehålla text' % namn
+        if any(_har_javascript(t or '') for t in [el.text, el.tail, *el.attrib.values()]):
+            return 'innehåller javascript: (på %s)' % namn
+        for a, v in el.attrib.items():
+            if a not in SVG_ATTRIBUT:
+                return 'attributet %s är inte tillåtet (på %s)' % (a.rpartition('}')[2], namn)
+            # Presentationsattribut tolkas som CSS, där bakstrecket är escape: u\72 l( är samma sak som url(.
+            if '\\' in v:
+                return 'tecknet \\ är inte tillåtet (%s="%s")' % (a, v[:60])
+            # Parenteser (url(, image-set( …) bara där de behövs: transform med tal och url(#id) i marker-*.
+            # aria-label är text och tolkas inte som CSS.
+            if ('(' in v or ')' in v) and a != 'aria-label':
+                m = re.fullmatch(r'\s*url\(#([A-Za-z][\w-]*)\)\s*', v)
+                if a in SVG_URL_ATTRIBUT and m:
+                    urls.append(m.group(1))
+                elif not (a == 'transform' and SVG_TRANSFORM.fullmatch(v)):
+                    return ('parenteser bara i transform (translate, rotate, scale, matrix med tal) och som url(#id) i '
+                            'marker-start/-mid/-end (%s="%s")' % (a, v[:60]))
+            if a == 'id':
+                if not re.fullmatch(r'[A-Za-z][\w-]*', v) or not re.search(r'(^|-)%s(-|$)' % re.escape(str(oid)), v):
+                    return 'id "%s" ska innehålla metodens id (t.ex. pil-%s)' % (v[:40], oid)
+                ids.add(v)
+    for u in urls:
+        if u not in ids:
+            return 'url(#%s) pekar på ett id som inte finns i figuren' % u
+    return None
+
+
+def _figur3d_fel(f):
+    """Första felet i en 3D-figur (DATAFORMAT "3D-figurer"), eller None. Typer och tal prövas i validera._figur3d
+    (samma kontroll som för kursens egna figurer); här bara det som gäller skrivarens utkast utöver det."""
+    fel = []
+    validera._figur3d(f, 'figur3d borttagen', fel)
+    if fel:
+        return fel[0]
+    for x in f:
+        if x not in ('objekt', 'axlar'):
+            return 'figur3d borttagen: okänd nyckel %s' % x
+    if not isinstance(f.get('axlar', False), bool):
+        return 'figur3d borttagen: axlar ska vara true eller false'
+    if len(f['objekt']) > FIGUR3D_MAX_OBJEKT:
+        return 'figur3d borttagen: högst %d objekt' % FIGUR3D_MAX_OBJEKT
+    for i, o in enumerate(f['objekt']):
+        typ = o['typ']
+        for x in o:
+            if x not in validera.FIGUR3D[typ] + ['typ', 'etikett'] + (['fran'] if typ == 'vektor' else []):
+                return 'figur3d borttagen: objekt %d (%s) har okänd nyckel %s' % (i + 1, typ, x)
+        if 'etikett' in o and not (isinstance(o['etikett'], str) and len(o['etikett']) <= FIGUR3D_MAX_ETIKETT):
+            return 'figur3d borttagen: objekt %d (%s): etikett ska vara en text på högst %d tecken' % (
+                i + 1, typ, FIGUR3D_MAX_ETIKETT)
+    return None
+
+
+def karna_figur(o):
+    """Figurkontrollen för en metod i kapitlets utkast (kort karna-korning/04), utan AI. Ger ({figur, figur3d} som
+    klarar kontrollen, skäl för det som tas bort). Båda typerna får stå kvar; sidan väljer enligt figurvalet."""
+    falt, skal = {}, []
+    if o.get('figur') is not None:
+        fel = _svg_fel(o['figur'], o.get('id'))
+        if fel:
+            skal.append('figur (SVG) borttagen: ' + fel)
+        else:
+            falt['figur'] = o['figur'].strip()
+    if o.get('figur3d') is not None:
+        fel = _figur3d_fel(o['figur3d'])
+        if fel:
+            skal.append(fel)
+        else:
+            falt['figur3d'] = o['figur3d']
+    return falt, skal
+
+
 def karna_kapitel_kontroll(r, ops, uppg_per_avsnitt, rutor, provtentor, sympy):
     """Kontrollen av kapitlets innehåll, utan AI (kort karna-korning/02). ops = {id: avsnitt} för kapitlets
     metoder, uppg_per_avsnitt = {avsnitt: [bokens uppgifter]}, rutor = {"Sats 1.2", …}, sympy = karna_sympy.
@@ -1249,6 +1380,9 @@ def karna_kapitel_kontroll(r, ops, uppg_per_avsnitt, rutor, provtentor, sympy):
              'exempel': dict({x: y for x, y in ex.items() if x != 'sympy'}, kalla={'egen': True}), 'ova': ova}
         if _text(o.get('fallgrop')):
             c['fallgrop'] = o['fallgrop'].strip()
+        fig, fs = karna_figur(o)
+        c.update(fig)
+        skal += ['%s: %s' % (oid, x) for x in fs]
         ut[oid] = c
     for oid in ops:
         if oid not in sedda:
@@ -1289,6 +1423,10 @@ def karna_kapitel_ut(arbete, upp, utk, ka, rutor, provtentor):
             for oid in inn:
                 if oid not in godk:
                     skal.append('%s underkänd av granskaren: %s' % (oid, (dom.get(oid) or {}).get('skal') or 'inte bedömd'))
+            for oid in godk:  # ett fel i figuren underkänner inte metoden: bara figuren tas bort (kort 04)
+                if dom[oid].get('figur') is False and ('figur' in inn[oid] or 'figur3d' in inn[oid]):
+                    inn[oid] = {x: y for x, y in inn[oid].items() if x not in ('figur', 'figur3d')}
+                    skal.append('%s: figuren borttagen av granskaren: %s' % (oid, dom[oid].get('figur_skal') or 'inget skäl'))
             post = {'avtryck': h, 'datum': time.strftime('%Y-%m-%d'), 'metoder': len(kapops), 'godkanda': godk,
                     'underkanda': len(inn) - len(godk), 'stoppade': len(kapops) - len(inn),
                     'innehall': {oid: inn[oid] for oid in godk}, 'skal': skal}

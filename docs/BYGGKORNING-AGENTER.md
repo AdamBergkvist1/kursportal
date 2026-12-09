@@ -217,7 +217,8 @@ Uppdragsfilen har `karna_kapitel` med `kapitel`, `titel`, `avsnitt_kapitlet` (nu
 avsnitt, med sidmarkeringar `[s. N]`), `rutor` (bokens satser, definitioner med mera i kapitlet: `typ`, `nr`, `namn`,
 `avsnitt`, `sida`), `bokuppgifter` (kapitlets uppgifter: `nr`, `avsnitt`, `text`), `metoder` (de metoder i
 Tentakärnan vars första avsnitt ligger i kapitlet: `id`, `namn`, `avsnitt`, `nar`, `givet`, `sokt` och
-`tentauppgifter` med `tenta`, `nr`, `text`) och `resultat`. Läs bara filen, inga bilder eller PDF:er.
+`tentauppgifter` med `tenta`, `nr`, `text`), `figur` (kursens figurval: `"platta"` eller `"3d"`) och `resultat`.
+Läs bara filen, inga bilder eller PDF:er.
 
 **Uppdraget:** för varje metod, det en student behöver för att kunna göra den på tentan. Skriv `resultat`:
 
@@ -285,13 +286,53 @@ Tentakärnan vars första avsnitt ligger i kapitlet: `id`, `namn`, `avsnitt`, `n
   `svar` är lika; annars blir metoden utan innehåll. `"sympy": null` bara när uppgiften inte har något svar att
   räkna (ett bevis, ett resonemang). Skriv inte svaret direkt i `resultat`: räkna det.
 - `ova`: 2–6 av `bokuppgifter` som övar just metoden, i metodens avsnitt, lättast först. Bara nummer som finns.
+- `figur` / `figur3d` (kort karna-korning/04): en bild av **exemplet**, bara när den hjälper. Pluggvyn visar den
+  bredvid Uppdraget.
+  - **När en figur hjälper:** geometri i planet eller rummet: vektorer, linjer, plan, vinklar, avstånd,
+    projektioner, speglingar, avbildningar som flyttar vektorer. **När inte:** ren räkning (radreduktion,
+    determinant, egenvärden algebraiskt), bevis, resonemang. Hellre ingen figur än en som inte säger något. De flesta
+    metoder har ingen: utelämna då båda fälten.
+  - Figuren ritar **exemplets** objekt med exemplets tal, och etiketterna heter som i exemplet (samma bokstäver:
+    står det $\vek{u}$ och $\vek{v}$ i exemplet heter pilarna u och v).
+  - `figur: "3d"` i uppdragsfilen → `figur3d`: `{"objekt": […], "axlar": true}` med objekten i DATAFORMAT
+    ("3D-figurer"): `{"typ": "plan", "normal", "punkt"}`, `{"typ": "vektor", "till"}` (och `"fran"` om den inte
+    börjar i origo), `{"typ": "linje", "punkt", "riktning"}`, `{"typ": "punkt", "p"}`. Koordinater som tre tal
+    (beloppet högst 1 000 000), `etikett` kort (högst 30 tecken, Unicode, ingen LaTeX), högst 12 objekt, inga andra
+    nycklar (ingen `farg`).
+    Två etiketter får inte hamna på samma ställe: slutar två vektorer i samma punkt, sätt etiketten på den ena.
+    Välj tal så att vektorerna syns bredvid planet (planet ritas kring sin punkt, ungefär lika stort som figuren).
+    Ligger figuren i planet, eller går den inte att rita med de fyra typerna → `figur` (SVG) i stället.
+  - `figur: "platta"` → bara `figur` (SVG).
+  - SVG: en `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 260">` (ungefär den storleken), högst 20 kB;
+    `viewBox` krävs. Ett skript kontrollerar figuren, och allt utanför reglerna nedan gör att den tas bort:
+    - Bara elementen `svg`, `g`, `defs`, `marker`, `path`, `line`, `polyline`, `polygon`, `circle`, `ellipse`,
+      `rect`, `text`, `tspan`, `title` och `desc`. `title` och `desc` får bara innehålla text (inga element).
+    - Bara attributen `id`, `viewBox`, `width`, `height`, `preserveAspectRatio`, `role`, `aria-label`,
+      `aria-hidden`, `x`, `y`, `x1`, `y1`, `x2`, `y2`, `cx`, `cy`, `r`, `rx`, `ry`, `d`, `points`, `transform`,
+      `dx`, `dy`, `fill`, `fill-opacity`, `fill-rule`, `stroke`, `stroke-width`, `stroke-opacity`,
+      `stroke-dasharray`, `stroke-dashoffset`, `stroke-linecap`, `stroke-linejoin`, `stroke-miterlimit`, `opacity`,
+      `vector-effect`, `paint-order`, `font-size`, `font-family`, `font-weight`, `font-style`, `letter-spacing`,
+      `text-anchor`, `dominant-baseline`, `marker-start`, `marker-mid`, `marker-end`, `markerWidth`,
+      `markerHeight`, `markerUnits`, `refX`, `refY` och `orient`. Alltså inget `class`, inget `style`, inget
+      `href`, inga `on…`; inga kommentarer, ingen `<!DOCTYPE>` och ingen `<?xml …?>`.
+    - Tecknet `\` får inte förekomma i något attribut. Parenteser bara i `transform` (`translate`, `rotate`,
+      `scale`, `matrix` med tal) och som `url(#id)` i `marker-start`, `marker-mid` eller `marker-end`, samt i
+      `aria-label`. Färger alltså som `#hex` (inte `rgb(…)`/`rgba(…)`); genomskinlighet med `fill-opacity`.
+    - Pilspetsar med `<marker>` och `marker-end="url(#pil-M4)"`; varje `id` innehåller metodens id (`pil-M4`,
+      `pil2-M4`), och `url(#…)` pekar på ett `id` i samma figur.
+    - Etiketter som vanlig text och Unicode (`θ`, `π`, `·`, `²`, `‖u‖`): ingen LaTeX, inga `$`.
+    - Portalens färger: vektorer `#B45309`, `#1F7A4D`, `#7C3AED`, `#A3262A` (i den ordningen), plan `#2F5BD3`
+      (fyllning `fill="#2F5BD3" fill-opacity="0.13"`), linjer, punkter och text `#1F2328`, axlar och hjälplinjer
+      `#B9B9B1`; text i `font-family="Public Sans, system-ui, sans-serif"`.
+  - Kort exempel (metoden M1, exemplet med $\vek{u} = (3, 0)$ och $\vek{v} = (1, 1)$, figurvalet `"platta"`):
+    `"figur": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 360 260\"><defs><marker id=\"pil-M1\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0,0 L10,5 L0,10 z\" fill=\"#B45309\"/></marker></defs><line x1=\"40\" y1=\"220\" x2=\"310\" y2=\"220\" stroke=\"#B45309\" stroke-width=\"3\" marker-end=\"url(#pil-M1)\"/>…<text x=\"300\" y=\"245\" fill=\"#1F2328\">u</text></svg>"`
 - Formler med `$…$` och skrivreglerna i `bokuppgifter` (vektorer som `$\vek{u}$`, operatorer som `$\det$`). Korrekt
   svenska, sakligt, inga värdeord, ingen inledning som "I den här metoden".
 - Ett skript kontrollerar efteråt (utan AI): tomma steg (ett steg utan `text` tas bort, tomma `varfor` och
   `fallgrop` vid ett steg likaså), varför utan källa som finns, exempel utan uppgift, steg eller svar, och sympy.
   Det som inte klarar sig blir utan innehåll (bara överblicken visas). Öva-nummer som inte finns i metodens avsnitt
-  tas bort.
-- Svara med en rad: antal metoder, antal exempel med `sympy: null`, och det du var osäker på.
+  tas bort. En figur som bryter mot reglerna ovan tas bort; resten av metoden står kvar.
+- Svara med en rad: antal metoder, antal figurer, antal exempel med `sympy: null`, och det du var osäker på.
 
 ## `karna-kapitel-granska`: granskning av kapitlets metoder (körningens egen modell)
 
@@ -300,7 +341,8 @@ utkastet; granska det oberoende. Skriv `resultat`:
 
 ```json
 {"metoder": [{"id": "M4", "godkand": true, "skal": null},
-                 {"id": "M5", "godkand": false, "skal": "Steg 2 delar med en determinant som kan vara noll."}],
+                 {"id": "M5", "godkand": false, "skal": "Steg 2 delar med en determinant som kan vara noll."},
+                 {"id": "M6", "godkand": true, "skal": null, "figur": false, "figur_skal": "Vektorn v ritas som (1, 2), exemplet har (1, 1)."}],
  "sammanfattning": "…"}
 ```
 
@@ -315,7 +357,11 @@ utkastet; granska det oberoende. Skriv `resultat`:
   sak som metodens varför) underkänner inte en metod. Skriv sådant i `sammanfattning`, så att Adam ser om instruktionerna behöver skärpas.
 - En underkänd metod blir kvar som ren överblick (När, Givet, Sökt, tentor); den byggs inte om. Bara det du
   godkänt visas med Steg, Exempel och Öva.
-- Svara med en rad: godkända och underkända metoder, med skälen i korthet.
+- **Figuren** (`figur` och `figur3d`, när metoden har någon): jämför med exemplet. Stämmer vektorer, plan, linjer
+  och punkter med exemplets tal, och heter etiketterna som i exemplet? Visar figuren det metoden handlar om? Ett fel
+  i figuren underkänner **inte** metoden: sätt `"figur": false` och `"figur_skal": "…"` på metodens omdöme, så tas
+  bara figuren bort. Utan fel: utelämna fälten (eller `"figur": true`). Säkerheten i SVG:n kontrollerar ett skript.
+- Svara med en rad: godkända och underkända metoder och borttagna figurer, med skälen i korthet.
 
 ## `videosok`: videosöket för ett kapitel
 
