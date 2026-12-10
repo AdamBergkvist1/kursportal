@@ -52,6 +52,7 @@ kurs/
   ]
 }
 ```
+`larosate` fylls inte i längre (fältet togs bort ur Ny kurs, BESLUT 2026-12-05); gamla kurser behåller värdet.
 `minakurser` (valfri) är länken till Mina kurser. Menyn visar då raden "‹ Mina kurser" ovanför kursnamnet.
 `underlag` kommer från onboardingen och styr vad som visas som lucka. `installningar.plan` = nedräkning till tentan
 på Start; `installningar.canvas` = hämta kursinformation från Canvas via Macen.
@@ -67,7 +68,9 @@ på Start; `installningar.canvas` = hämta kursinformation från Canvas via Mace
  "installningar": {"figur": "platta", "ledtrad": true, "plan": true, "videosok": false, "intuition": false, "canvas": false},
  "hoppat": {"kursplan": true}, "besokt": {"val": true, "klart": true}, "skapad": "…", "uppdaterad": "…"}
 ```
-`ovrigt` är allt som inte passar ett steg (tillämpningar, ordlistor, föreläsningsanteckningar, formelsamlingar);
+Ny kurs är en sida med fem delar (BESLUT 2026-12-05), men posten och stegens id (`kursplan`, `schema`, `info` …) är
+oförändrade; `hoppat` och `besokt` får inga nya värden (nya kurser får
+tomma objekt); bara gamla kurser har dem ifyllda. `ovrigt` är allt som inte passar ett steg (tillämpningar, ordlistor, föreläsningsanteckningar, formelsamlingar);
 bygget läser varje fil och avgör hur den används. Ur `text.info` och `text.kursplan` plockar bygget tentadatum,
 poäng och betygsgränser (`examination`), bonusregler, upplägget (block, föreläsningar, lektioner) och lärandemålen.
 Byggkörningen läser posten och filerna och gör `kurs.json` med `Uppstart.kursJson` (`uppstart/logik.js`).
@@ -193,7 +196,8 @@ Utan karta för kapitlet: bara listan (BESLUT 2026-12-05, B1x). Fälten `viktigt
    "nedslag": [{"tid": "11:13", "etikett": "Minnesregel", "avsnitt": "2.7", "verifierad": true}],
    "utanfor_kursen": false}]}
 ```
-`roll: "delkapitel"` är videor som hittats av videosökningen i onboardingen.
+`roll` läses varken av sidan eller av `validera.py` i dag. `roll: "delkapitel"` var tänkt för videor från
+videosökningen; videosökets förslag ligger i stället i `innehall/videor-kap<N>` (Videoförslag, nedan).
 Tidsstämplar visas bara om `verifierad`. Valfritt `bild`: YouTubes miniatyr som `data:image/jpeg;base64,…`
 (160×90, `bygg/videor.py bilder`). Utan bild visar portalen en grå ruta.
 
@@ -238,7 +242,7 @@ Fält som bara finns i mattekurser och som har egen rendering:
 |---|---|
 | `avsnitt` | `{ "2.7": {"s": "osaker"|"kan", "datum"} }`, satt av användaren |
 | `losta` | `{ "2.13" | "t-24-03-12-3": {"hjalp": bool, "datum"} }` |
-| `stjarnor`, `stjarnordning` | som i dag |
+| `stjarnor` | `{"<nyckel>": {"d": "<datum>"}}`, nyckel som `uppgift:2.13` eller `op:M3` (gamla `op:K3` läses som `op:M3`) |
 | `aktuellt` | senast öppnade vy |
 | `samtal/<id>` | chatt per uppgift |
 | `logg` | **ny:** `[{"vy", "datum"}]`, vilka vyer som öppnas, för nästa genomgång |

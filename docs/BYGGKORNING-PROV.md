@@ -18,12 +18,12 @@ Läs den här filen bara om indata har något av fälten `urval`, `metod` (annat
   slutade.
 
 ## Metoder för bokens uppgifter
-- `bild` (standard): som i BYGGKORNING-AGENTER.md avsnitt A. Underagenten får gruppens data **utan**
+- `bild` (standard): som i BYGGKORNING-AGENTER.md, avsnittet `bokuppgifter` (före 2026-12-05: A). Underagenten får gruppens data **utan**
   fälten `text_ra` och `facit_ra`, så att den inte ser PDF:ens text.
 - `text_bild`: utgå från `text_ra` och `facit_ra`, som är PDF:ens text, och rätta dem mot
   bilderna. Texten ger säkra ord och siffror. Bilden avgör strukturen: matriser, bråk, index och
   exponenter, där texten ofta faller isär. Vid motsägelse gäller bilden. Säg det till underagenten
-  när den får avsnitt A.
+  när den får avsnittet `bokuppgifter`.
 - `jamfor` (provkörning): gör samma grupp med båda metoderna, i varsin underagent, och mät dem
   enligt Mätningen nedan. Portalen får den med minst fel. Vid lika får den snabbare.
 

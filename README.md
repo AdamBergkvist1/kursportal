@@ -4,8 +4,8 @@ Bygger en kursportal ur en kurs material: gamla tentor, kursbok eller kompendium
 kursplan och schema. Portalen kokar ner kursen till det viktigaste och hjälper en att lägga upp
 plugget. Första versionen är gjord för mattekurser.
 
-Portalen är en Claude-artefakt. En uppstartssida ("Mina kurser") samlar materialet steg för
-steg, och bygget körs i molnet en del i taget.
+Portalen är en Claude-artefakt. En uppstartssida ("Mina kurser") samlar materialet på en sida
+(Ny kurs), och bygget körs i molnet en del i taget.
 
 ## Läget
 
@@ -17,8 +17,10 @@ Under uppbyggnad. Se `docs/PLAN.md` för vad som är klart och `docs/BESLUT.md` 
 |---|---|
 | `docs/` | Beslut, byggplan och dataformat |
 | `kontroll/` | Kontrollskript för matte: radoperationer, matrisräkning, stegformat (sympy) |
-| `bygg/` | `validera.py` (kontroll av dataformatet) och `bygg.py` (bygger sidan) |
-| `sida/` | Portalens sida: `mall.html`, `app.js`, `logik.js`, `matte.js`. `vendor/katex` är KaTeX 0.16.47 (MIT) |
+| `bygg/` | `validera.py` (kontroll av dataformatet), `bygg.py` (bygger sidan), `bygg_uppstart.py` (bygger Mina kurser), `motor.py` (motorns filer), `grund.py`, `bok.py`, `bilder.py`, `filer.py`, `tentapos.py`, `tentavikt.py` och `videor.py` (byggkörningens steg, `docs/BYGGKORNING.md`) |
+| `sida/` | Portalens sida: `mall.html`, `app.js`, `logik.js`, `matte.js`, `figur3d.js`. `vendor/katex` är KaTeX 0.16.47 (MIT) |
+| `uppstart/` | Mina kurser och Ny kurs: `sida.html`, `app.js`, `logik.js`, `pdfstruktur.js` |
+| `verktyg/` | Ombygge av en portal utan körning: `ombygg.py`, `jamfor-vyer.js` |
 | `tests/` | Tester och en påhittad testkurs i `tests/fixtur/kurs` |
 
 ## Regler
