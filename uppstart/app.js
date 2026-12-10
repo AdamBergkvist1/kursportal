@@ -1,5 +1,6 @@
-// Mina kurser och uppstarten. Svaren sparas i artefaktens databas (kurser/<id>), filerna i fillagret (assets).
-// Bygget startas från byggrutan (docs/BYGGKORNING.md); kopplades på i steg 3 av planen (BESLUT 2026-11-02).
+// Mina kurser och uppstarten. Svaren sparas i artefaktens databas (kurser/<id>), filerna i fillagret (assets),
+// byggets status i bygg/<id> (mellanresultat i bygg/<id>/resultat) och kön i byggko/<id>. Byggrutan startar
+// byggkörningen, som bygger portalens grund och Tentakärnan (docs/BYGGKORNING.md, BESLUT 2026-11-02 och 2026-12-05).
 (function () {
   'use strict';
   var U = window.Uppstart, STEG = U.STEG;
