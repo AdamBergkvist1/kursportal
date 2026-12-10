@@ -459,7 +459,7 @@
   }
   // Märket borttagen: <iso-tid> på kurser/<id>. Vid laddning raderas bara märken äldre än RADERA_EFTER, så att en
   // annan flik som just tagit bort kursen (och visar Ångra) inte förlorar den. Ett oläsbart märke räknas som gammalt.
-  var RADERA_EFTER = 10 * 60000;
+  var RADERA_EFTER = 5 * 60000; // Adam 2026-12-10 (före: 10 min)
   function attRadera(kurser, nu) {
     return Object.keys(kurser || {}).filter(function (id) {
       var m = (kurser[id] || {}).borttagen; if (!m) return false;

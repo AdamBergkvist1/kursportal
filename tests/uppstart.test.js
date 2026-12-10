@@ -463,9 +463,9 @@ test('byggPagar: startar, kör och väntar spärrar borttagningen', () => {
 });
 
 test('attRadera: bara märken äldre än RADERA_EFTER raderas vid laddning (andra flikar)', () => {
-  assert.strictEqual(U.RADERA_EFTER, 10 * 60000);
+  assert.strictEqual(U.RADERA_EFTER, 5 * 60000); // Adam 2026-12-10 (före: 10 min)
   const nu = Date.parse('2026-12-10T12:00:00Z');
-  const k = { gammal: { borttagen: '2026-12-10T11:40:00Z' }, grans: { borttagen: '2026-12-10T11:50:00Z' }, farsk: { borttagen: '2026-12-10T11:58:00Z' }, vanlig: { namn: 'A' }, trasig: { borttagen: 'x' } };
-  assert.deepStrictEqual(U.attRadera(k, nu), ['gammal', 'grans', 'trasig'], 'ett märke som inte går att läsa räknas som gammalt');
+  const k = { gammal: { borttagen: '2026-12-10T11:40:00Z' }, grans: { borttagen: '2026-12-10T11:55:00Z' }, sex: { borttagen: '2026-12-10T11:54:00Z' }, farsk: { borttagen: '2026-12-10T11:56:00Z' }, vanlig: { namn: 'A' }, trasig: { borttagen: 'x' } };
+  assert.deepStrictEqual(U.attRadera(k, nu), ['gammal', 'grans', 'sex', 'trasig'], 'ett märke som inte går att läsa räknas som gammalt');
   assert.deepStrictEqual(U.attRadera({}, nu), []);
 });

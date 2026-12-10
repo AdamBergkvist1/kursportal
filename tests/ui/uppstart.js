@@ -303,7 +303,7 @@ async function storPdf() {
       'kurser/analys': { namn: 'Analys i en variabel', kod: 'MA101', tentadatum: '2027-01-14', uppdaterad: '2026-12-09T11:00:00Z',
         filer: { tentor: [{ id: 'f1', namn: 'tenta.pdf', storlek: 20 * MB }], bok: [{ id: 'f2', namn: 'bok.pdf', storlek: 11 * MB, delAv: 'b1' }, { id: 'f3', namn: 'bok.pdf', storlek: 10 * MB, delAv: 'b1' }] } },
       'kurser/tom': { namn: '', uppdaterad: '2026-12-09T10:00:00Z', filer: {}, lankar: {}, hoppat: {}, besokt: {}, installningar: { figur: 'platta', ledtrad: true, plan: true } },
-      'kurser/gammal': { namn: 'Gammal', uppdaterad: '2026-12-01T10:00:00Z', borttagen: iso(20 * 60000), filer: { ovrigt: [{ id: 'g1', namn: 'x.pdf', storlek: MB }] } },
+      'kurser/gammal': { namn: 'Gammal', uppdaterad: '2026-12-01T10:00:00Z', borttagen: iso(6 * 60000), filer: { ovrigt: [{ id: 'g1', namn: 'x.pdf', storlek: MB }] } },
       'kurser/farsk': { namn: 'Färsk', uppdaterad: '2026-12-02T10:00:00Z', borttagen: iso(60000), filer: {} },
       'bygg/analys': { status: 'klar', uppdaterad: '2026-12-09T11:00:00Z', portal: 'https://claude.ai/artifact/portal-a' },
       'bygg/analys/resultat/r1': { data: 1 }, 'bygg/analys/resultat/r2': { data: 2 }, 'byggko/analys': { poster: [] },
@@ -321,7 +321,7 @@ async function storPdf() {
     const fokus = () => p.evaluate(() => { const a = document.activeElement; return a ? (a.getAttribute('data-mer') ? 'mer:' + a.getAttribute('data-mer') : a.getAttribute('data-tabort') ? 'tabort:' + a.getAttribute('data-tabort') : a.getAttribute('data-angra') ? 'angra:' + a.getAttribute('data-angra') : a.hasAttribute('data-avbryt') ? 'avbryt' : a.textContent.trim()) : ''; });
     await p.goto(bas); await v(600);
     let l = await L(), r = await rader();
-    kolla(!l['kurser/gammal'] && r.includes('fil:g1') && r.indexOf('fil:g1') < r.indexOf('doc:kurser/gammal'), 'vid laddning: ett märke äldre än tio minuter raderas, filen före kursdokumentet');
+    kolla(!l['kurser/gammal'] && r.includes('fil:g1') && r.indexOf('fil:g1') < r.indexOf('doc:kurser/gammal'), 'vid laddning: ett märke äldre än fem minuter raderas, filen före kursdokumentet');
     kolla(l['kurser/farsk'] && l['kurser/farsk'].borttagen && !r.some((x) => /farsk/.test(x)), 'vid laddning: ett färskt märke (annan flik) raderas inte');
     kolla(JSON.stringify(await plats()) === JSON.stringify(['Diskret matematik', 'Analys i en variabel', 'Ny kurs']), 'märkta kurser syns inte som kort (' + (await plats()).join(', ') + ')');
     const mer = '[data-mer="analys"]';
@@ -398,6 +398,18 @@ async function storPdf() {
     kolla(mr.x >= 0 && mr.x + mr.width <= 390 && await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth) <= 1, 'telefon: menyn ryms');
     await p.click('.meny [data-tabort]'); await v(100);
     kolla(await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth) <= 1, 'telefon: frågan ryms');
+    // en annan flik tar bort kursen medan den här har den öppen: den här fliken skriver inte tillbaka den (Adam 2026-12-10)
+    await p.click('[data-avbryt]'); await p.evaluate((id) => { location.hash = '#k-' + id + '/kurs'; }, telId); await v(300);
+    await p.evaluate((id) => { window.__lager['kurser/' + id].borttagen = new Date().toISOString(); }, telId);
+    await p.fill('#namn', 'Telefon 2'); await v(1100);
+    l = await L();
+    kolla(l['kurser/' + telId].namn === 'Telefon' && l['kurser/' + telId].borttagen, 'en kurs som tagits bort i en annan flik skrivs inte över (märket ligger kvar)');
+    kolla(/borttagen/.test(await p.innerText('body')), 'och sidan säger att kursen är borttagen');
+    await p.evaluate((id) => window.__skriv('kurser/' + id + 'x', { namn: 'Borta', uppdaterad: '2026-12-01T00:00:00Z', filer: {} }), telId); await v(300);
+    await p.evaluate((id) => { location.hash = '#k-' + id + 'x/kurs'; }, telId); await v(300);
+    await p.evaluate((id) => { delete window.__lager['kurser/' + id + 'x']; }, telId);
+    await p.fill('#namn', 'Borta 2'); await v(1100);
+    kolla(!(await L())['kurser/' + telId + 'x'], 'en kurs som raderats i en annan flik skapas inte på nytt av en sparning');
     await ctx.close();
   }
 

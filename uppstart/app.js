@@ -38,15 +38,20 @@
 
   /* ---------- Spara: en skrivning i taget per kurs, sammanslagna under en paus ---------- */
   // smutsig[id]: lokala ändringar som inte är skrivna än; då ersätts kursen inte av databasens version.
-  var kor = {}, timer = {}, smutsig = {};
+  var kor = {}, timer = {}, smutsig = {}, nya = {}; // nya: kurser som skapats här och inte sparats än
   function spara(id, direkt) {
     clearTimeout(timer[id]); smutsig[id] = (smutsig[id] || 0) + 1;
     sparEl.textContent = 'Sparar …';
     var nr = smutsig[id];
     timer[id] = setTimeout(function () {
       var data = JSON.parse(JSON.stringify(kurser[id])); data.uppdaterad = nu();
-      kor[id] = (kor[id] || Promise.resolve()).then(function () { return db.doc('kurser/' + id).set(data); })
-        .then(function () { if (smutsig[id] === nr) { smutsig[id] = 0; sparEl.textContent = 'Sparat'; } })
+      // en kurs som tagits bort i en annan flik (märkt eller raderad) skrivs inte tillbaka (Adam 2026-12-10)
+      var ref = db.doc('kurser/' + id);
+      kor[id] = (kor[id] || Promise.resolve()).then(function () { return ref.get(); }).then(function (s) {
+        if (s.exists ? s.data().borttagen && !markt[id] : !nya[id]) { smutsig[id] = 0; sparEl.textContent = ''; delete kurser[id]; visaFel('Kursen är borttagen och sparas inte.'); render(false); return; }
+        return ref.set(data).then(function () { delete nya[id];
+          if (smutsig[id] === nr) { smutsig[id] = 0; sparEl.textContent = 'Sparat'; } });
+      })
         .catch(function () { sparEl.textContent = ''; visaFel('Det gick inte att spara. Försök igen om en stund.'); });
     }, direkt ? 0 : 700);
   }
@@ -92,7 +97,7 @@
   // Menyn "⋯" på kurskortet och länken i kursens sidhuvud öppnar samma bekräftelse. "Ta bort" märker kursen
   // (borttagen: <tid>, uppdaterad orörd så att Ångra lägger tillbaka den på samma plats); raderingen görs när raden
   // försvinner (annan kurs öppnas, Ny kurs, en annan borttagning, sidan lämnas) och vid nästa laddning för märken
-  // äldre än U.RADERA_EFTER. Grått medan ett bygge startar, kör eller väntar (U.byggPagar).
+  // äldre än U.RADERA_EFTER (5 min). Grått medan ett bygge startar, kör eller väntar (U.byggPagar).
   var meny = null, fraga = null, markt = {}; // markt[id] = märkets tid, för kurser som den här fliken tagit bort
   function pagar(id) { return U.byggPagar(bygg[id], Date.now(), byggSett[id]); }
   function menyHtml(id) {
@@ -612,7 +617,7 @@
     slutfor();
     var id = U.nyttId('kurs');
     kurser[id] = { namn: '', skapad: nu(), filer: {}, lankar: {}, hoppat: {}, besokt: {}, installningar: { figur: 'platta', ledtrad: true, plan: true } };
-    spara(id, true); ljud('klick'); location.hash = '#k-' + id + '/kurs';
+    nya[id] = true; spara(id, true); ljud('klick'); location.hash = '#k-' + id + '/kurs';
   }
   document.addEventListener('click', function (e) {
     // klick utanför menyn stänger den (utan att rita om: länken som klickades ska fungera)
