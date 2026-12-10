@@ -459,7 +459,33 @@
     });
   }
 
-  var Uppstart = { byggPagar: byggPagar, taBortRad: taBortRad, RADERA_EFTER: RADERA_EFTER, attRadera: attRadera, gissaGrupp: gissaGrupp, HJUL: HJUL, hjulVinklar: hjulVinklar, hjulTraff: hjulTraff, hjulSektor: hjulSektor, sorteringsrad: sorteringsrad, STEG: STEG, BYGGSTEG: BYGGSTEG, BYGGORDNING: BYGGORDNING, uppskattning: uppskattning, klocka: klocka, kapitelLage: kapitelLage, paTur: paTur, byggVy: byggVy, koKapitel: koKapitel, byggVal: byggVal, videoRad: videoRad, delarRader: delarRader, tidText: tidText, byggLage: byggLage, GRUPPER: GRUPPER, MAXTEXT: MAXTEXT, MAX: MAX, filtyp: filtyp, delaPlan: delaPlan, storlek: storlek, lage: lage, sammanfattning: sammanfattning, kanBygga: kanBygga, DELAR: DELAR, delForSteg: delForSteg, delar: delar, fragor: fragor, bokFraga: bokFraga, slaIhopBocker: slaIhopBocker,
+  // Appen utan titelrad (BESLUT 2026-12-10, designidé 6; desktop.d.ts, runtime contract 0.2.109). Bara macOS, där
+  // hiddenInset tar bort titelraden (på Windows gör det ingenting). Alltid exakt samma alternativ: andra alternativ
+  // än fönstrets bygger om fönstret och laddar om sidan. setOptions högst en gång per minut (lagra: las/skriv), så att
+  // sidan aldrig laddas om i en slinga. Ger true först när getOptions().applied bekräftar hiddenInset.
+  var FONSTER = Object.freeze({ titleBarStyle: 'hiddenInset', trafficLightPosition: Object.freeze({ x: 16, y: 16 }), dragHeight: 40 });
+  function utanTitelrad(desktop, lagra, nu) {
+    var w = desktop && desktop.window, os = desktop && desktop.os, NYCKEL = 'kursportal-titelrad-forsok';
+    if (!w || !w.getOptions || !w.setOptions || !os || !os.platform) return Promise.resolve(false);
+    nu = nu == null ? Date.now() : nu;
+    var dold = function (o) { return !!(o && o.applied && o.applied.titleBarStyle === FONSTER.titleBarStyle); };
+    return Promise.resolve().then(function () { return os.platform(); }).then(function (p) {
+      if (p !== 'darwin') return false;
+      return w.getOptions().then(function (o) {
+        if (dold(o)) return true;
+        var forra = Number(lagra && lagra.las(NYCKEL)) || 0;
+        if (forra && nu - forra < 60000) return false;
+        if (lagra) lagra.skriv(NYCKEL, String(nu));
+        return w.setOptions(FONSTER).then(function (r) {
+          if (!r || r.applied !== 'now' || r.reloading) return false;
+          return w.getOptions().then(dold);
+        });
+      });
+    }).catch(function () { return false; });
+  }
+  // Glidande utfällning (BESLUT 2026-12-10): hur länge höjden glider, i ms; 0 = ingen animation. Samma som i portalen.
+  function fallTid(h0, h1) { var d = Math.abs(h1 - h0); return d < 1 ? 0 : d > 160 ? 420 : 280; }
+  var Uppstart = { fallTid: fallTid, FONSTER: FONSTER, utanTitelrad: utanTitelrad, byggPagar: byggPagar, taBortRad: taBortRad, RADERA_EFTER: RADERA_EFTER, attRadera: attRadera, gissaGrupp: gissaGrupp, HJUL: HJUL, hjulVinklar: hjulVinklar, hjulTraff: hjulTraff, hjulSektor: hjulSektor, sorteringsrad: sorteringsrad, STEG: STEG, BYGGSTEG: BYGGSTEG, BYGGORDNING: BYGGORDNING, uppskattning: uppskattning, klocka: klocka, kapitelLage: kapitelLage, paTur: paTur, byggVy: byggVy, koKapitel: koKapitel, byggVal: byggVal, videoRad: videoRad, delarRader: delarRader, tidText: tidText, byggLage: byggLage, GRUPPER: GRUPPER, MAXTEXT: MAXTEXT, MAX: MAX, filtyp: filtyp, delaPlan: delaPlan, storlek: storlek, lage: lage, sammanfattning: sammanfattning, kanBygga: kanBygga, DELAR: DELAR, delForSteg: delForSteg, delar: delar, fragor: fragor, bokFraga: bokFraga, slaIhopBocker: slaIhopBocker,
     videolankar: videolankar, giltigtDatum: giltigtDatum, kursJson: kursJson, nyttId: nyttId };
   if (typeof module !== 'undefined' && module.exports) module.exports = Uppstart; else root.Uppstart = Uppstart;
 })(this);

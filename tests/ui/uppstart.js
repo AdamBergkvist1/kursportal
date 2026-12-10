@@ -3,7 +3,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
-const { latsas, startaServer } = require('./hjalp');
+const { latsas, startaServer, latsasDesktop } = require('./hjalp');
 const { PDFDocument } = require('pdf-lib');
 
 const UT = path.resolve(process.argv[2] || 'dist-uppstart');
@@ -60,10 +60,36 @@ async function storPdf() {
   kolla(await page.$('#larosate') === null, 'inget lärosäte (grind B 2026-12-05)');
   await page.fill('#namn', 'Linjär algebra II'); await page.fill('#kod', '1MA351'); await vanta(100);
   kolla(/Linjär algebra II/.test(await page.innerText('h1')), 'rubriken följer namnet');
-  await page.click('[data-kdel="videor"]'); await vanta(150);
+  // Glidande utfällning (designidé 2, BESLUT 2026-12-10): höjden glider (280/420 ms), det nya tonar in (220 ms).
+  const glider = (p) => p.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && a.effect && a.effect.target).map((a) => { const k = a.effect.getKeyframes(), t = a.effect.target; return (k.some((x) => x.height) ? 'höjd ' : k.some((x) => x.opacity !== undefined) ? 'tona ' : 'annat ') + (t.id || t.className) + ':' + a.effect.getTiming().duration; }));
+  await vanta(800); // sparningen av namnet (0,7 s) ritar om sidan; den ska vara klar före glidproven
+  await page.click('[data-kdel="videor"]'); await vanta(30);
+  let gl = await glider(page);
+  kolla(gl.includes('höjd del-videor:280') || gl.includes('höjd del-videor:420'), 'delen glider ut (' + gl + ')');
+  kolla(gl.includes('tona delinre-videor:220'), 'delens innehåll tonar in (' + gl + ')');
+  kolla(await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-kdel') === 'videor'), 'fokus kvar på delens rad');
+  await vanta(450);
+  kolla((await glider(page)).length === 0 && await page.$eval('#del-videor', (s) => s.style.overflow === '' && !s.style.height), 'glidningen klar efter 450 ms, inga stilar kvar');
   kolla(await page.$('#del-videor.oppen') !== null && (await page.getAttribute('[data-kdel="videor"]', 'aria-expanded')) === 'true', 'en del fälls ut på plats');
-  await page.click('[data-kdel="videor"]'); await vanta(150);
-  kolla(await page.$('#del-videor.oppen') === null, 'och fälls ihop');
+  await page.click('[data-kdel="videor"]'); await vanta(30);
+  gl = await glider(page);
+  kolla(gl.some((x) => /^höjd del-videor:(280|420)$/.test(x)) && await page.$eval('#del-videor .delinre', (d) => d.getBoundingClientRect().height > 0), 'delen glider ihop, innehållet syns tills höjden glidit klart (' + gl + ')');
+  await vanta(450);
+  kolla(await page.$('#del-videor.oppen') === null && (await page.getAttribute('[data-kdel="videor"]', 'aria-expanded')) === 'false', 'och fälls ihop');
+  await page.focus('[data-kdel="videor"]'); await page.keyboard.press('Enter'); await vanta(450);
+  kolla(await page.$('#del-videor.oppen') !== null, 'tangentbordet: Enter fäller ut delen');
+  await page.keyboard.press('Enter'); await vanta(450);
+  kolla(await page.$('#del-videor.oppen') === null, 'tangentbordet: Enter fäller ihop delen');
+  {
+    const pl = await browser.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
+    pl.on('pageerror', (e) => sidfel.push('lugn: ' + e)); await pl.route(/fonts/, (r) => r.abort());
+    await pl.goto(bas); await pl.waitForTimeout(400); await pl.click('[data-ny]'); await pl.waitForTimeout(400);
+    await pl.click('[data-kdel="videor"]'); await pl.waitForTimeout(30);
+    kolla((await glider(pl)).length === 0 && await pl.$('#del-videor.oppen') !== null, 'reducerad rörelse: delen fälls ut utan animation');
+    await pl.click('[data-kdel="videor"]'); await pl.waitForTimeout(30);
+    kolla(await pl.$('#del-videor.oppen') === null, 'reducerad rörelse: delen fälls ihop direkt');
+    await pl.close();
+  }
 
   // tentor: en PDF, en Word-fil
   const liten = Buffer.from(await (await PDFDocument.create()).save());
@@ -178,10 +204,17 @@ async function storPdf() {
   kolla(await page.$('[data-bygg]') === null, 'ingen startknapp medan bygget pågår');
   const nu1 = (await page.innerText('.byggruta .block.nu')).replace(/\s+/g, ' ');
   kolla(nu1.includes('Grunden byggs') && /Steg 2 av 3 Hämtar filerna 12 av 37 filer/.test(nu1) && /sidan kan stängas/.test(nu1) && (await page.$$('.byggruta .segment i')).length === 3 && await page.$('.byggruta .segment i.kor') !== null && !(await page.$eval('.byggruta .byggdetaljer', (d) => d.open)), 'kör: Nu med stegmätare, steget och "sidan kan stängas"; stegen bakom Detaljer (variant B)');
-  await page.click('.byggruta .byggdetaljer summary'); await vanta(100);
+  await page.click('.byggruta .byggdetaljer summary'); await vanta(30);
+  gl = await glider(page);
+  kolla(gl.some((x) => /^höjd byggdetaljer:(280|420)$/.test(x)), 'byggets Detaljer glider ut (' + gl + ')');
+  await vanta(450);
   await page.evaluate((x) => window.__skriv('bygg/' + x, Object.assign({}, window.__lager['bygg/' + x], { uppdaterad: new Date().toISOString(), steg: { motor: { lage: 'klar', text: '43 filer' }, hamta: { lage: 'klar', text: '37 filer' }, forbered: { lage: 'kor', text: '' } } })), id1); await vanta(300);
   kolla(await page.$eval('.byggruta .byggdetaljer', (d) => d.open) && /Läser kursboken/.test(await page.innerText('.byggruta .block.nu')), 'utfällningen står öppen när rutan ritas om live');
-  await page.click('.byggruta .byggdetaljer summary'); await vanta(100);
+  await page.click('.byggruta .byggdetaljer summary'); await vanta(30);
+  gl = await glider(page);
+  kolla(gl.some((x) => /^höjd byggdetaljer:(280|420)$/.test(x)) && await page.$eval('.byggruta .byggdetaljer', (d) => d.open), 'byggets Detaljer glider ihop, öppen tills höjden glidit klart (' + gl + ')');
+  await vanta(450);
+  kolla(!(await page.$eval('.byggruta .byggdetaljer', (d) => d.open)), 'byggets Detaljer ihopfällda');
   await page.evaluate((x) => window.__skriv('bygg/' + x, { status: 'klar', del: 'grund', startad: new Date().toISOString(), uppdaterad: new Date().toISOString(), ordning: ['motor'], steg: { motor: { lage: 'klar', text: '' } }, logg: [], portal: 'https://claude.ai/artifact/portal', sammanfattning: '5 kapitel, 22 avsnitt.' }), id1); await vanta(300);
   bt = await page.innerText('.byggruta');
   kolla(/5 kapitel, 22 avsnitt/.test(bt) && await page.$('.byggruta a[href="https://claude.ai/artifact/portal"]') !== null && /Bygg nästa kapitel/.test(bt) && !/Bygg om grunden/.test(bt), 'klart utan delar: sammanfattning, länk till portalen och Bygg nästa kapitel');
@@ -233,6 +266,8 @@ async function storPdf() {
   await klarMed(undefined); await vanta(300);
   await page.evaluate(() => { location.hash = '#'; }); await vanta(400);
   kolla(await page.$('.kurskort a[href="https://claude.ai/artifact/portal"]') !== null && /Byggd/i.test(await text()), 'kurskortet länkar till portalen');
+  // Mjuk skugga (designidé 3, BESLUT 2026-12-10): mjukare skugga och tunnare kant, inga pillerknappar.
+  kolla(await page.$eval('.kurskort:not(.fraga)', (k) => { const c = getComputedStyle(k), b = getComputedStyle(k.querySelector('.knapp')); return /rgba\(20, 20, 19, 0\.06\) 0px 10px 30px/.test(c.boxShadow) && c.borderTopColor === 'rgba(0, 0, 0, 0.07)' && b.borderTopLeftRadius === '10px'; }), 'kurskortet: mjuk skugga, tunn kant, knapparna med samma hörn som förut');
   await page.evaluate(() => { window.__mcpfel = 'server_not_connected'; }); await page.evaluate((x) => { location.hash = '#k-' + x + '/klart'; }, id1); await vanta(400);
   await page.click('[data-bygg="grund"]'); await vanta(400);
   kolla(/Connectorn Claude Code Remote är inte tillagd/.test(await page.$eval('.byggruta .byggdetaljer .felkod', (n) => n.textContent)) && await page.$('.byggruta .block.nu.t-fel .lageikon.t-fel') !== null && /Gör så här:/i.test(await page.innerText('.byggruta .block.gor.t-fel')) && /Fortsätt bygget/.test(await page.innerText('.byggruta .block.gor')), 'fel från connectorn: Nu orange, felet i Detaljer, Gör så här: Fortsätt bygget (variant B)');
@@ -504,6 +539,33 @@ async function storPdf() {
     l = await L();
     kolla((l['kurser/f'] || {}).borttagen && l['bygg/f'] && !(await rader('f')).length && !(await p.evaluate(() => window.__borttaget.length)), 'utan delete: ingenting raderas och märket ligger kvar');
     await ctx.close();
+  }
+
+  // Appen utan titelrad (designidé 6, BESLUT 2026-12-10): låtsat appfönster på macOS, Windows och vanlig flik.
+  {
+    const lage = () => {
+      const r = document.querySelector('.dragremsa'), c = getComputedStyle(r);
+      return { klass: document.documentElement.classList.contains('utan-titelrad'), fonster: window.__fonster || null, syns: c.display !== 'none', h: r.getBoundingClientRect().height,
+        drag: c.getPropertyValue('-webkit-app-region') || c.getPropertyValue('app-region'), sidaTopp: parseFloat(getComputedStyle(document.querySelector('.sida')).paddingTop),
+        forstaKlick: Math.min.apply(null, Array.from(document.querySelectorAll('a, button')).filter((x) => x.offsetParent).map((x) => x.getBoundingClientRect().top)),
+        utanNoDrag: Array.from(document.querySelectorAll('a, button, input, summary')).filter((x) => x.offsetParent && !/no-drag/.test(getComputedStyle(x).getPropertyValue('-webkit-app-region') + getComputedStyle(x).getPropertyValue('app-region'))).length };
+    };
+    for (const [plattform, vantad] of [['darwin', true], ['win32', false]]) {
+      const p = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+      p.on('pageerror', (e) => sidfel.push('titelrad ' + plattform + ': ' + e)); await p.route(/fonts/, (r) => r.abort());
+      await p.addInitScript(latsasDesktop(plattform));
+      await p.goto(bas); await p.waitForTimeout(500);
+      const x = await p.evaluate(lage);
+      if (vantad) {
+        kolla(x.klass && JSON.stringify(x.fonster) === JSON.stringify(['get', '{"titleBarStyle":"hiddenInset","trafficLightPosition":{"x":16,"y":16},"dragHeight":40}', 'get']), 'Mina kurser i appfönster på macOS: setOptions en gång, klassen när applied bekräftar (' + JSON.stringify(x.fonster) + ')');
+        kolla(x.syns && x.h === 40 && /drag/.test(x.drag) && x.sidaTopp === 52 && x.forstaKlick >= 40 && x.utanNoDrag === 0, 'Mina kurser: dragremsa 40 px, luft upptill, allt klickbart no-drag och under remsan (' + JSON.stringify(x) + ')');
+        await p.click('[data-ny]'); await p.waitForTimeout(300);
+        kolla(/^#k-/.test(await p.evaluate(() => location.hash)), 'Mina kurser går att använda med remsan på plats (+ Ny kurs)');
+      } else kolla(!x.klass && JSON.stringify(x.fonster) === '[]' && !x.syns && x.sidaTopp === 36, 'Mina kurser på Windows: ingen klass, som i dag');
+      await p.close();
+    }
+    const x = await page.evaluate(lage);
+    kolla(!x.klass && x.fonster === null && !x.syns && x.sidaTopp === 36, 'Mina kurser i vanlig flik: ingen klass, ingen remsa');
   }
 
   // utan claude

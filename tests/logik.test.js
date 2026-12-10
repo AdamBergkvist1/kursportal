@@ -1193,3 +1193,30 @@ test('metodRadText (pluggvy 10, Adam 2026-12-07): obyggt kapitel säger alltid n
   assert.deepStrictEqual(L.metodRadText(J, olast, o, null), { text: 'Tentauppgifterna kommer när kapitel 2 byggs', matare: false }, 'utan tentauppgifter');
   assert.deepStrictEqual(L.metodRadText(J, null, o, null), { text: '', matare: false }, 'byggt och utan tentauppgifter: ingen text');
 });
+
+test('lostaIdag (kvittensen): räknar ST.losta med dagens datum, och hur många utan hjälp', () => {
+  assert.deepStrictEqual(L.lostaIdag({}, '2026-12-10'), { losta: 0, sjalv: 0 });
+  assert.deepStrictEqual(L.lostaIdag(null, '2026-12-10'), { losta: 0, sjalv: 0 });
+  let st = L.sattLost({}, '1.1', false, '2026-12-10');
+  st = L.sattLost(st, '1.3', true, '2026-12-10');
+  st = L.sattLost(st, 't-26-01-15-1', false, '2026-12-10'); // tentauppgifter räknas också
+  st = L.sattLost(st, '2.1', false, '2026-12-09'); // igår: räknas inte
+  assert.deepStrictEqual(L.lostaIdag(st, '2026-12-10'), { losta: 3, sjalv: 2 });
+  assert.deepStrictEqual(L.lostaIdag(L.taBortLost(st, '1.1'), '2026-12-10'), { losta: 2, sjalv: 1 });
+});
+
+test('kvittensText: saklig rad (variant B), singular vid en', () => {
+  assert.deepStrictEqual(L.kvittensText(false, { losta: 3, sjalv: 2 }), ['Sparad som löst själv.', '3 lösta idag, 2 själv.']);
+  assert.deepStrictEqual(L.kvittensText(true, { losta: 3, sjalv: 1 }), ['Sparad som löst med hjälp.', '3 lösta idag, 1 själv.']);
+  assert.deepStrictEqual(L.kvittensText(false, { losta: 1, sjalv: 1 }), ['Sparad som löst själv.', '1 löst idag, 1 själv.']);
+  assert.deepStrictEqual(L.kvittensText(true, { losta: 1, sjalv: 0 }), ['Sparad som löst med hjälp.', '1 löst idag.'], 'inget "0 själv"');
+});
+
+test('fallTid (glidande utfällning): 280 ms, 420 ms över 160 px, 0 när höjden inte ändras', () => {
+  assert.strictEqual(L.fallTid(100, 100), 0);
+  assert.strictEqual(L.fallTid(100, 100.4), 0, 'under en pixel: ingen animation');
+  assert.strictEqual(L.fallTid(40, 200), 280);
+  assert.strictEqual(L.fallTid(200, 40), 280, 'samma tid när det fälls ihop');
+  assert.strictEqual(L.fallTid(40, 201), 420);
+  assert.strictEqual(L.fallTid(900, 40), 420);
+});

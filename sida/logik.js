@@ -146,6 +146,15 @@
   }
   function lost(st, nyckel) { var x = st && st.losta && st.losta[nyckel]; return x ? { hjalp: !!x.hjalp, datum: x.datum } : null; }
   function sattLost(st, nyckel, hjalp, datum) { var ny = kopia(st); ny.losta = ny.losta || {}; ny.losta[nyckel] = { hjalp: !!hjalp, datum: datum }; return ny; }
+  // Kvittensen vid Klar?: lösta uppgifter (övning och tenta) med dagens datum, och hur många utan hjälp.
+  function lostaIdag(st, idag) {
+    var r = { losta: 0, sjalv: 0 }, l = (st && st.losta) || {};
+    Object.keys(l).forEach(function (k) { if (l[k] && l[k].datum === idag) { r.losta++; if (!l[k].hjalp) r.sjalv++; } });
+    return r;
+  }
+  function kvittensText(hjalp, n) {
+    return [hjalp ? 'Sparad som löst med hjälp.' : 'Sparad som löst själv.', n.losta + (n.losta === 1 ? ' löst' : ' lösta') + ' idag' + (n.sjalv ? ', ' + n.sjalv + ' själv.' : '.')];
+  }
   function taBortLost(st, nyckel) { var ny = kopia(st); if (ny.losta) delete ny.losta[nyckel]; return ny; }
   function harStjarna(st, nyckel) { return !!(st && st.stjarnor && st.stjarnor[nyckel]); }
   function vaxlaStjarna(st, nyckel, datum) {
@@ -835,10 +844,36 @@
     return { karna: kunna, ovriga: ovriga, antalKarna: antalKarna, antal: regler.length, bricka: antalKarna || regler.length,
       harAnvands: harAnvands, visaOvriga: !!visaAlla || !antalKarna };
   }
-  var Logik = { reglerPerAmne: reglerPerAmne, metodLosta: metodLosta, metodRadText: metodRadText, lostaText: lostaText, lasForst: lasForst, oppnaLista: oppnaLista, tomLage: tomLage, metodGrannar: metodGrannar, metodFlikar: metodFlikar, kartaRad: kartaRad, harKarta: harKarta, KARTTYP: KARTTYP, naturligt: naturligt, index: index, fyllPa: fyllPa, byggrad: byggrad, tentaNyckel: tentaNyckel, lasHash: lasHash, STATUS: STATUS, statusFor: statusFor, sattStatus: sattStatus,
+  // Appen utan titelrad (BESLUT 2026-12-10, designidé 6; desktop.d.ts, runtime contract 0.2.109). Bara macOS, där
+  // hiddenInset tar bort titelraden (på Windows gör det ingenting). Alltid exakt samma alternativ: andra alternativ
+  // än fönstrets bygger om fönstret och laddar om sidan. setOptions högst en gång per minut (lagra: las/skriv), så att
+  // sidan aldrig laddas om i en slinga. Ger true först när getOptions().applied bekräftar hiddenInset.
+  var FONSTER = Object.freeze({ titleBarStyle: 'hiddenInset', trafficLightPosition: Object.freeze({ x: 16, y: 16 }), dragHeight: 40 });
+  function utanTitelrad(desktop, lagra, nu) {
+    var w = desktop && desktop.window, os = desktop && desktop.os, NYCKEL = 'kursportal-titelrad-forsok';
+    if (!w || !w.getOptions || !w.setOptions || !os || !os.platform) return Promise.resolve(false);
+    nu = nu == null ? Date.now() : nu;
+    var dold = function (o) { return !!(o && o.applied && o.applied.titleBarStyle === FONSTER.titleBarStyle); };
+    return Promise.resolve().then(function () { return os.platform(); }).then(function (p) {
+      if (p !== 'darwin') return false;
+      return w.getOptions().then(function (o) {
+        if (dold(o)) return true;
+        var forra = Number(lagra && lagra.las(NYCKEL)) || 0;
+        if (forra && nu - forra < 60000) return false;
+        if (lagra) lagra.skriv(NYCKEL, String(nu));
+        return w.setOptions(FONSTER).then(function (r) {
+          if (!r || r.applied !== 'now' || r.reloading) return false;
+          return w.getOptions().then(dold);
+        });
+      });
+    }).catch(function () { return false; });
+  }
+  // Glidande utfällning (BESLUT 2026-12-10): hur länge höjden glider, i ms; 0 = ingen animation.
+  function fallTid(h0, h1) { var d = Math.abs(h1 - h0); return d < 1 ? 0 : d > 160 ? 420 : 280; }
+  var Logik = { fallTid: fallTid, FONSTER: FONSTER, utanTitelrad: utanTitelrad, reglerPerAmne: reglerPerAmne, metodLosta: metodLosta, metodRadText: metodRadText, lostaText: lostaText, lasForst: lasForst, oppnaLista: oppnaLista, tomLage: tomLage, metodGrannar: metodGrannar, metodFlikar: metodFlikar, kartaRad: kartaRad, harKarta: harKarta, KARTTYP: KARTTYP, naturligt: naturligt, index: index, fyllPa: fyllPa, byggrad: byggrad, tentaNyckel: tentaNyckel, lasHash: lasHash, STATUS: STATUS, statusFor: statusFor, sattStatus: sattStatus,
     markeraHjalp: markeraHjalp, hjalpTagen: hjalpTagen, osakra: osakra, kapitelRakning: kapitelRakning, oppetKapitel: oppetKapitel, vaxlaKapitel: vaxlaKapitel,
     grannar: grannar, flikar: flikar, tillbakaLagg: tillbakaLagg, tentaGrannar: tentaGrannar, synligaSteg: synligaSteg, stjarnmarkt: stjarnmarkt, videoLista: videoLista, kallor: kallor, utdrag: utdrag,
-    lost: lost, sattLost: sattLost, migreraST: migreraST, nyHash: nyHash, taBortLost: taBortLost, harStjarna: harStjarna, vaxlaStjarna: vaxlaStjarna, loggaVy: loggaVy,
+    lost: lost, sattLost: sattLost, migreraST: migreraST, nyHash: nyHash, taBortLost: taBortLost, lostaIdag: lostaIdag, kvittensText: kvittensText, harStjarna: harStjarna, vaxlaStjarna: vaxlaStjarna, loggaVy: loggaVy,
     fortsatt: fortsatt, hashTitel: hashTitel, overblick: overblick, sekunder: sekunder, ytLank: ytLank, videorFor: videorFor, tittaFor: tittaFor, forslagFor: forslagFor, tomtSkal: tomtSkal, nyttBeslut: nyttBeslut, sokPagar: sokPagar, videoSokKnapp: videoSokKnapp, kanalText: kanalText, skalText: skalText, sokSteg: sokSteg, sokUtfall: sokUtfall, forslagIKapitel: forslagIKapitel,
     sokNorm: sokNorm, sokIndex: sokIndex, sok: sok, SOKRUBRIK: SOKRUBRIK,
     uppgiftsFraga: uppgiftsFraga, avsnittsFraga: avsnittsFraga, LEDTRAD: LEDTRAD, LOSNING: LOSNING, samtalDok: samtalDok,

@@ -15,6 +15,35 @@
     return m ? { vy: 'kurs', id: m[1], steg: m[2] && STEG.some(function (s) { return s.id === m[2]; }) ? m[2] : null } : { vy: 'lista' };
   }
   function lugn() { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
+  // Glidande utfällning (BESLUT 2026-12-10, designidé 2; samma som i portalen): höjden glider (U.fallTid: 280 ms,
+  // 420 ms över 160 px) och det som kommer fram tonar in (220 ms). Ingenting vid lugn(). Bara vid klick: omritningar
+  // (live och var 60:e sekund) behåller läget utan animation.
+  var TONA = [{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }];
+  function avbrytGlid(el) {
+    var a = el.__glid, k = el.__glidKlar; if (!a) return;
+    el.__glid = el.__glidKlar = null; a.cancel(); el.style.overflow = ''; if (k) k();
+  }
+  function glid(el, h0, h1, klar) {
+    var tid = U.fallTid(h0, h1);
+    avbrytGlid(el);
+    if (!tid || !el.animate) { if (klar) klar(); return null; }
+    el.style.overflow = 'hidden';
+    var a = el.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: tid, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    el.__glid = a; el.__glidKlar = klar || null;
+    a.onfinish = function () { if (el.__glid !== a) return; var k = el.__glidKlar; el.__glid = el.__glidKlar = null; el.style.overflow = ''; if (k) k(); };
+    return a;
+  }
+  function tonaIn(n) { if (n && n.animate) n.animate(TONA, { duration: 220, easing: 'ease-out' }); }
+  // En del (.kdel) eller ett <details>: andra(oppen) gör ändringen; vid ihopfällning först när höjden har glidit klart,
+  // så att innehållet syns medan det glider undan. stangdHojd: höjden när delen är ihopfälld.
+  function fall(el, oppna, andra, stangdHojd, nytt) {
+    if (lugn() || !el.animate) { andra(oppna); return; }
+    avbrytGlid(el);
+    var h0 = el.getBoundingClientRect().height;
+    if (oppna) { andra(true); if (glid(el, h0, el.getBoundingClientRect().height)) tonaIn(el.querySelector(nytt)); return; }
+    glid(el, h0, stangdHojd(), function () { andra(false); });
+  }
+  function hojdTill(el, del) { var cs = getComputedStyle(el); return del.getBoundingClientRect().bottom - el.getBoundingClientRect().top + parseFloat(cs.paddingBottom) + parseFloat(cs.borderBottomWidth); }
   function visaFel(t) { var e = document.createElement('div'); e.className = 'fel'; e.setAttribute('role', 'alert'); e.textContent = t; document.body.appendChild(e); setTimeout(function () { e.remove(); }, 6000); }
   window.addEventListener('error', function (e) { visaFel('Fel på sidan: ' + (e.message || 'okänt')); });
   function nu() { return new Date().toISOString(); }
@@ -603,6 +632,15 @@
     kurser[id] = { namn: '', skapad: nu(), filer: {}, lankar: {}, hoppat: {}, besokt: {}, installningar: { figur: 'platta', ledtrad: true, plan: true } };
     nya[id] = true; spara(id, true); ljud('klick'); location.hash = '#k-' + id + '/kurs';
   }
+  // Byggets Detaljer (<details>): klicket på summary fångas och open sätts här, så att höjden glider; toggle-händelsen
+  // kommer som förut när open ändras. Läget sparas direkt, så att en omritning under glidningen inte öppnar igen.
+  document.addEventListener('click', function (e) {
+    var s = e.target.closest && e.target.closest('summary'); if (!s || e.defaultPrevented || e.target.closest('a,button')) return;
+    var d = s.parentNode; if (!d || d.tagName !== 'DETAILS' || d.querySelector(':scope > summary') !== s) return;
+    e.preventDefault();
+    var o = d.__glidKlar ? true : !d.open; if (d.classList.contains('byggdetaljer')) detaljerOppna[d.getAttribute('data-kurs')] = o;
+    fall(d, o, function (x) { d.open = x; }, function () { return hojdTill(d, s); }, ':scope > :not(summary)');
+  });
   document.addEventListener('click', function (e) {
     // klick utanför menyn stänger den (utan att rita om: länken som klickades ska fungera)
     if (meny != null && !(e.target.closest && e.target.closest('.meny,[data-mer]'))) stangMeny(false);
@@ -617,9 +655,10 @@
     if (t.hasAttribute('data-bokja')) { andra(vy.id, function (k) { k.filer.bok = U.slaIhopBocker(k.filer.bok || [], U.nyttId('bok')); delete k.bokSvar; }, true); ljud('klar'); render(false); return; }
     if (t.hasAttribute('data-bokflera')) { var bn = Number(t.getAttribute('data-bokflera')); andra(vy.id, function (k) { k.bokSvar = { flera: bn }; }, true); ljud('klick'); render(false); return; }
     if (t.hasAttribute('data-kdel')) {
-      var did = t.getAttribute('data-kdel'), sek = t.closest('.kdel'), ar = !sek.classList.contains('oppen');
+      var did = t.getAttribute('data-kdel'), sek = t.closest('.kdel'), ar = t.getAttribute('aria-expanded') !== 'true'; // inte klassen: den står kvar medan delen glider ihop
       oppenNu[vy.id] = oppenNu[vy.id] || {}; oppenNu[vy.id][did] = ar;
-      sek.classList.toggle('oppen', ar); t.setAttribute('aria-expanded', ar); ljud(ar ? 'mjuk' : 'av');
+      t.setAttribute('aria-expanded', ar); ljud(ar ? 'mjuk' : 'av');
+      fall(sek, ar, function (o) { sek.classList.toggle('oppen', o); }, function () { return hojdTill(sek, t); }, '.delinre');
       if (ar && did === 'val') { sek.querySelectorAll('[data-figbild]').forEach(function (el) { el.querySelectorAll('canvas').forEach(function (c) { c.remove(); }); }); figurbilder(); }
       return;
     }
@@ -685,6 +724,12 @@
 
   /* ---------- Start: rita direkt, koppla databasen och fillagret när de svarar ---------- */
   render(true);
+  // Utan titelrad i Claude-appen på macOS (BESLUT 2026-12-10): eget anrop, så att resten av starten inte väntar.
+  if (window.claude && window.claude.use) Promise.resolve().then(function () { return window.claude.use('desktop'); })
+    .then(function (d) {
+      return U.utanTitelrad(d, { las: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, skriv: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { /* privat läge */ } } });
+    })
+    .then(function (ja) { if (ja) document.documentElement.classList.add('utan-titelrad'); }).catch(function () {});
   (async function () {
     try {
       if (!window.claude || !window.claude.use) { lage = 'saknas'; render(false); return; }

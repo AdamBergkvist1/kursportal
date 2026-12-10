@@ -4,7 +4,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
-const { latsas, CHATTSVAR, skal, startaServer } = require('./hjalp');
+const { latsas, CHATTSVAR, skal, startaServer, latsasDesktop } = require('./hjalp');
 
 const UT = path.resolve(process.argv[2] || 'dist');
 const LATSAS = latsas(CHATTSVAR);
@@ -21,6 +21,8 @@ const LATSAS = latsas(CHATTSVAR);
   const kolla = (villkor, text) => { if (villkor) { ok++; } else { fel++; console.log('FEL:', text); } };
   const gaTill = async (h) => { await page.evaluate((x) => { location.hash = x; }, h); await page.waitForTimeout(120); };
   const text = () => page.evaluate(() => document.getElementById('main').innerText);
+  // Väntar tills den glidande utfällningen är klar (BESLUT 2026-12-10), före ett klick på något som just kom fram.
+  const glidKlar = () => page.waitForFunction(() => !document.getAnimations().some((a) => a.playState === 'running' && a.effect && a.effect.getKeyframes().some((k) => k.height)), null, { timeout: 2000 });
 
   await page.goto(bas);
   await page.waitForTimeout(400);
@@ -145,7 +147,8 @@ const LATSAS = latsas(CHATTSVAR);
 
   // Steg pedagogiskt uppdelat (pluggvy 08): tidslinje, varför/fallgrop vid steget, Därför hopfällt, exemplets kort, Börja om
   const stegKoll = async (bredd) => {
-    await gaTill('#karna'); await gaTill('#k-M1');
+    // Sparningen av vyloggen (1,5 s) får låtsas-databasen att rita om allt; den ska vara klar före fokusproven nedan.
+    await gaTill('#karna'); await gaTill('#k-M1'); await page.waitForTimeout(1600);
     const sk = await page.evaluate(() => {
       const k = document.querySelector('#metoddetalj .pvpanel .stegkort'); if (!k) return null;
       const li = [...k.querySelectorAll('ol.tl > li')];
@@ -170,7 +173,7 @@ const LATSAS = latsas(CHATTSVAR);
     await page.keyboard.press('Escape'); await page.waitForTimeout(150);
     kolla(await page.$('#metoddetalj section.kort.ex .sh h2') !== null && await page.$('#metoddetalj .ex .lagen [aria-pressed="true"]') !== null && await page.$('#metoddetalj .ex .uppg') !== null, bredd + ': exemplet i eget kort med lägen och uppgift');
     // Börja om i läget Steg för steg
-    await page.click('[data-exalla="M1"]'); await page.waitForTimeout(80);
+    await page.click('[data-exalla="M1"]'); await page.waitForTimeout(80); await glidKlar();
     kolla(await page.$('#metoddetalj .ex .svar') !== null && await page.$('[data-exom="M1"]') !== null && !(await page.$('[data-exsteg="M1"]')), bredd + ': alla steg visade: svar och ↺ Börja om');
     kolla(await page.$('#metoddetalj .ex .svar .katex') !== null, bredd + ': svaret i exemplet ritas (KaTeX)');
     await page.click('[data-exom="M1"]'); await page.waitForTimeout(80);
@@ -183,7 +186,7 @@ const LATSAS = latsas(CHATTSVAR);
     kolla(await page.$('[data-exom="M1"]') !== null, bredd + ': öva två sista: Börja om när allt visas');
     await page.click('[data-exom="M1"]'); await page.waitForTimeout(80);
     kolla((await page.$$('#metoddetalj .exsteg:not(.dolt)')).length === 1 && await page.$('#metoddetalj .exsteg.dolt') !== null && await page.$('[data-exlage="M1|2"][aria-pressed="true"]') !== null && !(await page.$('#metoddetalj .ex .svar')), bredd + ': Börja om i Öva två sista: två steg dolda igen, samma läge');
-    await page.click('[data-exalla="M1"]'); await page.waitForTimeout(80);
+    await page.click('[data-exalla="M1"]'); await page.waitForTimeout(80); await glidKlar();
     const rull = await page.evaluate(() => {
       const r = [...document.querySelectorAll('#metoddetalj .pvpanel *')].filter((e) => { const c = getComputedStyle(e); return /auto|scroll/.test(c.overflowX) || /auto|scroll/.test(c.overflowY); });
       return { lodrat: r.filter((e) => e.scrollHeight - e.clientHeight > 1 && getComputedStyle(e).overflowY !== 'hidden').map((e) => e.className), sidled: r.filter((e) => e.scrollWidth - e.clientWidth > 1).length };
@@ -211,6 +214,26 @@ const LATSAS = latsas(CHATTSVAR);
   kolla(/Tenta 26-01-15/.test(t) && await page.$('.uhuvud [data-tur="klar"]') !== null, 'tentauppgiftsvyn: Klar? i rubrikraden');
   await page.click('[data-lost="sjalv"]'); await page.waitForTimeout(120);
   kolla(await page.$('[data-lost="sjalv"][aria-pressed="true"]'), 'markera löst själv');
+  // Kvittensen (designidé 1, BESLUT 2026-12-10): saklig rad under rubrikraden, bock, linje som fylls, role=status.
+  const kvitt = () => page.evaluate(() => { const k = document.querySelector('.uhuvud + .kvittens'), i = k && k.querySelector('i'); return k && { text: k.textContent.replace(/\s+/g, ' ').trim(), roll: k.getAttribute('role'), hj: k.classList.contains('hj'), bock: (k.querySelector('.bock') || {}).textContent, linje: i ? i.getBoundingClientRect().width / k.getBoundingClientRect().width : -1, h: i ? i.getBoundingClientRect().height : 0 }; });
+  let kv = await kvitt();
+  kolla(kv && kv.text === '✓Sparad som löst själv. 1 löst idag, 1 själv.' && kv.roll === 'status' && !kv.hj && kv.bock === '✓', 'kvittens efter Löst själv: "Sparad som löst själv. 1 löst idag, 1 själv.", role=status (' + JSON.stringify(kv) + ')');
+  kolla(kv && kv.linje > 0.02 && kv.linje < 0.98 && kv.h === 3, 'kvittensens linje (3 px) fylls med en övergång, inte direkt (andel ' + (kv && kv.linje) + ')');
+  await page.waitForTimeout(800);
+  kolla(((await kvitt()) || {}).linje > 0.99, 'kvittensens linje fylld efter 700 ms');
+  await page.click('.uhuvud [data-stj]'); await page.waitForTimeout(80);
+  kolla(/Sparad som löst själv/.test(((await kvitt()) || {}).text), 'kvittensen står kvar när stjärnan trycks');
+  await page.click('[data-lost="hjalp"]'); await page.waitForTimeout(120);
+  kv = await kvitt();
+  kolla(kv && kv.text === '◐Sparad som löst med hjälp. 1 löst idag.' && kv.hj, 'omarkering till Löst med hjälp: orange kvittens (' + JSON.stringify(kv) + ')');
+  kolla(await page.$$eval('.kvittens', (x) => x.length) === 1, 'bara en kvittensrad');
+  kolla(await page.$eval('.kvittens.hj', (k) => getComputedStyle(k).color) === 'rgb(122, 58, 6)', 'kvittensen vid Löst med hjälp har hjälpfärgen');
+  await page.click('[data-lost="ej"]'); await page.waitForTimeout(80);
+  kolla(await page.$('.kvittens') === null, 'Ångra tar bort kvittensen');
+  await page.click('[data-lost="sjalv"]'); await page.waitForTimeout(80);
+  await page.click('.uhuvud [data-stj]'); await page.waitForTimeout(60);
+  await gaTill('#t-26-01-15-1'); await gaTill('#t-26-01-15-2');
+  kolla(await page.$('.kvittens') === null && await page.$('[data-lost="sjalv"][aria-pressed="true"]'), 'kvittensen står inte kvar när vyn byts');
   kolla(await page.evaluate(() => { const a = document.querySelector('nav .tillkurser'), m = document.querySelector('nav .marke'); return !!a && !!m && a.getAttribute('href') === 'https://claude.ai/artifact/MinaKurserTest1' && a.target === '_top' && /Mina kurser/.test(a.textContent) && a.getBoundingClientRect().bottom <= m.getBoundingClientRect().top + 1; }), 'raden Mina kurser står ovanför kursnamnet och leder till Mina kurser');
   kolla(await page.evaluate(() => { const m = document.querySelector('nav a.marke'); return !!m && m.getAttribute('href') === '#start'; }), 'kursnamnet leder till Start');
 
@@ -570,6 +593,18 @@ const LATSAS = latsas(CHATTSVAR);
     await p5.close();
   }
 
+  // Kvittensen utan rörelse (prefers-reduced-motion): linjen är full direkt.
+  {
+    const pr = await browser.newPage({ viewport: { width: 1280, height: 844 }, reducedMotion: 'reduce' });
+    pr.on('pageerror', (e) => sidfel.push('kvittens lugn: ' + e));
+    await pr.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+    await pr.goto(bas + '#u-1.3'); await pr.waitForTimeout(500);
+    await pr.click('[data-lost="sjalv"]'); await pr.waitForTimeout(40);
+    kolla(await pr.evaluate(() => { const k = document.querySelector('.kvittens'), i = k && k.querySelector('i'); return !!i && i.getBoundingClientRect().width >= k.getBoundingClientRect().width - 3 && getComputedStyle(i).transitionDuration === '0s'; }), 'kvittensen vid reducerad rörelse: linjen full direkt, ingen övergång');
+    await pr.click('[data-lost="ej"]'); await pr.waitForTimeout(40);
+    await pr.close();
+  }
+
   // Räknereglernas vy (pluggvy 11): raden i Metodlistan → egen vy (#regler) → metod via "Används i" → tillbaka.
   // Fixturens regler: två ämnen, fyra att kunna och en övrig; tre med "används i", en utan (gamla portaler).
   for (const w of [1280, 390]) {
@@ -645,6 +680,104 @@ const LATSAS = latsas(CHATTSVAR);
   }
 
   // Utan claude: sidan fungerar ändå
+  // Glidande utfällning (designidé 2, BESLUT 2026-12-10): höjden glider (FLIP) och det nya tonar in, på alla ställen
+  // som fälls ut och in; fokus och rullningsläget står kvar; ingenting vid reducerad rörelse.
+  {
+    const hojd = () => document.getAnimations().filter((a) => a.playState === 'running' && a.effect && a.effect.getKeyframes().some((k) => k.height)).map((a) => { const t = a.effect.target; return (t.tagName.toLowerCase() + '.' + t.className).trim() + ':' + a.effect.getTiming().duration; });
+    const tona = () => document.getAnimations().filter((a) => a.playState === 'running' && a.effect && a.effect.getKeyframes().some((k) => k.opacity !== undefined)).length;
+    for (const lugn of [false, true]) {
+      const pu = await browser.newPage(Object.assign({ viewport: { width: 1280, height: 844 } }, lugn ? { reducedMotion: 'reduce' } : {}));
+      pu.on('pageerror', (e) => sidfel.push('utfällning ' + lugn + ': ' + e));
+      await pu.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+      // Varje animation av höjden loggas när den startar (oberoende av hur snabbt provet hinner titta).
+      await pu.addInitScript(() => { const a = Element.prototype.animate; window.__glidLogg = []; Element.prototype.animate = function (k, o) { if (Array.isArray(k) && k.some((x) => x.height)) window.__glidLogg.push((this.tagName.toLowerCase() + '.' + this.className).trim() + ':' + (o && o.duration)); return a.apply(this, arguments); }; });
+      const efter = async (sel, mal, text) => {
+        await pu.evaluate(() => { window.__glidLogg = []; });
+        await pu.click(sel); await pu.waitForTimeout(30);
+        const a = await pu.evaluate(() => window.__glidLogg);
+        if (lugn) kolla(a.length === 0, 'reducerad rörelse: ' + text + ' utan animation (' + a + ')');
+        else kolla(a.some((x) => x.startsWith(mal) && /:(280|420)$/.test(x)), text + ': höjden glider (' + a + ')');
+        await pu.waitForTimeout(450);
+        kolla((await pu.evaluate(hojd)).length === 0, text + ': animationen är klar efter 450 ms');
+      };
+      await pu.goto(bas + '#start'); await pu.waitForTimeout(500);
+      await efter('[data-kapvaxla="1"]', 'div.kapgrupp', 'menyns kapitel fälls ut');
+      kolla((await pu.$$('nav .navs')).length === 1 && await pu.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-kapvaxla') === '1'), 'kapitlet utfällt, fokus kvar på pilen');
+      await efter('[data-kapvaxla="2"]', 'div.kapgrupp', 'ett annat kapitel');
+      await efter('[data-kapvaxla="2"]', 'div.kapgrupp', 'menyns kapitel fälls ihop');
+      kolla((await pu.$$('nav .navs')).length === 0, 'kapitlet ihopfällt');
+      if (await pu.$('[data-oppna]')) await efter('[data-oppna]', 'div.ovrad', 'översiktens rad');
+      if (await pu.$('details.omkursen summary')) await efter('details.omkursen summary', 'details.omkursen', 'Om kursen');
+      await pu.evaluate(() => { location.hash = '#regler'; }); await pu.waitForTimeout(150);
+      await efter('[data-allaregler]', 'div.pluggvy', 'Visa alla regler');
+      kolla(await pu.evaluate(() => document.activeElement && document.activeElement.hasAttribute('data-allaregler')) && /Dölj/.test(await pu.innerText('[data-allaregler]')), 'Visa alla regler: utfällt, fokus kvar');
+      await pu.evaluate(() => { location.hash = '#k-M1'; }); await pu.waitForTimeout(150);
+      await pu.waitForTimeout(300);
+      const y0 = await pu.evaluate(() => { const b = document.querySelector('#metoddetalj [data-dfor]'); b.scrollIntoView({ block: 'center' }); return Math.round(b.getBoundingClientRect().top); });
+      await pu.click('#metoddetalj [data-dfor]'); await pu.waitForTimeout(30);
+      if (!lugn) kolla(await pu.evaluate(tona) > 0, 'Därför: det nya tonar in');
+      await pu.waitForTimeout(450);
+      const dl = await pu.evaluate(() => [document.activeElement && document.activeElement.hasAttribute('data-dfor'), Math.round(document.querySelector('#metoddetalj [data-dfor]').getBoundingClientRect().top)]);
+      kolla(dl[0] && Math.abs(dl[1] - y0) < 1, 'Därför: fokus kvar och knappen står still på skärmen (' + lugn + ' ' + y0 + ' ' + dl + ')');
+      await efter('#metoddetalj [data-dfor]', 'section.kort dfor', 'Därför fälls ihop');
+      await efter('[data-exsteg="M1"]', 'section.kort ex', 'exemplets Nästa steg');
+      await pu.click('[data-flik="las"]'); await pu.waitForTimeout(80);
+      await efter('[data-lasalla]', 'div.pvpanel', 'Läs: Resten av avsnitt');
+      await pu.evaluate(() => { location.hash = '#u-L1.1'; }); await pu.waitForTimeout(150);
+      await efter('details[data-hjalp] summary', 'details', 'Visa facit');
+      kolla(await pu.$('details[data-hjalp][open]') !== null && await pu.$('.hjalpnot') !== null, 'Visa facit: öppet och räknas som hjälp (toggle som förut)');
+      await pu.click('details[data-hjalp] summary'); await pu.waitForTimeout(30);
+      if (!lugn) kolla(await pu.$('details[data-hjalp][open]') !== null, 'Visa facit fälls ihop: innehållet syns tills höjden glidit klart');
+      await pu.waitForTimeout(450);
+      kolla(await pu.$('details[data-hjalp][open]') === null, 'Visa facit ihopfällt');
+      await pu.focus('details[data-hjalp] summary'); await pu.keyboard.press('Enter'); await pu.waitForTimeout(450);
+      kolla(await pu.$('details[data-hjalp][open]') !== null && await pu.evaluate(() => document.activeElement.tagName === 'SUMMARY'), 'tangentbordet: Enter på summary fäller ut, fokus kvar');
+      await pu.keyboard.press('Space'); await pu.waitForTimeout(450);
+      kolla(await pu.$('details[data-hjalp][open]') === null, 'tangentbordet: mellanslag fäller ihop');
+      await pu.evaluate(() => { location.hash = '#t-26-01-15-1'; }); await pu.waitForTimeout(150);
+      if (await pu.$('details.original summary')) await efter('details.original summary', 'details.original', 'Originalet');
+      await pu.close();
+    }
+  }
+
+  // Appen utan titelrad (designidé 6, BESLUT 2026-12-10): låtsat appfönster på macOS, på Windows och i en vanlig flik.
+  {
+    const FONSTER = '{"titleBarStyle":"hiddenInset","trafficLightPosition":{"x":16,"y":16},"dragHeight":40}';
+    const lage = () => ({
+      klass: document.documentElement.classList.contains('utan-titelrad'), fonster: window.__fonster || null,
+      remsa: (() => { const r = document.querySelector('.dragremsa'), c = getComputedStyle(r), b = r.getBoundingClientRect(); return { syns: c.display !== 'none', fast: c.position === 'fixed', h: b.height, w: b.width, drag: c.getPropertyValue('-webkit-app-region') || c.getPropertyValue('app-region'), pe: c.pointerEvents }; })(),
+      menyTopp: parseFloat(getComputedStyle(document.querySelector('nav.meny')).paddingTop),
+      forstaKlick: Math.min.apply(null, Array.from(document.querySelectorAll('nav.meny a, nav.meny button, main a, main button')).filter((x) => x.offsetParent).map((x) => x.getBoundingClientRect().top)),
+      utanNoDrag: Array.from(document.querySelectorAll('a, button, input, summary')).filter((x) => x.offsetParent && !/no-drag/.test(getComputedStyle(x).getPropertyValue('-webkit-app-region') + getComputedStyle(x).getPropertyValue('app-region'))).length,
+    });
+    const pd = await browser.newPage({ viewport: { width: 1280, height: 844 } });
+    pd.on('pageerror', (e) => sidfel.push('utan titelrad: ' + e));
+    await pd.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+    await pd.addInitScript(latsasDesktop('darwin'));
+    await pd.goto(bas + '#start'); await pd.waitForTimeout(500);
+    let x = await pd.evaluate(lage);
+    kolla(x.klass && JSON.stringify(x.fonster) === JSON.stringify(['get', FONSTER, 'get']), 'appfönster på macOS: getOptions, setOptions en gång med exakt samma alternativ, klassen när applied bekräftar (' + JSON.stringify(x.fonster) + ')');
+    kolla(x.remsa.syns && x.remsa.fast && x.remsa.h === 40 && x.remsa.w === 1280 && /drag/.test(x.remsa.drag) && !/no-drag/.test(x.remsa.drag) && x.remsa.pe === 'none', 'dragremsan: fast överst, 40 px, app-region drag (' + JSON.stringify(x.remsa) + ')');
+    kolla(x.menyTopp === 46 && x.forstaKlick >= 40, 'luft för trafikljusen: menyn 46 px upptill, inget klickbart under remsan (' + x.menyTopp + ', ' + x.forstaKlick + ')');
+    kolla(x.utanNoDrag === 0, 'allt klickbart är no-drag (' + x.utanNoDrag + ' utan)');
+    await pd.click('nav.meny a[href="#karna"]'); await pd.waitForTimeout(150);
+    kolla(await pd.evaluate(() => location.hash) === '#karna', 'menyn går att klicka med remsan på plats');
+    await pd.click('#menyknapp'); await pd.waitForTimeout(250);
+    kolla(await pd.evaluate(() => parseFloat(getComputedStyle(document.querySelector('nav.meny')).paddingTop)) === 46, 'infälld meny: samma luft för trafikljusen');
+    await pd.click('#menyknapp'); await pd.waitForTimeout(250);
+    await pd.close();
+    const pw = await browser.newPage({ viewport: { width: 1280, height: 844 } });
+    pw.on('pageerror', (e) => sidfel.push('windows: ' + e));
+    await pw.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+    await pw.addInitScript(latsasDesktop('win32'));
+    await pw.goto(bas + '#start'); await pw.waitForTimeout(500);
+    x = await pw.evaluate(lage);
+    kolla(!x.klass && JSON.stringify(x.fonster) === '[]' && !x.remsa.syns && x.menyTopp === 20, 'Windows: inget setOptions, ingen klass, som i dag');
+    await pw.close();
+    x = await page.evaluate(lage);
+    kolla(!x.klass && x.fonster === null && !x.remsa.syns && x.menyTopp === 20, 'vanlig flik (desktop null): ingen klass, ingen remsa, som i dag');
+  }
+
   const p2 = await browser.newPage();
   p2.on('pageerror', (e) => sidfel.push('utan claude: ' + e));
   await p2.goto(bas + 'ren'); await p2.waitForTimeout(300);

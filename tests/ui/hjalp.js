@@ -57,7 +57,8 @@ function latsas(svar = 'Svar.') {
     window.__lager = lager;
     window.__db = db;
     window.__skriv = function (p, d) { return doc(p).set(d); };
-    window.claude = { use: function (n) { return Promise.resolve(tjanster[n] || null); } };
+    // desktop: null som i en vanlig flik, eller window.__desktop när testet har satt det (låtsat appfönster).
+    window.claude = { use: function (n) { return Promise.resolve(n === 'desktop' ? window.__desktop || null : tjanster[n] || null); } };
   } + ')(' + JSON.stringify(svar).replace(/</g, '\\u003c') + ');'; // <: ett </script> i svaret bryter inte sidan
 }
 
@@ -96,4 +97,20 @@ function vyer(D) {
   return h;
 }
 
-module.exports = { latsas, CHATTSVAR, skal, startaServer, vyer };
+// Ett låtsat appfönster (desktop.d.ts) för page.addInitScript: macOS, fönstret har titelrad tills setOptions anropas,
+// och svarar applied "now". Anropen hamnar i window.__fonster.
+function latsasDesktop(plattform = 'darwin') {
+  return '(' + function (plattform) {
+    var nu = {}; window.__fonster = [];
+    window.__desktop = {
+      install: { state: function () { return Promise.resolve('installed'); } },
+      os: { platform: function () { return Promise.resolve(plattform); } },
+      window: {
+        getOptions: function () { window.__fonster.push('get'); return Promise.resolve({ options: nu, applied: nu }); },
+        setOptions: function (o) { window.__fonster.push(JSON.stringify(o)); nu = o; return Promise.resolve({ applied: 'now', reloading: false, options: o }); },
+      },
+    };
+  } + ')(' + JSON.stringify(plattform) + ');';
+}
+
+module.exports = { latsas, CHATTSVAR, skal, startaServer, vyer, latsasDesktop };

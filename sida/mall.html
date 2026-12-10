@@ -48,7 +48,7 @@ nav.meny{flex:1 1 240px;max-width:272px;transition:max-width 200ms ease-out,flex
 .kapnr{display:flex;flex-direction:column;gap:4px;margin-top:12px;padding-top:12px;border-top:1px solid var(--linje);align-items:center}
 .kapnr a{display:flex;align-items:center;justify-content:center;width:36px;height:32px;border-radius:8px;font-family:var(--mono);font-size:14px;color:var(--dampad);text-decoration:none}
 .kapnr a:hover{background:#ECECE6;color:var(--text)}.kapnr a.aktiv{background:var(--accent-ljus);color:var(--accent-mork);font-weight:600}
-.kaprad{display:flex;align-items:center;gap:2px}
+.kapgrupp{display:flex;flex-direction:column;gap:2px}.kaprad{display:flex;align-items:center;gap:2px}
 .kaprad .nl{flex:1;min-width:0;justify-content:space-between}
 .nantal{font-family:var(--mono);font-size:12px;color:var(--svag);flex:none}
 .kappil{flex:none;width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:7px;background:none;color:var(--svag);cursor:pointer;transition:transform 160ms ease-out,background 150ms ease-out}
@@ -273,6 +273,14 @@ details.original .bokbild{margin-top:6px}
 .uhuvud .chattknapp{padding-left:12px;margin-left:4px;position:relative}.uhuvud .chattknapp::before{content:'';position:absolute;left:-8px;top:8px;bottom:8px;border-left:1px solid var(--linje)}
 @media (max-width:720px){.uhuvud .klar{margin-left:0}}
 .hjalpnot{padding:8px 12px;border-radius:9px;background:var(--hjalp-ljus);border:1px solid var(--hjalp-kant);color:var(--hjalp-mork)}
+.kvittens{display:flex;align-items:center;gap:8px;position:relative;overflow:hidden;padding:8px 14px 10px;border-radius:12px;background:var(--sjalv-ljus);border:1px solid var(--sjalv-kant);color:var(--sjalv);font-size:14px;font-weight:600}
+.kvittens:empty{display:none}
+.kvittens .bock{width:20px;height:20px;border-radius:10px;background:var(--sjalv);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:12px;flex:none}
+.kvittens .d{font-weight:400;color:#2D6B4A}
+.kvittens i{position:absolute;left:0;bottom:0;height:3px;width:0;background:var(--sjalv);transition:width .7s cubic-bezier(.2,.8,.2,1)}
+.kvittens.syns i{width:100%}
+.kvittens.hj{background:var(--hjalp-ljus);border-color:var(--hjalp-kant);color:var(--hjalp-mork)}.kvittens.hj .bock,.kvittens.hj i{background:var(--hjalp)}.kvittens.hj .d{color:#8A4A12}
+@media (prefers-reduced-motion:reduce){.kvittens i{transition:none}}
 .klar .knapp.foreslagen[aria-pressed="false"]{border-color:var(--hjalp);color:var(--hjalp)}
 .kallrad{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid var(--linje)}
 .kallrad .kl{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--dampad);margin-right:2px}
@@ -450,9 +458,19 @@ details.exvarfor summary{font-size:13px}
 .nl.spard{opacity:.45;cursor:default}.nl.spard small{font-size:11px}
 .notis{position:fixed;right:24px;bottom:24px;z-index:50;background:var(--sjalv-ljus);border:1px solid var(--sjalv-kant);color:var(--sjalv);border-radius:10px;padding:10px 14px;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.08)}
 @media (max-width:720px){.vsokpille{left:16px;bottom:16px}.byggrad{flex-wrap:wrap}.byggrad .stapel2{max-width:none;flex-basis:100%}.notis{left:16px;right:16px}}
+/* Appen utan titelrad (BESLUT 2026-12-10): klassen sätts bara när fönstret har bekräftat hiddenInset (macOS). Remsan
+   överst drar fönstret och rullar inte (fast position); allt klickbart är no-drag. Luft för trafikljusen och remsan (40 px). */
+.dragremsa{display:none}
+html.utan-titelrad .dragremsa{display:block;position:fixed;left:0;right:0;top:0;height:40px;z-index:45;pointer-events:none;-webkit-app-region:drag;app-region:drag}
+html.utan-titelrad :is(a,button,input,textarea,select,summary,label,[tabindex]){-webkit-app-region:no-drag;app-region:no-drag}
+html.utan-titelrad nav.meny,html.utan-titelrad .app.menyinfalld nav.meny{padding-top:46px}
+html.utan-titelrad main{padding-top:52px}
+html.utan-titelrad .visare{padding-top:44px}
+html.utan-titelrad .seg{top:40px}
 @media (prefers-reduced-motion:reduce){.snurr{animation:none!important}*{transition:none!important;animation:none!important}.turram{transition:none}.knapp:active,.chip:active,.ruta:active,.nl:active,.video:hover,.vforslag:hover,.video:active,.vmini img{transform:none!important}}
 </style>
 
+<div class="dragremsa" aria-hidden="true"></div>
 <div class="app">
   <nav class="meny" id="meny" aria-label="Meny" data-tur="meny"></nav>
   <main id="main"><div class="inre"><p class="dampad">Laddar …</p></div></main>

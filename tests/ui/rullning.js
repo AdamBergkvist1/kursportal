@@ -81,7 +81,8 @@ function rullar(sel) {
     await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
     await page.goto(bas); await page.waitForSelector('main h1');
     const D = await page.evaluate(() => JSON.parse(document.getElementById('kursdata').textContent));
-    const klicka = async (sel) => { if (await page.$(sel)) { await page.click(sel); await page.waitForTimeout(120); } };
+    // Mät först när en glidande utfällning (BESLUT 2026-12-10) är klar: under glidningen klipper delen med flit.
+    const klicka = async (sel) => { if (await page.$(sel)) { await page.click(sel); await page.waitForTimeout(120); await page.waitForFunction(() => !document.getAnimations().some((a) => a.playState === 'running' && a.effect && a.effect.getKeyframes().some((k) => k.height)), null, { timeout: 2000 }); } };
     // Chattsvaret är klart när skrivrutan går att använda igen. Sista bubblan ska visa svaret (text, annars
     // CHATTSVAR), så att vägen genom window.__svar prövas; annars ett fel i lagen.
     const fattSvar = [];

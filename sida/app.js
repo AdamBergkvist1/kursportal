@@ -47,6 +47,59 @@
   function visaFel(t) { var e = document.createElement('div'); e.className = 'fel'; e.setAttribute('role', 'alert'); e.textContent = t; document.body.appendChild(e); setTimeout(function () { e.remove(); }, 6000); }
   window.addEventListener('error', function (e) { visaFel('Fel på sidan: ' + (e.message || 'okänt')); });
   function lugn() { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
+  // Glidande utfällning (BESLUT 2026-12-10, designidé 2): mät höjden på delen som fälls, gör ändringen, mät igen och
+  // låt höjden glida (L.fallTid: 280 ms, 420 ms över 160 px); det som kommer fram tonar in (220 ms). Ingenting vid
+  // lugn(). delar: väljare eller funktioner som ger delen före och efter ändringen (render och ritaMetod byter ut
+  // HTML:en, så delen letas upp två gånger). nytt: väljare inuti delen för det som tonar in.
+  var glider = 0; // pågående glidningar (rullningsankaret är av så länge någon pågår)
+  var TONA = [{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }];
+  function hittaDel(x) { return typeof x === 'function' ? x() : document.querySelector(x); }
+  function avbrytGlid(el) {
+    var a = el.__glid, k = el.__glidKlar; if (!a) return;
+    el.__glid = el.__glidKlar = null; a.cancel(); el.style.overflow = ''; if (k) k();
+  }
+  function glid(el, h0, h1, klar) {
+    var tid = L.fallTid(h0, h1);
+    avbrytGlid(el);
+    if (!tid || !el.animate) { if (klar) klar(); return null; }
+    el.style.overflow = 'hidden';
+    // Rullningsankaret av medan höjden glider: annars flyttar webbläsaren sidan för att hålla innehållet nedanför still.
+    glider++; document.documentElement.style.overflowAnchor = 'none';
+    var a = el.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: tid, easing: 'cubic-bezier(.2,.8,.2,1)' }), slut = false;
+    var klart = function () { if (slut) return; slut = true; if (!--glider) document.documentElement.style.overflowAnchor = ''; };
+    el.__glid = a; el.__glidKlar = klar || null; setTimeout(klart, tid + 100); // också om delen ritas bort under tiden
+    a.onfinish = function () { klart(); if (el.__glid !== a) return; var k = el.__glidKlar; el.__glid = el.__glidKlar = null; el.style.overflow = ''; if (k) k(); };
+    a.oncancel = klart;
+    return a;
+  }
+  function tonaIn(n) { if (n && n.animate) n.animate(TONA, { duration: 220, easing: 'ease-out' }); }
+  function fall(delar, andra, nytt) {
+    delar = [].concat(delar);
+    if (lugn()) { andra(); return; }
+    var fore = delar.map(function (d) { var el = hittaDel(d); return el ? el.getBoundingClientRect().height : null; });
+    andra();
+    delar.forEach(function (d, i) {
+      var el = hittaDel(d); if (!el || fore[i] == null) return;
+      var h1 = el.getBoundingClientRect().height;
+      if (glid(el, fore[i], h1) && h1 > fore[i] && nytt) tonaIn(el.querySelector(nytt));
+    });
+  }
+  // <details>: klicket på summary fångas och open sätts här. Vid ihopfällning står innehållet kvar tills höjden har
+  // glidit klart (toggle-händelsen kommer som förut, när open ändras).
+  function fallDetails(d) {
+    if (lugn() || !d.animate) { d.open = !d.open; return; }
+    avbrytGlid(d);
+    var h0 = d.getBoundingClientRect().height;
+    if (!d.open) {
+      d.open = true;
+      if (glid(d, h0, d.getBoundingClientRect().height)) tonaIn(d.querySelector(':scope > :not(summary)'));
+      return;
+    }
+    var s = d.querySelector(':scope > summary'), cs = getComputedStyle(d);
+    if (!s) { d.open = false; return; }
+    var h1 = s.getBoundingClientRect().bottom - d.getBoundingClientRect().top + parseFloat(cs.paddingBottom) + parseFloat(cs.borderBottomWidth);
+    glid(d, h0, h1, function () { d.open = false; });
+  }
 
   /* ---------- Ljud: korta, mjuka toner (BESLUT: ljud och rörelse) ---------- */
   var ac = null;
@@ -102,7 +155,7 @@
       '<a class="soknapp" data-tur="sok" href="#sok">' + IKON.sok + '<span>Sök</span><kbd>/</kbd></a>' + lankar + '<div class="nrub">Kursen</div>';
     I.kapitel.forEach(function (k) {
       var r = L.kapitelRakning(I, ST, k.nr), ar = oppet === k.nr;
-      h += '<div class="kaprad"><a class="nl' + (vy.vy === 'kapitel' && ak === k.nr ? ' aktiv' : '') + '" href="#kap-' + esc(k.nr) + '"><span class="nkap">' + esc(k.nr) + ' · ' + esc(k.titel) + '</span>' + (r.totalt ? '<span class="nantal" title="Avsnitt du kan">' + r.kan + '/' + r.totalt + '</span>' : '') + '</a>' +
+      h += '<div class="kapgrupp" data-kapgrupp="' + esc(k.nr) + '"><div class="kaprad"><a class="nl' + (vy.vy === 'kapitel' && ak === k.nr ? ' aktiv' : '') + '" href="#kap-' + esc(k.nr) + '"><span class="nkap">' + esc(k.nr) + ' · ' + esc(k.titel) + '</span>' + (r.totalt ? '<span class="nantal" title="Avsnitt du kan">' + r.kan + '/' + r.totalt + '</span>' : '') + '</a>' +
         ((k.avsnitt || []).length ? '<button type="button" class="kappil" data-kapvaxla="' + esc(k.nr) + '" aria-expanded="' + ar + '" aria-label="' + (ar ? 'Fäll ihop' : 'Visa avsnitten i') + ' kapitel ' + esc(k.nr) + '">' + IKON.pil + '</button>' : '') + '</div>';
       if (ar) {
         h += '<div class="navs">' + (k.avsnitt || []).map(function (a) {
@@ -110,6 +163,7 @@
           return '<a href="#a-' + esc(a.nr) + '" class="' + (akt ? 'aktiv ' : '') + (a.extra ? 'extra' : '') + '"><span class="prick ' + L.statusFor(ST, a.nr) + '" aria-hidden="true"></span>' + esc(a.nr) + ' ' + esc(a.titel) + (a.extra ? ' (extra)' : '') + '</a>';
         }).join('') + '</div>';
       }
+      h += '</div>';
     });
     menyEl.innerHTML = h;
     ritaMenyknapp();
@@ -860,9 +914,27 @@
   }
   // I uppgiftsvyn ritas bara Klar?, stjärnan och hjälpraden om när statusen ändras. Bilden och chatten
   // står kvar, så att rullningen och markeringen inte spelas en gång till (DESIGN.md 4).
-  function uppdateraUppgiftsstatus() {
+  // Kvittensen under rubrikraden (BESLUT 2026-12-10): vad som sparades och dagens antal. ny = klicket på Klar?;
+  // utan ny (stjärnan, en databasändring) står raden kvar så länge uppgiften är löst. Ångra tar bort den.
+  function ritaKvittens(c, ny) {
+    var gammal = document.querySelector('.kvittens'), l = L.lost(ST, c.lost), huv = document.querySelector('.uhuvud');
+    if (!l || !huv) { if (gammal) gammal.remove(); return; }
+    if (!ny) return;
+    var t = L.kvittensText(l.hjalp, L.lostaIdag(ST, idag())), k = gammal;
+    if (!k) { k = document.createElement('div'); k.setAttribute('role', 'status'); huv.parentNode.insertBefore(k, huv.nextSibling); }
+    k.className = 'kvittens' + (l.hjalp ? ' hj' : '');
+    var fyll = function () {
+      k.innerHTML = '<span class="bock" aria-hidden="true">' + (l.hjalp ? '◐' : '✓') + '</span><span>' + esc(t[0]) + ' <span class="d">' + esc(t[1]) + '</span></span><i aria-hidden="true"></i>';
+      if (lugn()) { k.classList.add('syns'); return; }
+      void k.offsetWidth; requestAnimationFrame(function () { k.classList.add('syns'); });
+    };
+    // En ny statusrad fylls efter att den satts in, så att skärmläsare läser upp den.
+    if (gammal) fyll(); else requestAnimationFrame(fyll);
+  }
+  function uppdateraUppgiftsstatus(ny) {
     var c = chattFor(), k = document.querySelector('.uhuvud .klar');
     if (!c || !k) return false;
+    ritaKvittens(c, ny);
     var d = document.createElement('div'); d.innerHTML = klarHtml(c.lost); k.replaceWith(d.firstChild);
     var st = document.querySelector('.uhuvud .stj'); if (st) { var d2 = document.createElement('div'); d2.innerHTML = stjarna(st.getAttribute('data-stj')); st.replaceWith(d2.firstChild); }
     var l = L.lost(ST, c.lost), hj = L.hjalpTagen(ST, c.lost), not = document.querySelector('.hjalpnot');
@@ -1078,6 +1150,12 @@
     var nv = L.lasHash(location.hash); if (nv.vy !== 'karna' || nv.id !== vy.id) { ui.flik = 'steg'; ui.dfor = false; ui.lasAlla = false; } ui.vradOppen = false; ui.facitBild = false; ui.oppetKap = null; if (chatt.abort) chatt.abort.abort(); stangSida(); avslutaTur(); render(true); });
 
   /* ---------- Händelser ---------- */
+  // Utfällbara <details> glider (inte i chatten): klicket på summary fångas, open sätts i fallDetails.
+  document.addEventListener('click', function (e) {
+    var s = e.target.closest('summary'); if (!s || e.defaultPrevented || e.target.closest('a,button') || s.closest('#chatt')) return;
+    var d = s.parentNode; if (!d || d.tagName !== 'DETAILS' || d.querySelector(':scope > summary') !== s) return;
+    e.preventDefault(); fallDetails(d);
+  });
   document.addEventListener('click', function (e) {
     var t = e.target.closest('button,a'); if (!t) return;
     if (t.hasAttribute('data-sida')) { e.preventDefault(); ljud('klick'); oppnaSida(t.getAttribute('data-sida'), lasPos(t)); return; }
@@ -1086,7 +1164,11 @@
     if (t.id === 'stangvisare') { stangSida(); return; }
     if (t.hasAttribute('data-bild')) { ljud('klick'); oppnaBild(t.getAttribute('data-bild')); return; }
     if (t.id === 'menyknapp') { ljud('mjuk'); menyInfalld = !menyInfalld; lsSkriv('kursportal-meny-infalld', menyInfalld ? '1' : '0'); renderMeny(); var mk = document.getElementById('menyknapp'); if (mk) mk.focus({ preventScroll: true }); return; }
-    if (t.hasAttribute('data-kapvaxla')) { ljud('mjuk'); ui.oppetKap = L.vaxlaKapitel(L.oppetKapitel(ui.oppetKap, aktivtKapitel()), t.getAttribute('data-kapvaxla')); renderMeny(); var kp = menyEl.querySelector('[data-kapvaxla="' + t.getAttribute('data-kapvaxla') + '"]'); if (kp) kp.focus({ preventScroll: true }); return; }
+    if (t.hasAttribute('data-kapvaxla')) {
+      ljud('mjuk'); var forut = L.oppetKapitel(ui.oppetKap, aktivtKapitel()), knr = t.getAttribute('data-kapvaxla'), grupp = function (nr) { return function () { return Array.prototype.filter.call(menyEl.querySelectorAll('[data-kapgrupp]'), function (g) { return g.getAttribute('data-kapgrupp') === nr; })[0]; }; };
+      ui.oppetKap = L.vaxlaKapitel(forut, knr);
+      fall(forut && forut !== knr ? [grupp(knr), grupp(forut)] : [grupp(knr)], renderMeny, '.navs');
+      var kp = menyEl.querySelector('[data-kapvaxla="' + t.getAttribute('data-kapvaxla') + '"]'); if (kp) kp.focus({ preventScroll: true }); return; }
     if (t.id === 'chattvaxla') { ljud('mjuk'); chattDold = !chattDold; lsSkriv('kursportal-chatt-dold', chattDold ? '1' : '0'); render(false); var cv = document.getElementById('chattvaxla'); if (cv) cv.focus({ preventScroll: true }); return; }
     if (t.hasAttribute('data-uvy')) { ljud('klick'); ui.facitBild = t.getAttribute('data-uvy') === 'facit'; if (ui.facitBild) markeraHjalp(); render(false); return; }
     if (t.hasAttribute('data-exlage')) {
@@ -1110,8 +1192,13 @@
       return;
     }
     if (t.hasAttribute('data-filter')) { ljud('klick'); ui.filter = t.getAttribute('data-filter'); ui.oppna = {}; render(false); return; }
-    if (t.hasAttribute('data-oppna')) { ljud('mjuk'); var r = t.getAttribute('data-oppna'); ui.oppna[r] = t.getAttribute('aria-expanded') !== 'true'; render(false); return; }
-    if (t.hasAttribute('data-allaregler')) { ljud('klick'); ui.allaRegler = !ui.allaRegler; render(false); var ar = mainEl.querySelector('[data-allaregler]'); if (ar) ar.focus(); return; }
+    if (t.hasAttribute('data-oppna')) {
+      ljud('mjuk'); var r = t.getAttribute('data-oppna'), ovknapp = function () { return Array.prototype.filter.call(mainEl.querySelectorAll('[data-oppna]'), function (x) { return x.getAttribute('data-oppna') === r; })[0]; };
+      ui.oppna[r] = t.getAttribute('aria-expanded') !== 'true';
+      fall(function () { var b = ovknapp(); return b && b.closest('.ovrad'); }, function () { render(false); }, '.rutnat');
+      var ob = ovknapp(); if (ob) ob.focus({ preventScroll: true }); return;
+    }
+    if (t.hasAttribute('data-allaregler')) { ljud('klick'); ui.allaRegler = !ui.allaRegler; fall('#main .rvy', function () { render(false); }, '.rovriga + .rblocken'); var ar = mainEl.querySelector('[data-allaregler]'); if (ar) ar.focus(); return; }
     if (t.hasAttribute('data-karnaordning')) { ljud('klick'); lsSkriv('kursportal-karna-ordning', t.getAttribute('data-karnaordning')); render(false); return; }
     if (t.hasAttribute('data-bygg')) { var bid = t.getAttribute('data-bygg'); ui.bygg = ui.bygg || {}; if (ui.bygg[bid] === 'bekrafta') bestallBygge(idPost(bid)); else { ui.bygg = {}; ui.bygg[bid] = 'bekrafta'; ritaOmBygg(); } return; }
     if (t.hasAttribute('data-byggbort')) { KO = L.koTaBort(KO, idPost(t.getAttribute('data-byggbort'))); sparaKO(); ritaOmBygg(); return; }
@@ -1132,14 +1219,14 @@
     if (t.hasAttribute('data-vstang')) { ui.vresultat = null; ritaVsokRuta(); return; }
     if (t.hasAttribute('data-byggavbryt')) { ui.bygg = {}; ritaOmBygg(); return; }
     if (t.hasAttribute('data-flik')) { ljud('klick'); ui.flik = t.getAttribute('data-flik'); ritaMetod(); return; }
-    if (t.hasAttribute('data-exom')) { var om = t.getAttribute('data-exom'); ljud('klick'); ui.exVisade[om] = L.exempelStart(exLaget(om).lage); ritaMetod(['[data-exsteg="' + om + '"]', '[data-exlage][aria-pressed="true"]']); return; }
-    if (t.hasAttribute('data-dfor')) { ljud('klick'); ui.dfor = !ui.dfor; ritaMetod(['[data-dfor]']); return; }
-    if (t.hasAttribute('data-lasalla')) { ljud('klick'); ui.lasAlla = !ui.lasAlla; ritaMetod(['[data-lasalla]']); return; }
+    if (t.hasAttribute('data-exom')) { var om = t.getAttribute('data-exom'); ljud('klick'); ui.exVisade[om] = L.exempelStart(exLaget(om).lage); fall('#metoddetalj .ex', function () { ritaMetod(['[data-exsteg="' + om + '"]', '[data-exlage][aria-pressed="true"]']); }); return; }
+    if (t.hasAttribute('data-dfor')) { ljud('klick'); ui.dfor = !ui.dfor; fall('#metoddetalj .dfor', function () { ritaMetod(['[data-dfor]']); }, '[id^="dfor-"]'); return; }
+    if (t.hasAttribute('data-lasalla')) { ljud('klick'); ui.lasAlla = !ui.lasAlla; fall('#metoddetalj .pvpanel', function () { ritaMetod(['[data-lasalla]']); }, '.lasrest'); return; }
     if (t.hasAttribute('data-exsteg') || t.hasAttribute('data-exalla')) {
       var oid = t.getAttribute('data-exsteg') || t.getAttribute('data-exalla'), el = exLaget(oid), lg = el.lage, ns = I.metoder[oid].exempel.steg.length;
       ui.exVisade[oid] = t.hasAttribute('data-exalla') ? ns : el.visade + 1;
       ljud(L.synligaSteg(ns, lg, ui.exVisade[oid]) >= ns ? 'klar' : 'mjuk');
-      ritaMetod(['[data-exsteg="' + oid + '"]', '[data-exom="' + oid + '"]']);
+      fall('#metoddetalj .ex', function () { ritaMetod(['[data-exsteg="' + oid + '"]', '[data-exom="' + oid + '"]']); });
       var steg = document.querySelectorAll('#metoddetalj .exsteg'), sista = steg[steg.length - 1];
       if (sista && sista.animate && !lugn()) sista.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'ease-out' });
       return;
@@ -1148,7 +1235,7 @@
     if (t.hasAttribute('data-lost')) {
       var nyckel = vy.vy === 'tenta' ? L.tentaNyckel(vy.tenta, vy.nr) : vy.nr, v = t.getAttribute('data-lost');
       ljud(v === 'sjalv' ? 'klar' : v === 'hjalp' ? 'hjalp' : 'klick');
-      sattST(v === 'ej' ? L.taBortLost(ST, nyckel) : L.sattLost(ST, nyckel, v === 'hjalp', idag()), true); if (!uppdateraUppgiftsstatus()) render(false); renderMeny(); return;
+      sattST(v === 'ej' ? L.taBortLost(ST, nyckel) : L.sattLost(ST, nyckel, v === 'hjalp', idag()), true); if (!uppdateraUppgiftsstatus(true)) render(false); renderMeny(); return;
     }
     if (t.hasAttribute('data-chattsnabb')) { skicka(t.getAttribute('data-chattsnabb') === 'ledtrad' ? L.LEDTRAD : L.LOSNING); return; }
     if (t.hasAttribute('data-chattfraga')) { skicka(t.getAttribute('data-chattfraga')); return; }
@@ -1170,6 +1257,10 @@
   /* ---------- Start: rita direkt, koppla databasen och Claude när de svarar ---------- */
   render(false);
   visaTipsForsta();
+  // Utan titelrad i Claude-appen på macOS (BESLUT 2026-12-10): eget anrop, så att resten av starten inte väntar.
+  if (window.claude && window.claude.use) Promise.resolve().then(function () { return window.claude.use('desktop'); })
+    .then(function (d) { return L.utanTitelrad(d, { las: lsLas, skriv: lsSkriv }); })
+    .then(function (ja) { if (ja) document.documentElement.classList.add('utan-titelrad'); }).catch(function () {});
   (async function () {
     try {
       if (!window.claude || !window.claude.use) { dbLage = 'saknas'; ritaChatt(); return; }

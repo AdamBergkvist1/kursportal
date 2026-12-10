@@ -38,8 +38,9 @@ h1[tabindex="-1"]:focus{outline:none}
 
 /* Kurslistan */
 .kurser{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
-.kurskort{background:var(--yta);border:1px solid var(--linje);border-radius:16px;padding:20px 22px;display:flex;flex-direction:column;gap:12px;min-width:0;transition:border-color 150ms ease-out,box-shadow 150ms ease-out}
-.kurskort:hover{border-color:#D3D3CC;box-shadow:0 6px 20px rgba(20,20,19,.05)}
+/* Mjuk skugga och tunn kant (BESLUT 2026-12-10, designidé 3) */
+.kurskort{background:var(--yta);border:1px solid rgba(0,0,0,.07);border-radius:16px;padding:20px 22px;display:flex;flex-direction:column;gap:12px;min-width:0;box-shadow:0 10px 30px rgba(20,20,19,.06),0 1px 3px rgba(20,20,19,.05);transition:border-color 150ms ease-out,box-shadow 150ms ease-out}
+.kurskort:hover{border-color:rgba(0,0,0,.12);box-shadow:0 12px 34px rgba(20,20,19,.09),0 1px 3px rgba(20,20,19,.06)}
 .kurskort .rad1{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.kurskort .rad1>div{flex:1;min-width:0}
 #main{display:flex;flex-direction:column;gap:22px}
 .lagetagg{flex:none;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:3px 9px;border-radius:6px;background:var(--yta2);color:var(--dampad)}
@@ -258,9 +259,16 @@ details.om p{margin-top:6px;font-size:14px;color:var(--dampad)}
 .hjul .nav .hjultext{left:190px;top:190px;display:flex;flex-direction:column;align-items:center}
 .hjul .nav .hjultext b{font-size:14px}.hjul .nav .hjultext span{font-size:12px;font-weight:500;color:rgba(28,20,44,.67)}
 .hjul .nav.traff .glas{background:linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,0) 60%),linear-gradient(rgba(22,18,34,.36),rgba(22,18,34,.36))}
+/* Appen utan titelrad (BESLUT 2026-12-10): klassen sätts bara när fönstret har bekräftat hiddenInset (macOS). Remsan
+   överst drar fönstret och rullar inte (fast position); allt klickbart är no-drag. Luft för trafikljusen och remsan (40 px). */
+.dragremsa{display:none}
+html.utan-titelrad .dragremsa{display:block;position:fixed;left:0;right:0;top:0;height:40px;z-index:45;pointer-events:none;-webkit-app-region:drag;app-region:drag}
+html.utan-titelrad :is(a,button,input,textarea,select,summary,label,[tabindex]){-webkit-app-region:no-drag;app-region:no-drag}
+html.utan-titelrad .sida{padding-top:52px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.knapp:active,.val:active,.slapp:active{transform:none}}
 </style>
 
+<div class="dragremsa" aria-hidden="true"></div>
 <div class="sida">
   <header class="topp">
     <a class="marke" href="#"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect x="2" y="2" width="24" height="24" rx="7" fill="#2F5BD3"></rect><path d="M9 9h10M9 14h10M9 19h6" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"></path></svg><b>Kursportal</b></a>
