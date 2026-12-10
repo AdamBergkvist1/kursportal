@@ -418,15 +418,6 @@ test('metodKapitel och metodInlast', () => {
   assert.ok(L.metodInlast(J.metoder.M1) && !L.metodInlast(J.metoder.M2));
 });
 
-test('kapitelSaknas: knappen bara medan bygget pågår och kapitlet inte är läst', () => {
-  assert.strictEqual(L.kapitelSaknas(null, '3'), false);
-  assert.strictEqual(L.kapitelSaknas({ klar: true, kapitel: [2, 5] }, '3'), false);
-  assert.strictEqual(L.kapitelSaknas({ kapitel: [2, 5] }, '3'), true);
-  assert.strictEqual(L.kapitelSaknas({ kapitel: [3, 5] }, '3'), false);
-  assert.strictEqual(L.kapitelSaknas({ kapitel: [2, 5] }, null), false);
-  assert.strictEqual(L.kapitelSaknas({}, '3'), false);
-});
-
 /* ---------- Videoförslag (6.3) ---------- */
 const FV = (id, extra) => Object.assign({ id, titel: 'Förslag ' + id, kanal: 'Kanal', avsnitt: ['2.1'], skal: 'Passar.', langd: '12:40', kalla: 'webb', foreslagen: '2026-11-25T10:00:00Z' }, extra || {});
 const VDOC = (v, id) => ({ id: id || 'videor-kap2', data: { typ: 'videor', kapitel: '2', sokt: '2026-11-25T10:00:00Z', videor: v, tomma: [] } });

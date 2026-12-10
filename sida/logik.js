@@ -356,11 +356,6 @@
     if (nya.length === 1) return { typ: 'klar', text: 'Avsnitt ' + nya[0] + ' är inläst · ' + upp, mal: '#a-' + nya[0] };
     return { typ: 'klar', text: 'Avsnitt ' + nya.join(', ') + ' är inlästa · ' + upp, mal: '#a-' + nya[0] };
   }
-  // Ska knappen "Bygg kapitel N nu" synas? Bara medan bygget pågår och kapitlet ännu inte är läst. Inget bygge (klart eller okänt) = ingen knapp.
-  function kapitelSaknas(st, kap) {
-    if (!st || st.klar || !kap || !st.kapitel || st.kapitel.length !== 2) return false;
-    return Number(kap) > st.kapitel[0];
-  }
   // Tillbaka-pilen: vyerna man kom ifrån, senaste sist.
   function tillbakaLagg(stack, fran, till) {
     if (!fran || fran === till) return stack;
@@ -847,7 +842,7 @@
     fortsatt: fortsatt, hashTitel: hashTitel, overblick: overblick, sekunder: sekunder, ytLank: ytLank, videorFor: videorFor, tittaFor: tittaFor, forslagFor: forslagFor, tomtSkal: tomtSkal, nyttBeslut: nyttBeslut, sokPagar: sokPagar, videoSokKnapp: videoSokKnapp, kanalText: kanalText, skalText: skalText, sokSteg: sokSteg, sokUtfall: sokUtfall, forslagIKapitel: forslagIKapitel,
     sokNorm: sokNorm, sokIndex: sokIndex, sok: sok, SOKRUBRIK: SOKRUBRIK,
     uppgiftsFraga: uppgiftsFraga, avsnittsFraga: avsnittsFraga, LEDTRAD: LEDTRAD, LOSNING: LOSNING, samtalDok: samtalDok,
-    tentaVikter: tentaVikter, metodVikter: metodVikter, karnaLista: karnaLista, kapitelSaknas: kapitelSaknas, nastaKapitel: nastaKapitel, inlasta: inlasta, avsnittOlast: avsnittOlast, kapitelLage: kapitelLage, kapitelOlast: kapitelOlast,
+    tentaVikter: tentaVikter, metodVikter: metodVikter, karnaLista: karnaLista, nastaKapitel: nastaKapitel, inlasta: inlasta, avsnittOlast: avsnittOlast, kapitelLage: kapitelLage, kapitelOlast: kapitelOlast,
     koTom: koTom, koId: koId, koNamn: koNamn, koLagg: koLagg, koTaBort: koTaBort, koPlats: koPlats, koUpptagen: koUpptagen, koAutoStart: koAutoStart, knappLage: knappLage, byggNotis: byggNotis, metodKapitel: metodKapitel, metodInlast: metodInlast, metodSteg: metodSteg, vanligaMisstag: vanligaMisstag, exempelStart: exempelStart, exempelKanBorjaOm: exempelKanBorjaOm, varningsLage: varningsLage, datumText: datumText, VSTEG: VSTEG, nedrakning: nedrakning, valtTentadatum: valtTentadatum, idagLokal: idagLokal };
   if (typeof module !== 'undefined' && module.exports) module.exports = Logik; else root.Logik = Logik;
 })(this);

@@ -162,12 +162,6 @@ def _mss(sek):
     return '%d:%02d:%02d' % (h, m, s) if h else '%d:%02d' % (m, s)
 
 
-def iso_langd(iso):
-    """'PT1H2M3S' -> '1:02:03', 'PT8M5S' -> '8:05', 'PT45S' -> '0:45'; okänt -> None."""
-    sek = _sek(iso)
-    return None if sek is None else _mss(sek)
-
-
 def yt_info(ids):
     """{id: {titel, kanal, langd, sekunder}} via videos.list, 50 id per anrop. Saknade videor ingår inte."""
     ids = list(ids)

@@ -27,7 +27,7 @@ h1[tabindex="-1"]:focus{outline:none}
 .marke{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--text)}
 .marke b{font-family:var(--serif);font-size:19px;font-weight:600}
 .knapp{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:46px;padding:0 20px;border-radius:10px;font-weight:600;cursor:pointer;text-decoration:none;border:1px solid transparent;transition:background 150ms ease-out,border-color 150ms ease-out,transform 120ms ease-out,box-shadow 150ms ease-out}
-.knapp:active:not(:disabled),.val:active,.rad:active,.slapp:active{transform:scale(.97)}
+.knapp:active:not(:disabled),.val:active,.slapp:active{transform:scale(.97)}
 .prim{background:var(--accent);color:#fff}.prim:hover:not(:disabled){background:#244BB5;color:#fff;box-shadow:0 4px 12px rgba(47,91,211,.25)}
 .sek{background:var(--yta);border-color:#D6D6D0;color:var(--text2)}.sek:hover:not(:disabled){background:var(--yta2);border-color:#C2C2BA;color:var(--text)}
 .knapp:disabled{opacity:.45;cursor:default}
@@ -77,26 +77,11 @@ h1[tabindex="-1"]:focus{outline:none}
 
 /* Uppstarten */
 .upp{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
-.stegnav{flex:1 1 230px;max-width:260px;display:flex;flex-direction:column;position:sticky;top:16px}
-.rad{display:flex;align-items:center;gap:12px;padding:9px 12px;border:0;border-radius:10px;background:transparent;text-align:left;cursor:pointer;width:100%;transition:background 150ms ease-out,transform 120ms ease-out}
-.rad:hover{background:#ECECE6}
-.rad[aria-current="step"]{background:var(--yta)}
-.rad .cirkel{flex:none;width:28px;height:28px;border-radius:14px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;background:var(--yta);color:var(--svag);border:1.5px solid #D6D6D0;transition:background 200ms ease-out,border-color 200ms ease-out,color 200ms ease-out}
-.rad[aria-current="step"] .cirkel{border-color:var(--accent);color:var(--accent)}
-.rad.klart .cirkel{background:var(--gron);border-color:var(--gron);color:#fff}
-.rad.hoppat .cirkel{background:var(--orange-ljus);border-color:var(--orange-kant);color:var(--orange)}
-.rad .t{display:flex;flex-direction:column;line-height:1.25}.rad .t b{font-size:15px;font-weight:500}.rad[aria-current="step"] .t b{font-weight:700}
-.rad .t span{font-size:12px;color:var(--svag)}
 .pop{animation:pop 280ms ease-out}
 @keyframes pop{0%{transform:scale(.6)}60%{transform:scale(1.14)}100%{transform:scale(1)}}
 .kortyta{flex:999 1 520px;min-width:0;border-radius:18px;background:var(--yta);border:1px solid var(--linje);box-shadow:0 1px 2px rgba(20,20,19,.04),0 8px 24px rgba(20,20,19,.05);overflow:hidden}
 .framsteg{height:4px;background:var(--linje2)}.framsteg i{display:block;height:4px;background:var(--accent);transition:width 320ms ease-out}
 .kortinre{padding:28px 40px 30px;display:flex;flex-direction:column;gap:22px}
-.stegtopp{display:flex;flex-direction:column;gap:8px}
-.stegtopp .rad0{display:flex;gap:10px;align-items:center}
-.vikt{font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:2px 8px;border-radius:6px;background:var(--yta2);color:var(--dampad)}
-.vikt.hog{background:var(--accent-ljus);color:var(--accent-mork)}
-.stegtopp p{color:var(--text2);font-size:17px}
 .falt{display:flex;flex-direction:column;gap:6px}
 .falt label,.etikett{font-weight:600;font-size:14px}
 .falt .hj{font-size:13px;color:var(--svag)}
@@ -145,16 +130,6 @@ textarea.lang{min-height:150px;font-family:var(--sans);font-size:15px}
 .varning{padding:12px 14px;border-radius:12px;background:var(--orange-ljus);border:1px solid var(--orange-kant);color:#7A3A06;font-size:15px}
 details.om summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--dampad)}
 details.om p{margin-top:6px;font-size:14px;color:var(--dampad)}
-.knapprad{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding-top:6px;border-top:1px solid var(--linje2);margin-top:4px}
-.knapprad .h{display:flex;gap:10px;flex-wrap:wrap;margin-left:auto}
-.summa{display:flex;flex-direction:column;margin:0;padding:0;list-style:none}
-.summa li{border-top:1px solid var(--linje2)}
-.summarad{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:baseline;width:100%;padding:12px 10px;margin:0 -10px;width:calc(100% + 20px);border:0;border-radius:10px;background:none;text-align:left;cursor:pointer;transition:background 150ms ease-out}
-.summarad:hover{background:var(--yta2)}.summarad .pil{color:var(--svag);margin-left:4px;transition:transform 150ms ease-out;display:inline-block}.summarad:hover .pil{transform:translateX(3px);color:var(--accent)}
-.summa li:first-child{border-top:0}
-.summa .m{width:10px;height:10px;border-radius:5px;background:#CFCFC8;align-self:center}
-.summa .m.klart{background:var(--gron)}.summa .m.hoppat{background:#E3A35B}
-.summa .f{font-size:14px;color:var(--dampad);grid-column:2/4}
 /* Byggrutan, variant B (kort 6.6/05, BESLUT 2026-12-09; skiss docs/forslag/byggruta/skiss-2.html): läget till vänster,
    det man kan göra till höger, rubricerade block. På smal skärm staplas spalterna. */
 .byggruta{display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:14px;background:var(--yta2);border:1px solid var(--linje)}
@@ -249,9 +224,7 @@ details.om p{margin-top:6px;font-size:14px;color:var(--dampad)}
 .in{animation:in 260ms cubic-bezier(.22,.8,.24,1)}
 @keyframes in{from{opacity:0;transform:translateX(calc(var(--rikt,1) * 18px))}to{opacity:1;transform:none}}
 @keyframes inglid{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-.mobilsteg{display:none}
 @media (max-width:760px){.fil select.flytta{order:4;max-width:none}
-  .stegnav{display:none}.mobilsteg{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--dampad)}
   .kortinre{padding:22px 18px 22px}h1{font-size:27px}
   .delinre{padding-left:18px}
   .fil{flex-wrap:wrap}.fil label.prov{order:3;margin-left:46px}
@@ -285,7 +258,7 @@ details.om p{margin-top:6px;font-size:14px;color:var(--dampad)}
 .hjul .nav .hjultext{left:190px;top:190px;display:flex;flex-direction:column;align-items:center}
 .hjul .nav .hjultext b{font-size:14px}.hjul .nav .hjultext span{font-size:12px;font-weight:500;color:rgba(28,20,44,.67)}
 .hjul .nav.traff .glas{background:linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,0) 60%),linear-gradient(rgba(22,18,34,.36),rgba(22,18,34,.36))}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.knapp:active,.val:active,.rad:active,.slapp:active{transform:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.knapp:active,.val:active,.slapp:active{transform:none}}
 </style>
 
 <div class="sida">

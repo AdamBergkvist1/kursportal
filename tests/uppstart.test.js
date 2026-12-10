@@ -5,8 +5,6 @@ const U = require('../uppstart/logik.js');
 
 test('stegen i beslutad ordning, bara kursen kan inte hoppas över', () => {
   assert.deepStrictEqual(U.STEG.map((s) => s.id), ['kurs', 'tentor', 'bok', 'videor', 'kursplan', 'schema', 'info', 'val', 'klart']);
-  assert.ok(U.STEG.filter((s) => !['kurs', 'val', 'klart'].includes(s.id)).every((s) => s.skip.length > 10), 'varje valfritt steg säger vad som händer');
-  assert.match(U.STEG[1].skip, /Tentakärna/);
   assert.ok(!/\b(jag|mig)\b/i.test(JSON.stringify(U.STEG)), 'opersonlig ton');
 });
 
@@ -47,8 +45,6 @@ test('stegets läge ur svaren', () => {
   assert.ok(!U.kanBygga({ namn: '  ' })); assert.ok(U.kanBygga(s));
   const sm = U.sammanfattning(s);
   assert.deepStrictEqual(sm.map((x) => x.id), ['kurs', 'tentor', 'bok', 'videor', 'kursplan', 'schema', 'info']);
-  assert.match(sm.find((x) => x.id === 'kursplan').foljd, /Avgränsningen/);
-  assert.strictEqual(sm.find((x) => x.id === 'tentor').foljd, '');
 });
 
 test('videolänkar: bara YouTube, dubbletter bort', () => {
@@ -68,12 +64,10 @@ test('kurs.json enligt dataformatet', () => {
   assert.strictEqual(U.kursJson({ namn: 'X' }).installningar.ledtrad, true, 'ledtråd på som standard');
 });
 
-test('id, datum och nedräkning', () => {
+test('id och datum', () => {
   assert.strictEqual(U.nyttId('Linjär algebra II', 'ab12c'), 'linjar-algebra-ii-ab12c');
   assert.strictEqual(U.nyttId('', 'x'), 'kurs-x');
   assert.ok(U.giltigtDatum('2027-03-15')); assert.ok(!U.giltigtDatum('15/3'));
-  assert.strictEqual(U.dagarKvar('2027-03-15', '2027-03-01'), 14);
-  assert.strictEqual(U.dagarKvar(null, '2027-03-01'), null);
 });
 
 test('inklistrad text och övrigt material räknas', () => {
@@ -82,7 +76,6 @@ test('inklistrad text och övrigt material räknas', () => {
   assert.strictEqual(U.lage({ text: { info: 'Tentan äger rum …' } }, 'info'), 'klart');
   assert.strictEqual(U.lage({ filer: { ovrigt: [{ id: 'x' }] } }, 'info'), 'klart');
   assert.deepStrictEqual(U.GRUPPER.map((g) => g[0]), ['tentor', 'bok', 'lektioner', 'kursplan', 'schema', 'info', 'ovrigt']);
-  assert.match(U.STEG.find((s) => s.id === 'info').titel, /övrigt material/);
 });
 
 test('bygget: uppskattad tid och läge', () => {

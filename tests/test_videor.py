@@ -270,13 +270,14 @@ def yt(monkeypatch):
 
 @pytest.mark.parametrize('iso,ut', [('PT1H2M3S', '1:02:03'), ('PT8M5S', '8:05'), ('PT45S', '0:45'), ('PT10M', '10:00'),
                                     ('PT1H', '1:00:00'), ('PT0S', '0:00'), ('PT59M59S', '59:59')])
-def test_iso_langd(iso, ut):
-    assert videor.iso_langd(iso) == ut
+def test_langd_ur_iso(iso, ut):
+    # yt_info:s längd: _sek tolkar ISO 8601, _mss skriver m:ss eller h:mm:ss
+    assert videor._mss(videor._sek(iso)) == ut
 
 
 @pytest.mark.parametrize('iso', [None, '', 'P0D', 'P1DT2H', '8:05', 'PT', 'abc', 5])
-def test_iso_langd_okand(iso):
-    assert videor.iso_langd(iso) is None
+def test_langd_ur_iso_okand(iso):
+    assert videor._sek(iso) is None
 
 
 def test_yt_utan_nat_ger_ytfel(monkeypatch):

@@ -4,19 +4,17 @@
 (function (root) {
   'use strict';
 
-  // Ordning efter vikt (Adam 2026-11-01). skip = vad som händer om steget hoppas över.
+  // Ordning efter vikt (Adam 2026-11-01).
   var STEG = [
-    { id: 'kurs', etikett: 'Kurs', tagg: 'Start', titel: 'Vilken kurs?', varfor: 'Kursnamnet räcker. Kurskod och lärosäte gör det lättare att hitta rätt material.', skip: '' },
-    { id: 'tentor', etikett: 'Gamla tentor', tagg: 'Viktigast', titel: 'Gamla tentor', varfor: 'Tentorna visar vad som faktiskt testas. Tentakärnan, kursens viktigaste metoder, byggs utifrån dem.',
-      skip: 'Utan tentor byggs ingen Tentakärna och inga Gamla tentor, och portalen kan inte prioritera det som testas. Provtentor, gamla duggor eller examinatorns beskrivning av tentan fungerar också.' },
-    { id: 'bok', etikett: 'Kursbok', tagg: 'Mycket viktig', titel: 'Kursbok eller kompendium', varfor: 'Avsnitt, satser, uppgifter, facit och sidnummer hämtas härifrån. Lektionsblad och övningsblad blir egna uppgifter i portalen.',
-      skip: 'Inga boksidor, inga bokens uppgifter och inga sidhänvisningar. Portalen byggs bara på tentor och övrigt material.' },
-    { id: 'videor', etikett: 'Videor', tagg: 'Bra att ha', titel: 'Videor', varfor: 'En andra förklaring när texten inte räcker. Kursens egna videor först, sedan valda serier.', skip: 'Delen Titta visas inte. Videor kan läggas till senare.' },
-    { id: 'kursplan', etikett: 'Kursplan', tagg: 'Bra att ha', titel: 'Kursplan', varfor: 'Avgränsar vad som ingår i kursen, så att bokens övriga kapitel inte tar plats.', skip: 'Avgränsningen görs mot kursbok och tentor. Innehåll utanför kursen kan komma med.' },
-    { id: 'schema', etikett: 'Tentadatum', tagg: 'Bra att ha', titel: 'Tentadatum och schema', varfor: 'Ger en nedräkning till tentan på Start.', skip: 'Ingen nedräkning. Allt annat fungerar.' },
-    { id: 'info', etikett: 'Kursinformation', tagg: 'Valfritt', titel: 'Kursinformation och övrigt material', varfor: 'Upplägg, examination, bonus och föreläsningsplan. Här hamnar också allt som inte passar något annat steg.', skip: 'Inga nyheter eller inlämningar under terminen, och portalen vet inte hur kursen examineras.' },
-    { id: 'val', etikett: 'Inställningar', tagg: 'Sista steget', titel: 'Inställningar', varfor: 'Kan ändras senare.', skip: '' },
-    { id: 'klart', etikett: 'Sammanfattning', tagg: 'Klart', titel: 'Sammanfattning', varfor: 'Luckor kan fyllas i senare. Portalen byggs med det som finns.', skip: '' }
+    { id: 'kurs', etikett: 'Kurs' },
+    { id: 'tentor', etikett: 'Gamla tentor' },
+    { id: 'bok', etikett: 'Kursbok' },
+    { id: 'videor', etikett: 'Videor' },
+    { id: 'kursplan', etikett: 'Kursplan' },
+    { id: 'schema', etikett: 'Tentadatum' },
+    { id: 'info', etikett: 'Kursinformation' },
+    { id: 'val', etikett: 'Inställningar' },
+    { id: 'klart', etikett: 'Sammanfattning' }
   ];
 
   // Format som fillagret tar emot (20 MiB per fil). Övrigt sparas som PDF först.
@@ -62,7 +60,7 @@
     return (s.hoppat || {})[id] ? 'hoppat' : 'tomt';
   }
   function sammanfattning(s) {
-    return STEG.filter(function (x) { return x.id !== 'klart' && x.id !== 'val'; }).map(function (x) { var l = lage(s, x.id); return { id: x.id, etikett: x.etikett, lage: l, foljd: l === 'klart' ? '' : x.skip }; });
+    return STEG.filter(function (x) { return x.id !== 'klart' && x.id !== 'val'; }).map(function (x) { return { id: x.id, etikett: x.etikett, lage: lage(s, x.id) }; });
   }
   // Ny kurs på en sida (kort 6.7/02, BESLUT 2026-12-05): fem delar som fälls ut på plats, med de gamla stegen inuti.
   var DELAR = [
@@ -155,12 +153,6 @@
   function nyttId(namn, slump) {
     var bas = String(namn || 'kurs').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'kurs';
     return bas + '-' + (slump || Math.random().toString(36).slice(2, 7));
-  }
-  // Nedräkning till tentan (valet "plan"): hela dagar kvar, räknat från idag.
-  function dagarKvar(tentadatum, idag) {
-    if (!giltigtDatum(tentadatum)) return null;
-    var a = new Date(tentadatum + 'T12:00:00'), b = new Date((idag || new Date().toISOString().slice(0, 10)) + 'T12:00:00');
-    return Math.round((a - b) / 86400000);
   }
 
   /* ---------- Bygget ---------- */
@@ -468,6 +460,6 @@
   }
 
   var Uppstart = { byggPagar: byggPagar, taBortRad: taBortRad, RADERA_EFTER: RADERA_EFTER, attRadera: attRadera, gissaGrupp: gissaGrupp, HJUL: HJUL, hjulVinklar: hjulVinklar, hjulTraff: hjulTraff, hjulSektor: hjulSektor, sorteringsrad: sorteringsrad, STEG: STEG, BYGGSTEG: BYGGSTEG, BYGGORDNING: BYGGORDNING, uppskattning: uppskattning, klocka: klocka, kapitelLage: kapitelLage, paTur: paTur, byggVy: byggVy, koKapitel: koKapitel, byggVal: byggVal, videoRad: videoRad, delarRader: delarRader, tidText: tidText, byggLage: byggLage, GRUPPER: GRUPPER, MAXTEXT: MAXTEXT, MAX: MAX, filtyp: filtyp, delaPlan: delaPlan, storlek: storlek, lage: lage, sammanfattning: sammanfattning, kanBygga: kanBygga, DELAR: DELAR, delForSteg: delForSteg, delar: delar, fragor: fragor, bokFraga: bokFraga, slaIhopBocker: slaIhopBocker,
-    videolankar: videolankar, giltigtDatum: giltigtDatum, kursJson: kursJson, nyttId: nyttId, dagarKvar: dagarKvar };
+    videolankar: videolankar, giltigtDatum: giltigtDatum, kursJson: kursJson, nyttId: nyttId };
   if (typeof module !== 'undefined' && module.exports) module.exports = Uppstart; else root.Uppstart = Uppstart;
 })(this);
