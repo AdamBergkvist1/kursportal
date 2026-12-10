@@ -8,7 +8,7 @@ const http = require('http');
 // Lagret överlever omladdning (sessionStorage), data() är djupfryst, och lyssnarna får en skrivning efter 5 ms,
 // samlingarna först och alla samlingar. Globala hjälpare för testen: __lager, __db, __skriv, __skrivningar,
 // __anrop (mcp-anrop), __mcpfel (sätt för att mcp ska svara med fel), __fragor (sample-anrop), __svar (se sample),
-// __uppladdat och __borttaget (assets).
+// __uppladdat och __borttaget (assets), __raderingar (doc:<väg> och fil:<id> i den ordning de raderades).
 function latsas(svar = 'Svar.') {
   return '(' + function (svar) {
     var lager = {}, dlyss = {}, klyss = [];
@@ -31,12 +31,12 @@ function latsas(svar = 'Svar.') {
         get: function () { return Promise.resolve(snap(p)); },
         set: function (d) { lager[p] = JSON.parse(JSON.stringify(d)); spara(); window.__skrivningar = (window.__skrivningar || 0) + 1; meddela(p); return Promise.resolve(); },
         onSnapshot: function (f) { (dlyss[p] = dlyss[p] || []).push(f); setTimeout(function () { f(snap(p)); }, 0); return function () {}; },
-        delete: function () { delete lager[p]; spara(); return Promise.resolve(); },
+        delete: function () { delete lager[p]; spara(); window.__raderingar.push('doc:' + p); meddela(p); return Promise.resolve(); },
       };
     }
     var db = {
       doc: doc,
-      collection: function (c) { return { onSnapshot: function (f) { klyss.push({ c: c, f: f }); setTimeout(function () { f(samling(c)); }, 0); return function () {}; } }; },
+      collection: function (c) { return { get: function () { return Promise.resolve(samling(c)); }, onSnapshot: function (f) { klyss.push({ c: c, f: f }); setTimeout(function () { f(samling(c)); }, 0); return function () {}; } }; },
     };
     window.__anrop = [];
     var mcp = { callTool: function (server, tool, input) { window.__anrop.push({ server: server, tool: tool, input: input }); return window.__mcpfel ? Promise.reject({ code: window.__mcpfel }) : Promise.resolve({ payload: { ok: true } }); } };
@@ -47,10 +47,10 @@ function latsas(svar = 'Svar.') {
       window.__fragor = (window.__fragor || []).concat([turer]);
       return new Promise(function (res) { var i = 0; var t = setInterval(function () { i += 12; if (opt && opt.onText) opt.onText({ text: svar.slice(0, i), delta: '' }); if (i >= svar.length) { clearInterval(t); res({ text: svar, truncated: false }); } }, 10); });
     }
-    var nr = 0; window.__uppladdat = []; window.__borttaget = [];
+    var nr = 0; window.__uppladdat = []; window.__borttaget = []; window.__raderingar = [];
     var assets = {
       upload: function (b, x) { var id = ('a' + (++nr)).padEnd(32, '0'); window.__uppladdat.push({ id: id, storlek: b.size, typ: x && x.type }); return Promise.resolve({ id: id, url: '/_blob/' + id, sizeBytes: b.size, contentType: (x && x.type) || b.type }); },
-      delete: function (id) { window.__borttaget.push(id); return Promise.resolve({ deleted: true }); },
+      delete: function (id) { window.__borttaget.push(id); window.__raderingar.push('fil:' + id); return Promise.resolve({ deleted: true }); },
       list: function () { return Promise.resolve({ assets: [], usage: {} }); },
     };
     var tjanster = { db: db, sample: sample, mcp: mcp, assets: assets };

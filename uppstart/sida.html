@@ -8,7 +8,7 @@
 :root{
   --bg:#F3F3EF; --yta:#FFFFFF; --yta2:#F6F6F3; --text:#1F2328; --text2:#3D4550; --dampad:#4B5563; --svag:#6B7280; --linje:#E2E2DC; --linje2:#ECECE7;
   --accent:#2F5BD3; --accent-mork:#1E3F9E; --accent-ljus:#E6ECFB; --accent-kant:#B9C6EE; --accent-yta:#F4F7FE;
-  --gron:#1F7A4D; --gron-ljus:#F1FAF4; --gron-kant:#BFE0CC; --orange:#B45309; --orange-ljus:#FFF8EF; --orange-kant:#F0D9BE; --rod:#A3262A; --rod-ljus:#FDECEC;
+  --gron:#1F7A4D; --gron-ljus:#F1FAF4; --gron-kant:#BFE0CC; --orange:#B45309; --orange-ljus:#FFF8EF; --orange-kant:#F0D9BE; --rod:#A3262A; --rod-ljus:#FDECEC; --rod-kant:#F1C7C8;
   --serif:'Source Serif 4',Georgia,serif; --sans:'Public Sans',system-ui,sans-serif; --mono:'IBM Plex Mono',ui-monospace,monospace;
   color-scheme:light;
 }
@@ -48,6 +48,32 @@ h1[tabindex="-1"]:focus{outline:none}
 .prickar i{width:22px;height:5px;border-radius:3px;background:var(--linje2)}
 .prickar i.klart{background:var(--gron)}.prickar i.hoppat{background:#E3C9A6}
 .kurskort .knappar{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
+.farlig{background:var(--rod);color:#fff}.farlig:hover:not(:disabled){background:#8A1F23;color:#fff}
+/* Ta bort kurs (kort 6.6/04, skiss docs/forslag/ta-bort-kurs/skiss.html): menyn "⋯", frågan i kortets ställe och raden med Ångra */
+.kurskort .knappar{position:relative;align-items:center}
+.mer{margin-left:auto;width:36px;height:36px;border-radius:10px;border:1px solid transparent;background:none;cursor:pointer;color:var(--svag);font-size:20px;line-height:1;letter-spacing:1px}
+.mer:hover,.mer[aria-expanded="true"]{background:var(--yta2);border-color:var(--linje);color:var(--text)}
+.meny{position:absolute;right:0;top:calc(100% + 6px);z-index:5;min-width:230px;padding:6px;background:var(--yta);border:1px solid var(--linje);border-radius:12px;box-shadow:0 10px 28px rgba(20,20,19,.12)}
+.meny button{display:block;width:100%;text-align:left;border:0;background:none;padding:9px 12px;border-radius:8px;cursor:pointer;font-size:15px;color:var(--rod);font-weight:600}
+.meny button:hover:not([aria-disabled="true"]){background:var(--rod-ljus)}
+.meny button[aria-disabled="true"]{color:var(--svag);cursor:default}
+.meny button small{display:block;font-weight:400;font-size:13px;color:var(--svag)}
+.kurskort.fraga,.platshallare{min-height:194px}
+.kurskort.fraga{border-color:var(--rod-kant);background:#FFFCFC;padding-top:16px;padding-bottom:16px}
+.kurskort.fraga h2{font-size:19px}
+.kurskort.fraga .knappar.hoger{margin-top:auto}
+.fragtext{font-size:15px;color:var(--text2)}
+.fragtext .chip{display:inline-block;padding:1px 8px;border-radius:6px;background:var(--yta2);border:1px solid var(--linje);font-size:13px;font-weight:600;color:var(--text2);white-space:nowrap}
+.knappar.hoger{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.platshallare{border:1px dashed #CFCFC8;border-radius:16px;padding:18px 22px;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--dampad);background:transparent;font-size:15px}
+.platshallare b{color:var(--text)}
+.platshallare .lank{font-size:15px;font-weight:600}
+.sidhuvud{display:flex;justify-content:space-between;align-items:baseline;gap:8px 16px;flex-wrap:wrap}
+.sidhuvud h1{min-width:0;overflow-wrap:anywhere}
+.sidhuvud .lank{font-size:14px;color:var(--svag)}.sidhuvud .lank:hover:not([aria-disabled="true"]){color:var(--rod)}
+.sidhuvud .lank[aria-disabled="true"]{cursor:default;text-decoration:none}
+.bekrafta{display:flex;flex-direction:column;gap:12px;padding:16px 18px;border:1px solid var(--rod-kant);background:#FFFCFC;border-radius:12px}
+.bekrafta h3{font-family:var(--sans);font-size:16px}
 
 /* Uppstarten */
 .upp{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}

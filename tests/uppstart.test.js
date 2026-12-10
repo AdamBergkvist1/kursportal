@@ -432,3 +432,40 @@ test('byggVy: variant B, läget till vänster och det man kan göra till höger 
   assert.strictEqual(U.byggVy({ status: 'kör', kapitel: ['2.4'], steg: {} }, 'kor', null, { u }).titel, 'Avsnitt 2.4 byggs');
   assert.ok(!/\b(jag|mig)\b/i.test(JSON.stringify(U.byggVy(kor, 'kor', { poster: [{ typ: 'kapitel', nr: '4' }] }, { u }))), 'opersonlig ton');
 });
+
+// Ta bort kurs (kort 6.6/04, BESLUT 2026-12-09 frågorna 7–10)
+const radText = (r) => r.map((x) => x.chip || x.text).join('');
+test('taBortRad: en rad om vad som tas bort, chip för filerna, portalen finns kvar', () => {
+  const tom = { namn: '', filer: {}, lankar: {}, hoppat: {}, besokt: {}, installningar: { figur: 'platta', ledtrad: true, plan: true } };
+  assert.deepStrictEqual(U.taBortRad(tom, null), [], 'tom kurs: inget mer än rubriken');
+  assert.deepStrictEqual(U.taBortRad(Object.assign({}, tom, { namn: 'Analys' }), null), [], 'bara ett namn: står redan i rubriken');
+  const fil = (id, mb, extra) => Object.assign({ id, namn: id + '.pdf', storlek: mb * 1048576 }, extra || {});
+  const full = Object.assign({}, tom, { namn: 'Analys', tentadatum: '2027-01-14',
+    filer: { tentor: [fil('a', 10), fil('b', 11)], bok: [fil('c', 10, { delAv: 'd1' }), fil('d', 10, { delAv: 'd1' })] } });
+  const r = U.taBortRad(full, { status: 'klar', portal: 'https://claude.ai/artifact/x' });
+  assert.deepStrictEqual(r.filter((x) => x.chip).map((x) => x.chip), ['3 filer · 41,0 MB'], 'en delad PDF räknas som en fil, storleken är alla delar');
+  assert.strictEqual(radText(r), 'Svaren, 3 filer · 41,0 MB och byggets mellanresultat tas bort. Portalen finns kvar i Claude.');
+  assert.strictEqual(radText(U.taBortRad(Object.assign({}, full, { filer: {} }), null)), 'Svaren tas bort.');
+  assert.strictEqual(radText(U.taBortRad(Object.assign({}, tom, { namn: 'X', filer: { ovrigt: [fil('e', 1)] } }), null)), 'Svaren och 1 fil · 1,0 MB tas bort.', 'en fil: singular');
+  assert.strictEqual(radText(U.taBortRad(tom, { status: 'fel' })), 'Byggets mellanresultat tas bort.', 'bygge utan portal');
+  assert.ok(!/\b(jag|mig)\b/i.test(radText(r)), 'opersonlig ton');
+});
+
+test('byggPagar: startar, kör och väntar spärrar borttagningen', () => {
+  const nu = Date.parse('2026-12-10T12:00:00Z'), t = '2026-12-10T11:59:00Z';
+  assert.strictEqual(U.byggPagar(null, nu), false);
+  assert.strictEqual(U.byggPagar({ status: 'startar', startad: t }, nu), true);
+  assert.strictEqual(U.byggPagar({ status: 'kör', uppdaterad: t }, nu), true);
+  assert.strictEqual(U.byggPagar({ status: 'klar', ko_portal: ['3'] }, nu), true, 'väntar på portalens kö');
+  assert.strictEqual(U.byggPagar({ status: 'klar' }, nu), false);
+  assert.strictEqual(U.byggPagar({ status: 'fel' }, nu), false);
+  assert.strictEqual(U.byggPagar({ status: 'kör', uppdaterad: '2026-12-10T10:00:00Z' }, nu), false, 'tyst sedan länge: spärrar inte');
+});
+
+test('attRadera: bara märken äldre än RADERA_EFTER raderas vid laddning (andra flikar)', () => {
+  assert.strictEqual(U.RADERA_EFTER, 10 * 60000);
+  const nu = Date.parse('2026-12-10T12:00:00Z');
+  const k = { gammal: { borttagen: '2026-12-10T11:40:00Z' }, grans: { borttagen: '2026-12-10T11:50:00Z' }, farsk: { borttagen: '2026-12-10T11:58:00Z' }, vanlig: { namn: 'A' }, trasig: { borttagen: 'x' } };
+  assert.deepStrictEqual(U.attRadera(k, nu), ['gammal', 'grans', 'trasig'], 'ett märke som inte går att läsa räknas som gammalt');
+  assert.deepStrictEqual(U.attRadera({}, nu), []);
+});

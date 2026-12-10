@@ -430,7 +430,44 @@
     return tot + (tot === 1 ? ' fil: ' : ' filer: ') + delar.join(', ');
   }
 
-  var Uppstart = { gissaGrupp: gissaGrupp, HJUL: HJUL, hjulVinklar: hjulVinklar, hjulTraff: hjulTraff, hjulSektor: hjulSektor, sorteringsrad: sorteringsrad, STEG: STEG, BYGGSTEG: BYGGSTEG, BYGGORDNING: BYGGORDNING, uppskattning: uppskattning, klocka: klocka, kapitelLage: kapitelLage, paTur: paTur, byggVy: byggVy, koKapitel: koKapitel, byggVal: byggVal, videoRad: videoRad, delarRader: delarRader, tidText: tidText, byggLage: byggLage, GRUPPER: GRUPPER, MAXTEXT: MAXTEXT, MAX: MAX, filtyp: filtyp, delaPlan: delaPlan, storlek: storlek, lage: lage, sammanfattning: sammanfattning, kanBygga: kanBygga, DELAR: DELAR, delForSteg: delForSteg, delar: delar, fragor: fragor, bokFraga: bokFraga, slaIhopBocker: slaIhopBocker,
+  /* ---------- Ta bort kurs (kort 6.6/04, BESLUT 2026-12-09 frågorna 7–10) ---------- */
+  // Bygget startar, kör eller väntar på portalens kö: då är "Ta bort kursen" grått (bygget skriver sin status och
+  // sina mellanresultat medan det kör).
+  function byggPagar(b, nu, sett) { var l = byggLage(b, nu, sett); return l === 'startar' || l === 'kor' || l === 'vantar'; }
+  // Bekräftelsens enda rad, som delar [{text} | {chip}]: svaren, filerna (en delad PDF är en fil) och byggets
+  // mellanresultat tas bort; portalen finns kvar. Tom kurs (bara namn eller inget): [] och bara rubriken syns.
+  function taBortRad(k, b) {
+    k = k || {};
+    var svar = sammanfattning(k).some(function (x) { return x.id !== 'kurs' && x.lage === 'klart'; });
+    var sedda = {}, n = 0, bytes = 0;
+    GRUPPER.forEach(function (g) { ((k.filer || {})[g[0]] || []).forEach(function (f) {
+      bytes += f.storlek || 0; var nyckel = f.delAv && !f.ihop ? 'd:' + f.delAv : 'f:' + f.id;
+      if (!sedda[nyckel]) { sedda[nyckel] = 1; n++; }
+    }); });
+    var delar = [];
+    if (svar) delar.push({ text: 'svaren' });
+    if (n) delar.push({ chip: antal(n, 'fil', 'filer') + ' · ' + storlek(bytes) });
+    if (b && b.status) delar.push({ text: 'byggets mellanresultat' });
+    var ut = [];
+    delar.forEach(function (d, i) {
+      if (i) ut.push({ text: i === delar.length - 1 ? ' och ' : ', ' });
+      ut.push(i === 0 && d.text ? { text: d.text.charAt(0).toUpperCase() + d.text.slice(1) } : d);
+    });
+    if (ut.length) ut.push({ text: ' tas bort.' });
+    if (b && b.portal) ut.push({ text: (ut.length ? ' ' : '') + 'Portalen finns kvar i Claude.' });
+    return ut;
+  }
+  // Märket borttagen: <iso-tid> på kurser/<id>. Vid laddning raderas bara märken äldre än RADERA_EFTER, så att en
+  // annan flik som just tagit bort kursen (och visar Ångra) inte förlorar den. Ett oläsbart märke räknas som gammalt.
+  var RADERA_EFTER = 10 * 60000;
+  function attRadera(kurser, nu) {
+    return Object.keys(kurser || {}).filter(function (id) {
+      var m = (kurser[id] || {}).borttagen; if (!m) return false;
+      var t = Date.parse(m); return isNaN(t) || (nu || Date.now()) - t >= RADERA_EFTER;
+    });
+  }
+
+  var Uppstart = { byggPagar: byggPagar, taBortRad: taBortRad, RADERA_EFTER: RADERA_EFTER, attRadera: attRadera, gissaGrupp: gissaGrupp, HJUL: HJUL, hjulVinklar: hjulVinklar, hjulTraff: hjulTraff, hjulSektor: hjulSektor, sorteringsrad: sorteringsrad, STEG: STEG, BYGGSTEG: BYGGSTEG, BYGGORDNING: BYGGORDNING, uppskattning: uppskattning, klocka: klocka, kapitelLage: kapitelLage, paTur: paTur, byggVy: byggVy, koKapitel: koKapitel, byggVal: byggVal, videoRad: videoRad, delarRader: delarRader, tidText: tidText, byggLage: byggLage, GRUPPER: GRUPPER, MAXTEXT: MAXTEXT, MAX: MAX, filtyp: filtyp, delaPlan: delaPlan, storlek: storlek, lage: lage, sammanfattning: sammanfattning, kanBygga: kanBygga, DELAR: DELAR, delForSteg: delForSteg, delar: delar, fragor: fragor, bokFraga: bokFraga, slaIhopBocker: slaIhopBocker,
     videolankar: videolankar, giltigtDatum: giltigtDatum, kursJson: kursJson, nyttId: nyttId, dagarKvar: dagarKvar };
   if (typeof module !== 'undefined' && module.exports) module.exports = Uppstart; else root.Uppstart = Uppstart;
 })(this);

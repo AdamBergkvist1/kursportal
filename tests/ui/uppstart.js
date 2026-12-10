@@ -295,6 +295,205 @@ async function storPdf() {
   }
   kolla(await page.evaluate(async () => { location.hash = location.hash.replace(/\/[a-z]+$/, '/videor'); await new Promise((r) => setTimeout(r, 500)); return !!document.querySelector('#del-videor.oppen'); }), 'en länk till en del fäller ut den på telefon');
 
+  // Ta bort kurs (kort 6.6/04, BESLUT 2026-12-09 frågorna 7–10): egen flik med påhittade kurser i lagret
+  {
+    const MB = 1048576, t0 = Date.now(), iso = (ms) => new Date(t0 - ms).toISOString();
+    const lagerData = {
+      'kurser/diskret': { namn: 'Diskret matematik', kod: 'MA205', uppdaterad: '2026-12-09T12:00:00Z', filer: {} },
+      'kurser/analys': { namn: 'Analys i en variabel', kod: 'MA101', tentadatum: '2027-01-14', uppdaterad: '2026-12-09T11:00:00Z',
+        filer: { tentor: [{ id: 'f1', namn: 'tenta.pdf', storlek: 20 * MB }], bok: [{ id: 'f2', namn: 'bok.pdf', storlek: 11 * MB, delAv: 'b1' }, { id: 'f3', namn: 'bok.pdf', storlek: 10 * MB, delAv: 'b1' }] } },
+      'kurser/tom': { namn: '', uppdaterad: '2026-12-09T10:00:00Z', filer: {}, lankar: {}, hoppat: {}, besokt: {}, installningar: { figur: 'platta', ledtrad: true, plan: true } },
+      'kurser/gammal': { namn: 'Gammal', uppdaterad: '2026-12-01T10:00:00Z', borttagen: iso(20 * 60000), filer: { ovrigt: [{ id: 'g1', namn: 'x.pdf', storlek: MB }] } },
+      'kurser/farsk': { namn: 'Färsk', uppdaterad: '2026-12-02T10:00:00Z', borttagen: iso(60000), filer: {} },
+      'bygg/analys': { status: 'klar', uppdaterad: '2026-12-09T11:00:00Z', portal: 'https://claude.ai/artifact/portal-a' },
+      'bygg/analys/resultat/r1': { data: 1 }, 'bygg/analys/resultat/r2': { data: 2 }, 'byggko/analys': { poster: [] },
+      'bygg/diskret': { status: 'kör', del: 'grund', startad: iso(60000), uppdaterad: iso(30000), steg: {} },
+    };
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    await ctx.addInitScript((d) => { if (!sessionStorage.getItem('__lager')) sessionStorage.setItem('__lager', JSON.stringify(d)); }, lagerData);
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => sidfel.push('ta bort: ' + e)); await p.route(/fonts/, (r) => r.abort());
+    p.on('console', (m) => { if (m.type() === 'error' && !/fonts\.g|ERR_|Failed to load/.test(m.text())) sidfel.push('ta bort: ' + m.text()); });
+    const v = (ms) => p.waitForTimeout(ms);
+    const L = () => p.evaluate(() => JSON.parse(JSON.stringify(window.__lager)));
+    const rader = () => p.evaluate(() => window.__raderingar.slice());
+    const plats = () => p.$$eval('.kurser > *', (n) => n.map((x) => x.classList.contains('platshallare') ? 'rad:' + x.innerText.replace(/\s+/g, ' ').trim() : x.classList.contains('fraga') ? 'fraga' : x.querySelector('h2').textContent));
+    const fokus = () => p.evaluate(() => { const a = document.activeElement; return a ? (a.getAttribute('data-mer') ? 'mer:' + a.getAttribute('data-mer') : a.getAttribute('data-tabort') ? 'tabort:' + a.getAttribute('data-tabort') : a.getAttribute('data-angra') ? 'angra:' + a.getAttribute('data-angra') : a.hasAttribute('data-avbryt') ? 'avbryt' : a.textContent.trim()) : ''; });
+    await p.goto(bas); await v(600);
+    let l = await L(), r = await rader();
+    kolla(!l['kurser/gammal'] && r.includes('fil:g1') && r.indexOf('fil:g1') < r.indexOf('doc:kurser/gammal'), 'vid laddning: ett märke äldre än tio minuter raderas, filen före kursdokumentet');
+    kolla(l['kurser/farsk'] && l['kurser/farsk'].borttagen && !r.some((x) => /farsk/.test(x)), 'vid laddning: ett färskt märke (annan flik) raderas inte');
+    kolla(JSON.stringify(await plats()) === JSON.stringify(['Diskret matematik', 'Analys i en variabel', 'Ny kurs']), 'märkta kurser syns inte som kort (' + (await plats()).join(', ') + ')');
+    const mer = '[data-mer="analys"]';
+    kolla((await p.getAttribute(mer, 'aria-label')) === 'Fler val för Analys i en variabel' && (await p.getAttribute(mer, 'aria-haspopup')) === 'menu' && (await p.getAttribute(mer, 'aria-expanded')) === 'false', '⋯ med aria-label, aria-haspopup och aria-expanded');
+    await p.click(mer); await v(100);
+    kolla((await p.getAttribute(mer, 'aria-expanded')) === 'true' && (await p.innerText('.meny')).trim() === 'Ta bort kursen …' && (await fokus()) === 'tabort:analys', 'menyn öppnas med Ta bort kursen …, fokus i menyn');
+    await p.keyboard.press('Escape'); await v(100);
+    kolla(await p.$('.meny') === null && (await fokus()) === 'mer:analys' && (await p.getAttribute(mer, 'aria-expanded')) === 'false', 'Esc stänger menyn, fokus tillbaka på ⋯');
+    await p.click(mer); await v(100); await p.click('h1'); await v(100);
+    kolla(await p.$('.meny') === null, 'klick utanför stänger menyn');
+    await p.click('[data-mer="diskret"]'); await v(100);
+    kolla((await p.getAttribute('.meny button', 'aria-disabled')) === 'true' && /Ta bort kursen\s*Går när bygget är klart/.test(await p.innerText('.meny')) && await p.$('.meny [data-tabort]') === null, 'under bygge: valet grått (aria-disabled) med Går när bygget är klart');
+    kolla(await p.evaluate(() => document.activeElement === document.querySelector('.meny button')), 'under bygge: det gråa valet får fokus och läses upp');
+    await p.click('.meny button', { force: true }); await v(100);
+    kolla(await p.$('.meny') !== null && await p.$('.kurskort.fraga') === null, 'under bygge: klick på det gråa valet gör ingenting');
+    await p.keyboard.press('Escape'); await v(100);
+    await p.click(mer); await v(100); await p.click('.meny [data-tabort]'); await v(150);
+    kolla(JSON.stringify(await plats()) === JSON.stringify(['Diskret matematik', 'fraga', 'Ny kurs']) && (await p.innerText('.kurskort.fraga h2')) === 'Ta bort Analys i en variabel?', 'frågan ersätter kortet på samma plats');
+    kolla((await p.innerText('.kurskort.fraga .fragtext')) === 'Svaren, 2 filer · 41,0 MB och byggets mellanresultat tas bort. Portalen finns kvar i Claude.' && (await p.innerText('.fragtext .chip')) === '2 filer · 41,0 MB', 'en rad: svaren, filerna som chip, mellanresultaten och portalen (' + await p.innerText('.kurskort.fraga .fragtext') + ')');
+    kolla(await p.$('.kurskort.fraga input') === null && (await p.$$eval('.kurskort.fraga button', (n) => n.map((x) => x.className + ':' + x.textContent))).join('|') === 'knapp sek liten:Avbryt|knapp farlig liten:Ta bort' && (await fokus()) === 'avbryt', 'inget att skriva in; Avbryt och den röda Ta bort, fokus på Avbryt');
+    await p.click('[data-avbryt]'); await v(100);
+    kolla(JSON.stringify(await plats()) === JSON.stringify(['Diskret matematik', 'Analys i en variabel', 'Ny kurs']) && (await fokus()) === 'mer:analys', 'Avbryt: kortet tillbaka, fokus på ⋯');
+    await p.click('[data-mer="tom"]'); await v(100); await p.click('.meny [data-tabort]'); await v(100);
+    kolla((await p.innerText('.kurskort.fraga h2')) === 'Ta bort Ny kurs?' && await p.$('.kurskort.fraga .fragtext') === null, 'tom kurs: bara rubriken');
+    await p.keyboard.press('Escape'); await v(100);
+    kolla(await p.$('.kurskort.fraga') === null && (await fokus()) === 'mer:tom', 'Esc stänger frågan, fokus på ⋯');
+    if (process.env.SKARMBILD) { await p.click(mer); await v(100); await p.click('.meny [data-tabort]'); await v(100); await p.screenshot({ path: process.env.SKARMBILD + '-tabort-fraga.png' }); await p.keyboard.press('Escape'); }
+    const upp0 = (await L())['kurser/analys'].uppdaterad, n0 = (await rader()).length;
+    await p.click(mer); await v(100); await p.click('.meny [data-tabort]'); await v(100); await p.click('[data-bekrafta="analys"]'); await v(300);
+    l = await L();
+    kolla(JSON.stringify(await plats()) === JSON.stringify(['Diskret matematik', 'rad:Analys i en variabel är borttagen · Ångra', 'Ny kurs']) && await p.$('.platshallare[role="status"]') !== null && (await fokus()) === 'angra:analys', 'Ta bort: raden med Ångra där kursen låg, fokus på Ångra (' + (await plats()).join(', ') + ' / ' + await fokus() + ')');
+    kolla(l['kurser/analys'] && l['kurser/analys'].borttagen && l['kurser/analys'].uppdaterad === upp0 && (await rader()).length === n0, 'märket sparas utan att uppdaterad ändras; inget raderat än');
+    await p.click('[data-angra="analys"]'); await v(300);
+    l = await L();
+    kolla(JSON.stringify(await plats()) === JSON.stringify(['Diskret matematik', 'Analys i en variabel', 'Ny kurs']) && !('borttagen' in l['kurser/analys']) && l['kurser/analys'].uppdaterad === upp0 && (await fokus()) === 'mer:analys', 'Ångra: kortet tillbaka på samma plats, märket borta, uppdaterad oförändrad');
+    await p.click(mer); await v(100); await p.click('.meny [data-tabort]'); await v(100); await p.click('[data-bekrafta="analys"]'); await v(300);
+    await p.click('.kurskort a[href^="#k-diskret"]'); await v(500);
+    l = await L(); r = (await rader()).filter((x) => /analys|fil:f/.test(x));
+    kolla(JSON.stringify(r) === JSON.stringify(['doc:bygg/analys/resultat/r1', 'doc:bygg/analys/resultat/r2', 'doc:bygg/analys', 'doc:byggko/analys', 'fil:f1', 'fil:f2', 'fil:f3', 'doc:kurser/analys']), 'en annan kurs öppnas: allt raderas i ordning, kursdokumentet sist (' + r.join(', ') + ')');
+    kolla(!Object.keys(l).some((x) => /analys/.test(x)), 'inget kvar av kursen i databasen');
+    // kursens sida: länken i sidhuvudet, grå under bygge och live när bygget blir klart
+    kolla((await p.getAttribute('.sidhuvud .lank', 'aria-disabled')) === 'true' && (await p.innerText('.sidhuvud .lank')) === 'Ta bort kursen · går när bygget är klart' && await p.$('.sidhuvud h1') !== null, 'kursens sida under bygge: länken grå med skälet');
+    await p.evaluate(() => window.__skriv('bygg/diskret', { status: 'klar', del: 'grund', uppdaterad: new Date().toISOString(), steg: {}, portal: 'https://claude.ai/artifact/portal-d' })); await v(300);
+    kolla((await p.getAttribute('.sidhuvud .lank', 'aria-disabled')) === null && (await p.innerText('.sidhuvud .lank')) === 'Ta bort kursen', 'länken går när bygget blir klart, utan omladdning');
+    await p.evaluate(() => { location.hash = '#k-tom'; }); await v(400);
+    await p.click('.sidhuvud [data-tabort]'); await v(150);
+    kolla(await p.$('.sidhuvud + .bekrafta') !== null && (await p.innerText('.bekrafta h3')) === 'Ta bort Ny kurs?' && await p.$('.bekrafta .fragtext') === null && (await fokus()) === 'avbryt', 'kursens sida: frågan under sidhuvudet, tom kurs bara rubriken');
+    await p.keyboard.press('Escape'); await v(100);
+    kolla(await p.$('.bekrafta') === null && (await fokus()) === 'tabort:tom', 'Esc: frågan stängs, fokus på länken');
+    await p.click('.sidhuvud [data-tabort]'); await v(100); await p.click('[data-bekrafta="tom"]'); await v(500);
+    kolla(/^#?$/.test(await p.evaluate(() => location.hash)) && (await plats()).includes('rad:Ny kurs är borttagen · Ångra') && (await fokus()) === 'angra:tom', 'Ta bort på kursens sida: till listan med raden, fokus på Ångra');
+    await p.evaluate(() => { location.hash = '#k-tom'; }); await v(300);
+    kolla(/Kursen finns inte\./.test(await p.innerText('#main')) && await p.$('#main a[href="#"]') !== null, '#k-<id> för en borttagen kurs: Kursen finns inte. med Till Mina kurser');
+    await p.evaluate(() => { location.hash = '#k-farsk'; }); await v(300);
+    kolla(/Kursen finns inte\./.test(await p.innerText('#main')) && /Till Mina kurser/.test(await p.innerText('#main')), '#k-<id> för en kurs märkt i en annan flik: Kursen finns inte.');
+    kolla(!(await L())['kurser/tom'], 'att öppna en kurs raderar den borttagna');
+    // Ångra när kursen redan är borta (raderad i en annan flik utan att listan hunnit få veta)
+    await p.evaluate(() => { location.hash = '#'; }); await v(300);
+    await p.click('[data-mer="diskret"]'); await v(100); await p.click('.meny [data-tabort]'); await v(100);
+    kolla((await p.innerText('.fragtext')) === 'Byggets mellanresultat tas bort. Portalen finns kvar i Claude.', 'byggd kurs utan svar: mellanresultaten och portalen (' + await p.innerText('.fragtext') + ')');
+    await p.click('[data-bekrafta="diskret"]'); await v(300);
+    await p.evaluate(() => { delete window.__lager['kurser/diskret']; });
+    await p.click('[data-angra="diskret"]'); await v(300);
+    kolla(/Kursen är redan borttagen\./.test(await p.innerText('.fel')) && await p.$('.platshallare') === null, 'Ångra när kursen redan är borta: felet och raden försvinner');
+    // telefon: menyn och frågan går inte utanför
+    await p.evaluate(() => { location.hash = '#'; }); await p.setViewportSize({ width: 390, height: 844 }); await v(300);
+    await p.click('[data-ny]'); await v(400); await p.fill('#namn', 'Telefon');
+    await p.waitForFunction(() => Object.values(window.__lager).some((x) => x && x.namn === 'Telefon'));
+    kolla((await p.getAttribute('.sidhuvud .lank', 'aria-disabled')) === null && await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth) <= 1, 'telefon: sidhuvudet med länken ryms');
+    await p.evaluate(() => { location.hash = '#'; }); await v(300);
+    const telId = await p.evaluate(() => Object.keys(window.__lager).find((x) => /^kurser\//.test(x) && window.__lager[x].namn === 'Telefon').split('/')[1]);
+    await p.click('[data-mer="' + telId + '"]'); await v(100);
+    const mr = await (await p.$('.meny')).boundingBox();
+    kolla(mr.x >= 0 && mr.x + mr.width <= 390 && await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth) <= 1, 'telefon: menyn ryms');
+    await p.click('.meny [data-tabort]'); await v(100);
+    kolla(await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth) <= 1, 'telefon: frågan ryms');
+    await ctx.close();
+  }
+
+  // ta bort kurs: felvägar och säkerhetsvakter (granskningen av kort 6.6/04), i en egen flik med en låtsas-db som kan fela
+  {
+    const nuIso = () => new Date().toISOString();
+    const kurs = (namn, upp) => ({ namn, kod: 'X1', uppdaterad: '2026-12-09T' + upp + ':00:00Z', filer: {} });
+    const lagerData = {
+      'kurser/a': kurs('Alfa', '12'), 'kurser/b': kurs('Beta', '11'), 'kurser/c': kurs('Gamma', '10'), 'kurser/d': kurs('Delta', '09'),
+      'kurser/e': kurs('Epsilon', '08'), 'kurser/f': kurs('Zeta', '07'),
+      'bygg/e': { status: 'klar', uppdaterad: '2026-12-09T08:00:00Z' }, 'bygg/e/resultat/r1': { data: 1 }, 'bygg/f': { status: 'klar', uppdaterad: '2026-12-09T07:00:00Z' },
+    };
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    await ctx.addInitScript((d) => { if (!sessionStorage.getItem('__lager')) sessionStorage.setItem('__lager', JSON.stringify(d)); }, lagerData);
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => sidfel.push('ta bort, fel: ' + e)); await p.route(/fonts/, (r) => r.abort());
+    p.on('console', (m) => { if (m.type() === 'error' && !/fonts\.g|ERR_|Failed to load/.test(m.text())) sidfel.push('ta bort, fel: ' + m.text()); });
+    const vanta = (ms) => p.waitForTimeout(ms);
+    const L = () => p.evaluate(() => JSON.parse(JSON.stringify(window.__lager)));
+    const K = async (id) => (await L())['kurser/' + id] || {};
+    const rader = (id) => p.evaluate((id) => window.__raderingar.filter((x) => x.indexOf('/' + id) >= 0), id);
+    const kort = () => p.$$eval('.kurser > *', (n) => n.map((x) => x.classList.contains('platshallare') ? 'rad:' + x.querySelector('b').textContent : x.querySelector('h2').textContent));
+    // väntar högst 3 s och kastar inte: uteblir det väntade faller kontrollen efter i stället för hela provet
+    const tills = (f, arg) => p.waitForFunction(f, arg, { timeout: 3000 }).then(() => true, () => false);
+    const merk = (id) => tills((id) => window.__lager['kurser/' + id] && window.__lager['kurser/' + id].borttagen, id);
+    const fraga = async (id) => { if (!await p.$('[data-mer="' + id + '"]')) return; await p.click('[data-mer="' + id + '"]'); await p.click('.meny [data-tabort]'); };
+    const tabort = async (id) => { await fraga(id); const k = '[data-bekrafta="' + id + '"]'; if (await p.$(k)) { await p.click(k, { timeout: 3000 }).catch(() => {}); await merk(id); } };
+    const fel = (re) => tills((k) => [...document.querySelectorAll('.fel')].some((e) => new RegExp(k).test(e.textContent)), re.source);
+    await p.goto(bas); await p.waitForSelector('.kurser');
+    // låtsas-db:n kan fela: set för en väg (__setFel), delete saknas (__utanDelete), collection().get() saknas (__utanGet)
+    await p.evaluate(() => {
+      const d = window.__db, doc0 = d.doc, col0 = d.collection;
+      d.doc = (x) => { const r = doc0(x); if (window.__setFel === x) r.set = () => Promise.reject(new Error('set')); if (window.__utanDelete) delete r.delete; return r; };
+      d.collection = (c) => { const r = col0(c); if (window.__utanGet && /\/resultat$/.test(c)) delete r.get; return r; };
+    });
+    // Ångra misslyckas: raden med Ångra står kvar och märket finns kvar; ingen kurs som ser återställd ut
+    await tabort('a');
+    await p.evaluate(() => { window.__setFel = 'kurser/a'; });
+    await p.click('[data-angra="a"]', { timeout: 3000 }).catch(() => {}); const angrafel = await fel(/Det gick inte att ångra/);
+    kolla(angrafel && (await kort())[0] === 'rad:Alfa' && await p.$('[data-angra="a"]') !== null && (await K('a')).borttagen, 'misslyckad Ångra: raden med Ångra står kvar och märket finns kvar (' + (await kort()).join(', ') + ')');
+    await p.evaluate(() => { window.__setFel = null; });
+    await p.click('[data-angra="a"]', { timeout: 3000 }).catch(() => {}); await tills(() => !(window.__lager['kurser/a'] || {}).borttagen);
+    await tills(() => document.querySelector('.kurskort [data-mer="a"]'));
+    kolla((await kort())[0] === 'Alfa', 'Ångra igen efter felet: kortet tillbaka');
+    // märkningen misslyckas: kortet tillbaka, inget märke
+    await p.evaluate(() => { window.__setFel = 'kurser/a'; });
+    await fraga('a'); await p.click('[data-bekrafta="a"]', { timeout: 3000 }).catch(() => {}); const sagt = await fel(/Kursen kunde inte tas bort/);
+    await tills(() => document.querySelector('.kurskort [data-mer="a"]'));
+    kolla(sagt && (await kort())[0] === 'Alfa' && !(await K('a')).borttagen, 'misslyckad märkning: kortet tillbaka och inget märke i databasen');
+    await p.evaluate(() => { window.__setFel = null; });
+    // ett bygge startar mellan frågan och Ta bort: felet och inget märke
+    await fraga('b');
+    await p.evaluate((t) => window.__skriv('bygg/b', { status: 'startar', startad: t, uppdaterad: t }), nuIso()); await vanta(50);
+    await p.click('[data-bekrafta="b"]', { timeout: 3000 }).catch(() => {}); const byggfel = await fel(/går att ta bort när bygget är klart/);
+    kolla(byggfel && !(await K('b')).borttagen && (await kort()).includes('Beta'), 'bygget startar mellan frågan och klicket: felet, inget märke');
+    await p.evaluate(() => window.__skriv('bygg/b', { status: 'klar', uppdaterad: '2026-12-09T11:00:00Z' })); await vanta(50);
+    // en äldre skrivning utan märket (eller Ångra i en annan flik): raden står kvar, och raderingen avbryts
+    await tabort('c');
+    await p.evaluate(() => { const x = JSON.parse(JSON.stringify(window.__lager['kurser/c'])); delete x.borttagen; return window.__skriv('kurser/c', x); }); await vanta(50);
+    kolla((await kort()).includes('rad:Gamma'), 'en skrivning utan märket ritar inte tillbaka kortet: raden med Ångra står kvar');
+    await p.evaluate(() => { location.hash = '#k-a'; }); await vanta(200);
+    kolla((await L())['kurser/c'] && !(await rader('c')).length, 'märket borta i databasen: kursen raderas inte');
+    // ett bygge startar efter märkningen: ingenting raderas och märket ligger kvar
+    await p.evaluate(() => { location.hash = '#'; }); await p.waitForSelector('.kurser');
+    await tabort('d');
+    await p.evaluate((t) => window.__skriv('bygg/d', { status: 'kör', startad: t, uppdaterad: t, steg: {} }), nuIso()); await vanta(50);
+    await p.evaluate(() => { location.hash = '#k-a'; }); await vanta(200);
+    kolla((await K('d')).borttagen && (await L())['bygg/d'] && !(await rader('d')).length, 'pågående bygge: ingenting raderas, märket ligger kvar');
+    // Ny kurs raderar den borttagna
+    await p.evaluate(() => { location.hash = '#'; }); await p.waitForSelector('.kurser');
+    await tabort('b');
+    await p.click('.topp [data-ny]'); await tills(() => !window.__lager['kurser/b']);
+    kolla(!(await L())['bygg/b'] && (await rader('b')).slice(-1)[0] === 'doc:kurser/b', 'Ny kurs: den borttagna kursen raderas');
+    // en ny bekräftelse raderar den borttagna
+    await p.evaluate(() => { location.hash = '#'; }); await p.waitForSelector('.kurser');
+    await tabort('a');
+    await fraga('e'); await tills(() => !window.__lager['kurser/a']);
+    kolla((await rader('a')).join() === 'doc:kurser/a', 'en ny bekräftelse: den borttagna kursen raderas');
+    await p.keyboard.press('Escape');
+    // collection().get() saknas: ingenting raderas (inte heller bygg/<id>), märket ligger kvar
+    await p.evaluate(() => { window.__utanGet = true; });
+    await tabort('e');
+    await fraga('f'); await vanta(200);
+    let l = await L();
+    kolla((l['kurser/e'] || {}).borttagen && l['bygg/e'] && l['bygg/e/resultat/r1'] && !(await rader('e')).length, 'utan collection().get(): ingenting raderas och märket ligger kvar');
+    await p.keyboard.press('Escape');
+    await p.evaluate(() => { window.__utanGet = false; window.__utanDelete = true; });
+    // delete saknas: ingenting raderas, märket ligger kvar
+    await tabort('f');
+    const annan = await p.$eval('.kurskort [data-mer]', (b) => b.getAttribute('data-mer')).catch(() => '');
+    await fraga(annan); await vanta(200);
+    l = await L();
+    kolla((l['kurser/f'] || {}).borttagen && l['bygg/f'] && !(await rader('f')).length && !(await p.evaluate(() => window.__borttaget.length)), 'utan delete: ingenting raderas och märket ligger kvar');
+    await ctx.close();
+  }
+
   // utan claude
   const p2 = await browser.newPage(); p2.on('pageerror', (e) => sidfel.push('utan claude: ' + e)); await p2.route(/fonts/, (r) => r.abort());
   await p2.goto(bas + 'ren'); await p2.waitForTimeout(500);
