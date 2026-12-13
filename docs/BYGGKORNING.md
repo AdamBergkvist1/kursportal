@@ -120,6 +120,12 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
   Saknas något: `pip install --break-system-packages <paket>`.
 - **Statusdokumentet** (den enda läsningen, se Status i Mina kurser): `ArtifactData` `get` `bygg/<kurs>` i Mina kurser,
   direkt efter verktygskontrollen. Ur det behövs `portal` här och versionen till Status 1.
+- **Startstatus** (kort 6.6/06 (c)), direkt efter läsningen: `python3 ~/motor/bygg/grund.py start-status '<statusens data,
+  eller null>' '<indata som JSON>' <nu, ISO>`. Skriver kommandot ett JSON-objekt (inte `null`): skriv det som en
+  `update` av `bygg/<kurs>` i Mina kurser (med versionen; använd den nya versionen till Status 1). Det gäller ett bygge
+  som startats från portalen eller kön: Mina kurser visar då "startar" och ingen Bygg-knapp. Ett bygge från Mina kurser
+  har redan status `startar` och ger `null`. Står statusen på `kör` skrivs den över (ett bygge i taget; en avbruten
+  körning lämnar `kör`). Går det inte: notera det och skriv det i Status 1:s logg.
 - **Kön i portalen** (uppgiftskort 6.6/01, flyttad hit före filhämtningen i 6.6/03, BESLUT 2026-12-01), bara när
   statusdokumentet har `portal` och indata har `kapitel` eller `avsnitt`: `ArtifactData` `get` `portal/byggko` i portalen, sedan
   `python3 ~/motor/bygg/grund.py ko-start '<kön som JSON, eller null>' '<indata som JSON>'`. En rad: `{"ko", "skriv"}`.

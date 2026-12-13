@@ -686,6 +686,18 @@ class Byggko(unittest.TestCase):
         self.assertEqual(ko, {'poster': [b], 'pagar': None, 'pausad': True, 'fel': a})
         self.assertEqual(grund.ko_efter(ko, None, True), (ko, None), 'pausad kö: inget startas')
 
+    def test_lyckat_bygge_slapper_pausad_ko(self):
+        """Kort 6.6/06 (b): ett lyckat bygge (t.ex. från Mina kurser) medan kön är pausad efter ett fel släpper kön."""
+        a, b, k3 = {'typ': 'avsnitt', 'nr': '2.2'}, {'typ': 'avsnitt', 'nr': '2.3'}, {'typ': 'kapitel', 'nr': '3'}
+        pausad = {'poster': [b], 'pagar': dict(k3, kalla='mina-kurser'), 'pausad': True, 'fel': a}
+        ko, nasta = grund.ko_efter(pausad, k3, True)
+        self.assertEqual(nasta, b, 'nästa i kön startar')
+        self.assertEqual(ko, {'poster': [], 'pagar': b, 'pausad': False, 'fel': None})
+        ko, nasta = grund.ko_efter({'poster': [], 'pagar': a, 'pausad': True, 'fel': a}, a, True)
+        self.assertEqual((ko, nasta), ({'poster': [], 'pagar': None, 'pausad': False, 'fel': None}, None), 'samma post lyckades nu')
+        ko, nasta = grund.ko_efter(pausad, k3, False)
+        self.assertEqual((ko['pausad'], ko['fel'], nasta), (True, k3, None), 'ett nytt fel pausar som förut')
+
     def test_tom_eller_saknad_ko(self):
         self.assertEqual(grund.ko_efter(None, None, True), ({'poster': [], 'pagar': None, 'pausad': False, 'fel': None}, None))
 
@@ -762,6 +774,41 @@ class KoPortal(unittest.TestCase):
                             capture_output=True, text=True, check=True).stdout
         r = json.loads(ut)
         self.assertEqual((r['starta'], r['ko_portal']), (k3, [k3]))
+
+
+class StartStatus(unittest.TestCase):
+    """Kort 6.6/06 (c): körningen skriver status startar i Mina kurser direkt när bygget inte startades där."""
+    nu = '2026-12-13T01:00:00Z'
+
+    def test_fran_portalen(self):
+        fore = {'status': 'klar', 'del': 'grund', 'steg': {'motor': {'lage': 'klar'}}, 'logg': [{'t': 'x', 'text': 'gammal'}],
+                'portal': 'https://p', 'delar': {'kapitel': [1, 3]}, 'ko_portal': [{'typ': 'kapitel', 'nr': '2'}], 'sammanfattning': 's'}
+        u = grund.start_status(fore, {'del': 'grund', 'kapitel': ['2']}, self.nu)
+        self.assertEqual(u['status'], 'startar')
+        self.assertEqual((u['startad'], u['uppdaterad'], u['steg'], u['kapitel'], u['del']), (self.nu, self.nu, {}, ['2'], 'grund'))
+        self.assertEqual((u['fel'], u['sammanfattning'], u['ko_portal']), (None, None, None))
+        self.assertEqual(u['logg'][-1], {'t': self.nu, 'text': 'Bygget startat.'})
+        self.assertEqual(u['logg'][0]['text'], 'gammal', 'loggen behålls')
+        for k in ('portal', 'delar'):
+            self.assertNotIn(k, u, 'update rör bara byggets fält')
+
+    def test_avsnitt(self):
+        u = grund.start_status({'status': 'fel'}, {'del': 'grund', 'avsnitt': ['2.3']}, self.nu)
+        self.assertEqual((u['status'], u['kapitel']), ('startar', ['2.3']), 'Mina kurser visar 2.3 som avsnitt')
+        u = grund.start_status({'status': 'klar'}, {'del': 'grund', 'kapitel': ['2', '3']}, self.nu)
+        self.assertEqual(u['kapitel'], ['2', '3'], 'alla kapitel, som Mina kurser skriver dem')
+
+    def test_startad_fran_mina_kurser(self):
+        self.assertIsNone(grund.start_status({'status': 'startar'}, {'del': 'grund', 'kapitel': ['2']}, self.nu), 'Mina kurser skrev redan startar')
+
+    def test_utan_status_eller_post(self):
+        self.assertIsNone(grund.start_status(None, {'del': 'grund', 'kapitel': ['2']}, self.nu), 'ingen kurs att skriva till')
+        self.assertIsNone(grund.start_status({'status': 'klar'}, {'del': 'videor', 'kapitel': ['2']}, self.nu), 'videosöket har egen status')
+        self.assertIsNone(grund.start_status({'status': 'klar'}, {'del': 'grund'}, self.nu), 'hela grundbygget startas bara i Mina kurser')
+
+    def test_lang_logg_kortas(self):
+        u = grund.start_status({'status': 'klar', 'logg': [{'t': str(i), 'text': 'x'} for i in range(70)]}, {'del': 'grund', 'kapitel': ['2']}, self.nu)
+        self.assertEqual(len(u['logg']), 40, 'BYGGKORNING: högst 40 rader')
 
 
 class ByggkoMinaKurser(unittest.TestCase):

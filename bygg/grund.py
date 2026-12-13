@@ -692,6 +692,8 @@ def ko_efter(ko, klar_post, lyckades, fler=None):
         if not lyckades:
             k['pausad'], k['fel'] = True, klar_post
             return k, None
+        # ett lyckat bygge släpper en kö som pausats efter ett fel (kort 6.6/06 (b))
+        k['pausad'], k['fel'] = False, None
     if k['pagar'] or k['pausad'] or not k['poster']:
         return k, None
     nasta = k['poster'].pop(0)
@@ -713,6 +715,19 @@ def ko_start(ko, indata):
     k['poster'] = [p for p in k['poster'] if (p.get('typ'), str(p.get('nr'))) != nyckel]
     k['pagar'] = dict(post, kalla='mina-kurser')
     return k, True
+
+
+def start_status(status, indata, nu):
+    """Status startar i Mina kurser för ett bygge från portalen eller kön (kort 6.6/06 (c), BYGGKORNING steg 1).
+    Ger fälten till en update, eller None (redan startar, ingen status, inget kapitel eller avsnitt, videosök).
+    kapitel som Mina kurser skriver det: indatas kapitel, eller avsnittet ('2.3' visas som avsnitt)."""
+    post = indata_post(indata)
+    if not status or status.get('status') == 'startar' or post is None or indata.get('del', 'grund') != 'grund':
+        return None
+    logg = list(status.get('logg') or []) + [{'t': nu, 'text': 'Bygget startat.'}]
+    return {'status': 'startar', 'del': 'grund', 'startad': nu, 'uppdaterad': nu,
+            'kapitel': [str(k) for k in indata.get('kapitel') or [post['nr']]], 'steg': {}, 'logg': logg[-40:],
+            'fel': None, 'sammanfattning': None, 'videoforslag': None, 'ko_portal': None}
 
 
 def ko_portal(ko):
@@ -1619,6 +1634,10 @@ if __name__ == '__main__':
         ko, nasta = ko_efter(json.loads(sys.argv[2]), indata_post(json.loads(sys.argv[3])), sys.argv[4] == 'ok',
                              fler=json.loads(sys.argv[5]) if len(sys.argv) == 6 else None)
         print(json.dumps({'ko': ko, 'starta': nasta, 'ko_portal': ko_portal(ko)}, ensure_ascii=False))
+        sys.exit(0)
+    if sys.argv[1:2] == ['start-status'] and len(sys.argv) == 5:
+        # start-status <statusdokumentet som JSON, eller null> <indata som JSON> <nu>: fälten till en update, eller null
+        print(json.dumps(start_status(json.loads(sys.argv[2]), json.loads(sys.argv[3]), sys.argv[4]), ensure_ascii=False))
         sys.exit(0)
     if sys.argv[1:2] == ['ko-start'] and len(sys.argv) == 4:
         # ko-start <kö som JSON, eller null> <indata som JSON>: pagar för ett bygge från Mina kurser (BYGGKORNING steg 2)

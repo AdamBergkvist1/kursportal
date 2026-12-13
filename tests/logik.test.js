@@ -684,6 +684,15 @@ test('byggNotis: nya avsnitt, helt kapitel, fel', () => {
   const n2 = L.byggNotis(I, fore, { kapitel: [2, 2], klar: true });
   const antal = ['2.1', '2.2', '2.3'].reduce((s, n) => s + I.uppgifterIAvsnitt(n).length, 0);
   assert.deepStrictEqual(n2, { typ: 'klar', text: 'Kapitel 2 är inläst · ' + antal + ' uppgifter', mal: '#kap-2' });
+  // Kort 6.6/06 (d): det sista avsnittet gör kapitlet komplett
+  const n3 = L.byggNotis(I, { kapitel: [1, 2], avsnitt: ['2.1', '2.2'] }, { kapitel: [1, 2], avsnitt: ['2.1', '2.2', '2.3'] });
+  assert.deepStrictEqual(n3, n2, 'sista avsnittet gör kapitlet komplett: kapitlet, med kapitlets alla uppgifter');
+  assert.deepStrictEqual(L.byggNotis(I, { kapitel: [1, 2], avsnitt: ['2.1'] }, { kapitel: [2, 2], avsnitt: ['2.1', '2.2', '2.3'] }), n2, 'två avsnitt som gör kapitlet komplett');
+  const n5 = L.byggNotis(I, { kapitel: [1, 2], avsnitt: ['2.1'] }, { kapitel: [1, 2], avsnitt: ['2.1', '2.3'] });
+  assert.strictEqual(n5.mal, '#a-2.3', 'kapitlet inte komplett: avsnittet');
+  assert.ok(/^Avsnitt 2\.3 är inläst/.test(n5.text));
+  const n6 = L.byggNotis(I, { kapitel: [0, 2], avsnitt: ['1.1', '2.1', '2.2'] }, { kapitel: [1, 2], avsnitt: ['1.1', '1.2', '2.1', '2.2', '2.3'] });
+  assert.ok(/^Avsnitt 1\.2, 2\.3 är inlästa/.test(n6.text), 'nya avsnitt i två kapitel: avsnitten');
   assert.strictEqual(L.byggNotis(I, fore, fore), null, 'inget nytt');
   assert.strictEqual(L.byggNotis(I, null, null), null);
   const nf = L.byggNotis(I, fore, fore, null, { poster: [], pausad: true, fel: { typ: 'avsnitt', nr: '2.2' } });

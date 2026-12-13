@@ -127,6 +127,18 @@ const LATSAS = latsas();
   await satt('portal/byggko', { poster: [{ typ: 'avsnitt', nr: '2.3' }], pagar: null, pausad: false, fel: null }); await page.waitForTimeout(200);
   ban = await page.evaluate(() => window.__anrop[window.__anrop.length - 1]); bpl = JSON.parse(ban.input.text);
   kolla((await page.evaluate(() => window.__anrop.length)) === n0 + 1 && JSON.stringify(bpl.avsnitt) === '["2.3"]' && JSON.stringify((await ko()).pagar) === JSON.stringify({ typ: 'avsnitt', nr: '2.3' }) && (await ko()).poster.length === 0, 'portalen startar nästa i kön själv när inget pågår');
+  // det sista avsnittet gör kapitlet komplett: notisen säger kapitlet (kort 6.6/06 (d))
+  // stäng förra notisen före varje steg, så att den nya syns ensam (bild 1280 px med SKARMBILD_NOTIS=<fil>)
+  await page.click('[data-bstang]').catch(() => {});
+  await satt('portal/byggko', KOTOM);
+  await satt('innehall/status', { klar: false, kapitel: [1, 2], tentor: [1, 2], blad: [0, 0], avsnitt: ['2.1', '2.2'] }); await page.waitForTimeout(200);
+  await page.click('[data-bstang]').catch(() => {});
+  await gaTill('#kap-1');
+  await satt('innehall/status', { klar: false, kapitel: [2, 2], tentor: [1, 2], blad: [0, 0], avsnitt: ['2.1', '2.2', '2.3'] }); await page.waitForTimeout(200);
+  kolla(/^Kapitel 2 är inläst · \d+ uppgifter/.test(await horn()) && await page.$('.bnotis.klar') !== null, 'grön notis: kapitel 2 är inläst när sista avsnittet kommer');
+  if (process.env.SKARMBILD_NOTIS) await page.screenshot({ path: process.env.SKARMBILD_NOTIS });
+  await page.click('[data-bvisa]'); await page.waitForTimeout(150);
+  kolla((await page.evaluate(() => location.hash)) === '#kap-2', 'Visa går till kapitlet');
   kolla(sidfel.length === 0, 'inga sidfel i avsnittsbygget: ' + sidfel.join(' | '));
   await satt('portal/byggko', KOTOM);
   await satt('innehall/status', { klar: false, kapitel: [1, 2], tentor: [1, 2], blad: [0, 0] }); await page.waitForTimeout(150);

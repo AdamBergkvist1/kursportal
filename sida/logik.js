@@ -360,8 +360,12 @@
     var f = inlasta(I, fore), e = inlasta(I, efter), nya = I.avsnittOrdning.filter(function (nr) { return e[nr] && !f[nr]; });
     if (!nya.length) return null;
     var antal = nya.reduce(function (s, nr) { return s + I.uppgifterIAvsnitt(nr).length; }, 0), upp = antal + (antal === 1 ? ' uppgift' : ' uppgifter');
+    // Kapitlet när de nya avsnitten gör det komplett, med kapitlets alla uppgifter (kort 6.6/06).
     var kap = String(I.avsnitt[nya[0]].kapitel.nr), helt = I.kapitel.filter(function (k) { return String(k.nr) === kap; })[0];
-    if (helt && nya.length === helt.avsnitt.length && nya.every(function (nr) { return String(I.avsnitt[nr].kapitel.nr) === kap; })) return { typ: 'klar', text: 'Kapitel ' + kap + ' är inläst · ' + upp, mal: '#kap-' + kap };
+    if (helt && !kapitelOlast(I, efter, kap) && nya.every(function (nr) { return String(I.avsnitt[nr].kapitel.nr) === kap; })) {
+      var alla = helt.avsnitt.reduce(function (s, a) { return s + I.uppgifterIAvsnitt(a.nr).length; }, 0);
+      return { typ: 'klar', text: 'Kapitel ' + kap + ' är inläst · ' + alla + (alla === 1 ? ' uppgift' : ' uppgifter'), mal: '#kap-' + kap };
+    }
     if (nya.length === 1) return { typ: 'klar', text: 'Avsnitt ' + nya[0] + ' är inläst · ' + upp, mal: '#a-' + nya[0] };
     return { typ: 'klar', text: 'Avsnitt ' + nya.join(', ') + ' är inlästa · ' + upp, mal: '#a-' + nya[0] };
   }
