@@ -494,7 +494,7 @@
         var n = r.delar.length;
         return r.delar.reduce(function (pr, d, i) { return pr.then(function (acc) { p.text = 'Laddar upp del ' + (i + 1) + ' av ' + n + ' …'; rita();
           return upp(new Blob([d.bytes], { type: 'application/pdf' }), fil.name, 's. ' + (d.fran + 1) + '–' + (d.till + 1)).then(function (x) {
-            if (i === 0 && r.struktur) { x.bokmarken = r.struktur.bokmarken; x.sidnummer = r.struktur.sidnummer; }
+            if (i === 0 && r.struktur) { x.bokmarken = r.struktur.bokmarken; x.sidnummer = r.struktur.sidnummer; x.toppar = r.struktur.toppar || []; }
             return acc.concat([x]); }); }); }, Promise.resolve([]));
       }) : upp(fil, fil.name).then(function (x) { return [x]; });
       jobb.then(function (nya) {

@@ -73,6 +73,7 @@ const LATSAS = latsas();
   await page.click('#byggrad [data-bygg="k2"]'); await page.waitForTimeout(150);
   const anr = await page.evaluate(() => window.__anrop);
   kolla(anr.length === 1 && anr[0].tool === 'fire_trigger' && anr[0].input.trigger_id === 'trig_1' && JSON.stringify(JSON.parse(anr[0].input.text).kapitel) === '["2"]', 'bekräftat: fire_trigger med kapitel 2');
+  kolla(anr.length === 1 && JSON.parse(anr[0].input.text).kalla === 'portal', 'bygget från portalen säger kalla portal (spärren, kort 6.6/06 (a))');
   kolla(/Bygger kapitel 2\./.test(await page.innerText('#byggrad')) && await page.$('#byggrad [data-bygg]') === null, 'raden säger att kapitel 2 byggs');
   kolla(await page.$('#byggrad .snurr') !== null, 'bygge pågår: snurran syns');
   if (process.env.SKARMBILD) await page.locator('#byggrad').screenshot({ path: process.env.SKARMBILD + '-bygger.png' });
@@ -285,6 +286,18 @@ const LATSAS = latsas();
   kolla(/Bygget är startat/.test(await ova9()), 'Öva: fliken säger att bygget är startat');
 
   kolla(sidfel.length === 0, 'sidfel: ' + sidfel.join(' | '));
+  // Fynd 2 i premiumgranskningen (Adam 2026-12-13): en fråga som aldrig fick svar räknas inte som hjälp.
+  await gaTill('#u-1.3'); await page.waitForTimeout(200);
+  await page.evaluate(() => { window.__samplefel = 'network'; });
+  await page.fill('#chatt textarea', 'Hur börjar man?'); await page.click('#chatt button.prim, #chatt [data-skicka]').catch(() => page.keyboard.press('Enter'));
+  await page.waitForTimeout(400);
+  kolla(/Svaret kunde inte hämtas/.test(await page.innerText('#chatt')), 'chattfelet visas');
+  kolla(await page.$('.hjalpnot') === null && !((await page.evaluate(() => (window.__lager['status'] || {}).hjalp || {}))['1.3']), 'en fråga utan svar räknas inte som hjälp');
+  await page.evaluate(() => { window.__samplefel = null; });
+  await page.fill('#chatt textarea', 'Och nu?'); await page.click('#chatt button.prim, #chatt [data-skicka]').catch(() => page.keyboard.press('Enter'));
+  await page.waitForTimeout(700);
+  kolla(await page.$('.hjalpnot') !== null, 'ett svar som kom räknas som hjälp');
+
   console.log(ok + ' ok, ' + fel + ' fel');
   await browser.close(); server.close(); fs.rmSync(tmp, { recursive: true, force: true });
   process.exit(fel ? 1 : 0);

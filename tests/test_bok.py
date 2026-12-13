@@ -59,6 +59,17 @@ class Bok(unittest.TestCase):
         self.assertEqual(rutor[('Definition', '2.3')]['avsnitt'], '2.2')
         self.assertIn('Entydighet', u['kurstext']['2.2'], 'texten följer sidan som förut')
 
+    def test_delad_bok_med_toppar(self):
+        """En delad bok med toppar ur uppstarten (pdfstruktur.js): samma avsnitt som en hel bok."""
+        import pypdf
+        r = pypdf.PdfReader(PDF)
+        bm = [list(b) for b in bok._bokmarken(r)]
+        tp = [[t, i, v] for (t, i), v in bok._toppar(r).items()]
+        u = bok.las_bok(PDF, extra={'bokmarken': bm, 'toppar': tp})
+        rutor = {(x['typ'], x['nr']): x for x in u['rutor']}
+        self.assertEqual(rutor[('Sats', '2.2')]['avsnitt'], '2.1')
+        self.assertEqual(rutor[('Definition', '2.3')]['avsnitt'], '2.2')
+
     def test_topp_syns_inte_i_utkastet(self):
         self.assertFalse(any('topp' in a or 'pdf' in a for k in self.u['kapitel'] for a in k['avsnitt']))
 

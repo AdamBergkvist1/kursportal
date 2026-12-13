@@ -361,7 +361,7 @@
   function startaBygge(p) {
     var id = L.koId(p); ui.bygg = {}; ui.bygg[id] = 'startad';
     KO = Object.assign(L.koTom(), KO || {}, { pagar: p }); sparaKO(); ljud('klar'); ritaOmBygg();
-    var ind = { sida: byggConf.sida, kurs: byggConf.kurs, del: 'grund', motor: byggConf.motor, modell_skriv: byggConf.modell || 'sonnet' };
+    var ind = { sida: byggConf.sida, kurs: byggConf.kurs, del: 'grund', motor: byggConf.motor, modell_skriv: byggConf.modell || 'sonnet', kalla: 'portal' }; // kalla: spärren i körningen (kort 6.6/06 (a))
     ind[p.typ === 'kapitel' ? 'kapitel' : 'avsnitt'] = [p.nr];
     mcp.callTool('Claude Code Remote', 'fire_trigger', { trigger_id: byggConf.trigger, text: JSON.stringify(ind) }).catch(function (e) {
       ui.bygg[id] = { fel: BYGGFEL[e && e.code] || 'Bygget kunde inte startas (' + ((e && e.code) || 'okänt fel') + ').' }; visaFel(ui.bygg[id].fel);
@@ -948,17 +948,18 @@
   function skicka(text) {
     var c = chattFor(); text = String(text || '').trim();
     if (!c || !text || chatt.svarar || !sampleFn) return;
-    if (c.uppg) { markeraHjalp(); visaHjalpNot(); }
+    // hjälp räknas först när ett svar har visats (Adam 2026-12-13; före: redan när frågan skickades)
+    var hjalpVisad = function () { if (c.uppg && chatt.nyckel === nyckel) { markeraHjalp(); visaHjalpNot(); } };
     var historik = chatt.meddelanden.slice();
     var tur = c.uppg ? L.uppgiftsFraga(I, c.info, historik, text) : L.avsnittsFraga(I, c.nr, historik, text);
     chatt.meddelanden.push({ role: 'user', content: text }); chatt.svarar = true; chatt.strom = '';
     var nyckel = chatt.nyckel; chatt.abort = new AbortController();
     ljud('mjuk'); ritaChatt();
     sampleFn(tur, { signal: chatt.abort.signal, cache: false, onText: function (x) { if (chatt.nyckel !== nyckel) return; chatt.strom = x.text; var sista = document.querySelector('#bubblor .bubbla:last-child'); if (sista) { sista.innerHTML = M.formatSvar(M.utanOppenMatte(x.text), { harSida: I.harSida }); var bb = document.getElementById('bubblor'); bb.scrollTop = bb.scrollHeight; } } })
-      .then(function (r) { if (chatt.nyckel !== nyckel) return; chatt.meddelanden.push({ role: 'assistant', content: r.text }); })
+      .then(function (r) { if (chatt.nyckel !== nyckel) return; chatt.meddelanden.push({ role: 'assistant', content: r.text }); hjalpVisad(); })
       .catch(function (e) {
         if (chatt.nyckel !== nyckel) return;
-        if (e && e.text) chatt.meddelanden.push({ role: 'assistant', content: e.text });
+        if (e && e.text) { chatt.meddelanden.push({ role: 'assistant', content: e.text }); hjalpVisad(); }
         else if (!(e && e.code === 'cancelled')) chatt.meddelanden.push({ role: 'assistant', content: e && e.code === 'rate_limited' ? 'För många frågor just nu. Vänta en stund och försök igen.' : 'Svaret kunde inte hämtas. Försök igen.' });
         else chatt.meddelanden.pop();
       })

@@ -237,6 +237,15 @@ class DeladBok(unittest.TestCase):
             self.assertEqual(u['bok']['saknas'], [])
             self.assertEqual([g['kapitel'] for g in u['uppgiftsgrupper']], ['1', '2'])
             self.assertEqual(len(u['bok']['avsnitt']), 4)  # testboken har 2.2 sedan kort karta-b1x/03
+            # med toppar (pdfstruktur.js sedan 2026-12-13) följer de med till bygget
+            post['filer']['bok'][0]['toppar'] = [[t, i, v] for (t, i), v in grund.B._toppar(r).items()]
+            json.dump(post, open(os.path.join(in_, 'kurspost.json'), 'w'))
+            from unittest import mock
+            sett = []
+            with mock.patch.object(grund.B, 'las_bok', side_effect=lambda pdf, extra=None, _f=grund.B.las_bok: sett.append(extra) or _f(pdf, extra)):
+                grund.forbered(in_, os.path.join(tmp, 'arbete3'))
+            self.assertTrue(sett and sett[0].get('toppar'), 'toppar skickas till bok.py')
+            post['filer']['bok'][0].pop('toppar')
             # utan strukturen: samma delar ger ingen struktur (det är felet som rättas)
             post['filer']['bok'][0].pop('bokmarken'); post['filer']['bok'][0].pop('sidnummer')
             json.dump(post, open(os.path.join(in_, 'kurspost.json'), 'w'))
@@ -1588,3 +1597,60 @@ class KarnaFigur(unittest.TestCase):
         ]:
             self.underkand_3d(f3d, ord)
         self.assertEqual(self.figur(figur3d=med(etikett='x' * 30))[1], [], '30 tecken går')
+
+
+class Sparr(unittest.TestCase):
+    """Kort 6.6/06 (a): ett bygge från portalen avstår när Mina kurser redan har ett färskt bygge igång."""
+    nu = '2026-12-13T14:10:00Z'
+    ind = {'del': 'grund', 'kapitel': ['3'], 'kalla': 'portal'}
+
+    def status(self, s, uppdaterad='2026-12-13T14:09:00Z', kapitel=('2',)):
+        return {'status': s, 'del': 'grund', 'startad': uppdaterad, 'uppdaterad': uppdaterad, 'kapitel': list(kapitel)}
+
+    def test_farskt_bygge_i_mina_kurser_stoppar(self):
+        ko = {'poster': [{'typ': 'kapitel', 'nr': '4'}], 'pagar': {'typ': 'kapitel', 'nr': '3'}, 'pausad': False, 'fel': None}
+        for s in ('startar', 'kör'):
+            ut = grund.sparr(self.status(s), ko, self.ind, self.nu)
+            self.assertIsNotNone(ut, s)
+            k = ut['ko']
+            self.assertEqual(k['pagar'], {'typ': 'kapitel', 'nr': '2', 'kalla': 'mina-kurser'}, 'portalen visar det som faktiskt byggs')
+            self.assertEqual(k['poster'], [{'typ': 'kapitel', 'nr': '3'}, {'typ': 'kapitel', 'nr': '4'}], 'portalens bygge står först i kön')
+            self.assertIn('kapitel 2', ut['text'])
+
+    def test_samma_kapitel_laggs_inte_i_kon_igen(self):
+        ko = {'poster': [], 'pagar': {'typ': 'kapitel', 'nr': '2'}}
+        ut = grund.sparr(self.status('startar'), ko, dict(self.ind, kapitel=['2']), self.nu)
+        self.assertEqual(ut['ko']['poster'], [])
+        self.assertEqual(ut['ko']['pagar']['nr'], '2')
+
+    def test_avsnitt_som_pagar(self):
+        ut = grund.sparr(self.status('startar', kapitel=('2.3',)), None, self.ind, self.nu)
+        self.assertEqual(ut['ko']['pagar'], {'typ': 'avsnitt', 'nr': '2.3', 'kalla': 'mina-kurser'})
+        self.assertEqual(ut['ko']['poster'], [{'typ': 'kapitel', 'nr': '3'}])
+
+    def test_ingen_sparr(self):
+        ko = {'poster': [], 'pagar': {'typ': 'kapitel', 'nr': '3'}}
+        fall = [
+            (self.status('startar'), dict(self.ind, kalla=None), 'utan kalla portal (Mina kurser eller äldre portal)'),
+            (self.status('startar', uppdaterad='2026-12-13T13:59:00Z'), self.ind, 'startar äldre än 10 min (tyst)'),
+            (self.status('kör', uppdaterad='2026-12-13T13:44:00Z'), self.ind, 'kör äldre än 25 min (tyst)'),
+            (self.status('klar'), self.ind, 'inget pågår'),
+            (self.status('fel'), self.ind, 'senaste bygget blev fel'),
+            (None, self.ind, 'ingen status'),
+            (self.status('startar'), dict(self.ind, del_='x', **{'del': 'videor'}), 'videosök'),
+        ]
+        for st, ind, varfor in fall:
+            self.assertIsNone(grund.sparr(st, ko, ind, self.nu), varfor)
+
+    def test_kor_inom_25_min_stoppar(self):
+        self.assertIsNotNone(grund.sparr(self.status('kör', uppdaterad='2026-12-13T13:50:00Z'), None, self.ind, self.nu))
+
+    def test_cli(self):
+        import subprocess
+        rot = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        u = subprocess.run([sys.executable, os.path.join(rot, 'bygg', 'grund.py'), 'sparr', json.dumps(self.status('kör')), 'null',
+                            json.dumps(self.ind), self.nu], capture_output=True, text=True, check=True).stdout
+        self.assertEqual(json.loads(u)['ko']['pagar']['nr'], '2')
+        u = subprocess.run([sys.executable, os.path.join(rot, 'bygg', 'grund.py'), 'sparr', 'null', 'null',
+                            json.dumps(self.ind), self.nu], capture_output=True, text=True, check=True).stdout
+        self.assertIsNone(json.loads(u))

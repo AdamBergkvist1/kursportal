@@ -112,7 +112,7 @@
   function slaIhopBocker(filer, delAv) {
     var e = bokEnheter(filer);
     e.sort(function (a, b) { return String(a[0].namn).localeCompare(String(b[0].namn), 'sv', { numeric: true }); });
-    return [].concat.apply([], e).map(function (f) { var x = Object.assign({}, f); x.delAv = delAv; x.ihop = true; if (e.length > 1) { delete x.bokmarken; delete x.sidnummer; } return x; });
+    return [].concat.apply([], e).map(function (f) { var x = Object.assign({}, f); x.delAv = delAv; x.ihop = true; if (e.length > 1) { delete x.bokmarken; delete x.sidnummer; delete x.toppar; } return x; });
   }
   function fragor(s, id) { var b = id === 'bok' ? bokFraga(s) : null; return b ? [{ typ: 'bok', antal: b.antal }] : []; }
   function delar(s) {

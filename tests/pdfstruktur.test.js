@@ -11,7 +11,7 @@ const S = require('../uppstart/pdfstruktur.js');
 const BOK = path.join(__dirname, 'fixtur', 'bok', 'testbok.pdf');
 
 function pythonsSvar(pdf) {
-  const kod = 'import sys, json; sys.path.insert(0, "bygg"); import bok, pypdf; r = pypdf.PdfReader(sys.argv[1]); print(json.dumps({"bokmarken": bok._bokmarken(r), "sidnummer": bok._sidnummer(r)}))';
+  const kod = 'import sys, json; sys.path.insert(0, "bygg"); import bok, pypdf; r = pypdf.PdfReader(sys.argv[1]); print(json.dumps({"bokmarken": bok._bokmarken(r), "sidnummer": bok._sidnummer(r), "toppar": sorted([[t, i, v] for (t, i), v in bok._toppar(r).items()])}))';
   return JSON.parse(execFileSync('python3', ['-c', kod, pdf], { cwd: path.join(__dirname, '..') }).toString());
 }
 
@@ -22,6 +22,11 @@ test('bokmärken och sidnummer som bok.py läser dem', async () => {
   assert.ok(s.bokmarken.length >= 8, 'testboken har kapitel, avsnitt och Uppgifter');
   assert.deepStrictEqual(s.bokmarken, py.bokmarken);
   assert.deepStrictEqual(s.sidnummer, py.sidnummer);
+  // var avsnitten börjar på sidan, samma som bok.py läser (kort karta-b1x/03): sparas för delade böcker
+  assert.ok(s.toppar.length >= 8, 'testbokens mål har överkant');
+  const sorterad = (x) => x.slice().sort((a, b) => (a[0] + a[1]).localeCompare(b[0] + b[1]) || a[1] - b[1]);
+  assert.deepStrictEqual(sorterad(s.toppar).map((x) => [x[0], x[1]]), sorterad(py.toppar).map((x) => [x[0], x[1]]));
+  py.toppar.forEach((x) => { const j = s.toppar.find((y) => y[0] === x[0] && y[1] === x[1]); assert.ok(Math.abs(j[2] - x[2]) < 0.001, x[0]); });
 });
 
 test('sidetiketter: romerska blir ordningen, siffror följer etiketten', async () => {
@@ -37,5 +42,5 @@ test('sidetiketter: romerska blir ordningen, siffror följer etiketten', async (
 test('utan bokmärken: tomt, inget fel', async () => {
   const doc = await PDFLib.PDFDocument.create();
   doc.addPage();
-  assert.deepStrictEqual(S.pdfStruktur(PDFLib, doc), { bokmarken: [], sidnummer: [1] });
+  assert.deepStrictEqual(S.pdfStruktur(PDFLib, doc), { bokmarken: [], sidnummer: [1], toppar: [] });
 });

@@ -48,6 +48,7 @@ valfria fält. Saknas blocket: svara "Väntar på uppgifter från Mina kurser." 
 - `avsnitt`: lista med ett avsnitt att bygga, till exempel `["2.3"]`, i stället för `kapitel` (BESLUT 2026-11-30):
   avsnittets bokuppgifter, tentornas svar till avsnittets tentauppgifter och videosöket för avsnittet. Bladen
   följer med när kapitlets sista avsnitt byggs.
+- `kalla`: `"portal"` när portalen startade bygget (Bygg nu, kön, Försök igen). Används bara av spärren i steg 1.
 - `del`: `"grund"` (kapitelbygget, hela den här filen) eller `"videor"` (bara videosöket för `kapitel`,
   startat med "Hitta videor" / "Fler förslag" i portalen). Se avsnittet **Videosöket** sist.
 
@@ -120,6 +121,12 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
   Saknas något: `pip install --break-system-packages <paket>`.
 - **Statusdokumentet** (den enda läsningen, se Status i Mina kurser): `ArtifactData` `get` `bygg/<kurs>` i Mina kurser,
   direkt efter verktygskontrollen. Ur det behövs `portal` här och versionen till Status 1.
+- **Spärr mot dubbelstart** (kort 6.6/06 (a)), bara när indata har `"kalla": "portal"`, före Startstatus: `ArtifactData`
+  `get` `portal/byggko` i portalen (statusdokumentets `portal`), sedan `python3 ~/motor/bygg/grund.py sparr '<statusens
+  data, eller null>' '<kön, eller null>' '<indata som JSON>' <nu, ISO>`. `null`: fortsätt som vanligt. Ett objekt
+  `{"ko", "text"}`: Mina kurser har redan ett färskt bygge igång. Skriv `portal/byggko` = `ko` (med versionen; finns
+  dokumentet inte: `set`), skriv ingenting i Mina kurser, svara med `text` och **sluta**. Portalen startar sitt bygge från
+  kön när det pågående är klart.
 - **Startstatus** (kort 6.6/06 (c)), direkt efter läsningen: `python3 ~/motor/bygg/grund.py start-status '<statusens data,
   eller null>' '<indata som JSON>' <nu, ISO>`. Skriver kommandot ett JSON-objekt (inte `null`): skriv det som en
   `update` av `bygg/<kurs>` i Mina kurser (med versionen; använd den nya versionen till Status 1). Det gäller ett bygge

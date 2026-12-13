@@ -96,7 +96,11 @@ def struktur(reader, extra=None):
     sn = _sidnummer(reader, extra)
     antal = len(reader.pages)
     bm = [b for b in _bokmarken(reader, extra) if b[0] <= 1]
-    toppar = {} if extra and extra.get('bokmarken') else _toppar(reader)
+    # en delad bok: positionerna lästes före delningen (uppstart/pdfstruktur.js), annars ur PDF:en; saknas = reservläget
+    if extra and extra.get('bokmarken'):
+        toppar = {(str(t).strip(), int(i)): float(v) for t, i, v in (extra.get('toppar') or [])}
+    else:
+        toppar = _toppar(reader)
     kapitel, ovning, facit = [], {}, None
     for j, (niva, titel, idx) in enumerate(bm):
         nasta = next((b[2] for b in bm[j + 1:] if b[0] <= niva), antal)

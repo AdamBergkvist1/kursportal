@@ -1,6 +1,7 @@
 // Bokens bokmärken och tryckta sidnummer ur en PDF, med pdf-lib. Läses innan en stor bok delas,
 // eftersom delarna inte får med bokmärken och sidetiketter. Samma form som bygg/bok.py läser:
-//   bokmarken: [[nivå, titel, pdf-index]], sidnummer: [tryckt sidnummer per PDF-sida]
+//   bokmarken: [[nivå, titel, pdf-index]], sidnummer: [tryckt sidnummer per PDF-sida],
+//   toppar: [[titel, pdf-index, överkant som andel av sidans höjd]] för mål med /XYZ-överkant (kort karta-b1x/03)
 (function (root) {
   'use strict';
 
@@ -34,16 +35,29 @@
         return mal(namn[nyckel]);
       }
       if (d instanceof P.PDFDict) return mal(d.get(N.of('D')));
-      if (d instanceof P.PDFArray) { var r = d.get(0); return r instanceof P.PDFRef && index.has(r.toString()) ? index.get(r.toString()) : null; }
+      if (d instanceof P.PDFArray) {
+        var r = d.get(0); if (!(r instanceof P.PDFRef && index.has(r.toString()))) return null;
+        var i = index.get(r.toString()), typ = d.get(1), top = d.size() > 3 ? las(d.get(3)) : null;
+        senasteTopp = null;
+        if (typ instanceof P.PDFName && typ.asString() === '/XYZ' && top instanceof P.PDFNumber) {
+          var box = sidor[i].getMediaBox();
+          senasteTopp = Math.round(Math.min(1, Math.max(0, 1 - (top.asNumber() - box.y) / box.height)) * 10000) / 10000;
+        }
+        return i;
+      }
       return null;
     }
-    var bokmarken = [];
+    var bokmarken = [], toppar = [], senasteTopp = null;
     function ga(post, niva, varv) {
       while (post && varv.n++ < 5000) {
         var o = las(post);
         if (!o) break;
+        senasteTopp = null;
         var sida = o.get(N.of('Dest')) ? mal(o.get(N.of('Dest'))) : o.get(N.of('A')) ? mal(o.get(N.of('A'))) : null;
-        if (sida !== null) bokmarken.push([niva, text(o.get(N.of('Title'))).trim(), sida]);
+        if (sida !== null) {
+          bokmarken.push([niva, text(o.get(N.of('Title'))).trim(), sida]);
+          if (senasteTopp !== null) toppar.push([text(o.get(N.of('Title'))).trim(), sida, senasteTopp]);
+        }
         if (o.get(N.of('First'))) ga(o.get(N.of('First')), niva + 1, varv);
         post = o.get(N.of('Next'));
       }
@@ -72,7 +86,7 @@
       }
       sidnummer.push(nr);
     }
-    return { bokmarken: bokmarken, sidnummer: sidnummer };
+    return { bokmarken: bokmarken, sidnummer: sidnummer, toppar: toppar };
   }
 
   var PdfStruktur = { pdfStruktur: pdfStruktur };

@@ -7,7 +7,7 @@ const http = require('http');
 // svaret svar (i bitar som i en riktig chatt), mcp och assets. Samma beteende i alla test; bara svaret skiljer.
 // Lagret överlever omladdning (sessionStorage), data() är djupfryst, och lyssnarna får en skrivning efter 5 ms,
 // samlingarna först och alla samlingar. Globala hjälpare för testen: __lager, __db, __skriv, __skrivningar,
-// __anrop (mcp-anrop), __mcpfel (sätt för att mcp ska svara med fel), __fragor (sample-anrop), __svar (se sample),
+// __anrop (mcp-anrop), __samplefel (sätt för att sample ska svara med fel), __mcpfel (sätt för att mcp ska svara med fel), __fragor (sample-anrop), __svar (se sample),
 // __uppladdat och __borttaget (assets), __raderingar (doc:<väg> och fil:<id> i den ordning de raderades).
 function latsas(svar = 'Svar.') {
   return '(' + function (svar) {
@@ -43,6 +43,7 @@ function latsas(svar = 'Svar.') {
     // Svaret är svar, eller window.__svar när testet har satt den (då hela svaret på en gång). Med __svar satt
     // registreras frågan inte i __fragor (som rullningstestets gamla omslag).
     function sample(turer, opt) {
+      if (window.__samplefel) return Promise.reject({ code: window.__samplefel }); // __samplefel: svaret kommer aldrig
       if (window.__svar) { var s = window.__svar; if (opt && opt.onText) opt.onText({ text: s, delta: '' }); return Promise.resolve({ text: s, truncated: false }); }
       window.__fragor = (window.__fragor || []).concat([turer]);
       return new Promise(function (res) { var i = 0; var t = setInterval(function () { i += 12; if (opt && opt.onText) opt.onText({ text: svar.slice(0, i), delta: '' }); if (i >= svar.length) { clearInterval(t); res({ text: svar, truncated: false }); } }, 10); });

@@ -147,7 +147,8 @@ def forbered(in_, arbete, minakurser=None):
             # bokmärken och sidnummer lästes före delningen och ligger på en av delarna
             s = next((x for x in delar if x.get('bokmarken') or x.get('sidnummer')), None)
             if s:
-                extra[len(bocker)] = {'bokmarken': s.get('bokmarken') or [], 'sidnummer': s.get('sidnummer') or []}
+                extra[len(bocker)] = {'bokmarken': s.get('bokmarken') or [], 'sidnummer': s.get('sidnummer') or [],
+                                      'toppar': s.get('toppar') or []}
             bocker.append(_slå_ihop(in_, delar, os.path.join(arbete, 'bok-%d.pdf' % len(bocker))))
         elif f['namn'].lower().endswith('.pdf'):
             dst = os.path.join(arbete, 'bok-%d.pdf' % len(bocker))
@@ -728,6 +729,36 @@ def start_status(status, indata, nu):
     return {'status': 'startar', 'del': 'grund', 'startad': nu, 'uppdaterad': nu,
             'kapitel': [str(k) for k in indata.get('kapitel') or [post['nr']]], 'steg': {}, 'logg': logg[-40:],
             'fel': None, 'sammanfattning': None, 'videoforslag': None, 'ko_portal': None}
+
+
+def sparr(status, ko, indata, nu):
+    """Spärr mot dubbelstart (kort 6.6/06 (a), BYGGKORNING steg 1): ett bygge som portalen startat (indata kalla
+    portal) avstår när Mina kurser redan har ett färskt bygge igång (startar under 10 min, kör under 25 min, samma
+    gränser som Mina kursers "tyst"). Ger None (bygg som vanligt) eller {'ko', 'text'}: kön där det som faktiskt
+    byggs står som pagar och portalens bygge först i poster, så att portalen startar det när det pågående är klart."""
+    if indata.get('kalla') != 'portal' or indata.get('del', 'grund') != 'grund' or not status:
+        return None
+    grans = {'startar': 10, 'kör': 25}.get(status.get('status'))
+    senast = status.get('uppdaterad') or status.get('startad')
+    if grans is None or not senast:
+        return None
+    from datetime import datetime
+    tid = lambda t: datetime.fromisoformat(str(t).replace('Z', '+00:00'))
+    if (tid(nu) - tid(senast)).total_seconds() > grans * 60:
+        return None
+    egen = indata_post(indata)
+    k = {'poster': list((ko or {}).get('poster') or []), 'pagar': None,
+         'pausad': bool((ko or {}).get('pausad')), 'fel': (ko or {}).get('fel')}
+    kap = [str(x) for x in status.get('kapitel') or []]
+    if kap:
+        k['pagar'] = {'typ': 'avsnitt' if '.' in kap[0] else 'kapitel', 'nr': kap[0], 'kalla': 'mina-kurser'}
+    nycklar = lambda p: (p.get('typ'), str(p.get('nr')))
+    upptagna = {nycklar(k['pagar'])} if k['pagar'] else set()
+    k['poster'] = [p for p in k['poster'] if nycklar(p) not in upptagna | ({nycklar(egen)} if egen else set())]
+    if egen and nycklar(egen) not in upptagna:
+        k['poster'].insert(0, egen)
+    vad = (('avsnitt ' if k['pagar']['typ'] == 'avsnitt' else 'kapitel ') + kap[0]) if kap else 'något annat'
+    return {'ko': k, 'text': 'Mina kurser bygger redan ' + vad + '. Bygget från portalen väntar i kön.'}
 
 
 def ko_portal(ko):
@@ -1634,6 +1665,10 @@ if __name__ == '__main__':
         ko, nasta = ko_efter(json.loads(sys.argv[2]), indata_post(json.loads(sys.argv[3])), sys.argv[4] == 'ok',
                              fler=json.loads(sys.argv[5]) if len(sys.argv) == 6 else None)
         print(json.dumps({'ko': ko, 'starta': nasta, 'ko_portal': ko_portal(ko)}, ensure_ascii=False))
+        sys.exit(0)
+    if sys.argv[1:2] == ['sparr'] and len(sys.argv) == 6:
+        # sparr <status eller null> <kö eller null> <indata> <nu>: null, eller {ko, text} när bygget ska avstå
+        print(json.dumps(sparr(json.loads(sys.argv[2]), json.loads(sys.argv[3]), json.loads(sys.argv[4]), sys.argv[5]), ensure_ascii=False))
         sys.exit(0)
     if sys.argv[1:2] == ['start-status'] and len(sys.argv) == 5:
         # start-status <statusdokumentet som JSON, eller null> <indata som JSON> <nu>: fälten till en update, eller null
