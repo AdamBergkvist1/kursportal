@@ -236,7 +236,7 @@ class DeladBok(unittest.TestCase):
             u = grund.forbered(in_, os.path.join(tmp, 'arbete'))
             self.assertEqual(u['bok']['saknas'], [])
             self.assertEqual([g['kapitel'] for g in u['uppgiftsgrupper']], ['1', '2'])
-            self.assertEqual(len(u['bok']['avsnitt']), 3)
+            self.assertEqual(len(u['bok']['avsnitt']), 4)  # testboken har 2.2 sedan kort karta-b1x/03
             # utan strukturen: samma delar ger ingen struktur (det är felet som rättas)
             post['filer']['bok'][0].pop('bokmarken'); post['filer']['bok'][0].pop('sidnummer')
             json.dump(post, open(os.path.join(in_, 'kurspost.json'), 'w'))

@@ -32,6 +32,45 @@ class Bok(unittest.TestCase):
         for x in r.values():
             self.assertTrue(0 <= x['pos']['y'] < 1)
 
+    def test_ruta_overst_pa_sidan_hor_till_avsnittet_fore(self):
+        """Kort karta-b1x/03: 2.1 slutar mitt på en sida, Sats 2.2 står överst på nästa och 2.2 börjar längre ner."""
+        r = {(x['typ'], x['nr']): x for x in self.u['rutor']}
+        self.assertEqual(r[('Sats', '2.2')]['sida'], r[('Definition', '2.3')]['sida'], 'samma sida')
+        self.assertEqual(r[('Sats', '2.2')]['avsnitt'], '2.1', 'ovanför avsnittets början: avsnittet före')
+        self.assertEqual(r[('Definition', '2.3')]['avsnitt'], '2.2', 'under avsnittets början: det nya avsnittet')
+        self.assertEqual(r[('Definition', '1.1')]['avsnitt'], '1.1', 'kapitlets första avsnitt: aldrig förra kapitlet')
+
+    def test_kurstext_vid_avsnittsgrans(self):
+        t = self.u['kurstext']
+        self.assertIn('Entydighet', t['2.1'], 'texten överst på sidan hör till avsnittet före')
+        self.assertNotIn('Entydighet', t['2.2'])
+        self.assertIn('Text om rang', t['2.2'])
+        self.assertNotIn('Text om rang', t['2.1'])
+        self.assertIn('[s. 8]', t['2.1'])
+
+    def test_reservlage_utan_position_pa_sidan(self):
+        """En delad bok (extra["bokmarken"], inga positioner): hela sidan hör till avsnittet som börjar där, som förut."""
+        import pypdf
+        r = pypdf.PdfReader(PDF)
+        bm = [list(b) for b in bok._bokmarken(r)]
+        u = bok.las_bok(PDF, extra={'bokmarken': bm})
+        rutor = {(x['typ'], x['nr']): x for x in u['rutor']}
+        self.assertEqual(rutor[('Sats', '2.2')]['avsnitt'], '2.2')
+        self.assertEqual(rutor[('Definition', '2.3')]['avsnitt'], '2.2')
+        self.assertIn('Entydighet', u['kurstext']['2.2'], 'texten följer sidan som förut')
+
+    def test_topp_syns_inte_i_utkastet(self):
+        self.assertFalse(any('topp' in a or 'pdf' in a for k in self.u['kapitel'] for a in k['avsnitt']))
+
+    def test_flera_avsnitt_borjar_pa_samma_sida(self):
+        a = lambda nr, p, t: {'nr': nr, 'pdf': p, 'topp': t}
+        st = {'kapitel': [{'avsnitt': [a('1.1', [0, 4], None), a('1.2', [5, 5], 0.3), a('1.3', [5, 7], 0.6)]}]}
+        self.assertEqual([bok._avsnitt_for(st, 5, y) for y in (0.1, 0.4, 0.7)], ['1.1', '1.2', '1.3'])
+        self.assertEqual(bok._avsnitt_for(st, 5), '1.2', 'utan y: det första, som förut')
+        self.assertEqual(bok._avsnitt_for(st, 6, 0.1), '1.3')
+        st['kapitel'][0]['avsnitt'][1]['topp'] = st['kapitel'][0]['avsnitt'][2]['topp'] = None
+        self.assertEqual(bok._avsnitt_for(st, 5, 0.7), '1.2', 'utan topp: det första, som förut')
+
     def test_uppgifter_per_avsnitt_med_facit(self):
         u = self.u['uppgifter']
         self.assertEqual(sorted(u), ['1.1', '1.2', '1.3', '2.1'])

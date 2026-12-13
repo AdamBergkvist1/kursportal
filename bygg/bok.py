@@ -66,11 +66,37 @@ def _bokmarken(reader, extra=None):
     return ut
 
 
+def _toppar(reader):
+    """Var på sidan varje bokmärke pekar ({(titel, pdf-index): överkant som andel av sidans höjd}), ur målens
+    /XYZ-överkant (kort karta-b1x/03). Mål utan överkant saknas i listan."""
+    ut = {}
+
+    def gå(lista):
+        for x in lista:
+            if isinstance(x, list):
+                gå(x)
+                continue
+            try:
+                idx, top = reader.get_destination_page_number(x), x.get('/Top')
+                if top is None:
+                    continue
+                box = reader.pages[idx].mediabox
+                ut[(str(x.title).strip(), idx)] = round(min(1.0, max(0.0, 1 - (float(top) - float(box.bottom)) / float(box.height))), 4)
+            except Exception:
+                pass
+    try:
+        gå(reader.outline)
+    except Exception:
+        return {}
+    return ut
+
+
 def struktur(reader, extra=None):
     """Kapitel med avsnitt och sidintervall, var uppgifterna står per kapitel och var facit står."""
     sn = _sidnummer(reader, extra)
     antal = len(reader.pages)
     bm = [b for b in _bokmarken(reader, extra) if b[0] <= 1]
+    toppar = {} if extra and extra.get('bokmarken') else _toppar(reader)
     kapitel, ovning, facit = [], {}, None
     for j, (niva, titel, idx) in enumerate(bm):
         nasta = next((b[2] for b in bm[j + 1:] if b[0] <= niva), antal)
@@ -91,7 +117,7 @@ def struktur(reader, extra=None):
                 continue
             m = NUMMER_RE.match(titel)
             nr = m.group(1) if m else '%s.%d' % (k['nr'], len(k['avsnitt']) + 1)
-            k['avsnitt'].append({'nr': nr, 'titel': m.group(2) if m else titel, 'pdf': [idx, slut]})
+            k['avsnitt'].append({'nr': nr, 'titel': m.group(2) if m else titel, 'pdf': [idx, slut], 'topp': toppar.get((titel, idx))})
     # avsnittet slutar där kapitlets uppgifter börjar
     for k in kapitel:
         if k['nr'] in ovning and k['avsnitt']:
@@ -122,11 +148,24 @@ def _rader_alla(pdf):
     return sidor
 
 
-def _avsnitt_for(st, idx):
+def _avsnitt_for(st, idx, y=None):
+    """Avsnittet som rad y på sidan idx hör till (kort karta-b1x/03). Med y och avsnittens topp (var på första sidan
+    de börjar): det sista avsnittet som börjat ovanför y; ovanför alla hör raden till avsnittet före i samma kapitel,
+    om det slutar på sidan innan. Utan y, eller utan topp på sidan (reservläget): det första avsnittet, som förut."""
     for k in st['kapitel']:
-        for a in k['avsnitt']:
-            if a['pdf'][0] <= idx <= a['pdf'][1]:
-                return a['nr']
+        av = k['avsnitt']
+        kand = [j for j, a in enumerate(av) if a['pdf'][0] <= idx <= a['pdf'][1]]
+        if not kand:
+            continue
+        if y is None or all(av[j]['topp'] is None for j in kand):
+            return av[kand[0]]['nr']
+        # påbörjat: började på en tidigare sida, saknar topp, eller började ovanför raden
+        borjat = [j for j in kand if av[j]['pdf'][0] < idx or av[j]['topp'] is None or av[j]['topp'] <= y]
+        if borjat:
+            return av[borjat[-1]]['nr']
+        # ovanför första avsnittets början: avsnittet före, om det slutar på sidan innan (aldrig förra kapitlet)
+        j = kand[0]
+        return av[j - 1]['nr'] if j and av[j - 1]['pdf'][1] == idx - 1 else av[j]['nr']
     return None
 
 
@@ -193,7 +232,7 @@ def las_bok(pdf, extra=None):
                 continue
             m = RUTA_RE.match(r['text'])
             if m:
-                rutor.append({'typ': m.group(1), 'nr': m.group(2), 'namn': (m.group(3) or '').strip() or None, 'sida': sn[idx], 'avsnitt': _avsnitt_for(st, idx), 'pos': {'y': max(0.0, round(r['y'] - 0.01, 4)), 'h': 0.12}})
+                rutor.append({'typ': m.group(1), 'nr': m.group(2), 'namn': (m.group(3) or '').strip() or None, 'sida': sn[idx], 'avsnitt': _avsnitt_for(st, idx, r['y']), 'pos': {'y': max(0.0, round(r['y'] - 0.01, 4)), 'h': 0.12}})
     sedda, unika = set(), []
     for r in rutor:  # samma ruta nämnd i löptext på en senare rad räknas inte
         n = (r['typ'], r['nr'])
@@ -210,8 +249,11 @@ def las_bok(pdf, extra=None):
     for k in st['kapitel']:
         for a in k['avsnitt']:
             delar = []
-            for idx in range(a['pdf'][0], a['pdf'][1] + 1):
-                delar.append('[s. %d] ' % sn[idx] + '\n'.join(r['text'] for r in rader[idx] if not (idx in utanfor and r['y'] >= utanfor[idx])))
+            # till och med sidan efter: där kan avsnittets slut stå ovanför nästa avsnitts början (raderna filtreras på avsnitt)
+            for idx in range(a['pdf'][0], min(a['pdf'][1] + 2, len(rader))):
+                rr = [r['text'] for r in rader[idx] if not (idx in utanfor and r['y'] >= utanfor[idx]) and _avsnitt_for(st, idx, r['y']) == a['nr']]
+                if rr or idx <= a['pdf'][1]:
+                    delar.append('[s. %d] ' % sn[idx] + '\n'.join(rr))
             text[a['nr']] = '\n'.join(delar)
     saknas = []
     if not st['kapitel']:
@@ -224,6 +266,7 @@ def las_bok(pdf, extra=None):
         k.pop('pdf', None)
         for a in k['avsnitt']:
             a.pop('pdf', None)
+            a.pop('topp', None)
     return {'sidor': len(sn), 'sidnummer': sn, 'kapitel': st['kapitel'], 'rutor': unika, 'uppgifter': uppg, 'kurstext': text,
             'ovningssidor': [sn[i] for i in ovningssidor], 'facitsidor': [sn[i] for i in facitsidor], 'saknas': saknas}
 
