@@ -162,6 +162,7 @@ def validera(mapp):
             avsnitt[nr] = a
             if not a.get('titel'):
                 fel.append('struktur.json: avsnitt %s saknar titel' % nr)
+            _pos(a, 'struktur.json: avsnitt %s' % nr, fel)
     rutor = {}
     for r in st.get('rutor') or []:
         namn = '%s %s' % (r.get('typ'), r.get('nr'))

@@ -79,13 +79,17 @@ Byggkörningen läser posten och filerna och gör `kurs.json` med `Uppstart.kurs
 ```json
 {
   "kapitel": [{"nr": "2", "titel": "Rummet R³", "sidor": [55, 98],
-    "avsnitt": [{"nr": "2.7", "titel": "Vektorprodukt", "sidor": [76, 84], "extra": false, "har_uppgifter": true}]}],
+    "avsnitt": [{"nr": "2.7", "titel": "Vektorprodukt", "sidor": [76, 84], "pos": {"y": 0.31}, "extra": false, "har_uppgifter": true}]}],
   "rutor": [{"typ": "Sats", "nr": "2.11", "namn": "…", "sida": 76, "avsnitt": "2.7", "pos": {"y": 0.42, "h": 0.12}}],
   "sidbilder": {"76": "/_blob/<id>"}
 }
 ```
 `pos` (valfri) är var på sidan rutan står: `y` = överkant och `h` = höjd, som andel av sidans höjd. Bygget tar
 den ur PDF:ens textkoordinater (`pdftotext -bbox`). Med `pos` går sidvisaren direkt till rutan och markerar den.
+Avsnittets `pos` (valfri, bara `y`) är var på första sidan avsnittet börjar, som andel av sidans höjd. Bygget tar
+den ur bokmärkets `/XYZ`-överkant (`/Top`; för en delad bok ur uppstartens `toppar`, kort karta-b1x/03). Med `pos`
+öppnar Läs → Kursboken sidan rullad dit och markerar avsnittets början (kort karta-b1x/04). Saknas `pos` (bokmärken
+utan `/Top`, äldre portaler) öppnas sidan som förut, från överkanten och utan markering.
 Som `kompendium.json` i dag. `extra: true` = kan hoppas över (som 5.6). Avsnitt utan uppgifter
 pekar vidare till nästa avsnitt med uppgifter.
 

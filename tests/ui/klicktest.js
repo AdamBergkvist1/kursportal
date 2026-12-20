@@ -420,6 +420,17 @@ const LATSAS = latsas(CHATTSVAR);
   await page.click('button.chip[data-sida="10"]'); await page.waitForTimeout(800);
   kolla(await page.$('#visare .markering') !== null && (await page.evaluate(() => document.querySelector('#visare .vbild').scrollTop)) > 100, 'sidvisaren går direkt till satsen');
   await page.keyboard.press('Escape'); await page.waitForTimeout(60);
+  // kort karta-b1x/04: Läs → Kursboken öppnar sidan där avsnittet börjar (pos i struktur.json), markerad
+  const vis = () => page.evaluate(() => { const m = document.querySelector('#visare .markering'), v = document.querySelector('#visare .vbild'); return { m: m ? m.style.top : null, top: v ? v.scrollTop : -1, sida: (document.querySelector('#visare b') || {}).textContent }; });
+  await page.click('[data-tur="las"] button.knapp[data-sida="10"]'); await page.waitForTimeout(800);
+  let vv = await vis();
+  kolla(vv.sida === 'Kursboken, s. 10' && vv.m === '42%' && vv.top > 50, 'Kursboken öppnas där avsnittet börjar (' + JSON.stringify(vv) + ')');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(60);
+  await gaTill('#a-1.2');
+  await page.click('[data-tur="las"] button.knapp[data-sida="4"]'); await page.waitForTimeout(800);
+  vv = await vis();
+  kolla(vv.sida === 'Kursboken, s. 4' && vv.m === null && vv.top === 0, 'avsnitt utan startposition: sidans överkant, som förut (' + JSON.stringify(vv) + ')');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(60);
 
   // Status sparas i db
   await page.waitForTimeout(1700);

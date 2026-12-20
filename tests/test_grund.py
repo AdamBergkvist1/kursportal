@@ -108,6 +108,9 @@ class Grund(unittest.TestCase):
         u = json.load(open(os.path.join(km, 'uppgifter.json')))
         self.assertEqual(sorted(u), ['1.1', '1.2', '1.3', '2.1'])
         self.assertTrue(all(x['inlast'] is False for x in u.values()), 'grundportalen: inga uppgifter inlästa än')
+        st = json.load(open(os.path.join(km, 'struktur.json')))
+        av = {a['nr']: a for k in st['kapitel'] for a in k['avsnitt']}
+        self.assertEqual(av['2.2'].get('pos'), {'y': 0.3045}, 'avsnittets startposition följer med till kursdatan (kort karta-b1x/04)')
         t = json.load(open(os.path.join(km, 'tentor.json')))
         self.assertEqual([x['id'] for x in t['tentor']], ['25-01-10', '24-06-01'], 'olästa tentor finns med, i filordning')
         self.assertTrue(all(x['inlast'] is False and x['uppgifter'] == [] for x in t['tentor']))

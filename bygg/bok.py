@@ -270,7 +270,9 @@ def las_bok(pdf, extra=None):
         k.pop('pdf', None)
         for a in k['avsnitt']:
             a.pop('pdf', None)
-            a.pop('topp', None)
+            topp = a.pop('topp', None)
+            if topp is not None:  # var på första sidan avsnittet börjar, för bokvisningen (kort karta-b1x/04)
+                a['pos'] = {'y': topp}
     return {'sidor': len(sn), 'sidnummer': sn, 'kapitel': st['kapitel'], 'rutor': unika, 'uppgifter': uppg, 'kurstext': text,
             'ovningssidor': [sn[i] for i in ovningssidor], 'facitsidor': [sn[i] for i in facitsidor], 'saknas': saknas}
 

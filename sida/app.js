@@ -698,7 +698,7 @@
       h += '<div class="inlastruta"><b>Avsnittet är inte inläst än.</b><span class="dampad">Boksidorna fungerar redan. Uppgifternas text, tentornas svar och videoförslagen kommer när avsnittet är byggt.</span>' + byggRad([ka_, kb]) + '</div>';
     }
     if (a.extra) h += '<div class="varning">Extra-avsnitt: tas inte upp i kursplanen eller läsanvisningen. Kan hoppas över.</div>';
-    if (a.sidor || rutor.length) h += '<section class="kort" data-tur="las"><h2>Läs</h2><div class="rad">' + (a.sidor && I.harSida(a.sidor[0]) ? '<button type="button" class="knapp sek liten" data-sida="' + a.sidor[0] + '">Kursboken ' + sidor(a.sidor) + '</button>' : (a.sidor ? '<span class="dampad">Kursboken ' + sidor(a.sidor) + '</span>' : '')) + '</div>' +
+    if (a.sidor || rutor.length) h += '<section class="kort" data-tur="las"><h2>Läs</h2><div class="rad">' + (a.sidor && I.harSida(a.sidor[0]) ? '<button type="button" class="knapp sek liten" data-sida="' + a.sidor[0] + '"' + posAttr(a.pos) + '>Kursboken ' + sidor(a.sidor) + '</button>' : (a.sidor ? '<span class="dampad">Kursboken ' + sidor(a.sidor) + '</span>' : '')) + '</div>' +
       (rutor.length ? '<div class="rad">' + rutor.map(rutaChip).join('') + '</div>' : '') + '</section>';
     var vfRader = forslagRader(a.nr), vsok = videoSokRad(a);
     if (Object.keys(I.videor).length || vfRader.length || vsok) h += '<section class="kort" id="titta-' + esc(a.nr) + '"><h2>Titta</h2>' + (vids.length ? vids.map(function (x) { return videoKort(x); }).join('') : (vfRader.length ? '' : (L.tomtSkal(I, a.nr) ? '<p class="dampad">Ingen passande video hittades. ' + esc(L.tomtSkal(I, a.nr)) + '</p>' : '<p class="dampad">Inga videor kopplade till avsnittet.</p>'))) + vfRader + vsok + '</section>';

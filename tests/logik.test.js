@@ -16,6 +16,10 @@ const I = L.index(D);
 test('index: avsnitt, uppgifter i naturlig ordning, tentauppgifter', () => {
   assert.deepStrictEqual(I.avsnittOrdning, ['1.1', '1.2', '2.1', '2.2', '2.3']);
   assert.strictEqual(I.avsnitt['2.2'].kapitel.nr, '2');
+  assert.deepStrictEqual(I.avsnitt['2.2'].pos, { y: 0.42 }, 'var på första sidan avsnittet börjar (kort karta-b1x/04)');
+  assert.strictEqual(I.avsnitt['1.2'].pos, null, 'utan startposition: inget');
+  const st = las('struktur.json'); st.kapitel[1].avsnitt[1].pos = { y: 'mitten' };
+  assert.strictEqual(L.index(Object.assign({}, D, { struktur: st })).avsnitt['2.2'].pos, null, 'okänd position: som utan');
   assert.deepStrictEqual(I.uppgifterI('2').map((u) => u.nr), ['2.1', '2.2', '2.3']);
   assert.deepStrictEqual(I.uppgifterIAvsnitt('1.2').map((u) => u.nr), ['1.3', '1.4', 'L1.1', 'L1.2'], 'lektionsuppgifterna efter bokens');
   assert.deepStrictEqual(I.tentauppgifter.map((x) => x.nyckel), ['t-26-01-15-1', 't-26-01-15-2']);

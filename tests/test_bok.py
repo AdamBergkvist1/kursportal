@@ -69,9 +69,24 @@ class Bok(unittest.TestCase):
         rutor = {(x['typ'], x['nr']): x for x in u['rutor']}
         self.assertEqual(rutor[('Sats', '2.2')]['avsnitt'], '2.1')
         self.assertEqual(rutor[('Definition', '2.3')]['avsnitt'], '2.2')
+        av = {a['nr']: a for k in u['kapitel'] for a in k['avsnitt']}
+        self.assertEqual(av['2.2']['pos'], {'y': 0.3045}, 'delad bok: avsnittets startposition som för en hel bok')
 
     def test_topp_syns_inte_i_utkastet(self):
         self.assertFalse(any('topp' in a or 'pdf' in a for k in self.u['kapitel'] for a in k['avsnitt']))
+
+    def test_avsnittets_startposition_i_utkastet(self):
+        """Kort karta-b1x/04: var på första sidan avsnittet börjar (pos.y), för bokvisningen. 2.2 börjar mitt på sidan."""
+        av = {a['nr']: a for k in self.u['kapitel'] for a in k['avsnitt']}
+        self.assertEqual(av['2.2']['pos'], {'y': 0.3045})
+        self.assertTrue(all(0 <= a['pos']['y'] <= 1 for a in av.values()))
+
+    def test_ingen_startposition_utan_top(self):
+        """En delad bok utan toppar (bokmärken utan /Top): avsnitten saknar pos, som förut."""
+        import pypdf
+        bm = [list(b) for b in bok._bokmarken(pypdf.PdfReader(PDF))]
+        u = bok.las_bok(PDF, extra={'bokmarken': bm})
+        self.assertFalse(any('pos' in a for k in u['kapitel'] for a in k['avsnitt']))
 
     def test_flera_avsnitt_borjar_pa_samma_sida(self):
         a = lambda nr, p, t: {'nr': nr, 'pdf': p, 'topp': t}

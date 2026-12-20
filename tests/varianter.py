@@ -56,6 +56,7 @@ def utan_bok(m):
     for kap in st['kapitel']:
         for a in kap['avsnitt']:
             a.pop('sidor', None)
+            a.pop('pos', None)
     skriv(m, 'struktur', st)
     skriv(m, 'uppgifter', {})
     ta_bort(m, 'kurstext')

@@ -8,7 +8,7 @@
     {"nr": "2", "titel": "Linjära ekvationssystem", "sidor": [7, 12],
      "avsnitt": [
        {"nr": "2.1", "titel": "Gausselimination", "sidor": [7, 9], "extra": false, "har_uppgifter": true},
-       {"nr": "2.2", "titel": "System med en parameter", "sidor": [10, 11], "extra": false, "har_uppgifter": true},
+       {"nr": "2.2", "titel": "System med en parameter", "sidor": [10, 11], "pos": {"y": 0.42}, "extra": false, "har_uppgifter": true},
        {"nr": "2.3", "titel": "Extra: Historik", "sidor": [12, 12], "extra": true, "har_uppgifter": false}
      ]}
   ],

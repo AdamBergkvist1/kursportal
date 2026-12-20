@@ -59,7 +59,7 @@
       rutor: (D.struktur && D.struktur.rutor) || [], uppgifter: {}, tentor: [], tentauppgifter: [], tenta: {},
       metoder: {}, metodOrdning: [], videor: {}, sidbilder: (D.struktur && D.struktur.sidbilder) || {} };
     I.kapitel.forEach(function (k) {
-      (k.avsnitt || []).forEach(function (a) { I.avsnitt[a.nr] = { nr: a.nr, titel: a.titel, sidor: a.sidor, extra: !!a.extra, har_uppgifter: a.har_uppgifter !== false, kapitel: k }; I.avsnittOrdning.push(a.nr); });
+      (k.avsnitt || []).forEach(function (a) { I.avsnitt[a.nr] = { nr: a.nr, titel: a.titel, sidor: a.sidor, extra: !!a.extra, har_uppgifter: a.har_uppgifter !== false, pos: a.pos && typeof a.pos.y === 'number' && a.pos.y >= 0 && a.pos.y <= 1 ? { y: a.pos.y } : null, kapitel: k }; I.avsnittOrdning.push(a.nr); });
     });
     Object.keys(D.uppgifter || {}).sort(naturligt).forEach(function (nr) {
       var u = D.uppgifter[nr];

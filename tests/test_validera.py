@@ -234,6 +234,10 @@ class Validera(unittest.TestCase):
         u = self.las('uppgifter.json'); u['1.1']['pos'] = {'y': 'mitten'}; self.skriv('uppgifter.json', u)
         self.har_fel('uppgift 1.1', 'pos')
 
+    def test_avsnittets_startposition(self):
+        st = self.las('struktur.json'); st['kapitel'][1]['avsnitt'][1]['pos'] = {'y': 1.4}; self.skriv('struktur.json', st)
+        self.har_fel('avsnitt 2.2', 'pos')
+
     def test_figur3d_giltig(self):
         k = self.las('karna.json')
         k['metoder'][0]['figur3d'] = {'objekt': [{'typ': 'plan', 'normal': [0, 0, 1], 'punkt': [0, 0, 0]}, {'typ': 'vektor', 'till': [1, 2, 3], 'etikett': 'u'}]}
