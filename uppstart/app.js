@@ -87,14 +87,7 @@
   function andra(id, f, direkt) { var k = JSON.parse(JSON.stringify(kurser[id] || {})); f(k); kurser[id] = k; spara(id, direkt); }
 
   /* ---------- Kurslistan ---------- */
-  function kursLage(k, id) {
-    var b = bygg[id], bl = U.byggLage(b, Date.now(), byggSett[id]);
-    if (bl === 'kor' || bl === 'startar' || bl === 'vantar') return ['redo', 'Bygger …'];
-    if (b && b.portal) return ['byggd', bl === 'fel' ? 'Byggd, senaste bygget avbröts' : 'Byggd'];
-    if (bl === 'fel' || bl === 'tyst') return ['upp', 'Bygget avbröts'];
-    // Redo när kursen har namn och kursbok eller tentor (Ny kurs på en sida, kort 6.7/02). Före: alla nio steg besökta.
-    return U.kanBygga(k) && (U.lage(k, 'tentor') === 'klart' || U.lage(k, 'bok') === 'klart') ? ['redo', 'Redo att bygga'] : ['upp', 'Uppstart'];
-  }
+  function kursLage(k, id) { return U.kortLage(k, bygg[id], Date.now(), byggSett[id]); }
   // Kurserna som syns som kort eller rad: märkta som borttagna syns bara som raden "är borttagen · Ångra", och bara i
   // fliken som tog bort dem (markt) så länge sidan är öppen (kort 6.6/04).
   function synliga() {

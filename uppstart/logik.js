@@ -422,9 +422,22 @@
     return tot + (tot === 1 ? ' fil: ' : ' filer: ') + delar.join(', ');
   }
 
+  // Kurskortets etikett [klass, text] (kort premium-13dec/02). Samma ord som Visa bygget: "stannade" vid fel och
+  // "Inget hörts från bygget" när bygget slutat höra av sig; klassen stopp (orange) i båda fallen, aldrig grön.
+  // Före: "avbröts" i båda fallen, och en byggd kurs vars bygge slutat höra av sig fick grönt "Byggd".
+  function kortLage(k, b, nu, sett) {
+    var bl = byggLage(b, nu, sett), portal = !!(b && b.portal);
+    if (bl === 'kor' || bl === 'startar' || bl === 'vantar') return ['redo', 'Bygger …'];
+    if (bl === 'fel') return ['stopp', portal ? 'Byggd, senaste bygget stannade' : 'Bygget stannade'];
+    if (bl === 'tyst') return ['stopp', portal ? 'Byggd, inget hörts från bygget' : 'Inget hörts från bygget'];
+    if (portal) return ['byggd', 'Byggd'];
+    // Redo när kursen har namn och kursbok eller tentor (Ny kurs på en sida, kort 6.7/02). Före: alla nio steg besökta.
+    return kanBygga(k) && (lage(k, 'tentor') === 'klart' || lage(k, 'bok') === 'klart') ? ['redo', 'Redo att bygga'] : ['upp', 'Uppstart'];
+  }
   /* ---------- Ta bort kurs (kort 6.6/04, BESLUT 2026-12-09 frågorna 7–10) ---------- */
   // Bygget startar, kör eller väntar på portalens kö: då är "Ta bort kursen" grått (bygget skriver sin status och
   // sina mellanresultat medan det kör).
+
   function byggPagar(b, nu, sett) { var l = byggLage(b, nu, sett); return l === 'startar' || l === 'kor' || l === 'vantar'; }
   // Bekräftelsens enda rad, som delar [{text} | {chip}]: svaren, filerna (en delad PDF är en fil) och byggets
   // mellanresultat tas bort; portalen finns kvar. Tom kurs (bara namn eller inget): [] och bara rubriken syns.
@@ -485,7 +498,7 @@
   }
   // Glidande utfällning (BESLUT 2026-12-10): hur länge höjden glider, i ms; 0 = ingen animation. Samma som i portalen.
   function fallTid(h0, h1) { var d = Math.abs(h1 - h0); return d < 1 ? 0 : d > 160 ? 420 : 280; }
-  var Uppstart = { fallTid: fallTid, FONSTER: FONSTER, utanTitelrad: utanTitelrad, byggPagar: byggPagar, taBortRad: taBortRad, RADERA_EFTER: RADERA_EFTER, attRadera: attRadera, gissaGrupp: gissaGrupp, HJUL: HJUL, hjulVinklar: hjulVinklar, hjulTraff: hjulTraff, hjulSektor: hjulSektor, sorteringsrad: sorteringsrad, STEG: STEG, BYGGSTEG: BYGGSTEG, BYGGORDNING: BYGGORDNING, uppskattning: uppskattning, klocka: klocka, kapitelLage: kapitelLage, paTur: paTur, byggVy: byggVy, koKapitel: koKapitel, byggVal: byggVal, videoRad: videoRad, delarRader: delarRader, tidText: tidText, byggLage: byggLage, GRUPPER: GRUPPER, MAXTEXT: MAXTEXT, MAX: MAX, filtyp: filtyp, delaPlan: delaPlan, storlek: storlek, lage: lage, sammanfattning: sammanfattning, kanBygga: kanBygga, DELAR: DELAR, delForSteg: delForSteg, delar: delar, fragor: fragor, bokFraga: bokFraga, slaIhopBocker: slaIhopBocker,
+  var Uppstart = { kortLage: kortLage, fallTid: fallTid, FONSTER: FONSTER, utanTitelrad: utanTitelrad, byggPagar: byggPagar, taBortRad: taBortRad, RADERA_EFTER: RADERA_EFTER, attRadera: attRadera, gissaGrupp: gissaGrupp, HJUL: HJUL, hjulVinklar: hjulVinklar, hjulTraff: hjulTraff, hjulSektor: hjulSektor, sorteringsrad: sorteringsrad, STEG: STEG, BYGGSTEG: BYGGSTEG, BYGGORDNING: BYGGORDNING, uppskattning: uppskattning, klocka: klocka, kapitelLage: kapitelLage, paTur: paTur, byggVy: byggVy, koKapitel: koKapitel, byggVal: byggVal, videoRad: videoRad, delarRader: delarRader, tidText: tidText, byggLage: byggLage, GRUPPER: GRUPPER, MAXTEXT: MAXTEXT, MAX: MAX, filtyp: filtyp, delaPlan: delaPlan, storlek: storlek, lage: lage, sammanfattning: sammanfattning, kanBygga: kanBygga, DELAR: DELAR, delForSteg: delForSteg, delar: delar, fragor: fragor, bokFraga: bokFraga, slaIhopBocker: slaIhopBocker,
     videolankar: videolankar, giltigtDatum: giltigtDatum, kursJson: kursJson, nyttId: nyttId };
   if (typeof module !== 'undefined' && module.exports) module.exports = Uppstart; else root.Uppstart = Uppstart;
 })(this);

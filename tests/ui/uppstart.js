@@ -568,6 +568,44 @@ async function storPdf() {
     kolla(!x.klass && x.fonster === null && !x.syns && x.sidaTopp === 36, 'Mina kurser i vanlig flik: ingen klass, ingen remsa');
   }
 
+  // Kurskortet (kort premium-13dec/02): etiketten täcker aldrig namnet, samma ord som Visa bygget, inte grön när
+  // senaste bygget stannat. Långt namn och lång etikett, på 1280 och 390 px.
+  {
+    const gammal = new Date(Date.now() - 60 * 60000).toISOString();
+    const lagerData = {
+      'kurser/lang': { namn: 'Linjär algebra och geometri för civilingenjörer, fortsättningskurs', kod: '1MA350', uppdaterad: '2026-12-09T12:00:00Z', filer: {} },
+      'kurser/tyst': { namn: 'Flervariabelanalys med tillämpningar inom fysik', kod: '1MA017', uppdaterad: '2026-12-09T11:00:00Z', filer: {} },
+      'bygg/lang': { status: 'fel', del: 'grund', kapitel: ['2'], uppdaterad: gammal, ordning: ['motor'], steg: { motor: { lage: 'fel', text: '' } }, portal: 'https://claude.ai/artifact/portal-l', fel: 'Påhittat fel.' },
+      'bygg/tyst': { status: 'kör', del: 'grund', startad: gammal, uppdaterad: gammal, ordning: ['motor'], steg: { motor: { lage: 'kor', text: '' } }, portal: 'https://claude.ai/artifact/portal-t' },
+    };
+    for (const bredd of [1280, 390]) {
+      const ctx = await browser.newContext({ viewport: { width: bredd, height: 900 } });
+      await ctx.addInitScript((d) => { if (!sessionStorage.getItem('__lager')) sessionStorage.setItem('__lager', JSON.stringify(d)); }, lagerData);
+      const p = await ctx.newPage();
+      p.on('pageerror', (e) => sidfel.push('kortet ' + bredd + ': ' + e)); await p.route(/fonts/, (r) => r.abort());
+      await p.goto(bas); await p.waitForTimeout(600);
+      const kort = await p.$$eval('.kurskort', (ks) => ks.map((k) => {
+        const h = k.querySelector('h2').getBoundingClientRect(), e = k.querySelector('.lagetagg'), r = e.getBoundingClientRect(), c = k.getBoundingClientRect();
+        // etiketten under namnet, och namnet med (nästan) hela kortets bredd: annars bryts det ett tecken per rad
+        const over = !(r.top >= h.bottom) || h.width < 0.8 * (c.width - 44) || k.querySelector('h2').scrollWidth > k.querySelector('h2').clientWidth + 1;
+        return { namn: k.querySelector('h2').textContent, text: e.textContent, over, inne: r.left >= c.left && r.right <= c.right, farg: getComputedStyle(e).backgroundColor, stopp: e.classList.contains('stopp'),
+          knappar: Array.from(k.querySelectorAll('.knappar a, .knappar button')).map((x) => x.textContent) };
+      }));
+      const lang = kort.find((x) => /^Linjär/.test(x.namn)), tyst = kort.find((x) => /^Flervariabel/.test(x.namn));
+      kolla(kort.length === 2 && kort.every((x) => !x.over && x.inne), bredd + ' px: etiketten täcker inte namnet och ryms i kortet (' + JSON.stringify(kort.map((x) => [x.over, x.inne])) + ')');
+      kolla(lang.text === 'Byggd, senaste bygget stannade' && tyst.text === 'Byggd, inget hörts från bygget', bredd + ' px: samma ord som Visa bygget (' + lang.text + ' / ' + tyst.text + ')');
+      kolla(kort.every((x) => x.farg === 'rgb(255, 248, 239)' && x.stopp), bredd + ' px: etiketten orange, inte grön, när senaste bygget stannat (' + kort.map((x) => x.farg) + ')');
+      kolla(JSON.stringify(lang.knappar) === JSON.stringify(['Öppna portalen', 'Visa bygget', '⋯']), bredd + ' px: knapparna kvar (' + lang.knappar + ')');
+      if (bredd === 1280) {
+        await p.click('.kurskort .mer'); await p.waitForTimeout(150);
+        kolla(await p.$('.meny [data-tabort]') !== null, 'kortets ⋯ öppnar Ta bort kursen');
+        await p.evaluate(() => { location.hash = '#k-lang/klart'; }); await p.waitForTimeout(400);
+        kolla(/stannade/.test(await p.innerText('.byggruta')) && !/avbröts/.test(await p.innerText('.byggruta')), 'Visa bygget för samma kurs säger stannade');
+      }
+      await ctx.close();
+    }
+  }
+
   // utan claude
   const p2 = await browser.newPage(); p2.on('pageerror', (e) => sidfel.push('utan claude: ' + e)); await p2.route(/fonts/, (r) => r.abort());
   await p2.goto(bas + 'ren'); await p2.waitForTimeout(500);

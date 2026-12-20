@@ -462,3 +462,22 @@ test('attRadera: bara märken äldre än RADERA_EFTER raderas vid laddning (andr
   assert.deepStrictEqual(U.attRadera(k, nu), ['gammal', 'grans', 'sex', 'trasig'], 'ett märke som inte går att läsa räknas som gammalt');
   assert.deepStrictEqual(U.attRadera({}, nu), []);
 });
+
+test('kortLage: kurskortets etikett, samma ord som Visa bygget och inte grön när senaste bygget stannat (kort premium-13dec/02)', () => {
+  const nu = Date.parse('2026-12-10T12:00:00Z'), t = '2026-12-10T11:59:00Z', gammal = '2026-12-10T10:00:00Z', P = 'https://p';
+  const namnOchBok = { namn: 'X', filer: { bok: [{ id: 'b', namn: 'bok.pdf', storlek: 1 }] } };
+  assert.deepStrictEqual(U.kortLage({ namn: '' }, null, nu), ['upp', 'Uppstart']);
+  assert.deepStrictEqual(U.kortLage(namnOchBok, null, nu), ['redo', 'Redo att bygga']);
+  assert.deepStrictEqual(U.kortLage(namnOchBok, { status: 'kör', uppdaterad: t }, nu), ['redo', 'Bygger …']);
+  assert.deepStrictEqual(U.kortLage(namnOchBok, { status: 'klar', portal: P }, nu), ['byggd', 'Byggd']);
+  assert.deepStrictEqual(U.kortLage(namnOchBok, { status: 'fel', portal: P }, nu), ['stopp', 'Byggd, senaste bygget stannade']);
+  assert.deepStrictEqual(U.kortLage(namnOchBok, { status: 'kör', uppdaterad: gammal, portal: P }, nu), ['stopp', 'Byggd, inget hörts från bygget'], 'tyst med portal: inte grön');
+  assert.deepStrictEqual(U.kortLage(namnOchBok, { status: 'fel' }, nu), ['stopp', 'Bygget stannade']);
+  assert.deepStrictEqual(U.kortLage(namnOchBok, { status: 'kör', uppdaterad: gammal }, nu), ['stopp', 'Inget hörts från bygget']);
+  assert.deepStrictEqual(U.kortLage(namnOchBok, { status: 'kör', uppdaterad: gammal }, nu, nu - 60000), ['redo', 'Bygger …'], 'sett nyss: kör');
+  assert.deepStrictEqual(U.kortLage(namnOchBok, { status: 'klar', portal: P, ko_portal: ['2'] }, nu), ['redo', 'Bygger …'], 'väntar på portalens kö: före Byggd');
+  assert.deepStrictEqual(U.kortLage(namnOchBok, { status: 'kör', uppdaterad: t, portal: P }, nu), ['redo', 'Bygger …'], 'bygger med portal: före Byggd');
+  // samma ord som Visa bygget: titeln där säger "stannade" respektive "Inget hörts från bygget"
+  assert.match(U.byggVy({ status: 'fel', portal: P }, 'fel', null, { u: U.uppskattning({}) }).titel, /stannade/);
+  assert.match(U.byggVy({ status: 'kör', uppdaterad: gammal, portal: P }, 'tyst', null, { nu, u: U.uppskattning({}) }).titel, /^Inget hörts från bygget/);
+});

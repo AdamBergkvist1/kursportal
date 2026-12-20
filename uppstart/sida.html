@@ -41,10 +41,11 @@ h1[tabindex="-1"]:focus{outline:none}
 /* Mjuk skugga och tunn kant (BESLUT 2026-12-10, designidé 3) */
 .kurskort{background:var(--yta);border:1px solid rgba(0,0,0,.07);border-radius:16px;padding:20px 22px;display:flex;flex-direction:column;gap:12px;min-width:0;box-shadow:0 10px 30px rgba(20,20,19,.06),0 1px 3px rgba(20,20,19,.05);transition:border-color 150ms ease-out,box-shadow 150ms ease-out}
 .kurskort:hover{border-color:rgba(0,0,0,.12);box-shadow:0 12px 34px rgba(20,20,19,.09),0 1px 3px rgba(20,20,19,.06)}
-.kurskort .rad1{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.kurskort .rad1>div{flex:1;min-width:0}
+/* etiketten på egen rad under namnet och koden: täcker aldrig namnet (kort premium-13dec/02; före: bredvid namnet) */
+.kurskort .rad1{display:flex;flex-direction:column;align-items:flex-start;gap:8px}.kurskort .rad1>div{width:100%;min-width:0;overflow-wrap:anywhere}
 #main{display:flex;flex-direction:column;gap:22px}
-.lagetagg{flex:none;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:3px 9px;border-radius:6px;background:var(--yta2);color:var(--dampad)}
-.lagetagg.upp{background:var(--orange-ljus);color:#8A3E05}.lagetagg.redo{background:var(--accent-ljus);color:var(--accent-mork)}.lagetagg.byggd{background:var(--gron-ljus);color:var(--gron)}
+.lagetagg{max-width:100%;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:3px 9px;border-radius:6px;background:var(--yta2);color:var(--dampad)}
+.lagetagg.upp,.lagetagg.stopp{background:var(--orange-ljus);color:#8A3E05}.lagetagg.stopp{box-shadow:inset 0 0 0 1px var(--orange-kant)}.lagetagg.redo{background:var(--accent-ljus);color:var(--accent-mork)}.lagetagg.byggd{background:var(--gron-ljus);color:var(--gron)}
 .prickar{display:flex;gap:4px;flex-wrap:wrap}
 .prickar i{width:22px;height:5px;border-radius:3px;background:var(--linje2)}
 .prickar i.klart{background:var(--gron)}.prickar i.hoppat{background:#E3C9A6}
