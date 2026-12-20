@@ -7,7 +7,7 @@ const http = require('http');
 // svaret svar (i bitar som i en riktig chatt), mcp och assets. Samma beteende i alla test; bara svaret skiljer.
 // Lagret överlever omladdning (sessionStorage), data() är djupfryst, och lyssnarna får en skrivning efter 5 ms,
 // samlingarna först och alla samlingar. Globala hjälpare för testen: __lager, __db, __skriv, __skrivningar,
-// __anrop (mcp-anrop), __samplefel (sätt för att sample ska svara med fel), __mcpfel (sätt för att mcp ska svara med fel), __fragor (sample-anrop), __svar (se sample),
+// __anrop (mcp-anrop), __skrivfel (lista med vägar vars set avvisas, t.ex. ['portal/status']), __samplefel (sätt för att sample ska svara med fel), __mcpfel (sätt för att mcp ska svara med fel), __fragor (sample-anrop), __svar (se sample),
 // __uppladdat och __borttaget (assets), __raderingar (doc:<väg> och fil:<id> i den ordning de raderades).
 function latsas(svar = 'Svar.') {
   return '(' + function (svar) {
@@ -29,7 +29,7 @@ function latsas(svar = 'Svar.') {
     function doc(p) {
       return {
         get: function () { return Promise.resolve(snap(p)); },
-        set: function (d) { lager[p] = JSON.parse(JSON.stringify(d)); spara(); window.__skrivningar = (window.__skrivningar || 0) + 1; meddela(p); return Promise.resolve(); },
+        set: function (d) { if ((window.__skrivfel || []).indexOf(p) >= 0) return Promise.reject(new Error('skrivfel')); lager[p] = JSON.parse(JSON.stringify(d)); spara(); window.__skrivningar = (window.__skrivningar || 0) + 1; meddela(p); return Promise.resolve(); },
         onSnapshot: function (f) { (dlyss[p] = dlyss[p] || []).push(f); setTimeout(function () { f(snap(p)); }, 0); return function () {}; },
         delete: function () { delete lager[p]; spara(); window.__raderingar.push('doc:' + p); meddela(p); return Promise.resolve(); },
       };

@@ -605,6 +605,66 @@ const LATSAS = latsas(CHATTSVAR);
     await pr.close();
   }
 
+  // Premiumgranskningen 13 dec, fynd 1: misslyckas sparningen byter kvittensen till Inte sparad med Försök igen,
+  // och felet står kvar tills en sparning lyckats. Fynd 3: chattfelet har Försök igen som skickar samma fråga.
+  {
+    const pf = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+    pf.on('pageerror', (e) => sidfel.push('sparfel: ' + e));
+    await pf.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+    await pf.goto(bas + '#u-1.3'); await pf.waitForTimeout(500);
+    const kv = () => pf.evaluate(() => { const k = document.querySelector('.uhuvud + .kvittens'); return k && { text: k.textContent.replace(/\s+/g, ' ').trim(), ej: k.classList.contains('ejsparad'), roll: k.getAttribute('role'), igen: (k.querySelector('[data-sparigen]') || {}).textContent || null, linje: !!k.querySelector('i') }; });
+    const felrutor = () => pf.$$eval('body > .fel', (x) => x.map((e) => e.textContent));
+    await pf.evaluate(() => { window.__skrivfel = ['portal/status']; });
+    await pf.click('[data-lost="sjalv"]'); await pf.waitForTimeout(250);
+    let k = await kv();
+    kolla(k && k.ej && k.text === '!Inte sparad som löst själv än. Försök igen' && k.igen === 'Försök igen' && k.roll === 'status' && !k.linje, 'skrivningen avvisas: kvittensen säger Inte sparad, med Försök igen (' + JSON.stringify(k) + ')');
+    kolla(await pf.$('.klar [data-lost="ej"]') !== null && await pf.$('[data-lost="sjalv"][aria-pressed="true"]') !== null, 'Ångra och markeringen Löst själv finns kvar när sparningen misslyckats');
+    kolla(JSON.stringify(await felrutor()) === '["Det gick inte att spara. Försök igen om en stund."]', 'felet visas en gång');
+    await pf.waitForTimeout(6300);
+    kolla((await felrutor()).length === 1 && (await kv() || {}).ej, 'felet och Inte sparad står kvar efter 6 s');
+    await pf.click('.kvittens [data-sparigen]'); await pf.waitForTimeout(200);
+    kolla((await felrutor()).length === 1 && (await kv() || {}).ej, 'Försök igen när databasen fortfarande avvisar: samma läge, ett fel');
+    kolla(await pf.evaluate(() => !window.__lager['portal/status']), 'inget sparat än');
+    await pf.evaluate(() => { window.__skrivfel = []; });
+    await pf.click('.kvittens [data-sparigen]'); await pf.waitForTimeout(200);
+    k = await kv();
+    kolla(k && !k.ej && k.text === '✓Sparad som löst själv. 1 löst idag, 1 själv.' && k.linje && !k.igen, 'Försök igen sparar: vanlig kvittens igen (' + JSON.stringify(k) + ')');
+    kolla((await felrutor()).length === 0, 'felet försvinner när sparningen lyckats');
+    kolla(await pf.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-lost')) === 'sjalv', 'fokus till Löst själv när Försök igen försvunnit');
+    kolla(await pf.evaluate(() => !!((window.__lager['portal/status'] || {}).losta || {})['1.3']), 'Löst själv sparat i portal/status');
+    // Misslyckas igen och lyckas med en vanlig sparning (stjärnan, efter 1,5 s): felet går bort, kvittensen tillbaka
+    await pf.evaluate(() => { window.__skrivfel = ['portal/status']; });
+    await pf.click('[data-lost="hjalp"]'); await pf.waitForTimeout(200);
+    kolla(((await kv()) || {}).text === '!Inte sparad som löst med hjälp än. Försök igen', 'Löst med hjälp som inte sparats: egen text');
+    await pf.evaluate(() => { window.__skrivfel = []; });
+    await pf.click('.uhuvud [data-stj]'); await pf.waitForTimeout(1800);
+    k = await kv();
+    kolla(k && !k.ej && k.text === '◐Sparad som löst med hjälp. 1 löst idag.' && (await felrutor()).length === 0, 'en annan sparning som lyckas: kvittensen och felet rättas (' + JSON.stringify(k) + ')');
+    await pf.click('[data-lost="ej"]'); await pf.waitForTimeout(80);
+    kolla(await pf.$('.kvittens') === null, 'Ångra tar bort kvittensen som förut');
+
+    // Chattfelet: Försök igen skickar samma fråga; hjälp räknas först när svaret kommit, och en gång
+    await pf.evaluate(() => { location.hash = '#u-1.4'; }); await pf.waitForTimeout(300);
+    const hjalp = () => pf.evaluate(() => (window.__lager['portal/status'] || {}).hjalp || {});
+    await pf.evaluate(() => { window.__samplefel = 'network'; });
+    await pf.fill('#chattfalt', 'Hur börjar man?'); await pf.keyboard.press('Enter'); await pf.waitForTimeout(300);
+    const bubblor = () => pf.$$eval('#chatt .bubbla', (x) => x.map((b) => b.textContent.replace(/\s+/g, ' ').trim()));
+    kolla(JSON.stringify(await bubblor()) === '["Hur börjar man?","Svaret kunde inte hämtas. Försök igen.Försök igen"]' && await pf.$('#chatt .bubbla:last-child [data-chattigen]') !== null, 'chattfelet har knappen Försök igen (' + JSON.stringify(await bubblor()) + ')');
+    kolla(await pf.$('#chatt [data-chattrensa]') !== null && await pf.$('#chatt button.prim') !== null, 'Börja om och Skicka finns kvar vid chattfelet');
+    kolla(await pf.$('.hjalpnot') === null && !(await hjalp())['1.4'], 'chattfelet räknas inte som hjälp');
+    await pf.click('[data-chattigen]'); await pf.waitForTimeout(300);
+    kolla((await bubblor()).length === 2 && await pf.$('.hjalpnot') === null && !(await hjalp())['1.4'], 'Försök igen som misslyckas igen: en fråga och ett fel, ingen hjälp');
+    await pf.evaluate(() => { window.__samplefel = null; window.__fragor = []; });
+    await pf.click('[data-chattigen]'); await pf.waitForTimeout(800);
+    const b = await bubblor(), fr = await pf.evaluate(() => JSON.stringify(window.__fragor));
+    kolla(b.length === 2 && b[0] === 'Hur börjar man?' && /^Börja med/.test(b[1]) && await pf.$('[data-chattigen]') === null, 'Försök igen skickar samma fråga och svaret ersätter felet (' + JSON.stringify(b) + ')');
+    kolla(/Hur börjar man\?/.test(fr) && !/kunde inte hämtas/.test(fr) && JSON.parse(fr).length === 1, 'frågan till Claude: samma fråga, utan felet i historiken');
+    const hj = await hjalp();
+    kolla(await pf.$('.hjalpnot') !== null && Object.keys(hj).length === 1 && !!hj['1.4'], 'svaret som kom räknas som hjälp, en gång (' + JSON.stringify(hj) + ')');
+    kolla(await pf.evaluate(() => window.__lager['samtal/u-1.4'].meddelanden.length) === 2, 'det sparade samtalet har frågan och svaret, inte felet');
+    await pf.close();
+  }
+
   // Räknereglernas vy (pluggvy 11): raden i Metodlistan → egen vy (#regler) → metod via "Används i" → tillbaka.
   // Fixturens regler: två ämnen, fyra att kunna och en övrig; tre med "används i", en utan (gamla portaler).
   for (const w of [1280, 390]) {

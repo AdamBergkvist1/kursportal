@@ -155,6 +155,8 @@
   function kvittensText(hjalp, n) {
     return [hjalp ? 'Sparad som löst med hjälp.' : 'Sparad som löst själv.', n.losta + (n.losta === 1 ? ' löst' : ' lösta') + ' idag' + (n.sjalv ? ', ' + n.sjalv + ' själv.' : '.')];
   }
+  // Kvittensen när sparningen misslyckats (premiumgranskningen 13 dec, fynd 1); variant B ovan gäller när den lyckas.
+  function kvittensEjSparad(hjalp) { return hjalp ? 'Inte sparad som löst med hjälp än.' : 'Inte sparad som löst själv än.'; }
   function taBortLost(st, nyckel) { var ny = kopia(st); if (ny.losta) delete ny.losta[nyckel]; return ny; }
   function harStjarna(st, nyckel) { return !!(st && st.stjarnor && st.stjarnor[nyckel]); }
   function vaxlaStjarna(st, nyckel, datum) {
@@ -624,6 +626,14 @@
   }
   var LEDTRAD = 'Ge mig en ledtråd: bara nästa lilla steg, inte svaret.';
   var LOSNING = 'Visa lösningsförslag: hela lösningen steg för steg.';
+  // Försök igen efter chattfelet (premiumgranskningen 13 dec, fynd 3): historiken utan frågan och felet, och frågan att
+  // skicka igen. Null om samtalet inte slutar med en fråga och chattfelet.
+  var CHATTFEL = 'Svaret kunde inte hämtas. Försök igen.';
+  function forsokIgen(m) {
+    var n = (m || []).length;
+    if (n < 2 || m[n - 1].role !== 'assistant' || m[n - 1].content !== CHATTFEL || m[n - 2].role !== 'user') return null;
+    return { meddelanden: m.slice(0, n - 2), fraga: m[n - 2].content };
+  }
   function samtalDok(meddelanden, datum) {
     var m = (meddelanden || []).slice(-40);
     while (m.length && m[0].role !== 'user') m = m.slice(1);
@@ -877,10 +887,10 @@
   var Logik = { fallTid: fallTid, FONSTER: FONSTER, utanTitelrad: utanTitelrad, reglerPerAmne: reglerPerAmne, metodLosta: metodLosta, metodRadText: metodRadText, lostaText: lostaText, lasForst: lasForst, oppnaLista: oppnaLista, tomLage: tomLage, metodGrannar: metodGrannar, metodFlikar: metodFlikar, kartaRad: kartaRad, harKarta: harKarta, KARTTYP: KARTTYP, naturligt: naturligt, index: index, fyllPa: fyllPa, byggrad: byggrad, tentaNyckel: tentaNyckel, lasHash: lasHash, STATUS: STATUS, statusFor: statusFor, sattStatus: sattStatus,
     markeraHjalp: markeraHjalp, hjalpTagen: hjalpTagen, osakra: osakra, kapitelRakning: kapitelRakning, oppetKapitel: oppetKapitel, vaxlaKapitel: vaxlaKapitel,
     grannar: grannar, flikar: flikar, tillbakaLagg: tillbakaLagg, tentaGrannar: tentaGrannar, synligaSteg: synligaSteg, stjarnmarkt: stjarnmarkt, videoLista: videoLista, kallor: kallor, utdrag: utdrag,
-    lost: lost, sattLost: sattLost, migreraST: migreraST, nyHash: nyHash, taBortLost: taBortLost, lostaIdag: lostaIdag, kvittensText: kvittensText, harStjarna: harStjarna, vaxlaStjarna: vaxlaStjarna, loggaVy: loggaVy,
+    lost: lost, sattLost: sattLost, migreraST: migreraST, nyHash: nyHash, taBortLost: taBortLost, lostaIdag: lostaIdag, kvittensText: kvittensText, kvittensEjSparad: kvittensEjSparad, harStjarna: harStjarna, vaxlaStjarna: vaxlaStjarna, loggaVy: loggaVy,
     fortsatt: fortsatt, hashTitel: hashTitel, overblick: overblick, sekunder: sekunder, ytLank: ytLank, videorFor: videorFor, tittaFor: tittaFor, forslagFor: forslagFor, tomtSkal: tomtSkal, nyttBeslut: nyttBeslut, sokPagar: sokPagar, videoSokKnapp: videoSokKnapp, kanalText: kanalText, skalText: skalText, sokSteg: sokSteg, sokUtfall: sokUtfall, forslagIKapitel: forslagIKapitel,
     sokNorm: sokNorm, sokIndex: sokIndex, sok: sok, SOKRUBRIK: SOKRUBRIK,
-    uppgiftsFraga: uppgiftsFraga, avsnittsFraga: avsnittsFraga, LEDTRAD: LEDTRAD, LOSNING: LOSNING, samtalDok: samtalDok,
+    uppgiftsFraga: uppgiftsFraga, avsnittsFraga: avsnittsFraga, LEDTRAD: LEDTRAD, LOSNING: LOSNING, CHATTFEL: CHATTFEL, forsokIgen: forsokIgen, samtalDok: samtalDok,
     tentaVikter: tentaVikter, metodVikter: metodVikter, karnaLista: karnaLista, nastaKapitel: nastaKapitel, inlasta: inlasta, avsnittOlast: avsnittOlast, kapitelLage: kapitelLage, kapitelOlast: kapitelOlast,
     koTom: koTom, koId: koId, koNamn: koNamn, koLagg: koLagg, koTaBort: koTaBort, koPlats: koPlats, koUpptagen: koUpptagen, koAutoStart: koAutoStart, knappLage: knappLage, byggNotis: byggNotis, metodKapitel: metodKapitel, metodInlast: metodInlast, metodSteg: metodSteg, vanligaMisstag: vanligaMisstag, exempelStart: exempelStart, exempelKanBorjaOm: exempelKanBorjaOm, varningsLage: varningsLage, datumText: datumText, VSTEG: VSTEG, nedrakning: nedrakning, valtTentadatum: valtTentadatum, idagLokal: idagLokal };
   if (typeof module !== 'undefined' && module.exports) module.exports = Logik; else root.Logik = Logik;

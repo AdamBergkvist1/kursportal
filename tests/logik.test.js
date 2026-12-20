@@ -1221,6 +1221,23 @@ test('kvittensText: saklig rad (variant B), singular vid en', () => {
   assert.deepStrictEqual(L.kvittensText(true, { losta: 1, sjalv: 0 }), ['Sparad som löst med hjälp.', '1 löst idag.'], 'inget "0 själv"');
 });
 
+test('kvittensEjSparad (premium 13 dec, fynd 1): kvittensen när sparningen misslyckats', () => {
+  assert.strictEqual(L.kvittensEjSparad(false), 'Inte sparad som löst själv än.');
+  assert.strictEqual(L.kvittensEjSparad(true), 'Inte sparad som löst med hjälp än.');
+});
+
+test('forsokIgen (premium 13 dec, fynd 3): chattfelet ger samma fråga och historiken utan felet', () => {
+  const fore = [{ role: 'user', content: 'A?' }, { role: 'assistant', content: 'Svar A.' }];
+  const m = fore.concat([{ role: 'user', content: 'B?' }, { role: 'assistant', content: L.CHATTFEL }]);
+  assert.strictEqual(L.CHATTFEL, 'Svaret kunde inte hämtas. Försök igen.');
+  assert.deepStrictEqual(L.forsokIgen(m), { meddelanden: fore, fraga: 'B?' });
+  assert.deepStrictEqual(m.length, 4, 'listan ändras inte');
+  assert.strictEqual(L.forsokIgen(fore), null, 'sista svaret kom');
+  assert.strictEqual(L.forsokIgen([]), null);
+  assert.strictEqual(L.forsokIgen([{ role: 'assistant', content: L.CHATTFEL }]), null, 'ingen fråga före felet');
+  assert.strictEqual(L.forsokIgen([{ role: 'user', content: 'C?' }, { role: 'assistant', content: 'För många frågor just nu. Vänta en stund och försök igen.' }]), null, 'bara chattfelet');
+});
+
 test('fallTid (glidande utfällning): 280 ms, 420 ms över 160 px, 0 när höjden inte ändras', () => {
   assert.strictEqual(L.fallTid(100, 100), 0);
   assert.strictEqual(L.fallTid(100, 100.4), 0, 'under en pixel: ingen animation');
