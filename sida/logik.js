@@ -318,7 +318,12 @@
   }
   // Raden överst medan bygget pågår. Med I räknas kapitlen per avsnitt; med kön visas vad som byggs och vad som väntar.
   function byggrad(st, I, ko) {
-    if (!st || st.klar) return null;
+    if (!st) return null;
+    if (st.klar) {
+      // Ombygge av en klar kurs (kort 6.6/08): allt är inläst, så bara vad som byggs och kön.
+      if (!(ko && ko.pagar)) return null;
+      return { pagar: true, rubrik: 'Bygger ' + koNamn(ko.pagar) + '.', text: 'Det som är inläst går att använda under tiden.', detalj: [ko.pausad ? 'Kön pausad' : '', ko.poster && ko.poster.length ? ko.poster.length + ' i kö' : ''].filter(Boolean).join(' · '), andel: 1 };
+    }
     var del = function (k) { return (st[k] && st[k].length === 2) ? st[k] : [0, 0]; }, kap = del('kapitel'), ten = del('tentor'), bl = del('blad'), d = [];
     var klara = kap[0], totalt = kap[1];
     if (I && I.kapitel && kap[1]) {

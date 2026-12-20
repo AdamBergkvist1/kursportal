@@ -655,7 +655,7 @@ test('raden överst: halvbyggt kapitel, kön och pausad kö', () => {
   const rp = L.byggrad({ kapitel: [1, 2] }, I, { poster: [{ typ: 'avsnitt', nr: '2.3' }], pausad: true, fel: { typ: 'avsnitt', nr: '2.2' } });
   assert.strictEqual(rp.detalj, '1 av 2 kapitel inlästa · Kön pausad · 1 i kö');
   assert.strictEqual(rp.pagar, false);
-  assert.strictEqual(L.byggrad({ klar: true }, I, ko), null, 'allt klart: ingen rad');
+  assert.strictEqual(L.byggrad({ klar: true }, I, Object.assign({}, ko, { pagar: null })), null, 'allt klart, inget pågår: ingen rad');
   assert.strictEqual(L.byggrad({ kapitel: [1, 5], tentor: [3, 13], blad: [0, 8] }).detalj, '1 av 5 kapitel inlästa · 3 av 13 tentor · 0 av 8 blad', 'utan I');
 });
 
@@ -699,6 +699,26 @@ test('pagar skrivet av körningen för ett bygge från Mina kurser (uppgiftskort
   assert.strictEqual(L.knappLage(I, st, ko, { typ: 'kapitel', nr: '2' }), 'pagar');
   assert.strictEqual(L.knappLage(I, st, ko, { typ: 'avsnitt', nr: '2.2' }), 'pagar', 'avsnitten i kapitlet');
   assert.strictEqual(L.byggrad({ kapitel: [1, 5] }, null, ko).rubrik, 'Bygger kapitel 2.');
+});
+
+test('ombygge av en klar kurs: raden visar pagar ur kön (uppgiftskort 6.6/08)', () => {
+  const klar = { klar: true, kapitel: [2, 2], tentor: [4, 4], blad: [0, 0] };
+  const ko = { poster: [], pagar: { typ: 'kapitel', nr: '1', kalla: 'mina-kurser' }, pausad: false, fel: null };
+  for (const r of [L.byggrad(klar, I, ko), L.byggrad(klar, null, ko)]) {
+    assert.ok(r, 'raden finns');
+    assert.strictEqual(r.pagar, true);
+    assert.strictEqual(r.rubrik, 'Bygger kapitel 1.');
+    assert.strictEqual(r.text, 'Det som är inläst går att använda under tiden.');
+    assert.strictEqual(r.detalj, '', 'inga av-räkningar');
+    assert.strictEqual(r.andel, 1, 'allt är inläst');
+  }
+  assert.strictEqual(L.byggrad(klar, I, { poster: [], pagar: { typ: 'avsnitt', nr: '2.2' } }).rubrik, 'Bygger avsnitt 2.2.', 'avsnittsbygge');
+  assert.strictEqual(L.byggrad(klar, I, Object.assign({}, ko, { poster: [{ typ: 'kapitel', nr: '2' }] })).detalj, '1 i kö', 'kön nämns');
+  assert.strictEqual(L.byggrad(klar, I, Object.assign({}, ko, { pausad: true, poster: [{ typ: 'kapitel', nr: '2' }] })).detalj, 'Kön pausad · 1 i kö', 'pausad kö som i den andra grenen');
+  assert.strictEqual(L.byggrad(klar, I, Object.assign({}, ko, { pagar: null })), null, 'pagar städad: ingen rad');
+  assert.strictEqual(L.byggrad(klar, I, null), null, 'ingen kö: ingen rad');
+  assert.strictEqual(L.byggrad(klar), null, 'utan kö (videosökets kontroll): ingen rad');
+  assert.strictEqual(L.byggrad(null, I, ko), null, 'inget statusdokument: ingen rad som förut');
 });
 
 test('byggNotis: nya avsnitt, helt kapitel, fel', () => {
