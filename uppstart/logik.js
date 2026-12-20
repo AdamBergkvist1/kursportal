@@ -215,13 +215,15 @@
   // Byggrutan, variant B (kort 6.6/05, BESLUT 2026-12-09): läget till vänster (Nu-blocket med stegmätare, Detaljer
   // under), det man kan göra till höger (ett block med huvudknappen och vad varje val betyder, och Kön medan bygget
   // pågår). Skiss: docs/forslag/byggruta/skiss-2.html. b = bygg/<kurs>, bl = byggLage(), ko = byggko/<kurs>,
-  // o = {u: uppskattning(), nu, sett (som i byggLage), pakopplat, kanKo, kanBygga}; de tre sista är sanna om de saknas.
+  // o = {u: uppskattning(), nu, sett (som i byggLage), pakopplat, kanKo, kanBygga, omBygg}; pakopplat, kanKo och kanBygga är
+  // sanna om de saknas; omBygg = kapitlet vars Bygg om-bekräftelse är öppen.
   // Ger {ton: nu|patur|klar|fel|vila, ikon, rubrik, titel, innehall, chips, mater, marken, portal, video, gor, ko}:
   //   chips/val.chips = [{text, ikon?, stil?}] (ikon: klocka|moln|gnista|spara, stil: bra);
   //   mater = {steg: [{namn, lage: klar|kor|fel|''}], nr, av, namn, text, del} eller null;
-  //   marken = [{nr, lage}] eller null, lägena är CSS-klasserna klar, byggs, iko (Mina kursers kö), patur, avbrot, '';
+  //   marken = [{nr, lage, om?, vald?}] eller null, lägena är CSS-klasserna klar, byggs, iko (Mina kursers kö), patur,
+  //   avbrot, ''; om = märket är knappen Bygg om (kort 6.6/07), vald = dess bekräftelse visas (o.omBygg = kapitlet);
   //   portal = '' | 'prim' | 'sek' (Öppna portalen i Nu medan bygget pågår);
-  //   gor = {rubrik, val: [{vad: bygg|kurs|portal, stil, text, kapitel?, av?, chips}]} eller null;
+  //   gor = {rubrik, val: [{vad: bygg|kurs|portal, stil, text, kapitel?, av?, avbryt?, chips}]} eller null;
   //   ko = {rader: [{typ, nr, namn, text}], lagg: {nr, stil, text, efter} eller null} eller null.
   // Knapparna, Detaljer och HTML ritar app.js.
   function byggVy(b, bl, ko, o) {
@@ -239,7 +241,10 @@
       else if (!x.klar && felLage && nr === aktiv) l = 'avbrot';
       else if (!x.klar && t && nr === t.kapitel) l = 'patur';
       else if (!x.klar && pagar && iKo.indexOf(nr) >= 0) l = 'iko';
-      return { nr: nr, lage: l };
+      var m = { nr: nr, lage: l };
+      // Bygg om (kort 6.6/07): ett byggt kapitels märke är en knapp när läget är klart och bygget går att starta.
+      if (x.klar && bl === 'klar' && pakopplat && o.kanBygga !== false) { m.om = true; if (o.omBygg != null && String(o.omBygg) === nr) m.vald = true; }
+      return m;
     }) : null;
     var kostnad = function () { return (o.u ? [{ ikon: 'klocka', text: tidText(o.u.minuter) }] : []).concat([{ ikon: 'gnista', text: 'Claude-användning' }]); };
     // Startknappen ur byggVal; grå med skälet när bygget inte är påkopplat, grå utan kursnamn.
@@ -298,6 +303,13 @@
       if (portal) val.push({ vad: 'kurs', stil: 'prim', text: 'Öppna kursen' });
       if (nastaVal) val.push(bygg(nastaVal, portal ? 'sek' : 'prim', kostnad()));
       if (val.length) v.gor = { rubrik: 'Nästa steg', val: val };
+      // Bekräftelsen för märket som klickats: samma bygge som Bygg kapitel N, Avbryt bredvid.
+      var vald = (marken || []).filter(function (x) { return x.vald; })[0];
+      if (vald) {
+        var omb = bygg({ text: 'Bygg om', kapitel: [vald.nr] }, 'prim', kostnad());
+        omb.avbryt = 'Avbryt';
+        v.gor = { rubrik: 'Bygg om kapitel ' + vald.nr + '?', val: [omb] };
+      }
     } else if (felLage) {
       v.ton = 'fel'; v.ikon = bl === 'tyst' ? '?' : '!';
       if (bl === 'fel') v.titel = kap ? vad + ' stannade' : 'Bygget av grunden stannade';

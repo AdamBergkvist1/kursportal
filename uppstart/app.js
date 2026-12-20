@@ -281,8 +281,16 @@
   function byggRuta(k) {
     var id = vy.id, b = bygg[id], bl = U.byggLage(b, Date.now(), byggSett[id]), u = U.uppskattning(k, !!(b && b.portal));
     var ko = byggko[id], portal = b && b.portal;
-    var v = U.byggVy(b, bl, ko, { u: u, nu: Date.now(), sett: byggSett[id], pakopplat: !!byggConf, kanKo: !!(mcp && byggConf), kanBygga: U.kanBygga(k) });
-    var marken = v.marken ? '<div class="kapmarken" aria-label="Kapitel">' + v.marken.map(function (m) { return '<span class="kapmarke' + (m.lage ? ' ' + m.lage : '') + '" title="Kapitel ' + esc(m.nr) + ' ' + MARKETIKETT[m.lage] + '">' + (m.lage === 'klar' ? '✓ ' : m.lage === 'avbrot' ? '! ' : '') + esc(m.nr) + '</span>'; }).join('') + '</div>' : '';
+    var v = U.byggVy(b, bl, ko, { u: u, nu: Date.now(), sett: byggSett[id], pakopplat: !!byggConf, kanKo: !!(mcp && byggConf), kanBygga: U.kanBygga(k), omBygg: omBygg[id] });
+    if (omBygg[id] != null && !(v.marken || []).some(function (m) { return m.vald; })) delete omBygg[id]; // läget har bytts
+    // Ett byggt kapitels märke är knappen Bygg om när inget bygge pågår (kort 6.6/07); klicket visar bekräftelsen.
+    var marken = v.marken ? '<div class="kapmarken" aria-label="Kapitel">' + v.marken.map(function (m) {
+      var inre = (m.lage === 'klar' ? '✓ ' : m.lage === 'avbrot' ? '! ' : '') + esc(m.nr), kl = 'kapmarke' + (m.lage ? ' ' + m.lage : '');
+      if (m.om) return '<button type="button" class="' + kl + '" data-ombygg="' + esc(m.nr) + '" aria-label="Bygg om kapitel ' + esc(m.nr) + '" aria-expanded="' + !!m.vald + '" title="Kapitel ' + esc(m.nr) + ' byggt · bygg om">' + inre + '</button>';
+      return '<span class="' + kl + '" title="Kapitel ' + esc(m.nr) + ' ' + MARKETIKETT[m.lage] + '">' + inre + '</span>';
+    }).join('') + '</div>' : '';
+    // Märkena ser ut som förut: en rad säger att de går att trycka på (granskningen 20 dec).
+    if (v.marken && v.marken.some(function (m) { return m.om; })) marken += '<p class="kaphint">Tryck på ett kapitel för att bygga om det.</p>';
     var lank = function (text, stil) { return '<a class="knapp ' + stil + '" href="' + esc(portal) + '" target="_blank" rel="noopener">' + esc(text) + bik('ut') + '</a>'; };
     // Nu: ikon och rubrik, innehållet vid första bygget, stegmätaren, chips, videolänken och Öppna portalen
     var ikon = v.ton === 'nu' ? '<i class="snurr"></i>' : v.ton === 'klar' ? '✓' : v.ton === 'fel' ? esc(v.ikon) : v.ton === 'vila' ? bik('bok') : '';
@@ -298,7 +306,8 @@
     // Höger: blocket med huvudknappen (Nästa steg, Plugga under tiden, Gör så här:) och Kön
     var hoger = '';
     if (v.gor) hoger += '<div class="block gor t-' + v.ton + '">' + blockrubrik('pil', v.gor.rubrik) + v.gor.val.map(function (x) {
-      var kn = x.vad === 'bygg' ? '<button type="button" class="knapp ' + x.stil + '" data-bygg="grund"' + (x.kapitel ? ' data-kapitel="' + esc(x.kapitel.join(',')) + '"' : '') + (x.av ? ' disabled' : '') + '>' + esc(x.text) + '</button>'
+      var kn = x.vad === 'bygg' ? (x.avbryt ? '<div class="knapprad">' : '') + '<button type="button" class="knapp ' + x.stil + '" data-bygg="grund"' + (x.kapitel ? ' data-kapitel="' + esc(x.kapitel.join(',')) + '"' : '') + (x.av ? ' disabled' : '') + '>' + esc(x.text) + '</button>' +
+        (x.avbryt ? '<button type="button" class="knapp sek" data-omavbryt>' + esc(x.avbryt) + '</button></div>' : '')
         : lank(x.text, x.stil);
       return '<div class="byggval">' + kn + bchips(x.chips) + '</div>';
     }).join('') + '</div>';
@@ -336,8 +345,12 @@
     needs_reauth: 'Claude Code Remote behöver anslutas igen under Inställningar → Connectors.', not_in_manifest: 'Sidan fick inte tillåtelse att starta bygget.',
     not_granted: 'Sidan fick inte tillåtelse att använda Claude Code Remote.', consent_required: 'Tillåt sidan att använda Claude Code Remote och försök igen.',
     rate_limited: 'För många försök just nu. Vänta en stund.', tool_error: 'Bygget kunde inte startas.' };
+  // Kapitlet vars Bygg om-bekräftelse är öppen, per kurs (kort 6.6/07); bara under besöket.
+  var omBygg = {};
+  function stangOmBygg() { var nr = omBygg[vy.id]; delete omBygg[vy.id]; ljud('av'); render(false); fokusera('[data-ombygg="' + nr + '"]'); }
   function startaBygg(del, kapitel) {
     var id = vy.id, b = bygg[id] || {};
+    delete omBygg[id];
     if (!mcp || !byggConf) { visaFel('Bygget kan bara startas när sidan är öppen i Claude.'); return; }
     var start = { status: 'startar', del: del, startad: nu(), uppdaterad: nu(), kapitel: kapitel && kapitel.length ? kapitel : null, delar: b.delar || null, ordning: b.ordning || [], steg: {}, logg: (b.logg || []).concat([{ t: nu(), text: 'Bygget startat från Mina kurser.' }]).slice(-60), portal: b.portal || null, fel: null, sammanfattning: null, videoforslag: null };
     bygg[id] = start; ljud('klar'); render(false);
@@ -407,7 +420,7 @@
     var fokus = document.activeElement && document.activeElement.id, pos = fokus && document.activeElement.selectionStart;
     // knapparna för att ta bort en kurs har inget id: fokus hittas igen med sitt data-attribut (kort 6.6/04)
     var ae = document.activeElement, fknapp = null;
-    if (ae && !fokus && mainEl.contains(ae)) ['data-mer', 'data-angra', 'data-tabort', 'data-avbryt', 'data-gra'].forEach(function (n) { if (!fknapp && ae.hasAttribute(n)) fknapp = '[' + n + (ae.getAttribute(n) ? '="' + ae.getAttribute(n) + '"' : '') + ']'; });
+    if (ae && !fokus && mainEl.contains(ae)) ['data-mer', 'data-angra', 'data-tabort', 'data-avbryt', 'data-gra', 'data-ombygg', 'data-omavbryt'].forEach(function (n) { if (!fknapp && ae.hasAttribute(n)) fknapp = '[' + n + (ae.getAttribute(n) ? '="' + ae.getAttribute(n) + '"' : '') + ']'; });
     mainEl.innerHTML = vy.vy === 'kurs' ? renderKurs() : renderLista();
     figurbilder();
     document.title = vy.vy === 'kurs' && kurser[vy.id] && !kurser[vy.id].borttagen ? (kurser[vy.id].namn || 'Ny kurs') + ' · Mina kurser' : 'Mina kurser';
@@ -667,6 +680,8 @@
     if (t.hasAttribute('data-samlad-visa')) { andra(vy.id, function (k) { delete k.samladDold; }, true); ljud('klick'); render(false); return; }
     if (t.hasAttribute('data-kolagg')) { var ka = byggko[vy.id] || { poster: [] }; ka = { poster: (ka.poster || []).concat([{ typ: 'kapitel', nr: t.getAttribute('data-kolagg') }]) }; byggko[vy.id] = ka; db.doc('byggko/' + vy.id).set(ka).catch(function () { visaFel('Kön kunde inte sparas.'); }); render(false); return; }
     if (t.hasAttribute('data-kobort')) { var kb_ = t.getAttribute('data-kobort').split(':'), kx = byggko[vy.id] || { poster: [] }; kx = { poster: (kx.poster || []).filter(function (p) { return !(p.typ === kb_[0] && String(p.nr) === kb_[1]); }) }; byggko[vy.id] = kx; db.doc('byggko/' + vy.id).set(kx).catch(function () {}); render(false); return; }
+    if (t.hasAttribute('data-ombygg')) { var onr = t.getAttribute('data-ombygg'); if (omBygg[vy.id] === onr) { stangOmBygg(); return; } omBygg[vy.id] = onr; ljud('klick'); render(false); fokusera('[data-omavbryt]'); return; }
+    if (t.hasAttribute('data-omavbryt')) { stangOmBygg(); return; }
     if (t.hasAttribute('data-bygg')) { startaBygg(t.getAttribute('data-bygg'), t.hasAttribute('data-kapitel') ? t.getAttribute('data-kapitel').split(',') : null); return; }
     if (t.hasAttribute('data-bort')) { var b = t.getAttribute('data-bort').split('|'); taBort(b[0], Number(b[1])); return; }
     if (t.hasAttribute('data-avfard')) { var a = t.getAttribute('data-avfard').split('|'); laddar[a[0]] = (laddar[a[0]] || []).filter(function (x) { return x.tmp !== a[1]; }); render(false); return; }
@@ -674,6 +689,7 @@
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
     if (meny != null) { e.preventDefault(); stangMeny(true); } else if (fraga != null) { e.preventDefault(); stangFraga(); }
+    else if (vy && omBygg[vy.id] != null) { e.preventDefault(); stangOmBygg(); }
   });
   document.addEventListener('change', function (e) {
     var t = e.target;

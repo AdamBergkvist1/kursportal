@@ -426,6 +426,45 @@ test('byggVy: variant B, läget till vänster och det man kan göra till höger 
   assert.ok(!/\b(jag|mig)\b/i.test(JSON.stringify(U.byggVy(kor, 'kor', { poster: [{ typ: 'kapitel', nr: '4' }] }, { u }))), 'opersonlig ton');
 });
 
+test('kort 6.6/07: bygg om ett byggt kapitel via märket, med bekräftelse', () => {
+  const P = 'https://claude.ai/artifact/p', u = { minuter: 5 };
+  const alla = { status: 'klar', portal: P, sammanfattning: 'Grunden är byggd.', delar: { kapitel_lista: [{ nr: '1', klar: true }, { nr: '2', klar: true }], tentor: [6, 6] } };
+  const texter = (c) => (c || []).map((x) => x.text);
+  const om = (v) => v.marken.map((m) => !!m.om);
+  // klar: byggda märken är knappar; inget annat ändras
+  let v = U.byggVy(alla, 'klar', null, { u });
+  assert.deepStrictEqual(om(v), [true, true]);
+  assert.deepStrictEqual([v.titel, texter(v.chips), v.gor.rubrik, v.gor.val.map((x) => x.text)], ['Alla 2 kapitel är byggda', ['Tentor 6 av 6'], 'Nästa steg', ['Öppna kursen']], 'allt byggt utan öppen bekräftelse: som förut');
+  // ett obyggt kapitel är inget ombygge: Bygg kapitel N finns redan
+  const halv = Object.assign({}, alla, { delar: { kapitel_lista: [{ nr: '1', klar: true }, { nr: '2', klar: false }] } });
+  assert.deepStrictEqual(om(U.byggVy(halv, 'klar', null, { u })), [true, false]);
+  // inte medan ett bygge pågår, står på tur eller har stannat (där är Fortsätt bygget huvudknappen)
+  const kor = Object.assign({}, halv, { status: 'kör', kapitel: ['2'], steg: {} });
+  assert.deepStrictEqual(om(U.byggVy(kor, 'kor', null, { u })), [false, false]);
+  assert.deepStrictEqual(om(U.byggVy(Object.assign({}, kor, { status: 'startar' }), 'startar', null, { u })), [false, false]);
+  assert.deepStrictEqual(om(U.byggVy(Object.assign({}, alla, { ko_portal: [{ typ: 'kapitel', nr: '2' }] }), 'vantar', null, { u })), [false, false]);
+  assert.deepStrictEqual(om(U.byggVy(Object.assign({}, kor, { status: 'fel' }), 'fel', null, { u })), [false, false]);
+  assert.deepStrictEqual(om(U.byggVy(kor, 'tyst', null, { u, nu: Date.now() })), [false, false]);
+  // inte när bygget inte går att starta
+  assert.deepStrictEqual(om(U.byggVy(alla, 'klar', null, { u, pakopplat: false })), [false, false]);
+  assert.deepStrictEqual(om(U.byggVy(alla, 'klar', null, { u, kanBygga: false })), [false, false]);
+  // bekräftelsen: rubrik, huvudknappen med samma chips som Bygg kapitel N, Avbryt bredvid
+  v = U.byggVy(alla, 'klar', null, { u, omBygg: '1' });
+  assert.deepStrictEqual(v.marken.map((m) => !!m.vald), [true, false], 'märket för bekräftelsen är valt');
+  assert.deepStrictEqual([v.titel, texter(v.chips)], ['Alla 2 kapitel är byggda', ['Tentor 6 av 6']], 'Nu oförändrat');
+  assert.strictEqual(v.gor.rubrik, 'Bygg om kapitel 1?');
+  assert.deepStrictEqual(v.gor.val.map((x) => [x.vad, x.stil, x.text, x.kapitel, x.avbryt]), [['bygg', 'prim', 'Bygg om', ['1'], 'Avbryt']]);
+  const vanlig = U.byggVy(halv, 'klar', null, { u }).gor.val[1];
+  assert.deepStrictEqual(texter(v.gor.val[0].chips), texter(vanlig.chips), 'samma chips som Bygg kapitel N');
+  assert.deepStrictEqual(texter(v.gor.val[0].chips), ['ca 5 minuter', 'Claude-användning']);
+  // en bekräftelse som inte längre gäller (bygget startat, okänt eller obyggt kapitel) visas inte
+  assert.strictEqual(U.byggVy(Object.assign({}, kor, { status: 'startar' }), 'startar', null, { u, omBygg: '1' }).gor, null);
+  assert.strictEqual(U.byggVy(alla, 'klar', null, { u, omBygg: '7' }).gor.rubrik, 'Nästa steg');
+  assert.strictEqual(U.byggVy(halv, 'klar', null, { u, omBygg: '2' }).gor.rubrik, 'Nästa steg');
+  assert.strictEqual(U.byggVy(alla, 'klar', null, { u, omBygg: '1', pakopplat: false }).gor.rubrik, 'Nästa steg');
+  assert.ok(!/\b(jag|mig)\b/i.test(JSON.stringify(v)), 'opersonlig ton');
+});
+
 // Ta bort kurs (kort 6.6/04, BESLUT 2026-12-09 frågorna 7–10)
 const radText = (r) => r.map((x) => x.chip || x.text).join('');
 test('taBortRad: en rad om vad som tas bort, chip för filerna, portalen finns kvar', () => {
