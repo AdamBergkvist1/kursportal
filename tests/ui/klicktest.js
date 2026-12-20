@@ -838,10 +838,40 @@ const LATSAS = latsas(CHATTSVAR);
     kolla(!x.klass && x.fonster === null && !x.remsa.syns && x.menyTopp === 20, 'vanlig flik (desktop null): ingen klass, ingen remsa, som i dag');
   }
 
+  // Sömmar (premium 13 dec, fynd 6–8): menyns mått med ordet avsnitt, ett mönster för nästa, raden vid okänd länk.
+  {
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await gaTill('#start');
+    const antal = await page.$$eval('nav.meny .nantal', (e) => e.map((x) => ({ t: x.textContent, h: x.getBoundingClientRect().height, r: x.getBoundingClientRect().right, nav: x.closest('nav').getBoundingClientRect().right })));
+    kolla(antal.length === 2 && antal.every((x) => /^\d+\/\d+ avsnitt$/.test(x.t)), 'menyn: siffran säger avsnitt (' + antal.map((x) => x.t).join(', ') + ')');
+    kolla(antal.every((x) => x.h < 24 && x.r <= x.nav), 'menyn: siffran på en rad, inom menyn');
+    kolla(await page.$eval('nav.meny .nantal', (e) => e.title) === 'Avsnitt du kan', 'menyn: förklaringen finns kvar');
+    await gaTill('#k-M2');
+    const g = await page.$$eval('#metoddetalj .pvgrannar a', (a) => a.map((x) => x.textContent));
+    kolla(JSON.stringify(g) === JSON.stringify(['← M1', 'M3 →']), 'Pluggvyn: föregående och nästa med pil som uppgiftsvyn (' + g.join(' | ') + ')');
+    kolla(!/[›‹]/.test(await page.innerText('#metoddetalj .pvnav')), 'Pluggvyn: inga vinklar för bläddring');
+    kolla(await page.$('#metoddetalj .tillb') !== null && await page.$('#bakpil') !== null, 'Pluggvyn: båda tillbaka-knapparna kvar');
+    const rad = () => page.$eval('#main', (m) => { const r = m.querySelector('.okandlank'); return r ? r.textContent : null; });
+    for (const h of ['#finns-inte', '#u-99.9', '#a-9.9', '#k-M99', '#t-26-01-15-9']) {
+      await gaTill(h);
+      kolla(await rad() === 'Sidan finns inte längre. Här är Start.' && await page.$eval('#main h1', (e) => e.textContent) === 'Start', h + ': Start med raden överst');
+    }
+    kolla(await page.$eval('#inre', (e) => !!(e.querySelector('.okandlank').compareDocumentPosition(e.querySelector('h1')) & Node.DOCUMENT_POSITION_FOLLOWING)), 'raden står före rubriken');
+    await page.click('nav.meny a[href="#kap-1"]'); await page.waitForTimeout(150);
+    kolla(await rad() === null && /Kapitel 1/.test(await page.innerText('#main h1')), 'raden försvinner när man går vidare');
+    for (const h of ['#start', '#k-K1', '#u-1.4']) { await gaTill(h); kolla(await rad() === null, h + ': ingen rad'); }
+    await gaTill('#finns-inte'); await gaTill('');
+    kolla(await rad() === null, 'tom hash: ingen rad');
+    await page.goto(bas + '#finns-inte'); await page.waitForTimeout(400);
+    kolla(await rad() === 'Sidan finns inte längre. Här är Start.', 'okänd länk vid start av sidan: raden syns');
+  }
+
   const p2 = await browser.newPage();
   p2.on('pageerror', (e) => sidfel.push('utan claude: ' + e));
   await p2.goto(bas + 'ren'); await p2.waitForTimeout(300);
   kolla(/Start/.test(await p2.innerText('#main')), 'sidan ritas utan claude');
+  await p2.goto(bas + 'ren#u-99.9'); await p2.waitForTimeout(300);
+  kolla(await p2.$('.okandlank') !== null, 'utan claude: en uppgift som inte finns ger Start med raden');
 
   kolla(sidfel.length === 0, 'inga sidfel: ' + sidfel.join(' | '));
   console.log(ok + ' ok, ' + fel + ' fel');

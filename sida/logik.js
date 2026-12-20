@@ -132,7 +132,14 @@
     if ((m = /^a-(.+)$/.exec(h))) return { vy: 'avsnitt', nr: m[1] };
     if ((m = /^u-(.+)$/.exec(h))) return { vy: 'uppgift', nr: m[1] };
     if (h === 'sok') return { vy: 'sok' };
-    return { vy: 'start' };
+    return { vy: 'start', okand: true }; // reservläget: Start, med raden om att sidan inte finns (premium 13 dec, fynd 8)
+  }
+  // Vyn som länken pekar på, eller Start märkt okänd när det den pekar på inte finns (t.ex. efter ett nytt bygge).
+  function slaUpp(I, v) {
+    var finns = v.vy === 'uppgift' ? !!I.uppgifter[v.nr] : v.vy === 'avsnitt' ? !!I.avsnitt[v.nr] :
+      v.vy === 'kapitel' ? I.kapitel.some(function (k) { return k.nr === v.nr; }) : v.vy === 'tenta' ? !!I.tenta[tentaNyckel(v.tenta, v.nr)] :
+      v.vy === 'karna' && v.id ? !!I.metoder[v.id] || !I.metodOrdning.length : true; // utan Tentakärna: vyn säger att den byggs
+    return finns ? v : { vy: 'start', okand: true };
   }
 
   /* ---------- Status ---------- */
@@ -884,7 +891,7 @@
   }
   // Glidande utfällning (BESLUT 2026-12-10): hur länge höjden glider, i ms; 0 = ingen animation.
   function fallTid(h0, h1) { var d = Math.abs(h1 - h0); return d < 1 ? 0 : d > 160 ? 420 : 280; }
-  var Logik = { fallTid: fallTid, FONSTER: FONSTER, utanTitelrad: utanTitelrad, reglerPerAmne: reglerPerAmne, metodLosta: metodLosta, metodRadText: metodRadText, lostaText: lostaText, lasForst: lasForst, oppnaLista: oppnaLista, tomLage: tomLage, metodGrannar: metodGrannar, metodFlikar: metodFlikar, kartaRad: kartaRad, harKarta: harKarta, KARTTYP: KARTTYP, naturligt: naturligt, index: index, fyllPa: fyllPa, byggrad: byggrad, tentaNyckel: tentaNyckel, lasHash: lasHash, STATUS: STATUS, statusFor: statusFor, sattStatus: sattStatus,
+  var Logik = { fallTid: fallTid, FONSTER: FONSTER, utanTitelrad: utanTitelrad, reglerPerAmne: reglerPerAmne, metodLosta: metodLosta, metodRadText: metodRadText, lostaText: lostaText, lasForst: lasForst, oppnaLista: oppnaLista, tomLage: tomLage, metodGrannar: metodGrannar, metodFlikar: metodFlikar, kartaRad: kartaRad, harKarta: harKarta, KARTTYP: KARTTYP, naturligt: naturligt, index: index, fyllPa: fyllPa, byggrad: byggrad, tentaNyckel: tentaNyckel, lasHash: lasHash, slaUpp: slaUpp, STATUS: STATUS, statusFor: statusFor, sattStatus: sattStatus,
     markeraHjalp: markeraHjalp, hjalpTagen: hjalpTagen, osakra: osakra, kapitelRakning: kapitelRakning, oppetKapitel: oppetKapitel, vaxlaKapitel: vaxlaKapitel,
     grannar: grannar, flikar: flikar, tillbakaLagg: tillbakaLagg, tentaGrannar: tentaGrannar, synligaSteg: synligaSteg, stjarnmarkt: stjarnmarkt, videoLista: videoLista, kallor: kallor, utdrag: utdrag,
     lost: lost, sattLost: sattLost, migreraST: migreraST, nyHash: nyHash, taBortLost: taBortLost, lostaIdag: lostaIdag, kvittensText: kvittensText, kvittensEjSparad: kvittensEjSparad, harStjarna: harStjarna, vaxlaStjarna: vaxlaStjarna, loggaVy: loggaVy,

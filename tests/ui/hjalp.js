@@ -7,7 +7,7 @@ const http = require('http');
 // svaret svar (i bitar som i en riktig chatt), mcp och assets. Samma beteende i alla test; bara svaret skiljer.
 // Lagret överlever omladdning (sessionStorage), data() är djupfryst, och lyssnarna får en skrivning efter 5 ms,
 // samlingarna först och alla samlingar. Globala hjälpare för testen: __lager, __db, __skriv, __skrivningar,
-// __anrop (mcp-anrop), __skrivfel (lista med vägar vars set avvisas, t.ex. ['portal/status']), __samplefel (sätt för att sample ska svara med fel), __mcpfel (sätt för att mcp ska svara med fel), __fragor (sample-anrop), __svar (se sample),
+// __anrop (mcp-anrop), __skrivfel (lista med vägar vars set avvisas, t.ex. ['portal/status']), __samlingVantar (ms innan en samling svarar första gången), __samplefel (sätt för att sample ska svara med fel), __mcpfel (sätt för att mcp ska svara med fel), __fragor (sample-anrop), __svar (se sample),
 // __uppladdat och __borttaget (assets), __raderingar (doc:<väg> och fil:<id> i den ordning de raderades).
 function latsas(svar = 'Svar.') {
   return '(' + function (svar) {
@@ -36,7 +36,7 @@ function latsas(svar = 'Svar.') {
     }
     var db = {
       doc: doc,
-      collection: function (c) { return { get: function () { return Promise.resolve(samling(c)); }, onSnapshot: function (f) { klyss.push({ c: c, f: f }); setTimeout(function () { f(samling(c)); }, 0); return function () {}; } }; },
+      collection: function (c) { return { get: function () { return Promise.resolve(samling(c)); }, onSnapshot: function (f) { klyss.push({ c: c, f: f }); setTimeout(function () { f(samling(c)); }, window.__samlingVantar || 0); return function () {}; } }; },
     };
     window.__anrop = [];
     var mcp = { callTool: function (server, tool, input) { window.__anrop.push({ server: server, tool: tool, input: input }); return window.__mcpfel ? Promise.reject({ code: window.__mcpfel }) : Promise.resolve({ payload: { ok: true } }); } };

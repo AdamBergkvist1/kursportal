@@ -298,6 +298,18 @@ const LATSAS = latsas();
   await page.waitForTimeout(700);
   kolla(await page.$('.hjalpnot') !== null, 'ett svar som kom räknas som hjälp');
 
+  // Kort premium-13dec/03 (fynd 8): en giltig länk till byggt innehåll (tentan ovan finns bara i databasen) visar aldrig
+  // raden "Sidan finns inte längre", inte heller innan databasen svarat vid omladdning.
+  await page.addInitScript(() => { new MutationObserver(() => { if (document.querySelector('.okandlank')) window.__okand = true; }).observe(document, { childList: true, subtree: true }); });
+  await page.goto(bas + '#t-25-08-20-1'); await page.reload(); await page.waitForTimeout(600);
+  kolla(/Beräkna/.test(await page.innerText('#main')) && !(await page.evaluate(() => window.__okand)), 'omladdning på en byggd tentauppgift: ingen rad om okänd länk, inte ens en stund');
+  // innehållet svarar efter statusen: en okänd uppgift och tentauppgift får ändå raden när innehållet lästs
+  await page.addInitScript(() => { window.__samlingVantar = 300; });
+  for (const h of ['#u-99.9', '#t-99-99-99-1']) {
+    await page.goto(bas + h); await page.reload(); await page.waitForTimeout(700);
+    kolla(await page.$('.okandlank') !== null, h + ' när innehållet svarar sent: Start med raden');
+  }
+
   console.log(ok + ' ok, ' + fel + ' fel');
   await browser.close(); server.close(); fs.rmSync(tmp, { recursive: true, force: true });
   process.exit(fel ? 1 : 0);

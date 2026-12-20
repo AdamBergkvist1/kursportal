@@ -10,7 +10,7 @@
   var VS = null; // portal/videosok: läget som videosökets körning skriver ({kap, start, steg})
   var I = L.index(D), SIX = L.sokIndex(I);
   var KURS = I.kurs, INST = KURS.installningar || {};
-  var ST = {}, db = null, ref = null, sampleFn = null, dbLage = 'laddar', mcp = null, byggConf = null;
+  var ST = {}, db = null, ref = null, sampleFn = null, dbLage = 'laddar', mcp = null, byggConf = null, innehallLast = false;
   var mainEl = document.getElementById('main'), menyEl = document.getElementById('meny');
   var vy = L.lasHash(location.hash), forraVy = null;
   var VAL = {}; // portal/val: Adams val i portalen (tentadatum), kort 6.7/05
@@ -167,7 +167,7 @@
       '<a class="soknapp" data-tur="sok" href="#sok">' + IKON.sok + '<span>Sök</span><kbd>/</kbd></a>' + lankar + '<div class="nrub">Kursen</div>';
     I.kapitel.forEach(function (k) {
       var r = L.kapitelRakning(I, ST, k.nr), ar = oppet === k.nr;
-      h += '<div class="kapgrupp" data-kapgrupp="' + esc(k.nr) + '"><div class="kaprad"><a class="nl' + (vy.vy === 'kapitel' && ak === k.nr ? ' aktiv' : '') + '" href="#kap-' + esc(k.nr) + '"><span class="nkap">' + esc(k.nr) + ' · ' + esc(k.titel) + '</span>' + (r.totalt ? '<span class="nantal" title="Avsnitt du kan">' + r.kan + '/' + r.totalt + '</span>' : '') + '</a>' +
+      h += '<div class="kapgrupp" data-kapgrupp="' + esc(k.nr) + '"><div class="kaprad"><a class="nl' + (vy.vy === 'kapitel' && ak === k.nr ? ' aktiv' : '') + '" href="#kap-' + esc(k.nr) + '"><span class="nkap">' + esc(k.nr) + ' · ' + esc(k.titel) + '</span>' + (r.totalt ? '<span class="nantal" title="Avsnitt du kan">' + r.kan + '/' + r.totalt + ' avsnitt</span>' : '') + '</a>' +
         ((k.avsnitt || []).length ? '<button type="button" class="kappil" data-kapvaxla="' + esc(k.nr) + '" aria-expanded="' + ar + '" aria-label="' + (ar ? 'Fäll ihop' : 'Visa avsnitten i') + ' kapitel ' + esc(k.nr) + '">' + IKON.pil + '</button>' : '') + '</div>';
       if (ar) {
         h += '<div class="navs">' + (k.avsnitt || []).map(function (a) {
@@ -254,7 +254,7 @@
     var fo = L.fortsatt(I, ST);
     // Nedräkningen (PLAN 2.5 del 1, kort 6.7/02): i rubrikraden, så att den syns utan att tränga undan Fortsätt.
     var nd = INST.plan ? L.nedrakning(L.valtTentadatum(KURS, VAL), L.idagLokal()) : null;
-    var h = '<header class="rubrikrad"><h1>Start</h1>' + (nd ? '<span class="nedrakning' + (nd.dagar === 0 ? ' idag' : '') + '" data-tur="nedrakning">' + (nd.dagar === 0 ? '<b>' + esc(nd.text) + '</b>' : '<b>' + nd.dagar + '</b> ' + esc(nd.text.replace(/^\d+ /, '')) + ' · ' + esc(nd.datum)) + '</span>' : '') + '</header>';
+    var h = (vy.okand ? '<p class="okandlank" role="status">Sidan finns inte längre. Här är Start.</p>' : '') + '<header class="rubrikrad"><h1>Start</h1>' + (nd ? '<span class="nedrakning' + (nd.dagar === 0 ? ' idag' : '') + '" data-tur="nedrakning">' + (nd.dagar === 0 ? '<b>' + esc(nd.text) + '</b>' : '<b>' + nd.dagar + '</b> ' + esc(nd.text.replace(/^\d+ /, '')) + ' · ' + esc(nd.datum)) + '</span>' : '') + '</header>';
     if (fo) h += '<section class="kort fortsatt" data-tur="fortsatt"><div><div class="liten dampad">' + (fo.ny ? 'Börja här' : 'Fortsätt där du var') + '</div><div class="t">' + esc(fo.titel) + '</div></div><a class="knapp prim" href="' + esc(fo.hash) + '">Fortsätt →</a></section>';
     var vl = varningar();
     if (vl.rad) h += vradHtml(vl);
@@ -396,7 +396,7 @@
   function pik(n, kl) { return '<svg class="ic' + (kl ? ' ' + kl : '') + '" viewBox="0 0 24 24" aria-hidden="true"><path d="' + PIK[n] + '"/></svg>'; }
   function pluggNav(o) {
     var g = L.metodGrannar(I, L.metodVikter(I, new Date()), karnaOrdning(), o.id); if (!g) return '';
-    var gl = function (id, fore) { return id ? '<a class="chip" href="#k-' + esc(id) + '" title="' + esc(I.metoder[id].namn) + '" aria-label="' + (fore ? 'Föregående' : 'Nästa') + ' metod: ' + esc(id) + '">' + (fore ? '‹ ' + esc(id) : esc(id) + ' ›') + '</a>' : ''; };
+    var gl = function (id, fore) { return id ? '<a class="chip" href="#k-' + esc(id) + '" title="' + esc(I.metoder[id].namn) + '" aria-label="' + (fore ? 'Föregående' : 'Nästa') + ' metod: ' + esc(id) + '">' + (fore ? '← ' + esc(id) : esc(id) + ' →') + '</a>' : ''; };
     return '<nav class="pvnav" aria-label="Metoder"><a class="tillb" href="#karna">← Alla metoder</a><div class="pvgrannar">' + gl(g.fore, true) + '<span>' + g.plats + ' av ' + g.antal + '</span>' + gl(g.nasta, false) + '</div></nav>';
   }
   function metodChips(o) {
@@ -833,6 +833,9 @@
   function visaNotis(t) { var e = document.createElement('div'); e.className = 'notis'; e.setAttribute('role', 'status'); e.textContent = t; document.body.appendChild(e); setTimeout(function () { e.remove(); }, 6000); }
   // Nytt innehåll medan portalen är öppen. Inget flyttar sig: en öppen uppgift som blir inläst får text,
   // facit och chatt på plats, utan att resten av sidan ritas om; andra vyer ritas om när ingen skriver.
+  // Länken pekade på något som inte fanns i den första ritningen men är okänt först nu (innehållet inläst eller
+  // databasen saknas): rita om, så att Start med raden visas (premium 13 dec, fynd 8).
+  function nyOkand() { if (!vy.okand && L.slaUpp(I, L.lasHash(location.hash)).okand) render(false); }
   function fyllPaNu(docs) {
     var fore = vy.vy === 'uppgift' && I.uppgifter[vy.nr] ? I.uppgifter[vy.nr].inlast : null;
     senasteDocs = docs || []; D = L.fyllPa(D0, docs, VB.beslut || {}); I = L.index(D); SIX = L.sokIndex(I);
@@ -1144,7 +1147,10 @@
 
   /* ---------- Rendering och vägar ---------- */
   function render(bytte) {
-    vy = L.lasHash(location.hash);
+    // Det länken pekar på finns inte: Start med en rad om det (premium 13 dec, fynd 8). Byggt innehåll kommer ur
+    // databasen, så uppslaget väntar tills innehållet lästs (eller databasen saknas); render-funktionernas skydd före det.
+    var lh = L.lasHash(location.hash);
+    vy = innehallLast || dbLage === 'saknas' || dbLage === 'fel' ? L.slaUpp(I, lh) : lh;
     kollaVsok();
     renderMeny();
     var h = vy.vy === 'karna' ? renderKarna() : vy.vy === 'tentor' ? renderTentor() : vy.vy === 'tenta' ? renderUppgift({ typ: 'tenta', tenta: vy.tenta, nr: vy.nr }) :
@@ -1298,10 +1304,10 @@
     .then(function (ja) { if (ja) document.documentElement.classList.add('utan-titelrad'); }).catch(function () {});
   (async function () {
     try {
-      if (!window.claude || !window.claude.use) { dbLage = 'saknas'; ritaChatt(); return; }
+      if (!window.claude || !window.claude.use) { dbLage = 'saknas'; ritaChatt(); nyOkand(); return; }
       var res = await Promise.all([window.claude.use('db'), window.claude.use('sample'), window.claude.use('mcp').catch(function () { return null; })]);
       db = res[0]; sampleFn = res[1]; mcp = res[2];
-      if (!db) { dbLage = 'saknas'; ritaChatt(); return; }
+      if (!db) { dbLage = 'saknas'; ritaChatt(); nyOkand(); return; }
       ref = db.doc('portal/status');
       // byggets inställningar (uppgiftens id, Mina kurser, motorn, kursens id) skrivs en gång när portalen kopplas på
       db.doc('installning/bygg').onSnapshot(function (s) { var c = (s.exists && s.data()) || null; byggConf = c && c.trigger && c.sida && c.kurs ? c : null; uppdateraByggrad(); }, function () {});
@@ -1322,10 +1328,11 @@
       if (db.collection) db.collection('innehall').onSnapshot(function (snap) {
         var docs = [], st = null;
         snap.docs.forEach(function (d) { var x = JSON.parse(JSON.stringify(d.data() || {})); if (d.id === 'status') st = x; else docs.push({ id: d.id, data: x }); });
-        var fore = forraBYGG; BYGG = st; fyllPaNu(docs);
+        var fore = forraBYGG; BYGG = st; innehallLast = true; fyllPaNu(docs); nyOkand();
         if (fore !== undefined) nyBnotis(L.byggNotis(I, fore, st));
         forraBYGG = st;
-      }, function () {});
+      }, function () { innehallLast = true; nyOkand(); });
+      else innehallLast = true;
       var forsta = true;
       ref.onSnapshot(function (s) {
         if (s.metadata && s.metadata.hasPendingWrites) return;
@@ -1334,7 +1341,7 @@
         if (forsta) { forsta = false; sattST(L.loggaVy(ST, location.hash || '#start', new Date().toISOString())); }
         if (/^(uppgift|tenta)$/.test(vy.vy) && uppdateraUppgiftsstatus()) renderMeny();
         else if (!document.activeElement || !/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) render(false); else renderMeny();
-      }, function () { dbLage = 'fel'; visaFel('Statusen kunde inte läsas. Ladda om sidan.'); });
-    } catch (e) { dbLage = 'fel'; ritaChatt(); }
+      }, function () { dbLage = 'fel'; visaFel('Statusen kunde inte läsas. Ladda om sidan.'); nyOkand(); });
+    } catch (e) { dbLage = 'fel'; ritaChatt(); nyOkand(); }
   })();
 })();

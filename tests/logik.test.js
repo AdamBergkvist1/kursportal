@@ -39,7 +39,27 @@ test('lasHash för alla vyer', () => {
   assert.deepStrictEqual(L.lasHash('#a-2.1'), { vy: 'avsnitt', nr: '2.1' });
   assert.deepStrictEqual(L.lasHash('#u-1.4'), { vy: 'uppgift', nr: '1.4' });
   assert.deepStrictEqual(L.lasHash('#sok'), { vy: 'sok' });
-  assert.deepStrictEqual(L.lasHash('#nonsens'), { vy: 'start' });
+  assert.deepStrictEqual(L.lasHash('#nonsens'), { vy: 'start', okand: true }, 'okänd länk: Start, märkt okänd');
+});
+
+test('okänd länk (premium 13 dec, fynd 8): slaUpp ger Start märkt okänd när länken inte finns', () => {
+  const sla = (h) => L.slaUpp(I, L.lasHash(h));
+  assert.deepStrictEqual(sla(''), { vy: 'start' }, 'tom hash ger ingen rad');
+  assert.deepStrictEqual(sla('#start'), { vy: 'start' });
+  assert.deepStrictEqual(sla('#finns-inte'), { vy: 'start', okand: true });
+  for (const h of ['#u-99.9', '#a-9.9', '#kap-9', '#t-26-01-15-9', '#t-99-01-01-1', '#k-M99', '#k-K99']) {
+    assert.deepStrictEqual(sla(h), { vy: 'start', okand: true }, h);
+  }
+  // giltiga länkar, också gamla som översätts, går igenom oförändrade
+  for (const h of ['#u-1.4', '#a-2.1', '#kap-1', '#kap-1/b-skalar', '#t-26-01-15-2', '#k-M1', '#k-K1', '#karna', '#regler', '#tentor', '#sok']) {
+    assert.deepStrictEqual(sla(h), L.lasHash(h), h);
+    assert.ok(!sla(h).okand, h);
+  }
+  assert.deepStrictEqual(sla('#k-K1'), { vy: 'karna', id: 'M1' });
+  // utan Tentakärna (byggs eller saknas) visar en metodlänk Tentakärnans vy, som säger varför
+  const U = L.index(Object.assign({}, D, { karna: null }));
+  assert.deepStrictEqual(L.slaUpp(U, L.lasHash('#k-M1')), { vy: 'karna', id: 'M1' }, 'utan Tentakärna: metodlänken visar vyn som säger att den byggs');
+  assert.deepStrictEqual(L.slaUpp(U, L.lasHash('#karna')), { vy: 'karna', id: null }, 'Tentakärnans tomma vy finns kvar');
 });
 
 test('status per avsnitt sätts av användaren', () => {
