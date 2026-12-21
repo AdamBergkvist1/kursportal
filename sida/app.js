@@ -151,8 +151,25 @@
   if (smalMQ && smalMQ.addEventListener) smalMQ.addEventListener('change', function () { renderMeny(); });
   function sattMenyKlass() { var a = document.querySelector('.app'); if (a) a.classList.toggle('menyinfalld', infalld()); }
   function menyknapp() { return '<button type="button" class="menyknapp" id="menyknapp" data-tur="menyknapp" aria-expanded="' + !menyInfalld + '" aria-label="' + (menyInfalld ? 'Fäll ut menyn' : 'Fäll in menyn') + '" title="' + (menyInfalld ? 'Fäll ut menyn' : 'Fäll in menyn för mer plats') + '">' + (menyInfalld ? IKON.hoger : IKON.vanster) + '</button>'; }
+  // När innehållet i rot skrivs om försvinner elementet som har fokus. Anropas före; funktionen som returneras ger fokus
+  // till motsvarande element efteråt (samma tagg, id, länk, data-attribut och text). Texten är med för att
+  // knappen "Bygg" inte ska ge fokus till "Bekräfta: bygg", där ett andra Enter startar bygget. Skrivfält lämnas:
+  // texten och markören följer inte med.
+  function minnsFokus(rot) {
+    var a = document.activeElement;
+    if (!a || a === rot || !rot.contains(a) || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return function () {};
+    var nyckel = function (e) { return Array.prototype.filter.call(e.attributes, function (x) { return /^(id|href|data-)/.test(x.name); }).map(function (x) { return x.name + '=' + x.value; }).join('|') + '|' + e.textContent; };
+    var lika = function () { return Array.prototype.filter.call(rot.querySelectorAll(a.tagName), function (e) { return nyckel(e) === n; }); };
+    var n = nyckel(a), plats = lika().indexOf(a), ti = a.getAttribute('tabindex');
+    return function () {
+      var e = lika()[plats]; if (!e) return;
+      if (ti !== null) e.setAttribute('tabindex', ti); // rubriken får sitt tabindex vid vybytet
+      e.focus({ preventScroll: true });
+    };
+  }
   function renderMeny() {
     sattMenyKlass();
+    var aterFokus = minnsFokus(menyEl);
     var ak = aktivtKapitel(), oppet = L.oppetKapitel(ui.oppetKap, ak);
     var nl = function (href, ikon, text, aktiv) { return '<a class="nl' + (aktiv ? ' aktiv' : '') + '" href="' + href + '"' + (aktiv ? ' aria-current="page"' : '') + ' title="' + esc(text) + '">' + ikon + '<span class="nltext">' + esc(text) + '</span></a>'; };
     var fl = L.flikar(I);
@@ -160,7 +177,7 @@
     if (infalld()) {
       menyEl.innerHTML = '<a class="soknapp" data-tur="sok" href="#sok" title="Sök (/)" aria-label="Sök">' + IKON.sok + '</a>' + lankar +
         '<div class="kapnr">' + I.kapitel.map(function (k) { return '<a href="#kap-' + esc(k.nr) + '" class="' + (ak === k.nr ? 'aktiv' : '') + '" title="Kapitel ' + esc(k.nr) + ' · ' + esc(k.titel) + '">' + esc(k.nr) + '</a>'; }).join('') + '</div>';
-      ritaMenyknapp(); return;
+      ritaMenyknapp(); aterFokus(); return;
     }
     var h = (KURS.minakurser ? '<a class="tillkurser" href="' + esc(KURS.minakurser) + '" target="_top">' + IKON.vanster + 'Mina kurser</a>' : '') +
       '<div class="mtopp"><a class="marke" href="#start"><svg width="26" height="26" viewBox="0 0 28 28" aria-hidden="true"><rect x="2" y="2" width="24" height="24" rx="7" fill="#2F5BD3"></rect><path d="M9 9h10M9 14h10M9 19h6" stroke="#fff" stroke-width="2.2" stroke-linecap="round"></path></svg><b>' + esc(KURS.namn) + '</b></a></div>' +
@@ -178,7 +195,7 @@
       h += '</div>';
     });
     menyEl.innerHTML = h;
-    ritaMenyknapp();
+    ritaMenyknapp(); aterFokus();
   }
   // Knappen ligger fast mitt på menyns kant och följer med när man rullar.
   function ritaMenyknapp() {
@@ -1158,6 +1175,7 @@
     var inre = '<div class="inre" id="inre">' + byggradHtml() + h + '</div>';
     // samma vy ritas om (till exempel när status sparas): öppna fällbara delar förblir öppna
     var oppnaDelar = bytte ? [] : Array.prototype.map.call(mainEl.querySelectorAll('details'), function (d) { return d.open; });
+    var aterFokus = bytte ? null : minnsFokus(mainEl);
     mainEl.innerHTML = inre;
     var delar = mainEl.querySelectorAll('details');
     if (oppnaDelar.length === delar.length) oppnaDelar.forEach(function (o, i) { if (o) delar[i].open = true; });
@@ -1165,6 +1183,7 @@
     ritaVsokRuta();
     document.title = (vy.vy === 'start' ? '' : (mainEl.querySelector('h1') ? mainEl.querySelector('h1').textContent + ' · ' : '')) + KURS.namn;
     startaChatt();
+    if (aterFokus) aterFokus();
     if (bytte) {
       ui.vbNyss = {};
       window.scrollTo(0, 0);  // också vid byte av metod: Pluggvyn tar hela ytan (pluggvy 07)

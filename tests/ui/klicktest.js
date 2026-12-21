@@ -877,6 +877,26 @@ const LATSAS = latsas(CHATTSVAR);
     kolla(await rad() === 'Sidan finns inte längre. Här är Start.', 'okänd länk vid start av sidan: raden syns');
   }
 
+  // Fokus ligger kvar när samma vy ritas om av databasen (nattkörningen 21 dec): vyloggen sparas 1,5 s efter ett vybyte,
+  // och svaret ritar om menyn och vyn utan att någon tryckt på något.
+  {
+    const omritad = async (h, valj, vad) => {
+      await gaTill('#sok'); await gaTill(h);
+      if (valj) await page.evaluate((s) => document.querySelector(s).focus(), valj);
+      const m = await page.evaluateHandle(() => document.querySelector('#main .inre'));
+      const vem = () => page.evaluate(() => { const e = document.activeElement; return e.tagName + '|' + (e.getAttribute('href') || e.getAttribute('data-exlage') || e.getAttribute('data-oppna') || e.textContent.slice(0, 40)); });
+      const fore = await vem();
+      await page.waitForFunction((x) => !x.isConnected, m, { timeout: 4000 });
+      const efter = await vem();
+      kolla(fore === efter && !/^BODY/.test(efter), vad + ': fokus kvar när vyn ritas om (' + fore + ' blev ' + efter.slice(0, 60) + ')');
+    };
+    await omritad('#k-M1', '[data-exlage="M1|2"]', 'Pluggvyn');
+    await omritad('#karna', 'a.metodrad[href="#k-M2"]', 'Metodlistan');
+    await omritad('#start', '.ovrad:nth-child(2) .ovhuv', 'Start');
+    await omritad('#start', 'nav.meny a[href="#kap-1"]', 'menyn');
+    await omritad('#a-1.1', null, 'rubriken efter ett vybyte');
+  }
+
   const p2 = await browser.newPage();
   p2.on('pageerror', (e) => sidfel.push('utan claude: ' + e));
   await p2.goto(bas + 'ren'); await p2.waitForTimeout(300);

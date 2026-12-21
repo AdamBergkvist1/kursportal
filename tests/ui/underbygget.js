@@ -92,6 +92,8 @@ const LATSAS = latsas();
   aruta = await page.innerText('.inlastruta');
   kolla(/Bekräfta: bygg avsnitt 2\.2/.test(aruta) && !/Hela kapitel 2/.test(aruta), 'bekräfta avsnittet, Hela kapitel göms');
   let n0 = await page.evaluate(() => window.__anrop.length);
+  await page.keyboard.press('Enter'); await page.waitForTimeout(100);
+  kolla((await page.evaluate(() => window.__anrop.length)) === n0 && /Bekräfta/.test(await page.innerText('[data-bygg="a2.2"]')), 'ett andra Enter efter Bygg startar inget: fokus går inte till Bekräfta');
   await page.click('[data-bygg="a2.2"]'); await page.waitForTimeout(150);
   let ban = await page.evaluate(() => window.__anrop[window.__anrop.length - 1]), bpl = JSON.parse(ban.input.text);
   kolla((await page.evaluate(() => window.__anrop.length)) === n0 + 1 && JSON.stringify(bpl.avsnitt) === '["2.2"]' && bpl.kapitel === undefined, 'fire_trigger med avsnitt 2.2');
