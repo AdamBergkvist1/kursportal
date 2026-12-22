@@ -39,7 +39,7 @@ async function storPdf() {
   page.on('pageerror', (e) => sidfel.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error' && !/fonts\.g|ERR_|Failed to load/.test(m.text())) sidfel.push(m.text()); });
   await page.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
-  await page.route(/cdnjs\.cloudflare\.com\/ajax\/libs\/pdf-lib\/1\.17\.1\/pdf-lib\.min\.js/, (r) => r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(PDFLIB, 'utf8') }));
+  await page.route(/cdnjs\.cloudflare\.com\/ajax\/libs\/pdf-lib\/1\.17\.1\/pdf-lib\.min\.js/, (r) => r.fulfill({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(PDFLIB, 'utf8') }));
   let ok = 0, fel = 0;
   const kolla = (v, t) => { if (v) ok++; else { fel++; console.log('FEL:', t); } };
   const text = () => page.innerText('#main');

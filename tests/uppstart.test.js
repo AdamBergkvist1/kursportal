@@ -541,3 +541,11 @@ test('kortLage: kurskortets etikett, samma ord som Visa bygget och inte grön n�
   assert.match(U.byggVy({ status: 'fel', portal: P }, 'fel', null, { u: U.uppskattning({}) }).titel, /stannade/);
   assert.match(U.byggVy({ status: 'kör', uppdaterad: gammal, portal: P }, 'tyst', null, { nu, u: U.uppskattning({}) }).titel, /^Inget hörts från bygget/);
 });
+
+test('pdf-lib laddas med kontrollsumma (säkerhet, fynd 7)', () => {
+  const fs = require('fs'), path = require('path');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'uppstart', 'app.js'), 'utf8');
+  const fil = fs.readFileSync(require.resolve('pdf-lib/dist/pdf-lib.min.js'));
+  const summa = 'sha512-' + require('crypto').createHash('sha512').update(fil).digest('base64');
+  assert.ok(app.includes("s.integrity = '" + summa + "'") && app.includes("s.crossOrigin = 'anonymous'"));
+});

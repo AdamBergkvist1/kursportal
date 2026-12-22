@@ -474,7 +474,7 @@
   var pdfLib = null;
   function laddaPdfLib() {
     if (pdfLib) return pdfLib;
-    pdfLib = new Promise(function (res, rej) { var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js'; s.onload = function () { res(window.PDFLib); }; s.onerror = function () { pdfLib = null; rej(new Error('pdf-lib')); }; document.head.appendChild(s); });
+    pdfLib = new Promise(function (res, rej) { var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js'; s.crossOrigin = 'anonymous'; s.integrity = 'sha512-z8IYLHO8bTgFqj+yrPyIJnzBDf7DDhWwiEsk4sY+Oe6J2M+WQequeGS7qioI5vT6rXgVRb4K1UVQC5ER7MKzKQ=='; s.onload = function () { res(window.PDFLib); }; s.onerror = function () { pdfLib = null; rej(new Error('pdf-lib')); }; document.head.appendChild(s); });
     return pdfLib;
   }
   // En PDF över gränsen delas i delar; en del som ändå blir för stor delas igen.
