@@ -189,7 +189,7 @@ Ersätter både metodboken och tentakarna.json. `ova` = bokens uppgifter för fl
 ```
 Bara `sort: "boken"` räknas som fakta och kontrolleras mot bokens text. Kapitelsidan visar en rad per avsnitt
 (typprick, titel, `forklaring` på högst ~110 tecken); ett `knyt`-avsnitt visar "knyter ihop" + kopplingarna in.
-Avsnittssidan visar "Bygger på" (kopplingar med `till` = avsnittet) och "Används i" (`fran` = avsnittet).
+Avsnittssidans huvudkort visar "Bygger på" (kopplingar med `till` = avsnittet) och "Används i" (`fran` = avsnittet).
 Utan karta för kapitlet: bara listan (BESLUT 2026-12-05, B1x). Fälten `viktigt` och filen `begrepp.json` är borttagna
 (samma beslut; en gammal `begrepp.json` ignoreras).
 

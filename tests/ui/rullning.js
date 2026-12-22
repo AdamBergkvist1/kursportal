@@ -105,13 +105,15 @@ function rullar(sel) {
       } else if (/^#k-/.test(h)) {
         for (const f of ['steg', 'las', 'titta', 'ova', 'tenta']) lagen.push([h, () => klicka('[data-flik="' + f + '"]'), 'flik ' + f]);
         lagen.push([h, async () => { await klicka('[data-flik="steg"]'); await klicka('[data-exalla]'); }, 'hela exemplet']); // fallkorten (.fkb) och svaret
+      } else if (/^#a-/.test(h)) {
+        for (const f of ['las', 'titta', 'rakna', 'tenta', 'fraga']) lagen.push([h, () => klicka('[data-aflik="' + f + '"]'), 'flik ' + f]);
       } else lagen.push([h]);
     }
-    lagen.push(['#a-1.2', () => svar(null, () => page.click('[data-chattfraga]')), 'chatten med svar']);
+    lagen.push(['#a-1.2', async () => { await klicka('[data-aflik="fraga"]'); await svar(null, () => page.click('[data-chattfraga]')); }, 'chatten med svar']);
     lagen.push(['#u-1.2', () => svar(BRETT_SVAR, () => page.click('[data-chattsnabb="ledtrad"]')), 'chatten med bred formel']);
     lagen.push(['#u-1.4', () => svar(null, () => page.click('[data-chattsnabb="ledtrad"]')), 'chatten med svar']);
     lagen.push(['#u-1.3', async () => { await svar(LANGT_SVAR, () => page.click('[data-chattsnabb="ledtrad"]')); await fraga(LANGT_SVAR); }, 'chatten med två långa svar', '.bubblor']);
-    lagen.push(['#a-1.2', async () => { await page.click('[data-sida="4"]'); await page.waitForFunction(() => { const i = document.querySelector('.vbild img'); return i && i.complete && i.naturalHeight; }); }, 'sidvisaren', '.vbild']);
+    lagen.push(['#a-1.2', async () => { await klicka('[data-aflik="las"]'); await page.click('[data-sida="4"]'); await page.waitForFunction(() => { const i = document.querySelector('.vbild img'); return i && i.complete && i.naturalHeight; }); }, 'sidvisaren', '.vbild']);
 
     const funna = new Map(); // fel (slag och element) → vyer och mått
     const notera = (slag, lista, vy) => lista.forEach(([el, matt]) => { const k = slag + ': ' + el; if (!funna.has(k)) funna.set(k, []); const v = funna.get(k); if (!v.length || v[v.length - 1][0] !== vy) v.push([vy, matt]); });

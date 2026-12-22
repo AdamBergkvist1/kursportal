@@ -224,6 +224,18 @@ main{flex:999 1 560px;min-width:0;padding:36px max(16px,env(safe-area-inset-righ
 .pluggvy .lasvik{width:auto;color:var(--accent-mork);font-size:14px;font-weight:600}.pluggvy .lasvik .pv{color:var(--accent-mork)}
 .pluggvy .pvtom{display:flex;flex-direction:column;align-items:center;gap:10px;padding:24px}.pluggvy .pvtom>.ic{color:var(--svag)}
 .pluggvy .pvtom .byggknapprad{margin-top:0;justify-content:center}.pluggvy .lasavs{grid-template-columns:auto minmax(0,1fr)}.pluggvy .lasrest{margin-top:8px}.pluggvy .lasavs .rad{margin-top:6px}
+/* Avsnittssidan med flikar (BESLUT 2026-12-22, variant A): Pluggvyns mönster */
+.avshuvud a.pill{text-decoration:none;height:34px;border-radius:17px}.avshuvud a.pill:hover{background:var(--accent-kant)}.avshuvud .pvtop{flex-wrap:wrap}
+.avsom{margin:0;font-size:17px;line-height:1.5;max-width:75ch}
+.vag{display:grid;grid-template-columns:minmax(0,2.2fr) auto minmax(0,1fr);gap:10px}.vag.ensam{grid-template-columns:minmax(0,1fr)}.vag>.ic{align-self:center;justify-self:center;color:var(--svag)}
+.vagruta{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:12px;background:var(--yta2);min-width:0}.vagnamn{font-size:13px;font-weight:600;color:var(--dampad)}
+.avschip{display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:4px 12px;border-radius:17px;border:1px solid var(--linje);background:var(--yta);color:var(--text);text-decoration:none;font-size:14px;max-width:100%}.avschip:hover{border-color:var(--accent);color:var(--text)}.avschip b{font:500 13px var(--mono);color:var(--accent-mork)}
+.delrub{margin:6px 0 0;font:600 15px/1.4 var(--sans)}.delrub>span{font-weight:400;font-size:14px;color:var(--dampad);margin-left:4px}
+.avsnittvy .rutnat{padding:0}.avsnittvy .rutnat.forst .ruta.ej{background:var(--accent-ljus);border-color:var(--accent-kant)}.avsnittvy .rutnat.tentor{grid-template-columns:repeat(auto-fill,minmax(min(215px,100%),1fr))}.avsnittvy p{margin:0}
+.lashela{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 16px;border-radius:12px;background:var(--accent-ljus);border:1px solid var(--accent-kant)}.lashela>span{display:flex;flex-direction:column}
+.pluggvy .lask.exr{background:var(--yta);border-color:var(--linje)}.pluggvy .lask.exr .ic{color:var(--svag)}
+.metk{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 16px;border:1px solid var(--linje);border-radius:12px}.metk.egen{background:var(--accent-ljus);border-color:var(--accent-kant)}.metk>div{flex:1 1 260px;display:flex;flex-direction:column;gap:2px;min-width:0}
+@container (max-width:560px){.vag{grid-template-columns:minmax(0,1fr)}.vag>.ic{transform:rotate(90deg)}}
 .pluggvy .ex .uppg{padding:12px 14px;border-radius:12px;background:var(--yta2)}
 .pluggvy .lagen{display:inline-flex;flex-wrap:wrap;gap:2px;padding:3px;border-radius:10px;background:var(--reglage);align-self:flex-start;max-width:100%}
 .pluggvy .lagen button{height:32px;padding:0 12px;border-radius:8px;font:inherit;font-size:14px}.pluggvy .lagen button[aria-pressed="true"]{font-weight:600}
@@ -266,7 +278,6 @@ main{flex:999 1 560px;min-width:0;padding:36px max(16px,env(safe-area-inset-righ
 @keyframes markera{from{opacity:0}}
 @keyframes sken{to{transform:translateX(100%)}}
 .vsida{position:relative;align-self:flex-start}.vsida img{display:block}
-.samling{margin-top:6px;font-weight:600}
 .f3dram{margin:0;display:flex;flex-direction:column;gap:6px}
 .f3d{border:1px solid var(--linje);border-radius:12px;background:#FBFBF9;overflow:hidden}
 canvas.figur3d{display:block;width:100%;cursor:grab;touch-action:none}canvas.figur3d:active{cursor:grabbing}
@@ -342,8 +353,6 @@ details.original .bokbild{margin-top:6px}
 .r1 .fk1{color:var(--svag);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .knytord{color:#8A3E05;font-size:14px;font-weight:600;flex:none}.knytord a{color:inherit;position:relative;z-index:1}
 @media(max-width:600px){.r1{flex-wrap:wrap;gap:2px 10px}.r1 .fk1,.r1>.radmal{white-space:normal}}
-.avsmeta{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:-4px 0 14px}
-.avsmeta a{color:inherit}
 details>summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--dampad)}
 details[open]>summary{margin-bottom:6px}
 .status{display:inline-grid;grid-template-columns:repeat(3,auto);gap:4px;padding:4px;border-radius:10px;background:#EEF0F4}

@@ -29,7 +29,7 @@ const kolla=()=>{const u=[];if(window.__kord)u.push('KORD: skript kördes');cons
    while(ko.length){const [namn,D0,v,f]=ko.shift(); fel=[]; const D2=mut(D0,'D',v,f);
     const h=html.replace(m[1],()=>JSON.stringify(D2).replace(/</g,'\\u003c')); pg.__h=H.skal(h,H.latsas('Svar '+P+' $x$'));
     await pg.goto('http://x.test/index'); let vy=[]; try{vy=H.vyer(D2)}catch(e){}; if(H.vyer(D0).join()!==vy.join()) vy=vy.concat(H.vyer(D0));
-    const res=await pg.evaluate(async({vy,k})=>{const kolla=eval('('+k+')');const r=[];const w=ms=>new Promise(s=>setTimeout(s,ms));await w(40);for(const x of [...new Set(vy)]){location.hash=x;await w(12);kolla().forEach(u=>r.push([x,u]));}
+    const res=await pg.evaluate(async({vy,k})=>{const kolla=eval('('+k+')');const r=[];const w=ms=>new Promise(s=>setTimeout(s,ms));await w(40);for(const x of [...new Set(vy)]){location.hash=x;await w(12);kolla().forEach(u=>r.push([x,u]));for(const n of ['aflik','flik'])for(let i=1;i<document.querySelectorAll('[data-'+n+']').length;i++){document.querySelectorAll('[data-'+n+']')[i].click();kolla().forEach(u=>r.push([x+' flik '+i,u]));}}
       location.hash='#sok';await w(15);const s=document.getElementById('sokfalt');if(s)for(const q of ['a','e','1']){s.value=q;s.dispatchEvent(new Event('input',{bubbles:true}));await w(8);kolla().forEach(u=>r.push(['#sok',u]));}return r;},{vy,k:kolla.toString()}).catch(e=>[['krasch',String(e).slice(0,100)]]);
     res.forEach(([x,u])=>{ if(x==='krasch') kras[namn]=u; else (rapp[namn]=rapp[namn]||{})[u]=x;}); if(fel.length) kras[namn]=fel[0];
    }})); }

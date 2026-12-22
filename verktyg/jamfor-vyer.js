@@ -15,6 +15,13 @@ async function vyer(fil, b, w) {
     const t = await p.evaluate(() => (document.getElementById('main') || document.body).innerText);
     sedda.set(h, t);
     if (w < 500) { const d = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (d > 1) bred.push(h); }
+    // Flikarna (avsnittet och Pluggvyn): öppna var och en, så att länkarna och bredden bakom dem kommer med.
+    const flikar = await p.evaluate(() => [...document.querySelectorAll('[role="tab"]')].map((x) => x.hasAttribute('data-aflik') ? '[data-aflik="' + x.getAttribute('data-aflik') + '"]' : '[data-flik="' + x.getAttribute('data-flik') + '"]').reverse());
+    for (const f of flikar) {
+      await p.evaluate((s) => document.querySelector(s).click(), f);
+      if (w < 500 && await p.evaluate(() => document.documentElement.scrollWidth - innerWidth) > 1) bred.push(h + f);
+      for (const l of await p.$$eval('#main a[href^="#"]', (a) => a.map((x) => x.getAttribute('href')))) if (!sedda.has(l) && l.length > 1) ko.push(l);
+    }
     for (const l of await p.$$eval('a[href^="#"]', (a) => a.map((x) => x.getAttribute('href')))) if (!sedda.has(l) && l.length > 1) ko.push(l);
   }
   s.close(); await p.close(); return { sedda, fel, bred };

@@ -46,6 +46,7 @@ const FORVANTAT = {
       await page.evaluate((x) => { location.hash = x; }, h); await page.waitForTimeout(60);
       if (h === '#start') for (const f of ['ej', 'hjalp', 'tentor', 'stjarna', 'alla']) { if (await page.$('[data-filter="' + f + '"]')) { await page.click('[data-filter="' + f + '"]'); await page.waitForTimeout(20); } }
       if (/^#k-/.test(h)) for (const f of ['las', 'titta', 'ova', 'tenta', 'steg']) { await page.click('[data-flik="' + f + '"]'); await page.waitForTimeout(20); }
+      if (/^#a-/.test(h)) for (const f of await page.$$eval('[data-aflik]', (l) => l.map((x) => x.getAttribute('data-aflik')).reverse())) { await page.click('[data-aflik="' + f + '"]'); await page.waitForTimeout(20); const ft = await page.innerText('#avspanel'); if (/undefined|NaN|\[object|null\b/.test(ft) || ft.trim().length < 6) trasiga.push(h + ' ' + f + ': ' + ft.slice(0, 40)); }
       if (h === '#sok') { await page.fill('#sokfalt', 'vektor'); await page.waitForTimeout(40); }
       const t = await page.innerText('#main');
       if (/undefined|NaN|\[object|null\b/.test(t)) trasiga.push(h + ': ' + (t.match(/.{0,30}(undefined|NaN|\[object|null\b).{0,30}/) || [''])[0]);

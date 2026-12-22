@@ -816,6 +816,41 @@
   }
   function harKarta(D, k) { return ((k && k.avsnitt) || []).some(function (a) { return !!kartaRad(D, a.nr); }); }
 
+  // Avsnittssidans flikar (BESLUT 2026-12-22, variant A), samma mönster som Pluggvyn. En del som kursen saknar helt får
+  // ingen flik; en del som bara är tom i avsnittet har kvar fliken, som säger varför. visa = siffran på fliken: null utan
+  // siffra, '–' när avsnittet inte är inläst och delen är tom. val.sok: videosöket kan visas. val.olast: inte inläst.
+  function avsnittFlikar(I, nr, val) {
+    var a = I.avsnitt[nr], v = val || {}, rutor = I.rutorI(nr).length, ut = [];
+    var lagg = function (id, namn, antal) { ut.push({ id: id, namn: namn, antal: antal, visa: antal === 0 && v.olast ? '–' : antal }); };
+    if (a.sidor || rutor) lagg('las', 'Läs', rutor || null);
+    if (Object.keys(I.videor).length || v.sok) lagg('titta', 'Titta', videorFor(I, nr).length + forslagFor(I, nr).length);
+    if (Object.keys(I.uppgifter).length) lagg('rakna', 'Räkna', I.uppgifterIAvsnitt(nr).length);
+    if (I.tentor.length || I.metodOrdning.length) lagg('tenta', 'Tenta', avsnittTentauppgifter(I, nr).length || (I.tentor.length ? 0 : null));
+    lagg('fraga', 'Fråga', null);
+    return ut;
+  }
+  function avsnittTentauppgifter(I, nr) { return I.tentauppgifter.filter(function (x) { return (x.u.avsnitt || []).indexOf(nr) >= 0; }); }
+  // Räkna: borja = avsnittets uppgifter som övar tentametoderna (metodens ova), bara när de är en del av uppgifterna.
+  // Resten: bokens för sig, alla arbetsblad och lektioner ihop.
+  function avsnittRakna(I, nr) {
+    var alla = I.uppgifterIAvsnitt(nr), met = [], borja = alla.filter(function (u) {
+      return I.metoderFor(nr).filter(function (o) { var ja = (o.ova || []).indexOf(u.nr) >= 0; if (ja && met.indexOf(o.id) < 0) met.push(o.id); return ja; }).length;
+    });
+    if (borja.length === alla.length) { borja = []; met = []; }
+    var g = I.samlingarI(nr).map(function (x) { return { namn: x.namn, bok: x.bok, uppgifter: x.uppgifter.filter(function (u) { return borja.indexOf(u) < 0; }) }; }).filter(function (x) { return x.uppgifter.length; });
+    var bok = g.filter(function (x) { return x.bok; }), blad = g.filter(function (x) { return !x.bok; });
+    return { borja: borja, metoder: met, grupper: bok.map(function (x) { return { namn: borja.length ? 'Fler ur boken' : 'Boken', uppgifter: x.uppgifter }; })
+      .concat(blad.length ? [{ namn: oppnaLista(blad.map(function (x) { return x.namn; })), uppgifter: [].concat.apply([], blad.map(function (x) { return x.uppgifter; })) }] : []) };
+  }
+  // Tenta: metoderna som prövar avsnittet (de som hör till färst avsnitt först, sedan efter vikt; egen = bara det här
+  // avsnittet), tentauppgifterna där avsnittet behövs, och hur många tentor de kommer från.
+  function avsnittTenta(I, nr, idag) {
+    var v = metodVikter(I, idag), up = avsnittTentauppgifter(I, nr), tentor = [];
+    up.forEach(function (x) { if (tentor.indexOf(x.tenta) < 0) tentor.push(x.tenta); });
+    var met = I.metoderFor(nr).map(function (o, i) { return { o: o, egen: o.avsnitt.length === 1, antal: v[o.id].antal, i: i }; })
+      .sort(function (a, b) { return a.o.avsnitt.length - b.o.avsnitt.length || v[b.o.id].vikt - v[a.o.id].vikt || a.i - b.i; });
+    return { metoder: met.map(function (m) { return { o: m.o, egen: m.egen, antal: m.antal }; }), uppgifter: up, tentor: tentor.length };
+  }
   // Pluggvyn (biljett pluggvy 07): grannar och plats i Metodlistans valda ordning, inga pilar förbi kanterna.
   function metodGrannar(I, v, ordning, id) {
     var l = [].concat.apply([], karnaLista(I, v, ordning).map(function (g) { return g.metoder; })), i = l.indexOf(id);
@@ -932,7 +967,7 @@
   }
   // Glidande utfällning (BESLUT 2026-12-10): hur länge höjden glider, i ms; 0 = ingen animation.
   function fallTid(h0, h1) { var d = Math.abs(h1 - h0); return d < 1 ? 0 : d > 160 ? 420 : 280; }
-  var Logik = { fallTid: fallTid, FONSTER: FONSTER, utanTitelrad: utanTitelrad, reglerPerAmne: reglerPerAmne, metodLosta: metodLosta, metodRadText: metodRadText, lostaText: lostaText, lasForst: lasForst, oppnaLista: oppnaLista, tomLage: tomLage, metodGrannar: metodGrannar, metodFlikar: metodFlikar, kartaRad: kartaRad, harKarta: harKarta, KARTTYP: KARTTYP, naturligt: naturligt, index: index, fyllPa: fyllPa, byggrad: byggrad, tentaNyckel: tentaNyckel, lasHash: lasHash, slaUpp: slaUpp, STATUS: STATUS, statusFor: statusFor, sattStatus: sattStatus,
+  var Logik = { fallTid: fallTid, FONSTER: FONSTER, utanTitelrad: utanTitelrad, reglerPerAmne: reglerPerAmne, metodLosta: metodLosta, metodRadText: metodRadText, lostaText: lostaText, lasForst: lasForst, oppnaLista: oppnaLista, tomLage: tomLage, metodGrannar: metodGrannar, metodFlikar: metodFlikar, avsnittFlikar: avsnittFlikar, avsnittRakna: avsnittRakna, avsnittTenta: avsnittTenta, kartaRad: kartaRad, harKarta: harKarta, KARTTYP: KARTTYP, naturligt: naturligt, index: index, fyllPa: fyllPa, byggrad: byggrad, tentaNyckel: tentaNyckel, lasHash: lasHash, slaUpp: slaUpp, STATUS: STATUS, statusFor: statusFor, sattStatus: sattStatus,
     markeraHjalp: markeraHjalp, hjalpTagen: hjalpTagen, osakra: osakra, kapitelRakning: kapitelRakning, oppetKapitel: oppetKapitel, vaxlaKapitel: vaxlaKapitel,
     grannar: grannar, flikar: flikar, tillbakaLagg: tillbakaLagg, tentaGrannar: tentaGrannar, synligaSteg: synligaSteg, stjarnmarkt: stjarnmarkt, videoLista: videoLista, kallor: kallor, utdrag: utdrag,
     lost: lost, sattLost: sattLost, migreraST: migreraST, nyHash: nyHash, taBortLost: taBortLost, lostaIdag: lostaIdag, kvittensText: kvittensText, kvittensEjSparad: kvittensEjSparad, harStjarna: harStjarna, vaxlaStjarna: vaxlaStjarna, loggaVy: loggaVy,

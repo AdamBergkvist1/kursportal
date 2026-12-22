@@ -425,7 +425,7 @@
   function nyBnotis(n) { if (n) { bnotis = n; if (n.typ === 'klar') ljud('klar'); ritaVsokRuta(); } }
   // Pluggvyns ikoner (inline-SVG, efter godkänd skiss).
   var PIK = { om: 'M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6', steg: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01', las: 'M3 5.5C5 4 8 4 12 6c4-2 7-2 9-.5V19c-2-1.5-5-1.5-9 .5-4-2-7-2-9-.5zM12 6v13.5',
-    titta: 'M3 5h18v14H3zM10 9v6l5-3z', ova: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4', tenta: 'M8 3h8v3H8zM6 4.5H5V21h14V4.5h-1M9 14l2 2 4-4', vikt: 'M5 20v-7M12 20V4M19 20v-11',
+    titta: 'M3 5h18v14H3zM10 9v6l5-3z', ova: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4', fraga: 'M4 5h16v11H10l-5 4v-4H4z', tenta: 'M8 3h8v3H8zM6 4.5H5V21h14V4.5h-1M9 14l2 2 4-4', vikt: 'M5 20v-7M12 20V4M19 20v-11',
     kal: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5', doc: 'M6 3h9l4 4v14H6zM14 3v5h5', mal: 'M12 3a9 9 0 1 0 .01 0zM12 8a4 4 0 1 0 .01 0z', pil: 'M5 12h14M13 6l6 6-6 6',
     varn: 'M12 4L2.5 20h19zM12 10v4.5M12 17.5v.01', lamp: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3z', ex: 'M4 4h16v16H4zM8 9h8M8 13h8M8 17h4', ned: 'M6 9l6 6 6-6', hog: 'M9 6l6 6-6 6', regel: 'M6 3h12v18H6zM9 7h6M9 11h.01M12 11h.01M15 11h.01M9 15h.01M12 15h.01M15 15h.01', bygg: 'M4 20h16M6 16l9-9 3 3-9 9H6z' };
   function pik(n, kl) { return '<svg class="ic' + (kl ? ' ' + kl : '') + '" viewBox="0 0 24 24" aria-hidden="true"><path d="' + PIK[n] + '"/></svg>'; }
@@ -479,14 +479,14 @@
   function tomFlik(tl, tomText, ejText) {
     if (tl.typ === 'ej-byggt') return tomRuta(pik('bygg') + '<span>' + esc(ejText || 'Innehållet kommer när kapitel ' + tl.kapitel + ' byggs.') + '</span>' + byggRad([byggKnapp(byggPost('kapitel', tl.kapitel), 'Bygg kapitel ' + tl.kapitel + ' nu')]));
     if (tl.typ === 'forslag') return tomRuta(pik('titta') + '<span>' + tl.antal + ' videoförslag till avsnitt ' + esc(L.oppnaLista(tl.avsnitt)) + ' väntar på svar.</span>' +
-      tl.avsnitt.map(function (nr) { return '<a href="#a-' + esc(nr) + '" data-rulla="titta-' + esc(nr) + '">Svara på förslagen i avsnitt ' + esc(nr) + '</a>'; }).join(''));
+      tl.avsnitt.map(function (nr) { return '<a href="#a-' + esc(nr) + '" data-tittai="' + esc(nr) + '">Svara på förslagen i avsnitt ' + esc(nr) + '</a>'; }).join(''));
     return tomRuta(esc(tomText));
   }
   // Läs (pluggvy 09): "Läs först" som kort som öppnar boksidan, avsnitten med sidor, och resten av rutorna hopfällt.
-  function lasKort(r) {
+  function lasKort(r, ex) {
     var namn = esc(r.typ + ' ' + r.nr), under = (r.namn ? f(r.namn) + ' · ' : '') + 's. ' + esc(r.sida);
-    var inre = pik('doc') + '<span><b>' + namn + '</b><span class="liten dampad">' + under + '</span></span>';
-    return I.harSida(r.sida) ? '<button type="button" class="lask" data-sida="' + esc(r.sida) + '"' + posAttr(r.pos) + '>' + inre + '</button>' : '<div class="lask">' + inre + '</div>';
+    var inre = pik(ex ? 'ex' : 'doc') + '<span><b>' + namn + '</b><span class="liten dampad">' + under + '</span></span>';
+    return I.harSida(r.sida) ? '<button type="button" class="lask' + (ex ? ' exr' : '') + '" data-sida="' + esc(r.sida) + '"' + posAttr(r.pos) + '>' + inre + '</button>' : '<div class="lask' + (ex ? ' exr' : '') + '">' + inre + '</div>';
   }
   // fl = Läs-fliken ur metodFlikar (rutor och tomläge). Övriga rutor som chips, som avsnittssidans Läs.
   function lasFlik(o, fl) {
@@ -494,7 +494,7 @@
     if (!avs.length) return tomRuta(esc('Metoden är inte kopplad till något avsnitt.'));
     var chips = function (l) { return '<div class="rad">' + l.map(rutaChip).join('') + '</div>'; }, n = lf.resten.length, h = '';
     if (tl) h += tomFlik(tl, (avs.length > 1 ? 'Avsnitten' : 'Avsnittet') + ' har inga satser, definitioner eller exempel.');
-    if (lf.forst.length) h += '<div class="etik">' + pik('las') + 'Läs först</div><div class="lasf">' + lf.forst.map(lasKort).join('') + '</div>';
+    if (lf.forst.length) h += '<div class="etik">' + pik('las') + 'Läs först</div><div class="lasf">' + lf.forst.map(function (r) { return lasKort(r); }).join('') + '</div>';
     h += avs.map(function (nr) {
       var a = I.avsnitt[nr], r = lf.forst.length ? [] : lf.resten.filter(function (x) { return x.avsnitt === nr; });
       return '<div class="avsrad radlank lasavs"><span class="mono">' + esc(nr) + '</span><span><a class="radmal" href="#a-' + esc(nr) + '">' + esc(a.titel) + '</a> <span class="liten svag">' + sidor(a.sidor) + '</span>' + (r.length ? chips(r) : '') + '</span></div>';
@@ -601,14 +601,6 @@
     return h;
   }
   function avsLank(nr) { return '<a href="#a-' + esc(nr) + '">' + esc(nr) + '</a>'; }
-  // Avsnittets rad under rubriken (B1x): typ, mening, Bygger på, Används i. Ingen rad utan karta.
-  function avsnittKarta(nr) {
-    var r = L.kartaRad(D, nr);
-    if (!r) return '';
-    var lankar = [r.byggerPa.length ? 'Bygger på ' + r.byggerPa.map(avsLank).join(', ') : '', r.anvandsI.length ? 'Används i ' + r.anvandsI.map(avsLank).join(', ') : ''].filter(Boolean);
-    return '<div class="avsmeta"><span class="dampad"><span class="typprick ' + esc(r.typ) + '"></span>' + esc(L.KARTTYP[r.typ]) + (r.forklaring ? ' · ' + f(r.forklaring) : '') + '</span>' +
-      (lankar.length ? '<span class="liten svag">' + lankar.join(' · ') + '</span>' : '') + '</div>';
-  }
   // Videoförslag under Titta: en rad per förslag, och raden för ett beslut under besöket (ui.vbNyss) tills vyn byts.
   function forslagRader(nr) {
     var nyss = ui.vbNyss || {}, rader = [], n = L.forslagFor(I, nr).length;
@@ -656,7 +648,7 @@
     if (!el) { el = document.createElement('div'); el.id = 'vsokruta'; document.body.appendChild(el); }
     var h = '', kap = ui.vstart ? ui.vstart.kap : Object.keys(ui.vegen)[0];
     var l = kap != null ? vsokLage(kap) : null;
-    var synlig = l && vy.vy === 'avsnitt' && I.avsnitt[vy.nr] && String(I.avsnitt[vy.nr].kapitel.nr) === String(kap) && (l.fran == null || l.fran === vy.nr);
+    var synlig = l && vy.vy === 'avsnitt' && I.avsnitt[vy.nr] && String(I.avsnitt[vy.nr].kapitel.nr) === String(kap) && (l.fran == null || l.fran === vy.nr) && aktivFlik(I.avsnitt[vy.nr]) === 'titta';
     if (l && !synlig) h = '<div class="vsokpille" role="status"><span class="snurr" aria-hidden="true"></span><span>' + esc(VSTEG[l.steg]) + ' · kapitel ' + esc(kap) + ' · <span class="mono" data-vtid="' + l.t0 + '">' + mmss(Date.now() - l.t0) + '</span></span><button type="button" class="lank" data-vangra>Ångra</button></div>';
     else if (!l && ui.vresultat) {
       var r = ui.vresultat, n = r.nya.length;
@@ -722,15 +714,64 @@
     VB = JSON.parse(JSON.stringify(VB)); VB.sok = VB.sok || {}; delete VB.sok[kap];
     sparaVB(); visaNotis('Sökningen avbröts. Förslagen från den sparas inte.'); render(false);
   }
+  // Avsnittet (BESLUT 2026-12-22, variant A): huvudkortet, sedan flikar som Pluggvyn. Den valda fliken minns per avsnitt
+  // under besöket, så tillbaka från en uppgift landar på Räkna. Data om flikarna: L.avsnittFlikar.
+  ui.aflik = {};
+  var AFLIKTIPS = { las: 'Bokens sidor, satser och exempel', titta: 'Videor till avsnittet', rakna: 'Avsnittets uppgifter', tenta: 'Så prövas avsnittet på tentan', fraga: 'Chatten om avsnittet' };
+  function avsnittFlikarna(a) { return L.avsnittFlikar(I, a.nr, { sok: !!videoSokRad(a), olast: L.avsnittOlast(I, BYGG, a.nr) }); }
+  function aktivFlik(a) { var fl = avsnittFlikarna(a), v = ui.aflik[a.nr]; return fl.some(function (x) { return x.id === v; }) ? v : fl[0].id; }
+  function flikRubrik(ikon, text, kl) { return '<div class="sh"><span class="ib' + (kl ? ' ' + kl : '') + '">' + pik(ikon) + '</span><h2>' + text + '</h2></div>'; }
+  function delRubrik(text, under) { return '<h3 class="delrub">' + text + (under ? ' <span>' + under + '</span>' : '') + '</h3>'; }
+  function rutnat(l, kl) { return '<div class="rutnat' + (kl ? ' ' + kl : '') + '">' + l.join('') + '</div>'; }
+  function avsnittHuvud(a) {
+    var s = L.statusFor(ST, a.nr), up = I.uppgifterIAvsnitt(a.nr), r = L.kartaRad(D, a.nr), t = L.avsnittTenta(I, a.nr, new Date()).tentor;
+    var losta = up.filter(function (u) { return L.lost(ST, u.nr); }).length;
+    var chips = (up.length ? '<span class="mc g">' + pik('ova') + '<span><b>' + losta + '</b> av ' + up.length + (up.length === 1 ? ' uppgift löst' : ' uppgifter lösta') + '</span></span>' : '') +
+      (t ? '<span class="mc o">' + pik('tenta') + '<span>Behövdes på <b>' + t + '</b> av ' + I.tentor.length + (I.tentor.length === 1 ? ' tenta' : ' tentor') + '</span></span>' : '');
+    var steg = function (namn, l) { return l.length ? '<div class="vagruta"><span class="vagnamn">' + namn + '</span><div class="rad">' + l.map(function (nr) { return '<a class="avschip" href="#a-' + esc(nr) + '"><b>' + esc(nr) + '</b>' + (I.avsnitt[nr] ? '<span>' + esc(I.avsnitt[nr].titel) + '</span>' : '') + '</a>'; }).join('') + '</div></div>' : ''; };
+    var fran = r ? steg('Bygger på', r.byggerPa) : '', till = r ? steg('Används i', r.anvandsI) : '';
+    return '<header class="kort pvhuvud avshuvud"><div class="pvtop"><a class="pill" href="#kap-' + esc(a.kapitel.nr) + '">← Kapitel ' + esc(a.kapitel.nr) + ' · ' + esc(a.kapitel.titel) + '</a><div class="status" role="group" aria-label="Hur det går" data-tur="statusval">' +
+      ['ej', 'osaker', 'kan'].map(function (x) { return '<button type="button" data-status="' + x + '" aria-pressed="' + (s === x) + '">' + L.STATUS[x] + '</button>'; }).join('') + '</div></div>' +
+      '<h1>' + esc(a.nr) + ' ' + esc(a.titel) + '</h1>' + (r && r.forklaring ? '<p class="avsom">' + f(r.forklaring) + '</p>' : '') + (chips ? '<div class="mchips">' + chips + '</div>' : '') +
+      (fran || till ? '<div class="vag' + (fran && till ? '' : ' ensam') + '">' + fran + (fran && till ? pik('pil') : '') + till + '</div>' : '') + '</header>';
+  }
+  function avsnittLas(a) {
+    var rutor = I.rutorI(a.nr), ex = rutor.filter(function (r) { return r.typ === 'Exempel'; }), karn = rutor.filter(function (r) { return r.typ !== 'Exempel'; });
+    var kort = function (l, ex) { return '<div class="lasf">' + l.map(function (r) { return lasKort(r, ex); }).join('') + '</div>'; };
+    return flikRubrik('las', 'Läs') +
+      (a.sidor ? '<div class="lashela"><span><b>Hela avsnittet</b><span class="dampad">Kursboken ' + sidor(a.sidor) + '</span></span>' + (I.harSida(a.sidor[0]) ? '<button type="button" class="knapp prim" data-sida="' + esc(a.sidor[0]) + '"' + posAttr(a.pos) + '>Öppna boken</button>' : '') + '</div>' : '') +
+      (karn.length ? delRubrik('Definitioner och satser') + kort(karn) : '') + (ex.length ? delRubrik('Exempel') + kort(ex, true) : '');
+  }
+  function avsnittTitta(a) {
+    var vids = L.videorFor(I, a.nr), vf = forslagRader(a.nr);
+    return flikRubrik('titta', 'Titta') + (vids.length ? vids.map(function (x) { return videoKort(x); }).join('') : vf ? '' :
+      '<p class="dampad">' + (L.tomtSkal(I, a.nr) ? 'Ingen passande video hittades. ' + esc(L.tomtSkal(I, a.nr)) : 'Inga videor kopplade till avsnittet.') + '</p>') + vf + videoSokRad(a);
+  }
+  function avsnittRakna(a, olast) {
+    var h = flikRubrik('ova', 'Räkna', 'g'), r = L.avsnittRakna(I, a.nr);
+    var rutor = function (l) { return l.map(function (u) { return ruta(u.nr, u.nr, '#u-' + u.nr, olast ? 'olast' : ''); }); };
+    if (!r.grupper.length) {
+      var nasta = I.avsnittOrdning.slice(I.avsnittOrdning.indexOf(a.nr) + 1).filter(function (n) { return I.uppgifterIAvsnitt(n).length; })[0];
+      return h + '<p class="dampad">Avsnittet har inga egna uppgifter. Läs det ändå' + (nasta ? ' – det används i ' + '<a href="#a-' + esc(nasta) + '">' + esc(nasta) + '</a>.' : '.') + '</p>';
+    }
+    if (r.borja.length) h += delRubrik('Börja med de här', 'övar tentametoden ' + r.metoder.map(function (id) { return '<a href="#k-' + esc(id) + '">' + esc(id) + '</a>'; }).join(' och ')) + rutnat(rutor(r.borja), 'forst');
+    return h + r.grupper.map(function (g) { return (r.borja.length || r.grupper.length > 1 || g.namn !== 'Boken' ? delRubrik(esc(g.namn)) : '') + rutnat(rutor(g.uppgifter)); }).join('');
+  }
+  function avsnittTenta(a, olast) {
+    var t = L.avsnittTenta(I, a.nr, new Date()), h = flikRubrik('tenta', 'På tentan', 'o');
+    if (!t.metoder.length && !t.uppgifter.length) return h + '<p class="dampad">' + (olast ? 'Innehållet kommer när avsnittet är byggt.' : 'Ingen uppgift på de inlästa tentorna är kopplad till avsnittet.') + '</p>';
+    h += '<p class="dampad">Så prövas avsnitt ' + esc(a.nr) + ' på tentan: ' + (t.metoder.length && t.uppgifter.length ? 'metoderna att kunna, och uppgifter från gamla tentor där avsnittet behövs.' : t.metoder.length ? 'metoderna att kunna.' : 'uppgifter från gamla tentor där avsnittet behövs.') + '</p>';
+    if (t.metoder.length) h += delRubrik('Metoder att kunna') + t.metoder.map(function (m) {
+      return '<div class="metk' + (m.egen ? ' egen' : '') + '"><div><b>' + f(m.o.namn) + '</b>' + (m.antal ? '<span class="liten dampad">Kom på ' + m.antal + ' av ' + I.tentor.length + (I.tentor.length === 1 ? ' tenta' : ' tentor') + '</span>' : '') + '</div><a class="knapp ' + (m.egen ? 'prim' : 'sek') + ' liten" href="#k-' + esc(m.o.id) + '">Plugga ' + esc(m.o.id) + '</a></div>';
+    }).join('');
+    if (t.uppgifter.length) h += delRubrik('Uppgifter från gamla tentor', t.uppgifter.filter(function (x) { return L.lost(ST, x.nyckel); }).length + ' av ' + t.uppgifter.length + ' lösta') +
+      rutnat(t.uppgifter.map(function (x) { return ruta(x.tenta + ' · uppgift ' + x.nr, x.nyckel, '#' + x.nyckel); }), 'tentor');
+    return h;
+  }
   function renderAvsnitt() {
     var a = I.avsnitt[vy.nr];
     if (!a) return '<div class="tom">Avsnittet finns inte.</div>';
-    var s = L.statusFor(ST, a.nr), up = I.uppgifterIAvsnitt(a.nr), met = I.metoderFor(a.nr), vids = L.videorFor(I, a.nr), rutor = I.rutorI(a.nr);
-    var h = '<div class="brod"><a href="#kap-' + esc(a.kapitel.nr) + '">Kapitel ' + esc(a.kapitel.nr) + ' · ' + esc(a.kapitel.titel) + '</a></div>' +
-      '<header class="rubrikrad"><h1>' + esc(a.nr) + ' ' + esc(a.titel) + '</h1><div class="status" role="group" aria-label="Hur det går" data-tur="statusval">' +
-      ['ej', 'osaker', 'kan'].map(function (x) { return '<button type="button" data-status="' + x + '" aria-pressed="' + (s === x) + '">' + L.STATUS[x] + '</button>'; }).join('') + '</div></header>';
-    h += avsnittKarta(a.nr);
-    var aOlast = L.avsnittOlast(I, BYGG, a.nr);
+    var aOlast = L.avsnittOlast(I, BYGG, a.nr), fl = avsnittFlikarna(a), vald = aktivFlik(a), h = avsnittHuvud(a);
     if (aOlast) {
       var pa = byggPost('avsnitt', a.nr), pk = byggPost('kapitel', a.kapitel.nr), ia = L.koId(pa), ik = L.koId(pk), b = ui.bygg || {};
       var la = L.knappLage(I, BYGG, KO, pa), ka_ = b[ik] === 'bekrafta' ? '' : byggKnapp(pa, 'Bygg avsnitt ' + a.nr + ' nu');
@@ -738,25 +779,13 @@
       h += '<div class="inlastruta"><b>Avsnittet är inte inläst än.</b><span class="dampad">Boksidorna fungerar redan. Uppgifternas text, tentornas svar och videoförslagen kommer när avsnittet är byggt.</span>' + byggRad([ka_, kb]) + '</div>';
     }
     if (a.extra) h += '<div class="varning">Extra-avsnitt: tas inte upp i kursplanen eller läsanvisningen. Kan hoppas över.</div>';
-    if (a.sidor || rutor.length) h += '<section class="kort" data-tur="las"><h2>Läs</h2><div class="rad">' + (a.sidor && I.harSida(a.sidor[0]) ? '<button type="button" class="knapp sek liten" data-sida="' + esc(a.sidor[0]) + '"' + posAttr(a.pos) + '>Kursboken ' + sidor(a.sidor) + '</button>' : (a.sidor ? '<span class="dampad">Kursboken ' + sidor(a.sidor) + '</span>' : '')) + '</div>' +
-      (rutor.length ? '<div class="rad">' + rutor.map(rutaChip).join('') + '</div>' : '') + '</section>';
-    var vfRader = forslagRader(a.nr), vsok = videoSokRad(a);
-    if (Object.keys(I.videor).length || vfRader.length || vsok) h += '<section class="kort" id="titta-' + esc(a.nr) + '"><h2>Titta</h2>' + (vids.length ? vids.map(function (x) { return videoKort(x); }).join('') : (vfRader.length ? '' : (L.tomtSkal(I, a.nr) ? '<p class="dampad">Ingen passande video hittades. ' + esc(L.tomtSkal(I, a.nr)) + '</p>' : '<p class="dampad">Inga videor kopplade till avsnittet.</p>'))) + vfRader + vsok + '</section>';
-    h += '<section class="kort" data-tur="fraga"><h2>Fråga</h2><div id="chatt" class="chatt"></div></section>';
-    var harUppg = Object.keys(I.uppgifter).length > 0;
-    if (!harUppg && !met.length) return h;
-    h += '<section class="kort" data-tur="rakna"><h2>' + (harUppg ? 'Räkna' : 'Tentakärnan') + '</h2>';
-    if (!harUppg) { /* kursen har inga bokuppgifter: bara Tentakärnans metoder */ }
-    else if (up.length) {
-      var gr = I.samlingarI(a.nr), visaNamn = gr.length > 1 || !gr[0].bok;
-      h += gr.map(function (g) { return (visaNamn ? '<div class="liten dampad samling">' + esc(g.bok ? 'Boken' : g.namn) + '</div>' : '') + '<div class="rutnat" style="padding:0">' + g.uppgifter.map(function (u) { return ruta(u.nr, u.nr, '#u-' + u.nr, aOlast ? 'olast' : ''); }).join('') + '</div>'; }).join('');
-    }
-    else {
-      var nasta = I.avsnittOrdning.slice(I.avsnittOrdning.indexOf(a.nr) + 1).filter(function (n) { return I.uppgifterIAvsnitt(n).length; })[0];
-      h += '<p class="dampad">Avsnittet har inga egna uppgifter. Läs det ändå' + (nasta ? ' – det används i ' + '<a href="#a-' + esc(nasta) + '">' + esc(nasta) + '</a>.' : '.') + '</p>';
-    }
-    if (met.length) h += '<p class="liten dampad">' + (harUppg ? 'Tentakärnan: ' : '') + met.map(function (o) { return '<a href="#k-' + esc(o.id) + '">' + esc(o.id) + ' ' + f(o.namn) + '</a>'; }).join(' · ') + '</p>';
-    return h + '</section>';
+    // Bara Fråga finns (kurs utan bok, videor, uppgifter och tentor): ingen flikrad med en enda flik.
+    if (fl.length > 1) h += '<div class="seg" role="tablist" aria-label="Del av avsnittet">' + fl.map(function (x) {
+      return '<button type="button" role="tab" id="aflik-' + x.id + '" data-aflik="' + x.id + '" aria-controls="avspanel" aria-selected="' + (x.id === vald) + '" title="' + AFLIKTIPS[x.id] + '">' + pik({ rakna: 'ova' }[x.id] || x.id) + '<span>' + x.namn + '</span>' + (x.visa === null ? '' : '<span class="n">' + x.visa + '</span>') + '</button>';
+    }).join('') + '</div>';
+    return '<div class="pluggvy avsnittvy">' + h + '<section class="kort" id="avspanel" data-tur="' + vald + '"' + (fl.length > 1 ? ' role="tabpanel" aria-labelledby="aflik-' + vald + '"' : '') + '>' +
+      (vald === 'las' ? avsnittLas(a) : vald === 'titta' ? avsnittTitta(a) : vald === 'rakna' ? avsnittRakna(a, aOlast) : vald === 'tenta' ? avsnittTenta(a, aOlast) :
+        flikRubrik('fraga', 'Fråga om avsnittet') + '<div id="chatt" class="chatt"></div>') + '</section></div>';
   }
 
   /* ---------- Uppgiftsvy (bokens uppgift eller tentauppgift) ---------- */
@@ -919,7 +948,7 @@
     var c = chattFor(), el = document.getElementById('chatt');
     if (!c || !el) return;
     if (chatt.nyckel !== c.nyckel) {
-      chatt = { nyckel: c.nyckel, meddelanden: [], svarar: false, strom: '', abort: null };
+      chatt = { nyckel: c.nyckel, meddelanden: [], svarar: false, strom: '', abort: null, utkast: '' };
       if (db) db.doc('samtal/' + c.nyckel).get().then(function (s) { var d = s.exists && s.data(); if (d && chatt.nyckel === c.nyckel && !chatt.meddelanden.length) { chatt.meddelanden = d.meddelanden || []; ritaChatt(); } }).catch(function () {});
     }
     ritaChatt();
@@ -946,7 +975,7 @@
     if (chatt.meddelanden.length && !chatt.svarar) knappar.push('<button type="button" class="chip" data-chattrensa>Börja om</button>');
     // Uppgiftschattens platshållare är lång: rutans höjd vid smal skrivrad sätts i mall.html (@container skriv). Ändras texten, kör tests/ui/rullning.js.
     h += (knappar.length ? '<div class="forslag">' + knappar.join('') + '</div>' : '') +
-      '<form class="skriv" id="chattform"><label for="chattfalt" class="liten" style="position:absolute;left:-9999px">Skriv en fråga</label><textarea id="chattfalt" rows="2"' + (c.uppg ? ' class="uppg"' : '') + ' placeholder="' + (c.uppg ? 'Fråga om uppgiften, eller skriv hur du har räknat' : 'Fråga om avsnittet') + '"' + (chatt.svarar ? ' disabled' : '') + '></textarea>' +
+      '<form class="skriv" id="chattform"><label for="chattfalt" class="liten" style="position:absolute;left:-9999px">Skriv en fråga</label><textarea id="chattfalt" rows="2"' + (c.uppg ? ' class="uppg"' : '') + ' placeholder="' + (c.uppg ? 'Fråga om uppgiften, eller skriv hur du har räknat' : 'Fråga om avsnittet') + '"' + (chatt.svarar ? ' disabled' : '') + '>' + esc(chatt.utkast || '') + '</textarea>' +
       (chatt.svarar ? '<button type="button" class="knapp sek" id="chattstopp">Stoppa</button>' : '<button type="submit" class="knapp prim">Skicka</button>') + '</form>';
     el.innerHTML = h;
     var b = document.getElementById('bubblor'); if (b) b.scrollTop = b.scrollHeight;
@@ -1026,7 +1055,7 @@
     var hjalpVisad = function () { if (c.uppg && chatt.nyckel === nyckel) { markeraHjalp(); visaHjalpNot(); } };
     var historik = chatt.meddelanden.slice();
     var tur = c.uppg ? L.uppgiftsFraga(I, c.info, historik, text) : L.avsnittsFraga(I, c.nr, historik, text);
-    chatt.meddelanden.push({ role: 'user', content: text }); chatt.svarar = true; chatt.strom = '';
+    chatt.meddelanden.push({ role: 'user', content: text }); chatt.utkast = ''; chatt.svarar = true; chatt.strom = '';
     var nyckel = chatt.nyckel; chatt.abort = new AbortController();
     ljud('mjuk'); ritaChatt();
     sampleFn(tur, { signal: chatt.abort.signal, cache: false, onText: function (x) { if (chatt.nyckel !== nyckel) return; chatt.strom = x.text; var sista = document.querySelector('#bubblor .bubbla:last-child'); if (sista) { sista.innerHTML = M.formatSvar(M.utanOppenMatte(x.text), { harSida: I.harSida }); var bb = document.getElementById('bubblor'); bb.scrollTop = bb.scrollHeight; } } })
@@ -1094,9 +1123,11 @@
     ],
     avsnitt: [
       { sel: '[data-tur="statusval"]', rubrik: 'Hur det går', text: 'Välj själv: Ej påbörjat, Osäker eller Kan det. Det syns i menyn och på Start.' },
-      { sel: '[data-tur="las"]', rubrik: 'Läs', text: 'Bokens sidor och avsnittets satser och definitioner. Tryck för att se dem i boken.' },
-      { sel: '[data-tur="fraga"]', rubrik: 'Fråga om avsnittet', text: 'Svaren bygger på bokens text för just det här avsnittet, med sidnummer du kan trycka på.' },
-      { sel: '[data-tur="rakna"]', rubrik: 'Räkna', text: 'Avsnittets uppgifter. Tryck på en för att räkna den.' }
+      { sel: '[data-aflik="las"]', aflik: 'las', rubrik: 'Läs', text: 'Bokens sidor, satser och exempel. Tryck på en ruta för att se den i boken.' },
+      { sel: '[data-aflik="titta"]', aflik: 'titta', rubrik: 'Titta', text: 'Videor som passar avsnittet. Förslag går att godkänna eller ta bort.' },
+      { sel: '[data-aflik="rakna"]', aflik: 'rakna', rubrik: 'Räkna', text: 'Avsnittets uppgifter. Tryck på en för att räkna den. Uppgifterna som övar en tentametod står först när de är kopplade.' },
+      { sel: '[data-aflik="tenta"]', aflik: 'tenta', rubrik: 'Tenta', text: 'Så prövas just det här avsnittet på tentan: metoderna att kunna, och uppgifter från gamla tentor där avsnittet behövs.' },
+      { sel: '[data-aflik="fraga"]', aflik: 'fraga', rubrik: 'Fråga', text: 'Svaren bygger på bokens text för just det här avsnittet, med sidnummer att trycka på.' }
     ],
     tentor: [
       { sel: '[data-tur="tenta"]', rubrik: 'En gammal tenta', text: 'Tryck på en uppgift för att räkna den, med lösningen och chatten.' },
@@ -1113,7 +1144,9 @@
     if (turLista.length) visaSteg();
   }
   function visaSteg() {
-    var st = turLista[turIdx], el = document.querySelector(st.sel);
+    var st = turLista[turIdx];
+    if (st.aflik && aktivFlik(I.avsnitt[vy.nr]) !== st.aflik) { ui.aflik[vy.nr] = st.aflik; render(false); } // rundturen öppnar fliken den berättar om
+    var el = document.querySelector(st.sel);
     if (!el) { avslutaTur(); return; }
     el.scrollIntoView({ block: 'center', behavior: lugn() ? 'auto' : 'smooth' });
     var sista = turIdx === turLista.length - 1;
@@ -1210,13 +1243,10 @@
     if (bytte) {
       ui.vbNyss = {};
       window.scrollTo(0, 0);  // också vid byte av metod: Pluggvyn tar hela ytan (pluggvy 07)
-      // länk som ska landa vid en del av sidan (pluggvy 09: förslagen under Titta på avsnittssidan)
-      // bara om sidan som ritas är den länken ledde till; annars glöms målet
-      var mal = ui.rullaTill && ui.rullaTill.hash === location.hash ? document.getElementById(ui.rullaTill.id) : null; ui.rullaTill = null; if (mal) mal.scrollIntoView({ block: 'start' });
       var el = document.getElementById('inre');
       if (el && el.animate && !lugn()) el.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'cubic-bezier(0.22, 0.8, 0.24, 1)' });
       if (vy.vy === 'sok') { var s = document.getElementById('sokfalt'); if (s) s.focus(); }
-      var h1 = (mal && mal.querySelector('h2')) || mainEl.querySelector('h1'); if (h1 && vy.vy !== 'sok') { h1.setAttribute('tabindex', '-1'); h1.focus({ preventScroll: true }); }
+      var h1 = mainEl.querySelector('h1'); if (h1 && vy.vy !== 'sok') { h1.setAttribute('tabindex', '-1'); h1.focus({ preventScroll: true }); }
       // användningslogg och "fortsätt där du var"
       var ny = L.loggaVy(ST, location.hash || '#start', new Date().toISOString());
       if (/^(avsnitt|uppgift|tenta)$/.test(vy.vy) || (vy.vy === 'karna' && vy.id)) ny.aktuellt = L.nyHash(location.hash);
@@ -1239,7 +1269,7 @@
   document.addEventListener('click', function (e) {
     var t = e.target.closest('button,a'); if (!t) return;
     if (t.hasAttribute('data-sida')) { e.preventDefault(); ljud('klick'); oppnaSida(t.getAttribute('data-sida'), lasPos(t)); return; }
-    if (t.hasAttribute('data-rulla')) ui.rullaTill = { hash: t.getAttribute('href'), id: t.getAttribute('data-rulla') };
+    if (t.hasAttribute('data-tittai')) ui.aflik[t.getAttribute('data-tittai')] = 'titta';
     if (t.id === 'bakpil') { e.preventDefault(); ljud('mjuk'); gaTillbaka(); return; }
     if (t.id === 'stangvisare') { stangSida(); return; }
     if (t.hasAttribute('data-bild')) { ljud('klick'); oppnaBild(t.getAttribute('data-bild')); return; }
@@ -1301,9 +1331,10 @@
     }
     if (t.hasAttribute('data-vsok')) { startaVideoSok(t.getAttribute('data-vsok'), vy.nr); return; }
     if (t.hasAttribute('data-vangra')) { angraVideoSok(); return; }
-    if (t.hasAttribute('data-vvisa')) { var r = ui.vresultat; ui.vresultat = null; if (r && r.nya.length) location.hash = '#a-' + r.nya[0].avsnitt; ritaVsokRuta(); return; }
+    if (t.hasAttribute('data-vvisa')) { var r = ui.vresultat; ui.vresultat = null; if (r && r.nya.length) { var vn = r.nya[0].avsnitt; ui.aflik[vn] = 'titta'; if (location.hash === '#a-' + vn) render(false); else location.hash = '#a-' + vn; } ritaVsokRuta(); return; }
     if (t.hasAttribute('data-vstang')) { ui.vresultat = null; ritaVsokRuta(); return; }
     if (t.hasAttribute('data-byggavbryt')) { ui.bygg = {}; ritaOmBygg(); return; }
+    if (t.hasAttribute('data-aflik')) { ljud('klick'); ui.aflik[vy.nr] = t.getAttribute('data-aflik'); render(false); return; }
     if (t.hasAttribute('data-flik')) { ljud('klick'); ui.flik = t.getAttribute('data-flik'); ritaMetod(); return; }
     if (t.hasAttribute('data-exom')) { var om = t.getAttribute('data-exom'); ljud('klick'); ui.exVisade[om] = L.exempelStart(exLaget(om).lage); fall('#metoddetalj .ex', function () { ritaMetod(['[data-exsteg="' + om + '"]', '[data-exlage][aria-pressed="true"]']); }); return; }
     if (t.hasAttribute('data-dfor')) { ljud('klick'); ui.dfor = !ui.dfor; fall('#metoddetalj .dfor', function () { ritaMetod(['[data-dfor]']); }, '[id^="dfor-"]'); return; }
@@ -1336,12 +1367,14 @@
     if (e.key === 'Escape') { if (!visare.hidden) { stangSida(); return; } if (turLista.length) { avslutaTur(); return; } if (ui.omKap) { ui.omKap = null; ritaOmBygg(); fokusPa('[data-omkap]'); return; } }
     if (turLista.length && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { if (e.key === 'ArrowLeft') { if (turIdx > 0) { turIdx--; visaSteg(); } } else if (turIdx < turLista.length - 1) { turIdx++; visaSteg(); } else avslutaTur(); return; }
     if (!visare.hidden && visadSida != null && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { var i = I.sidor.indexOf(visadSida), n = I.sidor[i + (e.key === 'ArrowRight' ? 1 : -1)]; if (n != null) oppnaSida(n); return; }
+    var flik = e.target.closest && e.target.closest('[role="tab"]');
+    if (flik && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { var fl = Array.prototype.slice.call(flik.parentNode.children); fl = fl[(fl.indexOf(flik) + (e.key === 'ArrowRight' ? 1 : fl.length - 1)) % fl.length]; var fs = fl.hasAttribute('data-aflik') ? '[data-aflik="' + fl.getAttribute('data-aflik') + '"]' : '[data-flik="' + fl.getAttribute('data-flik') + '"]'; fl.click(); fokusPa(fs); return; }
     var skrivfalt = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
     if ((e.key === '/' && !skrivfalt && !e.metaKey && !e.ctrlKey) || ((e.metaKey || e.ctrlKey) && String(e.key).toLowerCase() === 'k')) { e.preventDefault(); if (location.hash === '#sok') { var sf = document.getElementById('sokfalt'); if (sf) sf.focus(); } else location.hash = '#sok'; }
   });
   // Facit eller lösning som öppnas räknas som hjälp.
   document.addEventListener('toggle', function (e) { if (e.target.matches && e.target.matches('details[data-hjalp]') && e.target.open) { markeraHjalp(); visaHjalpNot(); } }, true);
-  document.addEventListener('input', function (e) { if (e.target.id === 'sokfalt') { ui.sokQ = e.target.value; document.getElementById('sokres').innerHTML = sokRes(); } });
+  document.addEventListener('input', function (e) { if (e.target.id === 'sokfalt') { ui.sokQ = e.target.value; document.getElementById('sokres').innerHTML = sokRes(); } else if (e.target.id === 'chattfalt') chatt.utkast = e.target.value; });
 
   /* ---------- Start: rita direkt, koppla databasen och Claude när de svarar ---------- */
   render(false);

@@ -90,6 +90,7 @@ const pagarNu = (ko, nr) => ko.pagar && ko.pagar.typ === 'avsnitt' && ko.pagar.n
   await gaTill('#a-2.2');
   let aruta = await page.innerText('.inlastruta');
   kolla(/Avsnittet är inte inläst än/.test(aruta) && /Bygg avsnitt 2\.2 nu/.test(aruta) && /Hela kapitel 2/.test(aruta), 'avsnittssidan: rutan med båda knapparna');
+  await page.click('[data-aflik="rakna"]');
   kolla(await page.$$eval('.rutnat .ruta', (r) => r.length > 0 && r.every((x) => x.classList.contains('olast'))), 'olästa uppgiftsrutor är streckade');
   await page.click('[data-bygg="a2.2"]'); await page.waitForTimeout(100);
   aruta = await page.innerText('.inlastruta');
@@ -244,7 +245,7 @@ const pagarNu = (ko, nr) => ko.pagar && ko.pagar.typ === 'avsnitt' && ko.pagar.n
   await satt('innehall/videor-kap2', { typ: 'videor', kapitel: '2', sokt: '2020-01-01T00:00:00Z', videor: [Object.assign(FV('forslag0001', 'Alfa förslag'), { bild: 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==' }), FV('forslag0002', 'Beta förslag')], tomma: [] });
   await satt('innehall/karna', { typ: 'karna', karna: { grupper: [{ rubrik: 'G', metoder: ['M9'] }], metoder: [{ id: 'M9', namn: 'Ny', avsnitt: ['2.3'], tentor: [] }], regler: [] } });
   await gaTill('#a-2.3');
-  const titta = () => page.evaluate(() => { const h = Array.from(document.querySelectorAll('#main section.kort h2')).filter((x) => x.textContent === 'Titta')[0]; return h ? h.parentElement.innerText : ''; });
+  const titta = () => page.evaluate(() => { const f = document.querySelector('[data-aflik="titta"]'); if (f && f.getAttribute('aria-selected') !== 'true') f.click(); const h = Array.from(document.querySelectorAll('#main section.kort h2')).filter((x) => x.textContent === 'Titta')[0]; return h ? h.closest('section').innerText : ''; });
   const beslut = () => page.evaluate(() => window.__db.doc('portal/videor').get().then((s) => s.exists ? s.data() : null));
   kolla(/Videoförslag \(2\)/.test(await titta()) && (await page.$$('.vforslag')).length === 2, '1: Titta visar Videoförslag (2) och två rader');
   kolla(/Kanal forslag0001 · 12:40(?! \()/.test(await titta()) && /Skäl forslag0001/.test(await titta()), '1: kanal, längd och skäl syns');
@@ -270,6 +271,7 @@ const pagarNu = (ko, nr) => ko.pagar && ko.pagar.typ === 'avsnitt' && ko.pagar.n
   const kt = await page.innerText('#metoddetalj');
   kolla(!/Alfa förslag|Beta förslag|Videoförslag/.test(kt), '4: Tentakärnans Titta visar varken förslag eller borttagna');
   await gaTill('#a-2.2');
+  await titta();
   kolla(await page.$('[data-vsok]') !== null && /Hitta videor/.test(await titta()), '5: Hitta videor syns i avsnitt utan videor');
   // Ett klick med ångra (BESLUT 2026-11-29): dold väntan i 3 s, Ångra tills sökningen är klar
   const antalFore = await page.evaluate(() => window.__anrop.length);

@@ -1315,3 +1315,51 @@ test('fallTid (glidande utfällning): 280 ms, 420 ms över 160 px, 0 när höjde
   assert.strictEqual(L.fallTid(40, 201), 420);
   assert.strictEqual(L.fallTid(900, 40), 420);
 });
+
+// Avsnittssidans flikar (BESLUT 2026-12-22, variant A): samma mönster som Pluggvyn.
+function avsnittKurs(andra) {
+  const u = (avsnitt, samling) => ({ avsnitt, samling, text: 'x', kontroll: {} });
+  const tu = (nr, avsnitt) => ({ nr, avsnitt, poang: 5, text: 'x', svar: 'y', kontroll: {} });
+  return L.index(Object.assign({
+    struktur: { kapitel: [{ nr: '1', titel: 'K', avsnitt: [{ nr: '1.1', titel: 'A', sidor: [1, 2] }, { nr: '1.2', titel: 'B', sidor: [3, 4] }, { nr: '1.3', titel: 'C' }] }],
+      rutor: [{ typ: 'Definition', nr: '1.1', sida: 1, avsnitt: '1.1' }, { typ: 'Exempel', nr: '1.1.1', sida: 1, avsnitt: '1.1' }, { typ: 'Sats', nr: '1.2', sida: 2, avsnitt: '1.1' }], sidbilder: { 1: 'a', 2: 'b' } },
+    uppgifter: { '1.1': u('1.1'), '1.2': u('1.1'), '1.10': u('1.1'), A1: u('1.1', 'Blad 1'), A2: u('1.1', 'Blad 2'), '1.20': u('1.2') },
+    tentor: { tentor: [{ id: 'T2', datum: '2025-01-01', uppgifter: [tu('1', ['1.1', '1.2']), tu('2', ['1.1'])] }, { id: 'T1', datum: '2024-01-01', uppgifter: [tu('1', ['1.2']), tu('3', ['1.1'])] }, { id: 'T0', datum: '2023-01-01', uppgifter: [tu('1', ['1.2'])] }], provtentor: [] },
+    karna: { grupper: [{ rubrik: 'G', metoder: ['M1', 'M2', 'M3'] }], regler: [], metoder: [
+      { id: 'M1', namn: 'Bred', avsnitt: ['1.1', '1.2'], tentor: [{ tenta: 'T2', nr: '1' }, { tenta: 'T1', nr: '1' }, { tenta: 'T0', nr: '1' }], ova: ['1.20'] },
+      { id: 'M2', namn: 'Bara här', avsnitt: ['1.1'], tentor: [{ tenta: 'T2', nr: '2' }], ova: ['1.10', '1.2', '1.20'] },
+      { id: 'M3', namn: 'Annan', avsnitt: ['1.2'], tentor: [] }] },
+    videor: { serier: [], videor: [{ id: 'v1', titel: 'V', avsnitt: ['1.2'] }] } }, andra || {}));
+}
+
+test('avsnittFlikar: flikarna i ordning med antal, Fråga utan antal', () => {
+  const J = avsnittKurs();
+  assert.deepStrictEqual(L.avsnittFlikar(J, '1.1').map((x) => [x.id, x.namn, x.visa]), [['las', 'Läs', 3], ['titta', 'Titta', 0], ['rakna', 'Räkna', 5], ['tenta', 'Tenta', 3], ['fraga', 'Fråga', null]]);
+  assert.strictEqual(L.avsnittFlikar(J, '1.2')[0].visa, null, 'bara boksidor: ingen siffra på Läs');
+  assert.deepStrictEqual(L.avsnittFlikar(J, '1.3').map((x) => x.id), ['titta', 'rakna', 'tenta', 'fraga'], 'utan sidor och rutor: ingen Läs');
+  assert.deepStrictEqual(L.avsnittFlikar(J, '1.3', { olast: true }).map((x) => x.visa), ['–', '–', '–', null], 'inte inläst: streck i stället för 0');
+});
+
+test('avsnittFlikar: delar som kursen saknar får ingen flik', () => {
+  const J = avsnittKurs({ uppgifter: {}, tentor: null, karna: null, videor: null });
+  assert.deepStrictEqual(L.avsnittFlikar(J, '1.1').map((x) => x.id), ['las', 'fraga']);
+  assert.deepStrictEqual(L.avsnittFlikar(J, '1.1', { sok: true }).map((x) => x.id), ['las', 'titta', 'fraga'], 'videosöket kan visas: Titta finns');
+  const f = { id: 'f', titel: 'F', avsnitt: ['1.1'], forslag: true, lage: 'forslag' };
+  assert.strictEqual(L.avsnittFlikar(avsnittKurs({ videor: { serier: [], videor: [f] } }), '1.1')[1].visa, 1, 'obesvarade förslag räknas');
+});
+
+test('avsnittRakna: börja med metodernas övningar, sedan resten, bladen ihop', () => {
+  const J = avsnittKurs(), r = L.avsnittRakna(J, '1.1'), nr = (l) => l.map((u) => u.nr);
+  assert.deepStrictEqual([nr(r.borja), r.metoder], [['1.2', '1.10'], ['M2']], 'bara avsnittets egna uppgifter, i bokens ordning');
+  assert.deepStrictEqual(r.grupper.map((g) => [g.namn, nr(g.uppgifter)]), [['Fler ur boken', ['1.1']], ['Blad 1 och Blad 2', ['A1', 'A2']]]);
+  const b = L.avsnittRakna(J, '1.2');
+  assert.deepStrictEqual([nr(b.borja), b.grupper.map((g) => [g.namn, nr(g.uppgifter)])], [[], [['Boken', ['1.20']]]], 'alla är övningar till metoden: ingen uppdelning');
+});
+
+test('avsnittTenta: metoderna närmast avsnittet först, tentauppgifterna och antalet tentor', () => {
+  const J = avsnittKurs(), t = L.avsnittTenta(J, '1.1', new Date('2025-06-01'));
+  assert.deepStrictEqual(t.metoder.map((m) => [m.o.id, m.egen, m.antal]), [['M2', true, 1], ['M1', false, 3]]);
+  assert.deepStrictEqual(t.uppgifter.map((x) => x.nyckel), ['t-T2-1', 't-T2-2', 't-T1-3']);
+  assert.strictEqual(t.tentor, 2, 'tentor där avsnittet behövdes');
+  assert.deepStrictEqual(L.avsnittTenta(J, '1.3', new Date()), { metoder: [], uppgifter: [], tentor: 0 });
+});
