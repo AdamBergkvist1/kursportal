@@ -288,6 +288,8 @@ knapparna finns bara inte.
   "modell": "sonnet"}`. `trigger`, `sida` och `kurs` krävs. `modell` är skrivmodellen för "Bygg kapitel N nu".
 - Deklarationen: `"mcp": {"servers": [{"server": "Claude Code Remote", "tools": ["fire_trigger"]}]}` utöver
   `db`, `sample` och `assets`.
+- Databasens regler: `"db": {"rules": [{"path": "", "read": "owner", "write": "owner"}]}`. Bara ägaren läser och skriver,
+  även om sidan delas. Saknas regler läggs de till vid nästa grundbygge; egna regler behålls.
 
 Båda skrivs av byggkörningen (BYGGKORNING steg 4.6, `grund.py koppling`): det som saknas eller är fel
 rättas vid varje grundbygge, och det som redan är rätt lämnas orört. Mina kurser har ett eget

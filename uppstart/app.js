@@ -104,7 +104,7 @@
       var k = kurser[id], namn = k.namn || 'Ny kurs';
       if (k.borttagen) return '<div class="platshallare" role="status"><p><b>' + esc(namn) + '</b> är borttagen · <button type="button" class="lank" data-angra="' + esc(id) + '">Ångra</button></p></div>';
       if (fraga === id) return '<article class="kurskort fraga" role="group" aria-label="Ta bort ' + esc(namn) + '"><h2>Ta bort ' + esc(namn) + '?</h2>' + fragInnehall(id) + '</article>';
-      var l = kursLage(k, id), s = U.sammanfattning(k), portal = (bygg[id] || {}).portal;
+      var l = kursLage(k, id), s = U.sammanfattning(k), portal = U.sakerLank((bygg[id] || {}).portal);
       return '<article class="kurskort"><div class="rad1"><div><h2>' + esc(namn) + '</h2><div class="liten svag">' + esc(k.kod || ' ') + '</div></div><span class="lagetagg ' + l[0] + '">' + l[1] + '</span></div>' +
         '<div class="prickar" aria-label="' + s.filter(function (x) { return x.lage === 'klart'; }).length + ' av ' + s.length + ' steg klara">' + s.map(function (x) { return '<i class="' + x.lage + '" title="' + esc(x.etikett) + '"></i>'; }).join('') + '</div>' +
         (k.tentadatum ? '<div class="liten dampad">Tenta ' + esc(k.tentadatum) + '</div>' : '') +
@@ -281,7 +281,7 @@
   var MARKETIKETT = { klar: 'byggt', byggs: 'byggs nu', iko: 'i kö', patur: 'står på tur', avbrot: 'stannade', '': 'inte byggt' };
   function byggRuta(k) {
     var id = vy.id, b = bygg[id], bl = U.byggLage(b, Date.now(), byggSett[id]), u = U.uppskattning(k, !!(b && b.portal), b);
-    var ko = byggko[id], portal = b && b.portal;
+    var ko = byggko[id], portal = U.sakerLank(b && b.portal);
     var v = U.byggVy(b, bl, ko, { u: u, nu: Date.now(), sett: byggSett[id], pakopplat: !!byggConf, kanKo: !!(mcp && byggConf), kanBygga: U.kanBygga(k), omBygg: omBygg[id] });
     if (omBygg[id] != null && !(v.gor && v.gor.omval)) delete omBygg[id]; // läget har bytts
     var marken = v.marken ? '<div class="kapmarken" aria-label="Kapitel">' + v.marken.map(function (m) {

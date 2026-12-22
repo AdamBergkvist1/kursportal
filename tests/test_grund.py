@@ -499,11 +499,17 @@ class Koppling(unittest.TestCase):
     def test_deklaration_utan_mcp_far_den_och_behaller_resten(self):
         # som provkursen i dag
         ny = grund.deklaration_med_mcp({'assets': {}, 'db': {}, 'sample': {}})
-        self.assertEqual(ny, {'assets': {}, 'db': {}, 'sample': {}, 'mcp': self.MCP})
+        self.assertEqual(ny, {'assets': {}, 'db': {'rules': grund.DB_REGLER}, 'sample': {}, 'mcp': self.MCP})
 
     def test_deklaration_med_mcp_andras_inte(self):
-        # som LA2 i dag
-        self.assertIsNone(grund.deklaration_med_mcp({'assets': {}, 'db': {}, 'desktop': {}, 'mcp': self.MCP, 'sample': {}}))
+        self.assertIsNone(grund.deklaration_med_mcp({'assets': {}, 'db': {'rules': grund.DB_REGLER}, 'desktop': {}, 'mcp': self.MCP, 'sample': {}}))
+
+    def test_databasen_far_regler_bara_nar_de_saknas(self):
+        # säkerhet 2026-12-22: bara ägaren läser och skriver, även om sidan delas
+        ny = grund.deklaration_med_mcp({'db': {}, 'mcp': self.MCP})
+        self.assertEqual(ny, {'db': {'rules': [{'path': '', 'read': 'owner', 'write': 'owner'}]}, 'mcp': self.MCP})
+        egna = {'db': {'rules': [{'path': 'innehall', 'read': 'view', 'write': 'admin'}]}, 'mcp': self.MCP}
+        self.assertIsNone(grund.deklaration_med_mcp(egna), 'egna regler behålls')
 
     def test_mcp_med_andra_servrar_och_verktyg_behalls(self):
         nu = {'db': {}, 'mcp': {'servers': [{'server': 'Annan', 'tools': ['x']}, {'server': 'Claude Code Remote', 'tools': ['list_triggers']}]}}
@@ -532,9 +538,9 @@ class Koppling(unittest.TestCase):
             self.assertEqual(json.load(open(b[0]['file_path']))['trigger'], 'trig_ny')
             self.assertNotIn('data', b[0], 'samma form som de andra batcharna: file_path')
             self.assertIn('mcp', json.load(open(os.path.join(tmp, 'deklaration.json'))))
-            # LA2 i dag: allt rätt, inget att skicka och ingen gammal deklarationsfil kvar
+            # allt rätt, inget att skicka och ingen gammal deklarationsfil kvar
             r = kor({'data': {'trigger': 'trig_ny', 'sida': self.MK, 'kurs': 'kurs-1', 'motor': self.MOTOR, 'modell': 'sonnet'}, 'version': 4,
-                     'capabilities': {'db': {}, 'mcp': self.MCP}})
+                     'capabilities': {'db': {'rules': grund.DB_REGLER}, 'mcp': self.MCP}})
             self.assertEqual(r, {'bygg': 'ok', 'deklaration': 'ok', 'batch': 0})
             self.assertEqual(json.load(open(os.path.join(tmp, 'koppling-batch.json'))), [])
             self.assertFalse(os.path.exists(os.path.join(tmp, 'deklaration.json')))
@@ -584,7 +590,9 @@ class KopplingSparrar(unittest.TestCase):
         for caps in [{'assets': {}, 'db': {}, 'sample': {}}, {'db': {'x': 1}, 'desktop': {}, 'mcp': {'servers': [{'server': 'Annan', 'tools': ['y']}]}}]:
             ny = grund.deklaration_med_mcp(caps)
             for k, v in caps.items():
-                if k != 'mcp':
+                if k == 'db':
+                    self.assertEqual({x: y for x, y in ny[k].items() if x != 'rules'}, v)
+                elif k != 'mcp':
                     self.assertEqual(ny[k], v)
             for s in (caps.get('mcp') or {}).get('servers', []):
                 self.assertIn(s, ny['mcp']['servers'])
@@ -1407,6 +1415,35 @@ class KarnaKapitel(unittest.TestCase):
         ok_, skal = grund.karna_sympy({'kod': 'while True: pass', 'svar': '1'}, tidsgrans=2)
         self.assertFalse(ok_)
         self.assertIn('tidsgräns', skal)
+
+
+    def test_sympy_kor_bara_rakneuttryck(self):
+        # säkerhet 2026-12-22: koden är skriven av modellen, som läst kursens PDF:er
+        nej = ['import os\nresultat = 1', 'from os import path\nresultat = 1', 'from sympy import sympify\nresultat = 1',
+               'resultat = open("/etc/passwd")', 'resultat = eval("1")', '__import__("os")\nresultat = 1',
+               'resultat = solve("__import__(\'os\').getcwd()")', 'resultat = sympify("1")', 'resultat = S("1")',
+               'resultat = ().__class__', 'g = (i for i in [1])\nresultat = g.gi_frame', 'resultat = (lambda: 1).func_globals',
+               'resultat = lambdify([], 1)', 'resultat = Matrix(["ope" + "n"])', 'x = symbols("open")\nresultat = 1',
+               'resultat = symbols(f"{1}")', 'def f(): pass\nresultat = 1', 'class A: pass\nresultat = 1', 'resultat = "{0}".format(1)',
+               'resultat = getattr(1, "real")', 'with x: pass\nresultat = 1', 'try:\n    resultat = 1\nexcept: pass']
+        for kod in nej:
+            ok_, skal = grund.karna_sympy({'kod': kod, 'svar': '1'})
+            self.assertFalse(ok_, kod)
+            self.assertNotIn('koden gick inte att köra', skal, 'stoppas före körningen: ' + kod)
+        self.assertIsNotNone(grund.karna_kod_fel('resultat = 1', '__import__("os").getcwd()'), 'svaret kontrolleras också')
+        # former som riktiga exempel använder (LA2)
+        for kod, svar in [('from itertools import combinations\na = symbols("a")\nM = Matrix([[a, 0], [0, 1]])\nresultat = [M[list(r), :].rank() for r in combinations(range(2), 1)]', '[1, 1]'),
+                          ('f = Function("f")\nx = symbols("x")\nresultat = f(x).diff(x).subs(f(x), x**2).doit().subs(x, 3)', '6'),
+                          ('A = Matrix([[3, 1], [1, 3]])\nresultat = sorted(A.eigenvals().keys())', '[2, 4]')]:
+            self.assertEqual(grund.karna_sympy({'kod': kod, 'svar': svar}), (True, None), kod)
+
+    def test_svg_vitlistan_ar_samma_i_sidan(self):
+        import re
+        with open(os.path.join(HAR, '..', 'sida', 'logik.js'), encoding='utf-8') as f:
+            js = f.read()
+        lista = lambda namn: set(' '.join(re.findall(r"'([^']*)'", re.search(r'var %s = (.*?)\.split' % namn, js, re.S).group(1))).split())
+        self.assertEqual(lista('SVG_ELEMENT'), grund.SVG_ELEMENT)
+        self.assertEqual(lista('SVG_ATTRIBUT'), grund.SVG_ATTRIBUT)
 
     def test_bra_innehall_godkanns_och_sympy_stannar_i_mellanresultatet(self):
         k, skal = self.kontroll([self.innehall(), self.innehall('M3', ova=['1.3'])])

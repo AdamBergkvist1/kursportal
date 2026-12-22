@@ -166,7 +166,7 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
 1. Kör `fyll` (se Påfyllning), som också sammanställer grundportalen, och sedan
    `python3 ~/motor/bygg/bygg.py ~/kurs ~/dist`.
 2. Finns `portal`: använd den. Annars: publicera `~/dist/index.html` som en ny artefakt med
-   `capabilities: {"db": {}, "sample": {}, "assets": {}, "mcp": {"servers": [{"server": "Claude Code Remote", "tools": ["fire_trigger"]}]}}`,
+   `capabilities: {"db": {"rules": [{"path": "", "read": "owner", "write": "owner"}]}, "sample": {}, "assets": {}, "mcp": {"servers": [{"server": "Claude Code Remote", "tools": ["fire_trigger"]}]}}`,
    `icon: "book"`, titeln = kursnamnet och beskrivningen "Kursportal för <kursnamn>". `mcp` behövs för
    portalens knappar "Bygg kapitel N nu" och "Hitta videor". Portalens `installning/bygg` skrivs i 4.6.
 3. Bilderna: `python3 ~/motor/bygg/bilder.py lista ~/kurs ~/arbete/bilder.json`.
@@ -197,7 +197,7 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
      inte kontrolleras".
    - `bygg` = `stopp` (värden av konstig form, eller portalen hör till en annan kurs): skicka **ingenting** och rör
      inte deklarationen. Logga "Kopplingen: stoppad" och `fel` ordagrant, och fortsätt. Försök inte rätta värdena själv.
-   - Logga en rad: "Kopplingen: rätt" eller "Kopplingen: rättad (installning/bygg, mcp)" med det som skrevs.
+   - Logga en rad: "Kopplingen: rätt" eller "Kopplingen: rättad (installning/bygg, mcp, db-regler)" med det som skrevs.
      Portalen fungerar utan knapparna om något inte gick.
 7. Snabbkontroll: Playwright öppnar `~/dist/index.html#start` och räknar sidfel. Den fullständiga
    kontrollen görs i slutet.

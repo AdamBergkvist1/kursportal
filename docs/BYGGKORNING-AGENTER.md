@@ -284,7 +284,9 @@ Läs bara filen, inga bilder eller PDF:er.
   `"{x: 1, y: 2}"`, `"[-sqrt(2), sqrt(2)]"`). Vektorer och matriser som `Matrix`, lösningsmängder som listor (ordningen
   spelar ingen roll), koordinater som tupler. Ett skript kör koden (tidsgräns 10 s) och kräver att `resultat` och
   `svar` är lika; annars blir metoden utan innehåll. `"sympy": null` bara när uppgiften inte har något svar att
-  räkna (ett bevis, ett resonemang). Skriv inte svaret direkt i `resultat`: räkna det.
+  räkna (ett bevis, ett resonemang). Skriv inte svaret direkt i `resultat`: räkna det. Bara räkneuttryck går igenom:
+  ingen `import` utom ur `itertools`, inga funktioner med `def` (använd `lambda`), och text bara som namn i `symbols`,
+  `Symbol` och `Function`. Annat stoppas (`karna_kod_fel` i `grund.py`).
 - `ova`: 2–6 av `bokuppgifter` som övar just metoden, i metodens avsnitt, lättast först. Bara nummer som finns.
 - `figur` / `figur3d` (kort karna-korning/04): en bild av **exemplet**, bara när den hjälper. Pluggvyn visar den
   bredvid Uppdraget.

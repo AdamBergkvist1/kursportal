@@ -588,6 +588,24 @@
     });
   }
 
+  /* ---------- Innehåll utifrån (säkerhet 2026-12-22) ---------- */
+  // Länken om den går till en artefakt på claude.ai, annars null (aldrig javascript: eller en främmande sida).
+  function sakerLank(u) { return typeof u === 'string' && /^https:\/\/claude\.ai\/(code\/)?artifact\/[A-Za-z0-9-]+$/.test(u) ? u : null; }
+  // Samma vitlista som SVG_ELEMENT och SVG_ATTRIBUT i bygg/grund.py (tests/test_grund.py jämför dem).
+  var SVG_ELEMENT = 'svg g defs marker path line polyline polygon circle ellipse rect text tspan title desc'.split(' ');
+  var SVG_ATTRIBUT = ('id viewBox width height preserveAspectRatio role aria-label aria-hidden x y x1 y1 x2 y2 cx cy r rx ry d points transform dx dy ' +
+    'fill fill-opacity fill-rule stroke stroke-width stroke-opacity stroke-dasharray stroke-dashoffset stroke-linecap stroke-linejoin stroke-miterlimit opacity ' +
+    'vector-effect paint-order font-size font-family font-weight font-style letter-spacing text-anchor dominant-baseline marker-start marker-mid marker-end ' +
+    'markerWidth markerHeight markerUnits refX refY orient').split(' ');
+  function svgElement(namn, namnrymd, prefix) { return SVG_ELEMENT.indexOf(namn) >= 0 && !prefix && (!namnrymd || namnrymd === 'http://www.w3.org/2000/svg'); }
+  // Presentationsattribut tolkas som CSS: inga bakstreck, och parenteser bara i transform (tal) och url(#id) i marker-*.
+  function svgAttribut(namn, varde) {
+    if (SVG_ATTRIBUT.indexOf(namn) < 0 || varde.indexOf('\\') >= 0) return false;
+    if (namn === 'aria-label' || !/[()]/.test(varde)) return true;
+    if (/^marker-/.test(namn)) return /^\s*url\(#[A-Za-z][\w-]*\)\s*$/.test(varde);
+    return namn === 'transform' && /^(?:\s*(?:translate|rotate|scale|matrix)\([-+\d.eE,\s]*\)[\s,]*)+$/.test(varde);
+  }
+
   /* ---------- Chatten ---------- */
   function regler(I) {
     var namn = I.kurs.namn || 'kursen';
@@ -918,7 +936,7 @@
     markeraHjalp: markeraHjalp, hjalpTagen: hjalpTagen, osakra: osakra, kapitelRakning: kapitelRakning, oppetKapitel: oppetKapitel, vaxlaKapitel: vaxlaKapitel,
     grannar: grannar, flikar: flikar, tillbakaLagg: tillbakaLagg, tentaGrannar: tentaGrannar, synligaSteg: synligaSteg, stjarnmarkt: stjarnmarkt, videoLista: videoLista, kallor: kallor, utdrag: utdrag,
     lost: lost, sattLost: sattLost, migreraST: migreraST, nyHash: nyHash, taBortLost: taBortLost, lostaIdag: lostaIdag, kvittensText: kvittensText, kvittensEjSparad: kvittensEjSparad, harStjarna: harStjarna, vaxlaStjarna: vaxlaStjarna, loggaVy: loggaVy,
-    fortsatt: fortsatt, hashTitel: hashTitel, overblick: overblick, sekunder: sekunder, ytLank: ytLank, videorFor: videorFor, tittaFor: tittaFor, forslagFor: forslagFor, tomtSkal: tomtSkal, nyttBeslut: nyttBeslut, sokPagar: sokPagar, videoSokKnapp: videoSokKnapp, kanalText: kanalText, skalText: skalText, sokSteg: sokSteg, sokUtfall: sokUtfall, forslagIKapitel: forslagIKapitel,
+    sakerLank: sakerLank, SVG_ELEMENT: SVG_ELEMENT, SVG_ATTRIBUT: SVG_ATTRIBUT, svgElement: svgElement, svgAttribut: svgAttribut, fortsatt: fortsatt, hashTitel: hashTitel, overblick: overblick, sekunder: sekunder, ytLank: ytLank, videorFor: videorFor, tittaFor: tittaFor, forslagFor: forslagFor, tomtSkal: tomtSkal, nyttBeslut: nyttBeslut, sokPagar: sokPagar, videoSokKnapp: videoSokKnapp, kanalText: kanalText, skalText: skalText, sokSteg: sokSteg, sokUtfall: sokUtfall, forslagIKapitel: forslagIKapitel,
     sokNorm: sokNorm, sokIndex: sokIndex, sok: sok, SOKRUBRIK: SOKRUBRIK,
     uppgiftsFraga: uppgiftsFraga, avsnittsFraga: avsnittsFraga, LEDTRAD: LEDTRAD, LOSNING: LOSNING, CHATTFEL: CHATTFEL, forsokIgen: forsokIgen, samtalDok: samtalDok,
     tentaVikter: tentaVikter, metodVikter: metodVikter, karnaLista: karnaLista, nastaKapitel: nastaKapitel, inlasta: inlasta, avsnittOlast: avsnittOlast, kapitelLage: kapitelLage, kapitelOlast: kapitelOlast,

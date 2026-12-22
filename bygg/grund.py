@@ -28,7 +28,7 @@ Byggkörningen (docs/BYGGKORNING.md) gör så här:
 
 Allt som går att göra med vanlig kod görs här, så att AI bara läser och skriver det som kräver AI.
 """
-import contextlib, json, os, re, shutil, subprocess, sys, time
+import ast, builtins, contextlib, json, os, re, shutil, subprocess, sys, time
 import xml.etree.ElementTree as ET
 
 HAR = os.path.dirname(os.path.abspath(__file__))
@@ -1274,6 +1274,75 @@ print('LIKA' if _lika(resultat, _angivet) else 'OLIKA: ' + str(resultat)[:200])
 """
 
 
+# Koden kommer från modellen, som läst kursens PDF:er, och python3 -I är ingen sandlåda. Därför bara räkneuttryck:
+# kända namn, inga understreck, ingen import utom de nedan, och text bara som namn på symboler (sympy tolkar annars
+# text som kod: solve("…")). Säkerhet 2026-12-22, provat mot LA2:s alla exempel.
+KOD_TEXT_I = {'symbols', 'Symbol', 'Dummy', 'Function', 'MatrixSymbol'}
+KOD_IMPORT = {'itertools': {'combinations', 'permutations', 'product'}}
+KOD_NAMN = KOD_TEXT_I | set("""
+    abs all any bool complex dict enumerate filter float frozenset int len list map max min pow range reversed round set
+    sorted sum tuple zip
+    S I E pi oo zoo nan Integer Rational Float Number Eq Ne Lt Le Gt Ge And Or Not Xor true false Piecewise Lambda Tuple
+    Add Mul Pow Mod Abs sign re im arg conjugate sqrt cbrt root exp log ln sin cos tan cot sec csc asin acos atan atan2
+    acot sinh cosh tanh asinh acosh atanh floor ceiling factorial binomial gcd lcm Max Min Heaviside DiracDelta gamma erf
+    simplify expand factor cancel apart together collect trigsimp expand_trig powsimp radsimp ratsimp nsimplify
+    logcombine expand_log powdenest numer denom fraction cse solve solveset linsolve nonlinsolve dsolve checkodesol roots real_roots nroots
+    solve_linear_system reduce_inequalities solve_univariate_inequality Poly degree LC LM div quo rem resultant discriminant
+    groebner diff Derivative integrate Integral limit Limit series Order O summation Sum product Product
+    Matrix ImmutableMatrix MutableDenseMatrix ImmutableDenseMatrix eye zeros ones diag GramSchmidt BlockMatrix Identity ZeroMatrix
+    Transpose Inverse Trace trace det hessian wronskian casoratian jordan_cell rot_axis1 rot_axis2 rot_axis3
+    Point Point2D Point3D Line Line2D Line3D Plane Segment Ray Triangle Circle Ellipse Polygon
+    FiniteSet Interval Union Intersection Complement EmptySet UniversalSet ConditionSet ImageSet ProductSet Contains
+    Reals Integers Naturals Naturals0 Rationals Complexes Range N evalf deg rad isprime primefactors factorint divisors
+    laplace_transform inverse_laplace_transform fourier_series rsolve besselj legendre hermite chebyshevt Rel Unequality Equality
+""".split())
+KOD_NODER = {getattr(ast, n) for n in """Module Expression Expr Assign AugAssign For While If Pass Break Continue
+    ImportFrom alias Name Load Store Constant Call keyword Starred Attribute Subscript Slice Tuple List Set Dict
+    BinOp UnaryOp BoolOp Compare IfExp Lambda arguments arg ListComp SetComp DictComp GeneratorExp comprehension
+    Add Sub Mult Div FloorDiv Mod Pow MatMult USub UAdd Not Invert And Or BitAnd BitOr BitXor
+    Eq NotEq Lt LtE Gt GtE Is IsNot In NotIn""".split()}
+_KOD_ATTR_NEJ = re.compile(r'_|(?:gi|f|tb|cr|ag|co|func)_|mro$|format$')
+
+
+def _kod_text_ok(v, nyckelord):
+    if any(x in dir(builtins) for x in re.findall(r'\w+', v)) or '__' in v:
+        return False
+    return bool(re.fullmatch(r'[a-z]{1,12}|[+-]{1,2}' if nyckelord else r'[\w ,:]{1,200}', v))
+
+
+def karna_kod_fel(kod, svar):
+    """Första otillåtna i sympy-kontrollens kod och svar, eller None. Ett syntaxfel lämnas till körningen."""
+    try:
+        trad = [ast.parse(kod), ast.parse(svar.strip(), mode='eval')]
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return 'koden gick inte att läsa'
+    noder = [n for t in trad for n in ast.walk(t)]
+    egna = {n.id for n in noder if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)} | {n.arg for n in noder if isinstance(n, ast.arg)}
+    okej = set()
+    for n in noder:
+        if type(n) not in KOD_NODER:
+            return '%s är inte tillåtet' % type(n).__name__
+        if isinstance(n, ast.ImportFrom):
+            tillat = KOD_NAMN | {'*'} if n.module == 'sympy' else KOD_IMPORT.get(n.module, set())
+            if n.level or any(a.name not in tillat or a.asname for a in n.names):
+                return 'import från %s är inte tillåten' % n.module
+            egna |= {a.name for a in n.names if a.name != '*'}
+        elif isinstance(n, ast.Call):
+            if isinstance(n.func, ast.Name) and n.func.id in KOD_TEXT_I:
+                okej |= {id(a) for a in n.args if isinstance(a, ast.Constant) and isinstance(a.value, str) and _kod_text_ok(a.value, False)}
+            okej |= {id(k.value) for k in n.keywords if isinstance(k.value, ast.Constant) and isinstance(k.value.value, str) and _kod_text_ok(k.value.value, True)}
+    for n in noder:
+        if isinstance(n, ast.Name) and (n.id.startswith('_') or n.id not in KOD_NAMN | egna):
+            return 'namnet %s är inte tillåtet' % n.id[:40]
+        if isinstance(n, (ast.arg, ast.keyword)) and (n.arg or '').startswith('_'):
+            return 'namnet %s är inte tillåtet' % n.arg[:40]
+        if isinstance(n, ast.Attribute) and _KOD_ATTR_NEJ.match(n.attr):
+            return 'attributet %s är inte tillåtet' % n.attr[:40]
+        if isinstance(n, ast.Constant) and isinstance(n.value, (str, bytes)) and id(n) not in okej:
+            return 'text är bara tillåten som namn på symboler'
+    return None
+
+
 def karna_sympy(s, tidsgrans=SYMPY_TIDSGRANS):
     """Exemplets sympy-kontroll (spec karna-korning): s = {"kod", "svar"}; koden ska sätta variabeln resultat och
     svar är det angivna svaret som sympy-uttryck. Körs med python3 -I i en tom mapp, med tidsgräns. Ger (ok, skäl).
@@ -1283,12 +1352,16 @@ def karna_sympy(s, tidsgrans=SYMPY_TIDSGRANS):
         return True, None
     if not isinstance(s, dict) or not isinstance(s.get('kod'), str) or not isinstance(s.get('svar'), str) or not s['svar'].strip():
         return False, 'sympy har fel form'
+    fel = karna_kod_fel(s['kod'], s['svar'])
+    if fel:
+        return False, 'sympy: ' + fel
     with tempfile.TemporaryDirectory() as d:
         p = os.path.join(d, 'kontroll.py')
         with open(p, 'w') as f:
             f.write(_SYMPY_PROGRAM % (s['kod'], s['svar']))
         try:
-            r = subprocess.run([sys.executable, '-I', p], cwd=d, capture_output=True, text=True, timeout=tidsgrans)
+            r = subprocess.run([sys.executable, '-I', p], cwd=d, capture_output=True, text=True, timeout=tidsgrans,
+                               env={'PATH': os.defpath, 'HOME': d})
         except subprocess.TimeoutExpired:
             return False, 'sympy: över tidsgränsen (%d s)' % tidsgrans
     rad = (r.stdout.strip().splitlines() or [''])[-1]
@@ -1685,20 +1758,29 @@ def koppling_bygg(nu, version, trigger, sida, kurs, motor):
     return w
 
 
+# Bara ägaren läser och skriver databasen, även om sidan delas (säkerhet 2026-12-22). Utan regler får alla med rollen
+# Contributor ändra innehållet och kopplingen till bygget. Körningen skriver som ägaren.
+DB_REGLER = [{'path': '', 'read': 'owner', 'write': 'owner'}]
+
+
 def deklaration_med_mcp(caps):
-    """Portalens deklaration med tillåtelsen att anropa fire_trigger, eller None om den redan finns.
+    """Portalens deklaration med tillåtelsen att anropa fire_trigger och databasens regler, eller None om båda redan
+    finns. Regler som någon har satt själv behålls.
     Allt annat i deklarationen behålls, och indata ändras inte."""
     ny = json.loads(json.dumps(caps or {}))
+    regler = 'db' in ny and not (ny['db'] or {}).get('rules')
+    if regler:
+        ny['db'] = dict(ny['db'] or {}, rules=json.loads(json.dumps(DB_REGLER)))
     servrar = ny.setdefault('mcp', {}).setdefault('servers', [])
     s = next((x for x in servrar if x.get('server') == MCP_SERVER), None)
     if s is None:
         servrar.append({'server': MCP_SERVER, 'tools': [MCP_VERKTYG]})
     elif MCP_VERKTYG not in s.setdefault('tools', []):
         s['tools'].append(MCP_VERKTYG)
-    else:
+    elif not regler:
         return None
     for k, v in (caps or {}).items():
-        assert k == 'mcp' or ny[k] == v, 'deklarationen tappade ' + k
+        assert k in ('mcp', 'db') or ny[k] == v, 'deklarationen tappade ' + k
     return ny
 
 
