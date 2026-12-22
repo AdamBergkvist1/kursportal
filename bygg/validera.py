@@ -7,7 +7,7 @@ Kontrollerar form och kopplingar: att filerna går att läsa, att id:n är unika
 hänvisning (avsnitt, uppgift, tenta, metod, video, ruta) pekar på något som finns,
 att källor finns där de krävs, och att Tentakärnan är granskad. Tentorna granskas inte
 (BESLUT 2026-11-07; före: kontrollnivå B krävde granskade tentor också).
-Matematiken räknas om av kontrollskripten i kontroll/, inte här.
+Matematiken i Tentakärnans exempel räknas om av grund.py (karna_sympy), inte här.
 """
 import json, os, re, sys
 

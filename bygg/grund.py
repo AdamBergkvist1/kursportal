@@ -1817,11 +1817,20 @@ def koppling(utmapp, nu, trigger, sida, kurs, motor):
     return {'bygg': 'skrivs' if w else 'ok', 'deklaration': dekl, 'batch': len(batch)}
 
 
+def _json_arg(s):
+    """Ett JSON-argument: direkt, eller @<fil>. Databasens innehåll skickas alltid som fil, så att text ur kursen
+    aldrig hamnar i ett skalkommando (docs/forslag/sakerhet-2026-12-22.md, fynd 5)."""
+    if s.startswith('@'):
+        with open(os.path.expanduser(s[1:]), encoding='utf-8') as f:
+            return json.load(f)
+    return json.loads(s)
+
+
 if __name__ == '__main__':
     if sys.argv[1:2] == ['grupper'] and len(sys.argv) in (3, 4, 5):
         # grupper <arbete> [metod] [kapitel som JSON-lista, t.ex. '["1"]'; utelämnat = nästa kapitel]
         # eller {"kapitel": [...]} / {"avsnitt": [...]} (bygge per avsnitt, BESLUT 2026-11-30); "om": true gör om kapitlen
-        kap = json.loads(sys.argv[4]) if len(sys.argv) == 5 else None
+        kap = _json_arg(sys.argv[4]) if len(sys.argv) == 5 else None
         avs, om = None, False
         if isinstance(kap, dict):
             kap, avs, om = kap.get('kapitel'), kap.get('avsnitt'), kap.get('om') is True
@@ -1832,25 +1841,25 @@ if __name__ == '__main__':
     if sys.argv[1:2] == ['ko-efter'] and len(sys.argv) in (5, 6):
         # ko-efter <kö som JSON, eller null> <indata som JSON> <ok|fel> [<Mina kursers köposter som JSON>]:
         # kön efter körningen och vad som startas härnäst
-        ko, nasta = ko_efter(json.loads(sys.argv[2]), indata_post(json.loads(sys.argv[3])), sys.argv[4] == 'ok',
-                             fler=json.loads(sys.argv[5]) if len(sys.argv) == 6 else None, nu=_nu())
+        ko, nasta = ko_efter(_json_arg(sys.argv[2]), indata_post(_json_arg(sys.argv[3])), sys.argv[4] == 'ok',
+                             fler=_json_arg(sys.argv[5]) if len(sys.argv) == 6 else None, nu=_nu())
         print(json.dumps({'ko': ko, 'starta': nasta, 'ko_portal': ko_portal(ko)}, ensure_ascii=False))
         sys.exit(0)
     if sys.argv[1:2] == ['sparr'] and len(sys.argv) == 6:
         # sparr <status eller null> <kö eller null> <indata> <nu>: null, eller {ko, text} när bygget ska avstå
-        print(json.dumps(sparr(json.loads(sys.argv[2]), json.loads(sys.argv[3]), json.loads(sys.argv[4]), sys.argv[5]), ensure_ascii=False))
+        print(json.dumps(sparr(_json_arg(sys.argv[2]), _json_arg(sys.argv[3]), _json_arg(sys.argv[4]), sys.argv[5]), ensure_ascii=False))
         sys.exit(0)
     if sys.argv[1:2] == ['start-status'] and len(sys.argv) == 5:
         # start-status <statusdokumentet som JSON, eller null> <indata som JSON> <nu>: fälten till en update, eller null
-        print(json.dumps(start_status(json.loads(sys.argv[2]), json.loads(sys.argv[3]), sys.argv[4]), ensure_ascii=False))
+        print(json.dumps(start_status(_json_arg(sys.argv[2]), _json_arg(sys.argv[3]), sys.argv[4]), ensure_ascii=False))
         sys.exit(0)
     if sys.argv[1:2] == ['ko-start'] and len(sys.argv) == 4:
         # ko-start <kö som JSON, eller null> <indata som JSON>: pagar för ett bygge från Mina kurser (BYGGKORNING steg 2)
-        ko, skriv = ko_start(json.loads(sys.argv[2]), json.loads(sys.argv[3]), nu=_nu())
+        ko, skriv = ko_start(_json_arg(sys.argv[2]), _json_arg(sys.argv[3]), nu=_nu())
         print(json.dumps({'ko': ko, 'skriv': skriv}, ensure_ascii=False))
         sys.exit(0)
     if sys.argv[1:2] == ['fyll'] and len(sys.argv) in (7, 8):
-        r = fyll(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], json.loads(sys.argv[7]) if len(sys.argv) == 8 else None, kurs_id=sys.argv[6])
+        r = fyll(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], _json_arg(sys.argv[7]) if len(sys.argv) == 8 else None, kurs_id=sys.argv[6])
         print(json.dumps(r, ensure_ascii=False))
         sys.exit(1 if r['fel'] else 0)
     if sys.argv[1:2] == ['koppling'] and len(sys.argv) == 8:

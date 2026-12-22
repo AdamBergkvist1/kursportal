@@ -439,22 +439,11 @@ def _kor(miljo, *args, nat=True):
     return r
 
 
-def test_kommandon_yt_sok_och_katalog_fel_ger_slutkod_0(miljo):
+def test_kommandot_katalog_fel_ger_slutkod_0(miljo):
     arbete = miljo[0]
-    r = _kor(miljo, 'yt-sok', 'egenvärden')
-    assert r.returncode == 0 and 'fel' in json.loads(r.stdout)
     r = _kor(miljo, 'katalog', arbete)
     assert r.returncode == 0 and 'fel' in json.loads(r.stdout)
     assert not os.path.exists(arbete + '/resultat/videokatalog.json')
-
-
-def test_yt_sok_kommando_ger_traffarna_eller_fel(miljo, yt):
-    yt(sok=[(ID(1), 'T', 'K')])
-    assert videor.sok_kommando('fråga')[0]['id'] == ID(1)
-
-
-def test_yt_sok_kommando_fel(miljo):
-    assert 'fel' in videor.sok_kommando('fråga')  # YT svarar med YtFel (autouse)
 
 
 def test_underlag_katalog_filtreras_med_uteslut(miljo):

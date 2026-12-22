@@ -22,6 +22,10 @@ Två andra filer i motorn:
 - **Avsluta aldrig ditt svar medan något pågår.** När svaret är slut stannar allt, även underagenter.
   Starta underagenter med `run_in_background: false`. Ska flera köras samtidigt: anropa dem i samma
   meddelande, var och en med `run_in_background: false`. Vänta aldrig på en avisering.
+- **JSON till skript skickas som fil, aldrig i kommandot.** Skriv JSON:en med verktyget `Write` (inte `echo` eller
+  heredoc) till `~/arg/<namn>.json` och ge skriptet `@~/arg/<namn>.json`. Text ur databasen kan ha tecken som annars
+  tolkas av skalet. `null` och `[]` får stå direkt. `kurs` ur indata får bara ha bokstäver a–z, siffror, `-` och `_`:
+  annars svara "Okänd kurs." och sluta.
 - **Håll huvudkörningen lätt** (BESLUT 2026-11-04). Varje anrop skickar hela samtalet, så antalet
   anrop och långa utskrifter kostar mest. Därför:
   - Öppna aldrig bilder eller PDF:er själv. Det gör underagenterna.
@@ -95,10 +99,10 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
 ## Påfyllning (efter varje underagent som blir klar)
 
 1. Ett anrop:
-   `python3 ~/motor/bygg/grund.py fyll ~/arbete ~/kurs ~/ut ~/arbete/bilder.json <kurs> '<versioner>'`
-   - `<versioner>` är JSON med `version` för dokument som redan finns, ur resultaten av tidigare
-     batchar: `{"innehall/status": 3, "resultat/uppgifter-kap1": 1, …}`. Spara dem i
-     `~/ut/versioner.json` och skicka med dem.
+   `python3 ~/motor/bygg/grund.py fyll ~/arbete ~/kurs ~/ut ~/arbete/bilder.json <kurs> @~/ut/versioner.json`
+   - `versioner.json` är JSON med `version` för dokument som redan finns, ur resultaten av tidigare
+     batchar: `{"innehall/status": 3, "resultat/uppgifter-kap1": 1, …}`. Håll filen
+     uppdaterad; finns inga versioner: `{}`.
    - Skriptet skriver ut en rad: `{"fel", "utan_adress", "portal", "minakurser", "status"}`.
 2. Har `portal` ett värde större än 0: `ArtifactData` `batch`, `url` = portalen,
    `writes` = innehållet i `~/ut/portal-batch.json`.
@@ -126,20 +130,20 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
 - **Statusdokumentet** (den enda läsningen, se Status i Mina kurser): `ArtifactData` `get` `bygg/<kurs>` i Mina kurser,
   direkt efter verktygskontrollen. Ur det behövs `portal` här och versionen till Status 1.
 - **Spärr mot dubbelstart** (kort 6.6/06 (a)), bara när indata har `"kalla": "portal"`, före Startstatus: `ArtifactData`
-  `get` `portal/byggko` i portalen (statusdokumentets `portal`), sedan `python3 ~/motor/bygg/grund.py sparr '<statusens
-  data, eller null>' '<kön, eller null>' '<indata som JSON>' <nu, ISO>`. `null`: fortsätt som vanligt. Ett objekt
+  `get` `portal/byggko` i portalen (statusdokumentets `portal`), sedan `python3 ~/motor/bygg/grund.py sparr
+  @~/arg/status.json @~/arg/ko.json @~/arg/indata.json <nu, ISO>` (statusens data, kön och indata; `null` där dokumentet saknas). `null`: fortsätt som vanligt. Ett objekt
   `{"ko", "text"}`: Mina kurser har redan ett färskt bygge igång. Skriv `portal/byggko` = `ko` (med versionen; finns
   dokumentet inte: `set`), skriv ingenting i Mina kurser, svara med `text` och **sluta**. Portalen startar sitt bygge från
   kön när det pågående är klart.
-- **Startstatus** (kort 6.6/06 (c)), direkt efter läsningen: `python3 ~/motor/bygg/grund.py start-status '<statusens data,
-  eller null>' '<indata som JSON>' <nu, ISO>`. Skriver kommandot ett JSON-objekt (inte `null`): skriv det som en
+- **Startstatus** (kort 6.6/06 (c)), direkt efter läsningen: `python3 ~/motor/bygg/grund.py start-status
+  @~/arg/status.json @~/arg/indata.json <nu, ISO>` (statusens data eller `null`, och indata). Skriver kommandot ett JSON-objekt (inte `null`): skriv det som en
   `update` av `bygg/<kurs>` i Mina kurser (med versionen; använd den nya versionen till Status 1). Det gäller ett bygge
   som startats från portalen eller kön: Mina kurser visar då "startar" och ingen Bygg-knapp. Ett bygge från Mina kurser
   har redan status `startar` och ger `null`. Står statusen på `kör` skrivs den över (ett bygge i taget; en avbruten
   körning lämnar `kör`). Går det inte: notera det och skriv det i Status 1:s logg.
 - **Kön i portalen** (uppgiftskort 6.6/01, flyttad hit före filhämtningen i 6.6/03, BESLUT 2026-12-01), bara när
   statusdokumentet har `portal` och indata har `kapitel` eller `avsnitt`: `ArtifactData` `get` `portal/byggko` i portalen, sedan
-  `python3 ~/motor/bygg/grund.py ko-start '<kön som JSON, eller null>' '<indata som JSON>'`. En rad: `{"ko", "skriv"}`.
+  `python3 ~/motor/bygg/grund.py ko-start @~/arg/ko.json @~/arg/indata.json` (kön eller `null`, och indata). En rad: `{"ko", "skriv"}`.
   `skriv` = `true`: skriv `portal/byggko` = `ko` (med versionen; finns dokumentet inte: `set`). Då visar portalen
   "Bygger kapitel N" även när bygget startades från Mina kurser. `skriv` = `false` (portalen startade bygget själv, `pagar` är färskt):
   skicka ingenting. Går det inte: logga det och fortsätt. Steg 11 städar `pagar` som vanligt.
@@ -221,8 +225,8 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
 - Det skickas med nästa påfyllning.
 
 ### 6–8. AI-delarna (ett kapitel i taget, BESLUT 2026-11-06)
-- Ett anrop: `python3 ~/motor/bygg/grund.py grupper ~/arbete <metod> '<val>'`, där `<val>` är
-  `{"kapitel": <indatats kapitel>}` (med `"om": true` när indata har det, varje gång `grupper` körs) eller `{"avsnitt": <indatats avsnitt>}` som JSON (`'{"avsnitt": ["2.3"]}'`).
+- Ett anrop: `python3 ~/motor/bygg/grund.py grupper ~/arbete <metod> @~/arg/val.json`, där `val.json` är
+  `{"kapitel": <indatats kapitel>}` (med `"om": true` när indata har det, varje gång `grupper` körs) eller `{"avsnitt": <indatats avsnitt>}` (som `{"avsnitt": ["2.3"]}`).
   Utan båda i indata: utelämna argumentet, så väljs nästa kapitel som inte är byggt. Ett kapitel som redan
   har byggda avsnitt byggs som sina återstående avsnitt (inget görs om). Skriptet skriver ut
   `{"kapitel", "avsnitt", "grupper": [{namn, avsnitt, fil}]}` (`avsnitt` i en grupp = uppdragets namn, ett av nedanstående; före 2026-12-05 bokstäverna A, B, D, E, K, T, GT):
@@ -312,8 +316,8 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
 Ett bygge i taget. Portalen lägger byggen som väntar i `portal/byggko` och skriver `pagar` när den startar ett.
 - `ArtifactData` `get` `portal/byggko` och `installning/bygg` i portalen (`url` = `portal` ur statusen), och
   `byggko/<kurs>` i Mina kurser (köposter lagda där medan bygget pågick).
-- `python3 ~/motor/bygg/grund.py ko-efter '<kön som JSON, eller null>' '<indata som JSON>' <ok|fel> '<poster ur
-  byggko/<kurs>, eller []>'` (`fel` när körningen slutar med status `fel`). En rad: `{"ko", "starta", "ko_portal"}`.
+- `python3 ~/motor/bygg/grund.py ko-efter @~/arg/ko-nu.json @~/arg/indata.json <ok|fel> @~/arg/poster.json`
+  (kön eller `null`, indata, och `poster` ur `byggko/<kurs>` eller `[]`; `fel` när körningen slutar med status `fel`). En rad: `{"ko", "starta", "ko_portal"}`.
 - Skriv `portal/byggko` = `ko` (med versionen), och i Mina kurser i **ett** `batch`: `byggko/<kurs>` = `{"poster": []}` om
   den hade poster, och en `update` av statusdokumentet med `ko_portal` = `ko_portal` ur raden (uppgiftskort 6.6/02,
   BESLUT 2026-12-01; även när listan är tom). Står något där visar Mina kurser "Kapitel N står på tur" i stället för
@@ -364,7 +368,7 @@ Utan `portal` i statusen: status `fel` ("Portalen är inte byggd än.") och slut
   sträng som i T3 (borttagen eller ersatt): Ångra har tryckts i portalen. Skriv **inget** till portalen, gör inte T6,
   och skriv sista status: `status: "klar"`, steg `videor` klart, `sammanfattning` = "Videosöket till kapitel N
   ångrades i portalen.", samma loggrad. Avsluta med sammanfattningen som svar.
-- **T6.** `python3 ~/motor/bygg/videor.py batch ~/arbete ~/ut <kurs> "$(cat ~/ut/versioner.json)" <andrade_kapitel med komma>`.
+- **T6.** `python3 ~/motor/bygg/videor.py batch ~/arbete ~/ut <kurs> @~/ut/versioner.json <andrade_kapitel med komma>`.
   `portal` > 0: `ArtifactData` `batch` till portalen med `~/ut/portal-batch.json`, och vänta på att den gått igenom
   (nekas den: hämta versionen igen och skicka om) innan statusen blir klar. Sedan **ett** anrop till Mina kurser:
   `batch` med `~/ut/minakurser-batch.json` plus en `update` av statusdokumentet = **sista status**: `status: "klar"`,

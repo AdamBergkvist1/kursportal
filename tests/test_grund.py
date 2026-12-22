@@ -790,6 +790,29 @@ class ByggkoStart(unittest.TestCase):
         self.assertEqual((r['skriv'], r['ko']['pagar']['kalla']), (True, 'mina-kurser'))
 
 
+class JsonSomFil(unittest.TestCase):
+    """Säkerhet, fynd 5: databasens text skickas som fil (@<fil>), aldrig i skalkommandot."""
+
+    def test_alla_kommandon_tar_fil(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as d:
+            def fil(namn, x):
+                with open(os.path.join(d, namn), 'w', encoding='utf-8') as f:
+                    json.dump(x, f, ensure_ascii=False)
+                return '@' + os.path.join(d, namn)
+            ko, indata = fil('ko.json', None), fil('indata.json', {'kapitel': ['2'], 'not': "l'Hôpital $(touch x)"})
+            for args in (['ko-start', ko, indata], ['ko-efter', ko, indata, 'ok', fil('poster.json', [])],
+                         ['sparr', ko, ko, indata, '2026-12-22T12:00:00Z'], ['start-status', ko, indata, '2026-12-22T12:00:00Z']):
+                r = subprocess.run([sys.executable, os.path.join(HAR, '..', 'bygg', 'grund.py'), *args], capture_output=True, text=True)
+                self.assertEqual(r.returncode, 0, (args[0], r.stderr[-300:]))
+                json.loads(r.stdout)
+
+    def test_instruktionen_klistrar_inte_in_json(self):
+        with open(os.path.join(HAR, '..', 'docs', 'BYGGKORNING.md'), encoding='utf-8') as f:
+            s = f.read()
+        self.assertEqual(re.findall(r"(?:grund|videor)\.py [^`]*?(?:'<|\$\()[^`]*", s), [])
+
+
 class KoPortal(unittest.TestCase):
     """Uppgiftskort 6.6/02: vad som väntar i portalens kö, för Mina kursers status (BESLUT 2026-12-01)."""
 

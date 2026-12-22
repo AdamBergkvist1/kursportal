@@ -365,7 +365,7 @@ test('raden överst under bygget', () => {
 const IDAG = new Date(2026, 10, 3);
 const T7 = ['20-03-16', '21-01-08', '22-01-12', '23-08-15', '24-01-05', '25-03-17', '25-10-23'];
 
-test('tentaVikter: samma regel som bygg/tentavikt.py', () => {
+test('tentaVikter: nyare tentor väger mer (BESLUT 2026-11-03)', () => {
   const v = L.tentaVikter(T7, IDAG);
   assert.ok(Math.abs(L.tentaVikter(['24-11-03'], IDAG, { senaste: 0 })['24-11-03'] - 0.5) < 0.01, 'halveras på två år');
   assert.ok(['21-01-08', '22-01-12', '23-08-15', '24-01-05', '25-03-17', '25-10-23'].slice(-5).every((t) => v[t] >= 0.6), 'golv för de fem senaste');

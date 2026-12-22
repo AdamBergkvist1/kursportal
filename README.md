@@ -16,8 +16,7 @@ Under uppbyggnad. Se `docs/PLAN.md` för vad som är klart och `docs/BESLUT.md` 
 | Mapp | Vad |
 |---|---|
 | `docs/` | Beslut, byggplan och dataformat |
-| `kontroll/` | Kontrollskript för matte: radoperationer, matrisräkning, stegformat (sympy) |
-| `bygg/` | `validera.py` (kontroll av dataformatet), `bygg.py` (bygger sidan), `bygg_uppstart.py` (bygger Mina kurser), `motor.py` (motorns filer), `grund.py`, `bok.py`, `bilder.py`, `filer.py`, `tentapos.py`, `tentavikt.py` och `videor.py` (byggkörningens steg, `docs/BYGGKORNING.md`) |
+| `bygg/` | `validera.py` (kontroll av dataformatet), `bygg.py` (bygger sidan), `bygg_uppstart.py` (bygger Mina kurser), `motor.py` (motorns filer), `grund.py`, `bok.py`, `bilder.py`, `filer.py`, `tentapos.py` och `videor.py` (byggkörningens steg, `docs/BYGGKORNING.md`) |
 | `sida/` | Portalens sida: `mall.html`, `app.js`, `logik.js`, `matte.js`, `figur3d.js`. `vendor/katex` är KaTeX 0.16.47 (MIT) |
 | `uppstart/` | Mina kurser och Ny kurs: `sida.html`, `app.js`, `logik.js`, `pdfstruktur.js` |
 | `verktyg/` | Ombygge av en portal utan körning: `ombygg.py`, `jamfor-vyer.js` |

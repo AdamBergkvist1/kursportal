@@ -11,10 +11,6 @@ det här skriptet förbereder underlaget och tar emot svaret.
         Varje nytt förslag får YouTubes miniatyr som data-URI (`bild`, 160x90). Svarar i.ytimg.com 404 finns
         videon inte och förslaget avvisas. Vid nätfel: ingen bild, förslaget behålls (portalen visar en ikon).
 
-    python3 bygg/videor.py yt-sok "<fråga>"
-        Söker med YouTube Data API (search.list). Skriver en rad JSON: träffarna [{id, titel, kanal, url}] eller
-        {"fel": "..."} (slutkod 0).
-
     python3 bygg/videor.py katalog <arbete>
         Hämtar kursens videokatalog (uppdrag.json lankar.videor) till <arbete>/resultat/videokatalog.json, om
         den saknas eller är äldre än 30 dagar. Skriver {"antal": N, "ny": true|false} eller {"fel": "..."}.
@@ -265,13 +261,6 @@ def katalog(arbete):
         return {'fel': 'katalogen blev tom (inga läsbara spellistor eller kanaler)'}
     _skriv(fil, k)
     return {'antal': len(k['videor']), 'ny': True}
-
-
-def sok_kommando(fraga):
-    try:
-        return yt_sok(fraga)
-    except YtFel as e:
-        return {'fel': str(e)}
 
 
 def _har_pil():
@@ -900,14 +889,20 @@ def jamfor(arbete, kursmapp, kapitel, beslut_fil):
     return ut
 
 
+def _json_arg(s):
+    """Ett JSON-argument: direkt, eller @<fil> (som i grund.py)."""
+    if s.startswith('@'):
+        with open(os.path.expanduser(s[1:]), encoding='utf-8') as f:
+            return json.load(f)
+    return json.loads(s)
+
+
 if __name__ == '__main__':
     a = sys.argv[1:]
     if a[:1] == ['underlag'] and len(a) == 6:
         print(json.dumps(underlag(*a[1:]), ensure_ascii=False))
     elif a[:1] == ['bilder'] and len(a) == 2:
         print(json.dumps(bilder(a[1]), ensure_ascii=False))
-    elif a[:1] == ['yt-sok'] and len(a) == 2:
-        print(json.dumps(sok_kommando(a[1]), ensure_ascii=False))
     elif a[:1] == ['katalog'] and len(a) == 2:
         print(json.dumps(katalog(a[1]), ensure_ascii=False))
     elif a[:1] == ['natdiagnos'] and len(a) in (1, 2):
@@ -917,7 +912,7 @@ if __name__ == '__main__':
     elif a[:1] == ['sokord-saknas'] and len(a) in (4, 5):
         print(json.dumps(sokord_saknas(*a[1:]), ensure_ascii=False))
     elif a[:1] == ['batch'] and len(a) == 6:
-        print(json.dumps(batch(a[1], a[2], a[3], json.loads(a[4]), [k for k in a[5].split(',') if k]), ensure_ascii=False))
+        print(json.dumps(batch(a[1], a[2], a[3], _json_arg(a[4]), [k for k in a[5].split(',') if k]), ensure_ascii=False))
     elif a[:1] == ['jamfor'] and len(a) == 5:
         print(json.dumps(jamfor(a[1], a[2], a[3].split(','), a[4]), ensure_ascii=False))
     elif a[:1] == ['skriv'] and len(a) == 5:

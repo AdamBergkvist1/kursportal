@@ -238,7 +238,7 @@ Fält som bara finns i mattekurser och som har egen rendering:
 - `steg[].gor` (en mening), `kedja` (matriskedja `[[…]]{r2 − 2r1} ∼ [[…]]`),
   `rakning` (`[{"etikett", "v", "h"}]`, uppradat vid =), `varning`, `varfor` (hopfällt).
 - `fall` (fallanalys, ett kort per fall) och `svar_fall` (svarstabellen, krävs när ett exempel har fall).
-- Kontrollskript: `radkedjor.py`, `matrisalgebra.py`, `stegform.py`, omräkning i sympy.
+- Exemplen räknas om i sympy av bygget (`karna_sympy` i `bygg/grund.py`).
 
 ## Status (artefaktens databas, inte filer)
 

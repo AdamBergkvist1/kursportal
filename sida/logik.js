@@ -690,7 +690,7 @@
   }
 
   /* ---------- Tentakärnans överblick (BESLUT 2026-11-07) ---------- */
-  // Samma regel som bygg/tentavikt.py: vikten halveras var `halveringstid` år och de `senaste`
+  // Nyare tentor väger mer (BESLUT 2026-11-03): vikten halveras var `halveringstid` år och de `senaste`
   // nyaste tentorna får minst `golv`. Ett tenta-id utan datum får golvet (säkert reservläge).
   function tentaDatum(id, datum) {
     var d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String((datum && datum[id]) || ''));
