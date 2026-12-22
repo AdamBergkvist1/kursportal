@@ -256,9 +256,11 @@ main{flex:999 1 560px;min-width:0;padding:36px max(16px,env(safe-area-inset-righ
 .bokbild{display:block;width:100%;max-height:max(380px,calc(100vh - 300px));overflow:hidden;padding:0;border:1px solid var(--linje);border-radius:10px;background:#F0F0EB;cursor:zoom-in}
 .bokbild img{display:block;width:100%;height:auto}
 .bbinre{position:relative;display:block;transition:transform 450ms cubic-bezier(.22,.8,.24,1)}
-.bokbild.still .bbinre{transition:none}.bokbild.still .markering{animation:none;opacity:1}
-.markering{position:absolute;left:1.5%;right:1.5%;border-radius:6px;background:rgba(47,91,211,.08);box-shadow:0 0 0 2px rgba(47,91,211,.55);pointer-events:none;animation:markera 1.6s ease-out .35s both}
-@keyframes markera{0%{opacity:0}25%{opacity:1;box-shadow:0 0 0 6px rgba(47,91,211,.35)}100%{opacity:1;box-shadow:0 0 0 2px rgba(47,91,211,.55)}}
+.bokbild.still .bbinre{transition:none}.bokbild.still .markering,.bokbild.still .markering::before{animation:none}
+.markering{position:absolute;left:.6%;right:.6%;pointer-events:none;overflow:hidden;border:solid var(--accent);border-width:0 3px;border-radius:3px;animation:markera .4s ease-out .35s both}
+.markering::before{content:"";position:absolute;inset:0;background:linear-gradient(100deg,rgba(47,91,211,0) 20%,rgba(47,91,211,.26) 50%,rgba(47,91,211,0) 80%);transform:translateX(-100%);animation:sken 1s cubic-bezier(.4,0,.2,1) .5s both}
+@keyframes markera{from{opacity:0}}
+@keyframes sken{to{transform:translateX(100%)}}
 .vsida{position:relative;align-self:flex-start}.vsida img{display:block}
 .samling{margin-top:6px;font-weight:600}
 .f3dram{margin:0;display:flex;flex-direction:column;gap:6px}
@@ -471,7 +473,7 @@ html.utan-titelrad nav.meny,html.utan-titelrad .app.menyinfalld nav.meny{padding
 html.utan-titelrad main{padding-top:52px}
 html.utan-titelrad .visare{padding-top:44px}
 html.utan-titelrad .seg{top:40px}
-@media (prefers-reduced-motion:reduce){.snurr{animation:none!important}*{transition:none!important;animation:none!important}.turram{transition:none}.knapp:active,.chip:active,.ruta:active,.nl:active,.video:hover,.vforslag:hover,.video:active,.vmini img{transform:none!important}}
+@media (prefers-reduced-motion:reduce){.markering::before{animation:none!important}.snurr{animation:none!important}*{transition:none!important;animation:none!important}.turram{transition:none}.knapp:active,.chip:active,.ruta:active,.nl:active,.video:hover,.vforslag:hover,.video:active,.vmini img{transform:none!important}}
 </style>
 
 <div class="dragremsa" aria-hidden="true"></div>

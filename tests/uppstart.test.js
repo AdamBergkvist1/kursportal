@@ -455,8 +455,16 @@ test('kort 6.6/07: bygg om ett byggt kapitel via märket, med bekräftelse', () 
   assert.strictEqual(v.gor.rubrik, 'Bygg om kapitel 1?');
   assert.deepStrictEqual(v.gor.val.map((x) => [x.vad, x.stil, x.text, x.kapitel, x.avbryt]), [['bygg', 'prim', 'Bygg om', ['1'], 'Avbryt']]);
   const vanlig = U.byggVy(halv, 'klar', null, { u }).gor.val[1];
-  assert.deepStrictEqual(texter(v.gor.val[0].chips), texter(vanlig.chips), 'samma chips som Bygg kapitel N');
-  assert.deepStrictEqual(texter(v.gor.val[0].chips), ['ca 5 minuter', 'Claude-användning']);
+  assert.deepStrictEqual(texter(v.gor.val[0].chips).slice(0, 2), texter(vanlig.chips), 'samma tid och kostnad som Bygg kapitel N');
+  assert.deepStrictEqual(texter(v.gor.val[0].chips), ['ca 5 minuter', 'Claude-användning', 'framstegen ligger kvar']);
+  assert.strictEqual(v.gor.val[0].om, true, 'gör om kapitlet på riktigt (BESLUT 2026-12-22)');
+  assert.strictEqual(vanlig.om, undefined);
+  // ett ombygge som stannat börjar om som ombygge, ett vanligt bygge gör det inte
+  const stannat = Object.assign({}, alla, { status: 'fel', kapitel: ['1'], steg: {}, om: true });
+  let sv = U.byggVy(stannat, 'fel', null, { u }).gor.val[0];
+  assert.deepStrictEqual([sv.om, sv.kapitel, sv.chips[0].text], [true, ['1'], 'det gamla innehållet finns kvar']);
+  sv = U.byggVy(Object.assign({}, stannat, { om: false }), 'fel', null, { u }).gor.val[0];
+  assert.deepStrictEqual([sv.om, sv.chips[0].text], [undefined, 'det som är gjort sparas']);
   // en bekräftelse som inte längre gäller (bygget startat, okänt eller obyggt kapitel) visas inte
   assert.strictEqual(U.byggVy(Object.assign({}, kor, { status: 'startar' }), 'startar', null, { u, omBygg: '1' }).gor, null);
   assert.strictEqual(U.byggVy(alla, 'klar', null, { u, omBygg: '7' }).gor.rubrik, 'Nästa steg');

@@ -1183,6 +1183,100 @@ F3D_BRA = {'objekt': [{'typ': 'vektor', 'till': [3, 0, 0], 'etikett': 'u'},
 
 
 
+class Ombygge(unittest.TestCase):
+    """BESLUT 2026-12-22: Bygg om (indata om: true) gör om kapitlets innehåll; det gamla gäller tills det nya finns."""
+
+    arbete = Grupper.arbete
+
+    def byggd(self):
+        arb, upp = self.arbete()
+        rm = os.path.join(arb, 'resultat')
+        for t in upp['tentor']:
+            json.dump({'id': t['id'], 'datum': t['datum'], 'uppgifter': [{'nr': '1', 'text': 'Beräkna.', 'avsnitt': ['1.2'], 'kontroll': {'auto': True, 'granskad': None}}]}, open(t['resultat'], 'w'))
+            json.dump({'1': {'svar': '$11$', 'losning': None, 'kontroll': {'auto': True, 'granskad': None}}}, open(grund.los_resultat(t, '1'), 'w'))
+        for g in upp['uppgiftsgrupper']:
+            json.dump({u['nr']: {'text': 'Gammal.'} for u in g['uppgifter']}, open(g['resultat'], 'w'))
+        for b in upp['blad']:
+            json.dump({}, open(b['resultat'], 'w'))
+        for k in ('1', '2'):
+            json.dump({'gammal': k}, open(os.path.join(rm, 'karta-kap%s.json' % k), 'w'))
+        json.dump({'videor': []}, open(os.path.join(rm, 'videor-kap1.json'), 'w'))
+        return arb, upp, rm
+
+    def uppdrag(self, arb, **val):
+        return sorted({x['avsnitt'] for x in grund.grupper(arb, 'bild', **val)} - {'karna-skriv'})  # kursen saknar överblick
+
+    def test_utan_om_gors_inget_om(self):
+        arb, upp, rm = self.byggd()
+        self.assertEqual(self.uppdrag(arb, kapitel=['1']), [])
+
+    def test_om_ger_kapitlets_uppdrag_men_inte_tentornas_uppgifter_eller_andra_kapitel(self):
+        arb, upp, rm = self.byggd()
+        for b in upp['blad']:
+            self.assertIn(b['kapitel'], (None, '1', '2'))
+        ettans = [b for b in upp['blad'] if b['kapitel'] in (None, '1')]
+        vantat = ['bokuppgifter', 'karta', 'tentasvar'] + (['arbetsblad'] if ettans else [])
+        self.assertEqual(self.uppdrag(arb, kapitel=['1'], om=True), sorted(vantat))
+        self.assertTrue(os.path.exists(os.path.join(rm, 'uppgifter-kap2.json')) and os.path.exists(os.path.join(rm, 'karta-kap2.json')))
+        self.assertTrue(os.path.exists(os.path.join(rm, 'videor-kap1.json')))
+        # när en del är klar görs den inte om en gång till, med eller utan om
+        json.dump({'1.1': {'text': 'Ny.'}}, open(upp['uppgiftsgrupper'][0]['resultat'], 'w'))
+        self.assertNotIn('bokuppgifter', self.uppdrag(arb, kapitel=['1'], om=True))
+        self.assertIn('karta', self.uppdrag(arb, kapitel=['1']))
+
+    def test_kapitel_byggt_per_avsnitt(self):
+        arb, upp, rm = self.byggd()
+        g = upp['uppgiftsgrupper'][0]
+        os.remove(g['resultat'])
+        json.dump(['1.1', '1.2'], open(os.path.join(rm, 'bestallda-avsnitt.json'), 'w'))
+        for nr, x in (('1.1', {'1.1': {'text': 'A'}, '1.2': {'text': 'B'}}), ('1.2', {'1.3': {'text': 'C'}})):
+            json.dump(x, open(grund.avs_resultat(g, nr), 'w'))
+        self.assertNotIn('bokuppgifter', self.uppdrag(arb, kapitel=['1']))
+        gr = [x for x in grund.grupper(arb, 'bild', kapitel=['1'], om=True) if x['avsnitt'] == 'bokuppgifter']
+        self.assertEqual([u['nr'] for x in gr for h in json.load(open(x['fil']))['uppgiftsgrupper'] for u in h['uppgifter']], ['1.1', '1.2', '1.3'])
+
+    def fyll(self, arb):
+        rot = os.path.dirname(arb)
+        r = grund.fyll(arb, os.path.join(rot, 'kurs'), os.path.join(rot, 'ut'), os.path.join(rot, 'bilder.json'))
+        self.assertEqual(r['fel'], 0, r['felrader'])
+        t = json.load(open(os.path.join(rot, 'ut', 'innehall', 'uppgifter-kap1.json')))['uppgifter']['1.1']['text']
+        return r, t, [w['doc_id'] for w in json.load(open(os.path.join(rot, 'ut', 'minakurser-batch.json')))]
+
+    def test_portalen_behaller_det_gamla_tills_det_nya_finns(self):
+        arb, upp, rm = self.byggd()
+        self.fyll(arb)
+        self.uppdrag(arb, kapitel=['1'], om=True)
+        r, text, mk = self.fyll(arb)
+        self.assertEqual((r['status']['kapitel'], text), ([2, 2], 'Gammal.'), 'kapitlet är fortfarande klart, med det gamla innehållet')
+        self.assertEqual(mk, [], 'mellanresultaten i Mina kurser rörs inte')
+        self.assertFalse(os.path.exists(upp['uppgiftsgrupper'][0]['resultat']), 'efter fyll är det gamla undanlagt igen, så grupper gör om det')
+        json.dump({'1.1': {'text': 'Ny.'}}, open(upp['uppgiftsgrupper'][0]['resultat'], 'w'))
+        r, text, mk = self.fyll(arb)
+        self.assertEqual((text, mk), ('Ny.', ['uppgifter-kap1']))
+
+    def test_nytt_utkast_far_aldrig_den_gamla_granskningen(self):
+        arb, upp, rm = self.byggd()
+        u, g = grund._karna_kap(rm, '1')
+        json.dump({'v': 'gammalt utkast'}, open(u, 'w')); json.dump({'v': 'gammal granskning'}, open(g, 'w'))
+        self.uppdrag(arb, kapitel=['1'], om=True)
+        lasa = lambda p: json.load(open(p))['v'] if os.path.exists(p) else None
+        json.dump({'v': 'nytt utkast'}, open(u, 'w'))
+        with grund._med_gamla(arb):
+            self.assertEqual((lasa(u), lasa(g)), ('gammalt utkast', 'gammal granskning'))
+        self.assertEqual((lasa(u), lasa(g)), ('nytt utkast', None), 'granskaren kommer härnäst')
+        json.dump({'v': 'ny granskning'}, open(g, 'w'))
+        with grund._med_gamla(arb):
+            self.assertEqual((lasa(u), lasa(g)), ('nytt utkast', 'ny granskning'))
+
+    def test_kon_och_statusen(self):
+        ind = {'kapitel': ['1'], 'om': True}
+        ko, skriv = grund.ko_start(None, ind)
+        self.assertEqual((ko['pagar'], skriv), ({'typ': 'kapitel', 'nr': '1', 'om': True, 'kalla': 'mina-kurser'}, True))
+        self.assertEqual(grund.ko_efter(ko, grund.indata_post(ind), False)[0]['fel'], {'typ': 'kapitel', 'nr': '1', 'om': True}, 'Försök igen gör om kapitlet')
+        self.assertEqual(grund.indata_post({'kapitel': ['1']}), {'typ': 'kapitel', 'nr': '1'})
+        self.assertIs(grund.start_status({'status': 'klar', 'om': True}, {'kapitel': ['2']}, 'nu')['om'], False, 'ett vanligt bygge efter ett ombygge')
+
+
 class KarnaKapitel(unittest.TestCase):
     """Kort karna-korning/02: kapitelbygget fyller operationernas innehåll (uppdragen karna-kapitel och
     karna-kapitel-granska, BESLUT 2026-12-05)."""

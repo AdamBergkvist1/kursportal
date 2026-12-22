@@ -306,7 +306,7 @@
     // Höger: blocket med huvudknappen (Nästa steg, Plugga under tiden, Gör så här:) och Kön
     var hoger = '';
     if (v.gor) hoger += '<div class="block gor t-' + v.ton + '">' + blockrubrik('pil', v.gor.rubrik) + v.gor.val.map(function (x) {
-      var kn = x.vad === 'bygg' ? (x.avbryt ? '<div class="knapprad">' : '') + '<button type="button" class="knapp ' + x.stil + '" data-bygg="grund"' + (x.kapitel ? ' data-kapitel="' + esc(x.kapitel.join(',')) + '"' : '') + (x.av ? ' disabled' : '') + '>' + esc(x.text) + '</button>' +
+      var kn = x.vad === 'bygg' ? (x.avbryt ? '<div class="knapprad">' : '') + '<button type="button" class="knapp ' + x.stil + '" data-bygg="grund"' + (x.kapitel ? ' data-kapitel="' + esc(x.kapitel.join(',')) + '"' : '') + (x.om ? ' data-om' : '') + (x.av ? ' disabled' : '') + '>' + esc(x.text) + '</button>' +
         (x.avbryt ? '<button type="button" class="knapp sek" data-omavbryt>' + esc(x.avbryt) + '</button></div>' : '')
         : lank(x.text, x.stil);
       return '<div class="byggval">' + kn + bchips(x.chips) + '</div>';
@@ -348,14 +348,15 @@
   // Kapitlet vars Bygg om-bekräftelse är öppen, per kurs (kort 6.6/07); bara under besöket.
   var omBygg = {};
   function stangOmBygg() { var nr = omBygg[vy.id]; delete omBygg[vy.id]; ljud('av'); render(false); fokusera('[data-ombygg="' + nr + '"]'); }
-  function startaBygg(del, kapitel) {
+  // om = gör om kapitlets innehåll (Bygg om, BESLUT 2026-12-22); utan om görs inget som redan är byggt om.
+  function startaBygg(del, kapitel, om) {
     var id = vy.id, b = bygg[id] || {};
     delete omBygg[id];
     if (!mcp || !byggConf) { visaFel('Bygget kan bara startas när sidan är öppen i Claude.'); return; }
-    var start = { status: 'startar', del: del, startad: nu(), uppdaterad: nu(), kapitel: kapitel && kapitel.length ? kapitel : null, delar: b.delar || null, ordning: b.ordning || [], steg: {}, logg: (b.logg || []).concat([{ t: nu(), text: 'Bygget startat från Mina kurser.' }]).slice(-60), portal: b.portal || null, fel: null, sammanfattning: null, videoforslag: null };
+    var start = { status: 'startar', del: del, startad: nu(), uppdaterad: nu(), kapitel: kapitel && kapitel.length ? kapitel : null, delar: b.delar || null, ordning: b.ordning || [], steg: {}, logg: (b.logg || []).concat([{ t: nu(), text: 'Bygget startat från Mina kurser.' }]).slice(-60), portal: b.portal || null, fel: null, sammanfattning: null, videoforslag: null, om: !!om };
     bygg[id] = start; ljud('klar'); render(false);
     db.doc('bygg/' + id).set(start).then(function () {
-      return mcp.callTool('Claude Code Remote', 'fire_trigger', { trigger_id: byggConf.trigger, text: JSON.stringify(Object.assign({ sida: byggConf.sida, kurs: id, del: del, motor: byggConf.motor, modell_skriv: byggConf.modell || 'sonnet' }, start.kapitel ? { kapitel: start.kapitel } : {})) });
+      return mcp.callTool('Claude Code Remote', 'fire_trigger', { trigger_id: byggConf.trigger, text: JSON.stringify(Object.assign({ sida: byggConf.sida, kurs: id, del: del, motor: byggConf.motor, modell_skriv: byggConf.modell || 'sonnet' }, start.kapitel ? { kapitel: start.kapitel } : {}, om ? { om: true } : {})) });
     }).catch(function (e) {
       var t = MCPFEL[e && e.code] || 'Bygget kunde inte startas (' + ((e && e.code) || 'okänt fel') + ').';
       var f = Object.assign({}, start, { status: 'fel', fel: t, uppdaterad: nu() });
@@ -682,7 +683,7 @@
     if (t.hasAttribute('data-kobort')) { var kb_ = t.getAttribute('data-kobort').split(':'), kx = byggko[vy.id] || { poster: [] }; kx = { poster: (kx.poster || []).filter(function (p) { return !(p.typ === kb_[0] && String(p.nr) === kb_[1]); }) }; byggko[vy.id] = kx; db.doc('byggko/' + vy.id).set(kx).catch(function () {}); render(false); return; }
     if (t.hasAttribute('data-ombygg')) { var onr = t.getAttribute('data-ombygg'); if (omBygg[vy.id] === onr) { stangOmBygg(); return; } omBygg[vy.id] = onr; ljud('klick'); render(false); fokusera('[data-omavbryt]'); return; }
     if (t.hasAttribute('data-omavbryt')) { stangOmBygg(); return; }
-    if (t.hasAttribute('data-bygg')) { startaBygg(t.getAttribute('data-bygg'), t.hasAttribute('data-kapitel') ? t.getAttribute('data-kapitel').split(',') : null); return; }
+    if (t.hasAttribute('data-bygg')) { startaBygg(t.getAttribute('data-bygg'), t.hasAttribute('data-kapitel') ? t.getAttribute('data-kapitel').split(',') : null, t.hasAttribute('data-om')); return; }
     if (t.hasAttribute('data-bort')) { var b = t.getAttribute('data-bort').split('|'); taBort(b[0], Number(b[1])); return; }
     if (t.hasAttribute('data-avfard')) { var a = t.getAttribute('data-avfard').split('|'); laddar[a[0]] = (laddar[a[0]] || []).filter(function (x) { return x.tmp !== a[1]; }); render(false); return; }
   });

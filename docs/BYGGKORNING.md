@@ -48,6 +48,10 @@ valfria fält. Saknas blocket: svara "Väntar på uppgifter från Mina kurser." 
 - `avsnitt`: lista med ett avsnitt att bygga, till exempel `["2.3"]`, i stället för `kapitel` (BESLUT 2026-11-30):
   avsnittets bokuppgifter, tentornas svar till avsnittets tentauppgifter och videosöket för avsnittet. Bladen
   följer med när kapitlets sista avsnitt byggs.
+- `om`: `true` tillsammans med `kapitel` = gör om kapitlets innehåll (Bygg om, BESLUT 2026-12-22). Skicka med `om` i `<val>` till
+  `grupper` (steg 6–8), inget annat steg ändras. Skriptet lägger undan kapitlets resultat, `fyll` visar det gamla tills det
+  nya finns. Ta aldrig bort något själv, varken i `~/arbete` eller i Mina kurser. Tentornas uppgifter, Tentakärnans
+  överblick och videorna görs inte om. Saknas `om`: det som redan är byggt görs inte om.
 - `kalla`: `"portal"` när portalen startade bygget (Bygg nu, kön, Försök igen). Används bara av spärren i steg 1.
 - `del`: `"grund"` (kapitelbygget, hela den här filen) eller `"videor"` (bara videosöket för `kapitel`,
   startat med "Hitta videor" / "Fler förslag" i portalen). Se avsnittet **Videosöket** sist.
@@ -218,7 +222,7 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
 
 ### 6–8. AI-delarna (ett kapitel i taget, BESLUT 2026-11-06)
 - Ett anrop: `python3 ~/motor/bygg/grund.py grupper ~/arbete <metod> '<val>'`, där `<val>` är
-  `{"kapitel": <indatats kapitel>}` eller `{"avsnitt": <indatats avsnitt>}` som JSON (`'{"avsnitt": ["2.3"]}'`).
+  `{"kapitel": <indatats kapitel>}` (med `"om": true` när indata har det, varje gång `grupper` körs) eller `{"avsnitt": <indatats avsnitt>}` som JSON (`'{"avsnitt": ["2.3"]}'`).
   Utan båda i indata: utelämna argumentet, så väljs nästa kapitel som inte är byggt. Ett kapitel som redan
   har byggda avsnitt byggs som sina återstående avsnitt (inget görs om). Skriptet skriver ut
   `{"kapitel", "avsnitt", "grupper": [{namn, avsnitt, fil}]}` (`avsnitt` i en grupp = uppdragets namn, ett av nedanstående; före 2026-12-05 bokstäverna A, B, D, E, K, T, GT):
@@ -240,7 +244,7 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
   - `karna-kapitel-granska`: granskaren av kapitlets innehåll, när `karna-kapitel` är klar. **Alltid körningens egen
     modell.**
   - det som redan har resultat hoppas över
-- Logga vad som byggs ("Bygger kapitel 2" eller "Bygger avsnitt 2.3").
+- Logga vad som byggs ("Bygger kapitel 2", "Bygger om kapitel 2" eller "Bygger avsnitt 2.3").
 - **Varje underagent får:**
   - sökvägen `~/motor/docs/BYGGKORNING-AGENTER.md` och avsnittet med uppdragets namn (till exempel `karta`)
   - sin uppdragsfil (`fil`), med resultatfilernas sökvägar
@@ -315,7 +319,8 @@ Ett bygge i taget. Portalen lägger byggen som väntar i `portal/byggko` och skr
   BESLUT 2026-12-01; även när listan är tom). Står något där visar Mina kurser "Kapitel N står på tur" i stället för
   "Byggd" och "Bygg kapitel N", tills nästa körnings Status 1. Vid `fel` pausas kön och portalen visar felet; inget startas.
 - `starta` inte `null`: `fire_trigger` med `trigger_id` = `trigger` ur `installning/bygg` och samma indata som den
-  här körningen, men `kapitel` eller `avsnitt` = `[starta.nr]` (och inte det andra fältet). Logga "Startar nästa i
+  här körningen, men `kapitel` eller `avsnitt` = `[starta.nr]` (och inte det andra fältet), och `om: true` bara när
+  `starta.om` är `true` (annars utan `om`). Logga "Startar nästa i
   kön: avsnitt 2.4." Finns inte `fire_trigger` i körningen, eller går anropet inte: skriv kön igen med `pagar: null` och `starta`
   först i `poster` (inte pausad). Portalen startar den då själv nästa gång den är öppen (`logik.koAutoStart`).
   Logga "Nästa i kön (avsnitt 2.4) startas när portalen öppnas." Bara ett fel i själva bygget pausar kön.

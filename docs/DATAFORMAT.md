@@ -268,6 +268,7 @@ samlingen `innehall`, och portalen lägger dem över den inbyggda datan utan oml
   (`logik.byggrad`) och försvinner när `klar` är `true`. Vad som är inläst: `logik.inlasta`.
 - `portal/byggko` (portalens egen samling, skrivs av portalen och körningen):
   `{"poster": [{"typ": "avsnitt"|"kapitel", "nr"}], "pagar": post|null, "pausad": false, "fel": post|null}`.
+  En post kan ha `"om": true`: kapitlet görs om (BESLUT 2026-12-22).
   Ett bygge i taget; körningen startar nästa när den är klar, ett fel pausar kön (BYGGKORNING steg 11).
 
 Id:n ändras aldrig: uppgifternas nummer kommer ur boken och tentornas id ur filnamnen. Därför

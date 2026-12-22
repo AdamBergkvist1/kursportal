@@ -710,7 +710,7 @@ test('ombygge av en klar kurs: raden visar pagar ur kön (uppgiftskort 6.6/08)',
     assert.strictEqual(r.rubrik, 'Bygger kapitel 1.');
     assert.strictEqual(r.text, 'Det som är inläst går att använda under tiden.');
     assert.strictEqual(r.detalj, '', 'inga av-räkningar');
-    assert.strictEqual(r.andel, 1, 'allt är inläst');
+    assert.strictEqual(r.andel, null, 'ingen stapel: allt är redan inläst (BESLUT 2026-12-22)');
   }
   assert.strictEqual(L.byggrad(klar, I, { poster: [], pagar: { typ: 'avsnitt', nr: '2.2' } }).rubrik, 'Bygger avsnitt 2.2.', 'avsnittsbygge');
   assert.strictEqual(L.byggrad(klar, I, Object.assign({}, ko, { poster: [{ typ: 'kapitel', nr: '2' }] })).detalj, '1 i kö', 'kön nämns');
@@ -752,6 +752,17 @@ test('koAutoStart: portalen startar nästa när inget pågår och kön inte är 
   assert.strictEqual(L.koAutoStart({ poster: [a], pagar: null, pausad: true, fel: b }), null, 'pausad efter fel');
   assert.strictEqual(L.koAutoStart({ poster: [], pagar: null }), null);
   assert.strictEqual(L.koAutoStart(null), null);
+});
+
+test('byggNotis: ombygget av en klar kurs är färdigt (BESLUT 2026-12-22)', () => {
+  const klar = { kapitel: [2, 2], klar: true }, p = { typ: 'kapitel', nr: '1', kalla: 'mina-kurser' };
+  const tom = { poster: [], pagar: null, pausad: false, fel: null }, n = (fore, efter, st) => L.byggNotis(I, st || klar, st || klar, fore, efter);
+  assert.deepStrictEqual(n({ pagar: p }, tom), { typ: 'klar', text: 'Kapitel 1 är ombyggt.', mal: '#kap-1' });
+  assert.strictEqual(n({ pagar: p }, { pagar: p }), null, 'pågår fortfarande');
+  assert.strictEqual(n({ pagar: p }, { pagar: { typ: 'kapitel', nr: '2' }, poster: [{ typ: 'kapitel', nr: '1' }] }), null, 'spärren lade tillbaka bygget i kön');
+  assert.strictEqual(n({ pagar: p }, { pagar: null, poster: [], fel: p }).typ, 'fel');
+  assert.strictEqual(n(tom, tom), null);
+  assert.strictEqual(n({ pagar: p }, tom, { kapitel: [1, 2] }), null, 'kursen inte klar: notisen om inläst gäller');
 });
 
 test('byggNotis: ett fel som redan finns när sidan öppnas visas', () => {

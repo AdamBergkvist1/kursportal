@@ -200,10 +200,12 @@ const LATSAS = latsas();
   kolla(await synlig('#byggrad'), 'ombygge: raden syns fast kursen är klar');
   const omrad = await page.innerText('#byggrad');
   kolla(/Bygger kapitel 1\./.test(omrad) && /går att använda under tiden/.test(omrad) && !/ av /.test(omrad), 'ombygge: rubrik och text, inga av-räkningar');
-  kolla(await page.$('#byggrad .snurr') !== null && await page.$('#byggrad button') === null, 'ombygge: snurra, ingen knapp');
+  kolla(await page.$('#byggrad .snurr') !== null && await page.$('#byggrad button') === null && await page.$('#byggrad .stapel2') === null, 'ombygge: snurra, ingen knapp och ingen stapel');
   kolla(await page.$('.bnotis') === null, 'ombygge: ingen notis när pagar skrivs');
   await satt('portal/byggko', KOTOM); await page.waitForTimeout(150);
   kolla(!(await synlig('#byggrad')), 'ombygge: raden försvinner när pagar städas');
+  kolla(/Kapitel 1 är ombyggt\./.test(await page.innerText('.bnotis.klar')), 'ombygge: beskedet när det är klart');
+  await page.click('.bnotis [data-bstang]');
 
 
   // Videoförslag under Titta (6.3). Bygget är klart här, så sökknappen får synas.

@@ -223,7 +223,7 @@
   //   marken = [{nr, lage, om?, vald?}] eller null, lägena är CSS-klasserna klar, byggs, iko (Mina kursers kö), patur,
   //   avbrot, ''; om = märket är knappen Bygg om (kort 6.6/07), vald = dess bekräftelse visas (o.omBygg = kapitlet);
   //   portal = '' | 'prim' | 'sek' (Öppna portalen i Nu medan bygget pågår);
-  //   gor = {rubrik, val: [{vad: bygg|kurs|portal, stil, text, kapitel?, av?, avbryt?, chips}]} eller null;
+  //   gor = {rubrik, val: [{vad: bygg|kurs|portal, stil, text, kapitel?, av?, avbryt?, om?, chips}]} eller null;
   //   ko = {rader: [{typ, nr, namn, text}], lagg: {nr, stil, text, efter} eller null} eller null.
   // Knapparna, Detaljer och HTML ritar app.js.
   function byggVy(b, bl, ko, o) {
@@ -307,7 +307,8 @@
       var vald = (marken || []).filter(function (x) { return x.vald; })[0];
       if (vald) {
         var omb = bygg({ text: 'Bygg om', kapitel: [vald.nr] }, 'prim', kostnad());
-        omb.avbryt = 'Avbryt';
+        omb.avbryt = 'Avbryt'; omb.om = true;
+        if (!omb.av) omb.chips.push({ ikon: 'spara', stil: 'bra', text: 'framstegen ligger kvar' });
         v.gor = { rubrik: 'Bygg om kapitel ' + vald.nr + '?', val: [omb] };
       }
     } else if (felLage) {
@@ -319,6 +320,8 @@
         if (senast) v.chips.push({ ikon: 'klocka', text: 'senast hört ' + klocka(senast) });
       }
       var fv = [bygg(byggVal(b, bl), 'prim', [{ ikon: 'spara', stil: 'bra', text: 'det som är gjort sparas' }].concat(kostnad()))];
+      // Ett ombygge som stannat börjar om som ombygge; det gamla innehållet finns kvar tills dess.
+      if (b.om && kap) { fv[0].om = true; if (!fv[0].av) fv[0].chips[0].text = 'det gamla innehållet finns kvar'; }
       if (portal) fv.push({ vad: 'portal', stil: 'sek', text: 'Öppna portalen', chips: [{ text: 'visar det som redan är byggt' }] });
       v.gor = { rubrik: 'Gör så här:', val: fv };
     } else {

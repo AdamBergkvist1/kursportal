@@ -322,7 +322,7 @@
     if (st.klar) {
       // Ombygge av en klar kurs (kort 6.6/08): allt är inläst, så bara vad som byggs och kön.
       if (!(ko && ko.pagar)) return null;
-      return { pagar: true, rubrik: 'Bygger ' + koNamn(ko.pagar) + '.', text: 'Det som är inläst går att använda under tiden.', detalj: [ko.pausad ? 'Kön pausad' : '', ko.poster && ko.poster.length ? ko.poster.length + ' i kö' : ''].filter(Boolean).join(' · '), andel: 1 };
+      return { pagar: true, rubrik: 'Bygger ' + koNamn(ko.pagar) + '.', text: 'Det som är inläst går att använda under tiden.', detalj: [ko.pausad ? 'Kön pausad' : '', ko.poster && ko.poster.length ? ko.poster.length + ' i kö' : ''].filter(Boolean).join(' · '), andel: null };
     }
     var del = function (k) { return (st[k] && st[k].length === 2) ? st[k] : [0, 0]; }, kap = del('kapitel'), ten = del('tentor'), bl = del('blad'), d = [];
     var klara = kap[0], totalt = kap[1];
@@ -371,6 +371,11 @@
   function byggNotis(I, fore, efter, koFore, koEfter) {
     if (koEfter && koEfter.fel && !(koFore && koId(koFore.fel) === koId(koEfter.fel))) return { typ: 'fel', text: (koEfter.fel.typ === 'kapitel' ? 'Kapitel ' : 'Avsnitt ') + koEfter.fel.nr + ' blev inte klart.', post: koEfter.fel };
     if (!efter) return null;
+    // Ombygget av en klar kurs är färdigt: pagar är borta, och posten väntar inte i kön (BESLUT 2026-12-22).
+    var p = efter.klar && koFore && koFore.pagar;
+    if (p && koEfter && [koEfter.pagar].concat(koEfter.poster || []).every(function (x) { return koId(x) !== koId(p); })) {
+      return { typ: 'klar', text: (p.typ === 'kapitel' ? 'Kapitel ' : 'Avsnitt ') + p.nr + ' är ombyggt.', mal: (p.typ === 'kapitel' ? '#kap-' : '#a-') + p.nr };
+    }
     var f = inlasta(I, fore), e = inlasta(I, efter), nya = I.avsnittOrdning.filter(function (nr) { return e[nr] && !f[nr]; });
     if (!nya.length) return null;
     var antal = nya.reduce(function (s, nr) { return s + I.uppgifterIAvsnitt(nr).length; }, 0), upp = antal + (antal === 1 ? ' uppgift' : ' uppgifter');

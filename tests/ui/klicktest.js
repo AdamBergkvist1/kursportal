@@ -419,6 +419,10 @@ const LATSAS = latsas(CHATTSVAR);
   await gaTill('#a-2.2');
   await page.click('button.chip[data-sida="10"]'); await page.waitForTimeout(800);
   kolla(await page.$('#visare .markering') !== null && (await page.evaluate(() => document.querySelector('#visare .vbild').scrollTop)) > 100, 'sidvisaren går direkt till satsen');
+  // Markeringen täcker inte texten (BESLUT 2026-12-22): skenet är borta efter svepet, kvar är streck i sidans kanter
+  await page.waitForTimeout(1200);
+  const mk = await page.evaluate(() => { const m = document.querySelector('#visare .markering'), c = getComputedStyle(m), s = getComputedStyle(m, '::before'), b = m.getBoundingClientRect(); return { bak: c.backgroundColor, skugga: c.boxShadow, topp: c.borderTopWidth, kant: c.borderLeftWidth + ' ' + c.borderRightWidth, sken: new DOMMatrix(s.transform).m41 >= b.width - 8 }; });
+  kolla(mk.bak === 'rgba(0, 0, 0, 0)' && mk.skugga === 'none' && mk.topp === '0px' && mk.kant === '3px 3px' && mk.sken, 'markeringen: bara streck i kanterna när skenet svept förbi (' + JSON.stringify(mk) + ')');
   await page.keyboard.press('Escape'); await page.waitForTimeout(60);
   // kort karta-b1x/04: Läs → Kursboken öppnar sidan där avsnittet börjar (pos i struktur.json), markerad
   const vis = () => page.evaluate(() => { const m = document.querySelector('#visare .markering'), v = document.querySelector('#visare .vbild'); return { m: m ? m.style.top : null, top: v ? v.scrollTop : -1, sida: (document.querySelector('#visare b') || {}).textContent }; });

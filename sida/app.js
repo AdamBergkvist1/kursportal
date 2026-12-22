@@ -392,9 +392,10 @@
     KO = Object.assign(L.koTom(), KO || {}, { pagar: p }); sparaKO(); ljud('klar'); ritaOmBygg();
     var ind = { sida: byggConf.sida, kurs: byggConf.kurs, del: 'grund', motor: byggConf.motor, modell_skriv: byggConf.modell || 'sonnet', kalla: 'portal' }; // kalla: spärren i körningen (kort 6.6/06 (a))
     ind[p.typ === 'kapitel' ? 'kapitel' : 'avsnitt'] = [p.nr];
+    if (p.om) ind.om = true; // Försök igen på ett ombygge (BESLUT 2026-12-22)
     mcp.callTool('Claude Code Remote', 'fire_trigger', { trigger_id: byggConf.trigger, text: JSON.stringify(ind) }).catch(function (e) {
       ui.bygg[id] = { fel: BYGGFEL[e && e.code] || 'Bygget kunde inte startas (' + ((e && e.code) || 'okänt fel') + ').' }; visaFel(ui.bygg[id].fel);
-      KO = Object.assign({}, KO, { pagar: null }); sparaKO(); ritaOmBygg();
+      KO = Object.assign({}, KO, { pagar: null }); forraKO = KO; sparaKO(); ritaOmBygg(); // forraKO: bygget startade aldrig, så inget är ombyggt
     });
   }
   // Rutan i hörnet när ett bygge är klart (grön) eller blev fel (röd, med Försök igen och Töm kön).
@@ -845,7 +846,7 @@
     if (!r) return '<div id="byggrad" hidden></div>';
     var nk = L.nastaKapitel(I, BYGG);
     return '<div class="byggrad" id="byggrad" role="status">' + (r.pagar ? '<span class="snurr" aria-hidden="true"></span>' : '') + '<span><b>' + esc(r.rubrik) + '</b> ' + esc(r.text) + (r.detalj ? ' <span class="liten">' + esc(r.detalj) + '</span>' : '') + '</span>' +
-      '<span class="stapel2" aria-hidden="true"><i style="width:' + Math.round(r.andel * 100) + '%"></i></span>' + (KO && KO.pagar ? '' : byggRad([byggKnapp(byggPost('kapitel', nk), 'Bygg kapitel ' + nk + ' nu')])) + '</div>';
+      (r.andel == null ? '' : '<span class="stapel2" aria-hidden="true"><i style="width:' + Math.round(r.andel * 100) + '%"></i></span>') + (KO && KO.pagar ? '' : byggRad([byggKnapp(byggPost('kapitel', nk), 'Bygg kapitel ' + nk + ' nu')])) + '</div>';
   }
   function visaNotis(t) { var e = document.createElement('div'); e.className = 'notis'; e.setAttribute('role', 'status'); e.textContent = t; document.body.appendChild(e); setTimeout(function () { e.remove(); }, 6000); }
   // Nytt innehåll medan portalen är öppen. Inget flyttar sig: en öppen uppgift som blir inläst får text,

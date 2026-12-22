@@ -28,7 +28,7 @@ Byggkörningen (docs/BYGGKORNING.md) gör så här:
 
 Allt som går att göra med vanlig kod görs här, så att AI bara läser och skriver det som kräver AI.
 """
-import json, os, re, shutil, subprocess, sys, time
+import contextlib, json, os, re, shutil, subprocess, sys, time
 import xml.etree.ElementTree as ET
 
 HAR = os.path.dirname(os.path.abspath(__file__))
@@ -728,7 +728,7 @@ def start_status(status, indata, nu):
     logg = list(status.get('logg') or []) + [{'t': nu, 'text': 'Bygget startat.'}]
     return {'status': 'startar', 'del': 'grund', 'startad': nu, 'uppdaterad': nu,
             'kapitel': [str(k) for k in indata.get('kapitel') or [post['nr']]], 'steg': {}, 'logg': logg[-40:],
-            'fel': None, 'sammanfattning': None, 'videoforslag': None, 'ko_portal': None}
+            'fel': None, 'sammanfattning': None, 'videoforslag': None, 'ko_portal': None, 'om': indata.get('om') is True}
 
 
 def sparr(status, ko, indata, nu):
@@ -775,7 +775,8 @@ def indata_post(indata):
     if indata.get('avsnitt'):
         return {'typ': 'avsnitt', 'nr': str(indata['avsnitt'][0])}
     if indata.get('kapitel'):
-        return {'typ': 'kapitel', 'nr': str(indata['kapitel'][0])}
+        p = {'typ': 'kapitel', 'nr': str(indata['kapitel'][0])}
+        return dict(p, om=True) if indata.get('om') is True else p
     return None
 
 
@@ -783,7 +784,62 @@ def los_resultat(t, kap):
     return re.sub(r'\.json$', '-los-kap%s.json' % kap, t['resultat'])
 
 
-def grupper(arbete, metod='bild', max_uppgifter=40, max_tentor=4, kapitel=None, avsnitt=None):
+def _gamla(arbete):
+    return os.path.join(arbete, 'gamla')
+
+
+def lagg_undan(arbete, upp, kapitel):
+    """Ombygget (indata om: true, BESLUT 2026-12-22): kapitlens resultat flyttas till <arbete>/gamla, så att grupper gör om
+    dem: bokuppgifter, tentornas svar, blad, karta och Tentakärnans innehåll. Tentornas uppgifter, överblicken och
+    videorna ligger kvar. En gång per körning. Mina kursers mellanresultat rörs inte: dör körningen finns det gamla där."""
+    if os.path.isdir(_gamla(arbete)):
+        return
+    os.makedirs(_gamla(arbete))
+    rm, kav = os.path.join(arbete, 'resultat'), _kap_av(upp)
+    forsta = upp['uppgiftsgrupper'][0]['kapitel'] if upp['uppgiftsgrupper'] else None
+    for kap in kapitel:
+        filer = [os.path.join(rm, 'karta-kap%s.json' % kap)] + list(_karna_kap(rm, kap))
+        for g in upp['uppgiftsgrupper']:
+            if str(g['kapitel']) == kap:
+                filer += [g['resultat']] + [avs_resultat(g, nr) for nr in kav.get(kap, [])]
+        for t in upp['tentor']:
+            filer += [los_resultat(t, x) for x in [kap] + kav.get(kap, [])]
+        filer += [b['resultat'] for b in upp['blad'] if str(b.get('kapitel') or forsta) == kap]
+        for f in filer:
+            if os.path.exists(f):
+                shutil.move(f, os.path.join(_gamla(arbete), os.path.basename(f)))
+
+
+@contextlib.contextmanager
+def _med_gamla(arbete):
+    """Under ett ombygge: det gamla resultatet gäller tills det nya finns, så att portalen aldrig tappar innehåll.
+    Tentakärnans utkast och granskning följs åt: ett nytt utkast utan ny granskning får vänta, annars skulle den
+    gamla granskningen godkänna ett innehåll den aldrig sett."""
+    gm, rm = _gamla(arbete), os.path.join(arbete, 'resultat')
+    if not os.path.isdir(gm):
+        yield
+        return
+    lagda, vantar = [], []
+    try:
+        for namn in sorted(os.listdir(gm)):
+            m = re.match(r'^karna-granskning-kap(.+)\.json$', namn)
+            utkast, gransk = _karna_kap(rm, m.group(1)) if m else (None, None)
+            if m and os.path.exists(utkast) and not os.path.exists(gransk):
+                shutil.move(utkast, utkast + '.vantar')
+                vantar.append(utkast)
+        for namn in sorted(os.listdir(gm)):
+            if not os.path.exists(os.path.join(rm, namn)):
+                shutil.copy2(os.path.join(gm, namn), os.path.join(rm, namn))
+                lagda.append(os.path.join(rm, namn))
+        yield
+    finally:
+        for f in lagda:
+            os.remove(f)
+        for f in vantar:
+            shutil.move(f + '.vantar', f)
+
+
+def grupper(arbete, metod='bild', max_uppgifter=40, max_tentor=4, kapitel=None, avsnitt=None, om=False):
     """Underagenternas uppdrag (BYGGKORNING steg 6–8), ett kapitel i taget (BESLUT 2026-11-06).
     kapitel = lista med kapitel att bygga; None = nästa kapitel som inte är byggt.
     - A: bokens uppgifter i kapitlen
@@ -795,8 +851,11 @@ def grupper(arbete, metod='bild', max_uppgifter=40, max_tentor=4, kapitel=None, 
     Tentorna granskas inte (BESLUT 2026-11-07; före: granskare C för tentorna, nivå B).
     Det som redan har resultat hoppas över. Kör igen när B är klart, så kommer E med.
     avsnitt = lista med avsnitt att bygga (BESLUT 2026-11-30): A och E bara för avsnitten, bladen när kapitlet
-    blir komplett. Ett kapitel som redan har byggda avsnitt byggs som sina återstående avsnitt."""
+    blir komplett. Ett kapitel som redan har byggda avsnitt byggs som sina återstående avsnitt.
+    om = gör om kapitlen (lagg_undan); bara med kapitel."""
     upp = _las(os.path.join(arbete, 'uppdrag.json'))
+    if om and kapitel:
+        lagg_undan(arbete, upp, [str(k) for k in kapitel])
     mapp = os.path.join(arbete, 'ai', 'grupper')
     os.makedirs(mapp, exist_ok=True)
     avs = (upp.get('bok') or {}).get('avsnitt') or []
@@ -1485,7 +1544,13 @@ def karna_kapitel_ut(arbete, upp, utk, ka, rutor, provtentor):
     return ka
 
 
-def fyll(arbete, kursmapp, utmapp, karta, versioner=None, kurs_id='<kurs>'):
+def fyll(arbete, *a, **k):
+    """Påfyllningen (_fyll); under ett ombygge gäller det gamla resultatet tills det nya finns (_med_gamla)."""
+    with _med_gamla(arbete):
+        return _fyll(arbete, *a, **k)
+
+
+def _fyll(arbete, kursmapp, utmapp, karta, versioner=None, kurs_id='<kurs>'):
     """Ett steg efter varje färdig AI-del (BYGGKORNING "Påfyllning"): sammanställ, skriv om bilderna,
     gör påfyllningsdokumenten och mellanresultaten, och skriv färdiga skrivningar för ArtifactData batch:
       <utmapp>/portal-batch.json      till portalens samling innehall
@@ -1650,12 +1715,12 @@ def koppling(utmapp, nu, trigger, sida, kurs, motor):
 if __name__ == '__main__':
     if sys.argv[1:2] == ['grupper'] and len(sys.argv) in (3, 4, 5):
         # grupper <arbete> [metod] [kapitel som JSON-lista, t.ex. '["1"]'; utelämnat = nästa kapitel]
-        # eller {"kapitel": [...]} / {"avsnitt": [...]} (bygge per avsnitt, BESLUT 2026-11-30)
+        # eller {"kapitel": [...]} / {"avsnitt": [...]} (bygge per avsnitt, BESLUT 2026-11-30); "om": true gör om kapitlen
         kap = json.loads(sys.argv[4]) if len(sys.argv) == 5 else None
-        avs = None
+        avs, om = None, False
         if isinstance(kap, dict):
-            kap, avs = kap.get('kapitel'), kap.get('avsnitt')
-        gr = grupper(sys.argv[2], sys.argv[3] if len(sys.argv) >= 4 else 'bild', kapitel=kap, avsnitt=avs)
+            kap, avs, om = kap.get('kapitel'), kap.get('avsnitt'), kap.get('om') is True
+        gr = grupper(sys.argv[2], sys.argv[3] if len(sys.argv) >= 4 else 'bild', kapitel=kap, avsnitt=avs, om=om)
         kapitel = json.load(open(gr[0]['fil']))['kapitel'] if gr else (kap or [])
         print(json.dumps({'kapitel': kapitel, 'avsnitt': avs or [], 'grupper': [{k: x[k] for k in ('namn', 'avsnitt', 'fil')} for x in gr]}, ensure_ascii=False))
         sys.exit(0)
