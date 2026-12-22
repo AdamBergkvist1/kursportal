@@ -390,7 +390,7 @@
   }
   function startaBygge(p) {
     var id = L.koId(p); ui.bygg = {}; ui.bygg[id] = 'startad';
-    KO = Object.assign(L.koTom(), KO || {}, { pagar: p }); sparaKO(); ljud('klar'); ritaOmBygg();
+    KO = Object.assign(L.koTom(), KO || {}, { pagar: Object.assign({}, p, { startad: new Date().toISOString() }), fel: null }); sparaKO(); ljud('klar'); ritaOmBygg();
     var ind = { sida: byggConf.sida, kurs: byggConf.kurs, del: 'grund', motor: byggConf.motor, modell_skriv: byggConf.modell || 'sonnet', kalla: 'portal' }; // kalla: spärren i körningen (kort 6.6/06 (a))
     ind[p.typ === 'kapitel' ? 'kapitel' : 'avsnitt'] = [p.nr];
     if (p.om) ind.om = true; // Försök igen på ett ombygge (BESLUT 2026-12-22)
@@ -1272,7 +1272,10 @@
     if (t.hasAttribute('data-bforsok')) { var fp = bnotis && bnotis.post; bnotis = null; ritaVsokRuta(); if (fp && mcp && byggConf) { KO = Object.assign(L.koTom(), KO || {}, { pausad: false, fel: null }); startaBygge(fp); } return; }
     if (t.hasAttribute('data-btom')) { KO = L.koTom(); sparaKO(); bnotis = null; ritaVsokRuta(); ritaOmBygg(); return; }
     if (t.hasAttribute('data-bvisa')) { var bm = bnotis && bnotis.mal; bnotis = null; ritaVsokRuta(); if (bm) location.hash = bm; return; }
-    if (t.hasAttribute('data-bstang')) { bnotis = null; ritaVsokRuta(); return; }
+    if (t.hasAttribute('data-bstang')) {
+      // ett stängt fel är läst: det kommer inte tillbaka, och när inget väntar är kön inte längre pausad (kort 6.6/09)
+      if (bnotis && bnotis.typ === 'fel' && KO && KO.fel && !KO.poster.length) { KO = forraKO = L.koTom(); sparaKO(); ritaOmBygg(); }
+      bnotis = null; ritaVsokRuta(); return; }
     if (t.hasAttribute('data-vbeslut')) {
       var vid = t.getAttribute('data-vid'), vl = t.getAttribute('data-vbeslut'); ljud('klick');
       ui.vbNyss = ui.vbNyss || {}; if (vl === 'forslag') delete ui.vbNyss[vid]; else ui.vbNyss[vid] = vl;
@@ -1344,7 +1347,8 @@
       db.doc('portal/videor').onSnapshot(function (s) { VB = (s.exists && s.data()) || {}; fyllPaNu(senasteDocs); }, function () {});
       db.doc('portal/byggko').onSnapshot(function (s) {
         if (s.metadata && s.metadata.hasPendingWrites) return;
-        var nytt = (s.exists && s.data()) || null;
+        var nytt = (s.exists && s.data()) || null, tyst = L.koTyst(nytt, Date.now());
+        if (tyst) { nytt = tyst; KO = tyst; sparaKO(); } // bygget dog, eller saknade starttid (kort 6.6/09)
         // ett fel som redan finns när sidan öppnas visas också (forraKO undefined = första läsningen)
         nyBnotis(L.byggNotis(I, BYGG, BYGG, forraKO || null, nytt));
         forraKO = nytt; KO = nytt;
@@ -1353,6 +1357,8 @@
         if (ui.bygg) Object.keys(ui.bygg).forEach(function (k) { if (ui.bygg[k] === 'startad' && !(KO && KO.pagar && L.koId(KO.pagar) === k)) delete ui.bygg[k]; });
         ritaOmBygg();
       }, function () {});
+      // tiden går: ett bygge som dött ska synas utan ny data
+      setInterval(function () { var tyst = L.koTyst(KO, Date.now()); if (tyst) { nyBnotis(L.byggNotis(I, BYGG, BYGG, KO, tyst)); forraKO = KO = tyst; sparaKO(); ritaOmBygg(); } }, 60000);
       db.doc('portal/videosok').onSnapshot(function (s) { VS = (s.exists && s.data()) || null; render(false); }, function () {});
       if (db.collection) db.collection('innehall').onSnapshot(function (snap) {
         var docs = [], st = null;

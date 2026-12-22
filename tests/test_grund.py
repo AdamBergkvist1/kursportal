@@ -739,6 +739,21 @@ class ByggkoStart(unittest.TestCase):
         fore = {'poster': [], 'pagar': a, 'pausad': False, 'fel': None}
         self.assertEqual(grund.ko_start(fore, {'kapitel': ['2']}), (fore, False), 'annat pagar skrivs aldrig över')
 
+    def test_starttiden_och_ett_dott_bygge(self):
+        # uppgiftskort 6.6/09: pagar har starttid; ett bygge äldre än 45 minuter har dött och skrivs över
+        nu, a = '2026-12-22T15:00:00Z', {'typ': 'avsnitt', 'nr': '3.1'}
+        ko = lambda post, startad: {'poster': [], 'pagar': dict(post, startad=startad), 'pausad': False, 'fel': None}
+        self.assertEqual(grund.ko_start(None, {'kapitel': ['2']}, nu=nu)[0]['pagar']['startad'], nu)
+        self.assertFalse(grund.ko_start(ko(a, '2026-12-22T14:20:00Z'), {'kapitel': ['2']}, nu=nu)[1], 'ett annat bygge, 40 minuter')
+        ny, skriv = grund.ko_start(ko(a, '2026-12-22T14:14:00Z'), {'kapitel': ['2']}, nu=nu)
+        self.assertEqual((skriv, ny['pagar']), (True, dict(self.k2, kalla='mina-kurser', startad=nu)), 'dött bygge, 46 minuter')
+        self.assertFalse(grund.ko_start(ko(self.k2, '2026-12-22T14:58:00Z'), {'kapitel': ['2']}, nu=nu)[1], 'portalen startade det nyss')
+        self.assertEqual(grund.ko_start(ko(self.k2, '2026-12-22T14:30:00Z'), {'kapitel': ['2']}, nu=nu)[0]['pagar']['startad'], nu, 'samma bygge körs igen: ny starttid')
+        self.assertFalse(grund.ko_start(ko(a, 'trasig'), {'kapitel': ['2']}, nu=nu)[1])
+        b = {'typ': 'kapitel', 'nr': '4'}
+        efter, nasta = grund.ko_efter({'poster': [b], 'pagar': self.k2}, self.k2, True, nu=nu)
+        self.assertEqual((efter['pagar'], nasta), (dict(b, startad=nu), b), 'nästa i kön får starttid')
+
     def test_posten_tas_ur_kon(self):
         k3 = {'typ': 'kapitel', 'nr': '3'}
         ko, skriv = grund.ko_start({'poster': [self.k2, k3], 'pagar': None}, {'kapitel': ['2']})
@@ -1710,7 +1725,7 @@ class Sparr(unittest.TestCase):
             ut = grund.sparr(self.status(s), ko, self.ind, self.nu)
             self.assertIsNotNone(ut, s)
             k = ut['ko']
-            self.assertEqual(k['pagar'], {'typ': 'kapitel', 'nr': '2', 'kalla': 'mina-kurser'}, 'portalen visar det som faktiskt byggs')
+            self.assertEqual(k['pagar'], {'typ': 'kapitel', 'nr': '2', 'kalla': 'mina-kurser', 'startad': '2026-12-13T14:09:00Z'}, 'portalen visar det som faktiskt byggs')
             self.assertEqual(k['poster'], [{'typ': 'kapitel', 'nr': '3'}, {'typ': 'kapitel', 'nr': '4'}], 'portalens bygge står först i kön')
             self.assertIn('kapitel 2', ut['text'])
 
@@ -1722,7 +1737,7 @@ class Sparr(unittest.TestCase):
 
     def test_avsnitt_som_pagar(self):
         ut = grund.sparr(self.status('startar', kapitel=('2.3',)), None, self.ind, self.nu)
-        self.assertEqual(ut['ko']['pagar'], {'typ': 'avsnitt', 'nr': '2.3', 'kalla': 'mina-kurser'})
+        self.assertEqual(ut['ko']['pagar'], {'typ': 'avsnitt', 'nr': '2.3', 'kalla': 'mina-kurser', 'startad': '2026-12-13T14:09:00Z'})
         self.assertEqual(ut['ko']['poster'], [{'typ': 'kapitel', 'nr': '3'}])
 
     def test_ingen_sparr(self):

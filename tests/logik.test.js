@@ -745,6 +745,20 @@ test('byggNotis: nya avsnitt, helt kapitel, fel', () => {
   assert.ok(!/\b(jag|mig)\b/i.test(JSON.stringify([n1, n2, nf])));
 });
 
+test('koTyst: ett bygge som dött fastnar inte (uppgiftskort 6.6/09)', () => {
+  const a = { typ: 'kapitel', nr: '3', om: true }, b = { typ: 'avsnitt', nr: '4.1' }, nu = Date.parse('2026-12-22T15:00:00Z'), t = (min) => new Date(nu - min * 60000).toISOString();
+  const ko = (min, poster) => ({ poster: poster || [], pagar: Object.assign({}, a, { startad: t(min) }), pausad: false, fel: null });
+  assert.strictEqual(L.koTyst(ko(44), nu), null, 'ett bygge som kan leva rörs inte');
+  assert.deepStrictEqual(L.koTyst(ko(46), nu), { poster: [], pagar: null, pausad: false, fel: a }, 'inget väntar: nya byggen går att starta direkt');
+  assert.deepStrictEqual(L.koTyst(ko(46, [b]), nu), { poster: [b], pagar: null, pausad: true, fel: a }, 'kön pausas som vid ett vanligt fel');
+  // beskedet är samma som vid ett vanligt fel, och Försök igen gör om kapitlet
+  assert.deepStrictEqual(L.byggNotis({}, null, null, ko(46), L.koTyst(ko(46), nu)), { typ: 'fel', text: 'Kapitel 3 blev inte klart.', post: a });
+  // en kö utan starttid (äldre): klockan börjar nu
+  assert.deepStrictEqual(L.koTyst({ poster: [], pagar: a, pausad: false, fel: null }, nu).pagar, Object.assign({}, a, { startad: new Date(nu).toISOString() }));
+  assert.strictEqual(L.koTyst({ poster: [b], pagar: null }, nu), null);
+  assert.strictEqual(L.koTyst(null, nu), null);
+});
+
 test('koAutoStart: portalen startar nästa när inget pågår och kön inte är pausad (reserv, BESLUT 2026-11-30)', () => {
   const a = { typ: 'avsnitt', nr: '2.2' }, b = { typ: 'avsnitt', nr: '2.3' };
   assert.deepStrictEqual(L.koAutoStart({ poster: [a, b], pagar: null, pausad: false, fel: null }), a);

@@ -679,9 +679,13 @@ def nasta_kapitel(upp, arbete=None):
     return None
 
 
-def ko_efter(ko, klar_post, lyckades, fler=None):
+KO_TYST_MIN = 45  # ett bygge som pågått längre räknas som dött (uppgiftskort 6.6/09); samma som TYST_MIN i sida/logik.js
+
+
+def ko_efter(ko, klar_post, lyckades, fler=None, nu=None):
     """Kön (portal/byggko) när körningen är klar: lyckat = starta nästa, fel = pausa (BESLUT 2026-11-30).
     fler = poster som lagts i kö i Mina kurser (byggko/<kurs>), läggs sist utan dubbletter.
+    nu (ISO) skrivs som startad på nästa bygge.
     Ger (ny kö, posten att starta eller None)."""
     k = {'poster': list((ko or {}).get('poster') or []), 'pagar': (ko or {}).get('pagar'),
          'pausad': bool((ko or {}).get('pausad')), 'fel': (ko or {}).get('fel')}
@@ -698,23 +702,43 @@ def ko_efter(ko, klar_post, lyckades, fler=None):
     if k['pagar'] or k['pausad'] or not k['poster']:
         return k, None
     nasta = k['poster'].pop(0)
-    k['pagar'] = nasta
+    k['pagar'] = dict(nasta, startad=nu) if nu else nasta
     return k, nasta
 
 
-def ko_start(ko, indata):
+def _nu():
+    from datetime import datetime, timezone
+    return datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def _minuter(fran, till):
+    """Minuterna mellan två ISO-tider, eller None när någon saknas eller inte går att läsa."""
+    from datetime import datetime
+    try:
+        return (datetime.fromisoformat(str(till).replace('Z', '+00:00')) - datetime.fromisoformat(str(fran).replace('Z', '+00:00'))).total_seconds() / 60
+    except (TypeError, ValueError):
+        return None
+
+
+def ko_start(ko, indata, nu=None):
     """Kön (portal/byggko) när körningen börjar (efter steg 2, uppgiftskort 6.6/01, BESLUT 2026-12-01): ett bygge
     som startats från Mina kurser skrivs som pagar, så att portalen visar "Bygger …" i stället för "Bygg … nu".
-    Skriver aldrig över ett pagar som redan finns (portalen startade bygget själv). Tar bort samma post ur poster.
+    Skriver aldrig över ett färskt pagar (portalen startade bygget själv). Är det äldre än KO_TYST_MIN har det bygget
+    dött och skrivs över, och samma bygge som körs igen får ny starttid (kort 6.6/09). Tar bort samma post ur poster.
     Ger (ny kö, skriv): skriv = False betyder att inget ska skickas."""
     post = indata_post(indata)
     k = {'poster': list((ko or {}).get('poster') or []), 'pagar': (ko or {}).get('pagar'),
          'pausad': bool((ko or {}).get('pausad')), 'fel': (ko or {}).get('fel')}
-    if post is None or k['pagar']:
+    if post is None:
         return ko, False
     nyckel = (post['typ'], post['nr'])
+    if k['pagar']:
+        alder = _minuter(k['pagar'].get('startad'), nu)
+        samma = (k['pagar'].get('typ'), str(k['pagar'].get('nr'))) == nyckel
+        if alder is None or alder <= (10 if samma else KO_TYST_MIN):
+            return ko, False
     k['poster'] = [p for p in k['poster'] if (p.get('typ'), str(p.get('nr'))) != nyckel]
-    k['pagar'] = dict(post, kalla='mina-kurser')
+    k['pagar'] = dict(post, kalla='mina-kurser', **({'startad': nu} if nu else {}))
     return k, True
 
 
@@ -742,16 +766,15 @@ def sparr(status, ko, indata, nu):
     senast = status.get('uppdaterad') or status.get('startad')
     if grans is None or not senast:
         return None
-    from datetime import datetime
-    tid = lambda t: datetime.fromisoformat(str(t).replace('Z', '+00:00'))
-    if (tid(nu) - tid(senast)).total_seconds() > grans * 60:
+    alder = _minuter(senast, nu)
+    if alder is None or alder > grans:
         return None
     egen = indata_post(indata)
     k = {'poster': list((ko or {}).get('poster') or []), 'pagar': None,
          'pausad': bool((ko or {}).get('pausad')), 'fel': (ko or {}).get('fel')}
     kap = [str(x) for x in status.get('kapitel') or []]
     if kap:
-        k['pagar'] = {'typ': 'avsnitt' if '.' in kap[0] else 'kapitel', 'nr': kap[0], 'kalla': 'mina-kurser'}
+        k['pagar'] = {'typ': 'avsnitt' if '.' in kap[0] else 'kapitel', 'nr': kap[0], 'kalla': 'mina-kurser', 'startad': status.get('startad') or senast}
     nycklar = lambda p: (p.get('typ'), str(p.get('nr')))
     upptagna = {nycklar(k['pagar'])} if k['pagar'] else set()
     k['poster'] = [p for p in k['poster'] if nycklar(p) not in upptagna | ({nycklar(egen)} if egen else set())]
@@ -1728,7 +1751,7 @@ if __name__ == '__main__':
         # ko-efter <kö som JSON, eller null> <indata som JSON> <ok|fel> [<Mina kursers köposter som JSON>]:
         # kön efter körningen och vad som startas härnäst
         ko, nasta = ko_efter(json.loads(sys.argv[2]), indata_post(json.loads(sys.argv[3])), sys.argv[4] == 'ok',
-                             fler=json.loads(sys.argv[5]) if len(sys.argv) == 6 else None)
+                             fler=json.loads(sys.argv[5]) if len(sys.argv) == 6 else None, nu=_nu())
         print(json.dumps({'ko': ko, 'starta': nasta, 'ko_portal': ko_portal(ko)}, ensure_ascii=False))
         sys.exit(0)
     if sys.argv[1:2] == ['sparr'] and len(sys.argv) == 6:
@@ -1741,7 +1764,7 @@ if __name__ == '__main__':
         sys.exit(0)
     if sys.argv[1:2] == ['ko-start'] and len(sys.argv) == 4:
         # ko-start <kö som JSON, eller null> <indata som JSON>: pagar för ett bygge från Mina kurser (BYGGKORNING steg 2)
-        ko, skriv = ko_start(json.loads(sys.argv[2]), json.loads(sys.argv[3]))
+        ko, skriv = ko_start(json.loads(sys.argv[2]), json.loads(sys.argv[3]), nu=_nu())
         print(json.dumps({'ko': ko, 'skriv': skriv}, ensure_ascii=False))
         sys.exit(0)
     if sys.argv[1:2] == ['fyll'] and len(sys.argv) in (7, 8):

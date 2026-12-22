@@ -29,6 +29,9 @@ execFileSync('python3', [path.join(ROT, 'bygg', 'bygg.py'), KM, UT], { stdio: 'i
 // låtsad window.claude (hjalp.js) med svaret 'Svar.'
 const LATSAS = latsas();
 
+// pågår just avsnittet, med en färsk starttid (kort 6.6/09)
+const pagarNu = (ko, nr) => ko.pagar && ko.pagar.typ === 'avsnitt' && ko.pagar.nr === nr && Math.abs(Date.now() - Date.parse(ko.pagar.startad)) < 60000;
+
 (async () => {
   const { server, bas } = startaServer(UT, LATSAS);
   const browser = await chromium.launch();
@@ -97,7 +100,7 @@ const LATSAS = latsas();
   await page.click('[data-bygg="a2.2"]'); await page.waitForTimeout(150);
   let ban = await page.evaluate(() => window.__anrop[window.__anrop.length - 1]), bpl = JSON.parse(ban.input.text);
   kolla((await page.evaluate(() => window.__anrop.length)) === n0 + 1 && JSON.stringify(bpl.avsnitt) === '["2.2"]' && bpl.kapitel === undefined, 'fire_trigger med avsnitt 2.2');
-  kolla(JSON.stringify((await ko()).pagar) === JSON.stringify({ typ: 'avsnitt', nr: '2.2' }), 'kön: pågår avsnitt 2.2');
+  kolla(pagarNu(await ko(), '2.2'), 'kön: pågår avsnitt 2.2');
   kolla(/Bygger avsnitt 2\.2\./.test(await page.innerText('#byggrad')), 'raden: Bygger avsnitt 2.2.');
   await gaTill('#kap-2');
   let m = await page.innerText('#main');
@@ -129,7 +132,7 @@ const LATSAS = latsas();
   n0 = await page.evaluate(() => window.__anrop.length);
   await satt('portal/byggko', { poster: [{ typ: 'avsnitt', nr: '2.3' }], pagar: null, pausad: false, fel: null }); await page.waitForTimeout(200);
   ban = await page.evaluate(() => window.__anrop[window.__anrop.length - 1]); bpl = JSON.parse(ban.input.text);
-  kolla((await page.evaluate(() => window.__anrop.length)) === n0 + 1 && JSON.stringify(bpl.avsnitt) === '["2.3"]' && JSON.stringify((await ko()).pagar) === JSON.stringify({ typ: 'avsnitt', nr: '2.3' }) && (await ko()).poster.length === 0, 'portalen startar nästa i kön själv när inget pågår');
+  kolla((await page.evaluate(() => window.__anrop.length)) === n0 + 1 && JSON.stringify(bpl.avsnitt) === '["2.3"]' && pagarNu(await ko(), '2.3') && (await ko()).poster.length === 0, 'portalen startar nästa i kön själv när inget pågår');
   // det sista avsnittet gör kapitlet komplett: notisen säger kapitlet (kort 6.6/06 (d))
   // stäng förra notisen före varje steg, så att den nya syns ensam (bild 1280 px med SKARMBILD_NOTIS=<fil>)
   await page.click('[data-bstang]').catch(() => {});
@@ -207,6 +210,16 @@ const LATSAS = latsas();
   kolla(/Kapitel 1 är ombyggt\./.test(await page.innerText('.bnotis.klar')), 'ombygge: beskedet när det är klart');
   await page.click('.bnotis [data-bstang]');
 
+  // Ett bygge som dött (kort 6.6/09): raden försvinner, beskedet säger att det inte blev klart, och stängt är läst
+  const sedan = (min) => new Date(Date.now() - min * 60000).toISOString(), kon = () => page.evaluate(() => window.__lager['portal/byggko']);
+  await satt('portal/byggko', { poster: [], pagar: { typ: 'kapitel', nr: '1', om: true, startad: sedan(20) }, pausad: false, fel: null }); await page.waitForTimeout(150);
+  kolla(await synlig('#byggrad') && await page.$('.bnotis') === null, 'dött bygge: efter 20 minuter pågår det fortfarande');
+  await satt('portal/byggko', { poster: [], pagar: { typ: 'kapitel', nr: '1', om: true, startad: sedan(50) }, pausad: false, fel: null }); await page.waitForTimeout(200);
+  const dod = await kon();
+  kolla(!(await synlig('#byggrad')) && /Kapitel 1 blev inte klart\./.test(await page.innerText('.bnotis.fel')) && /Försök igen/.test(await page.innerText('.bnotis.fel')) && dod.pagar === null && dod.fel.om === true, 'dött bygge: efter 50 minuter försvinner raden och beskedet har Försök igen');
+  await page.click('.bnotis [data-bstang]'); await page.waitForTimeout(150);
+  await page.reload(); await page.waitForTimeout(500);
+  kolla((await kon()).fel === null && await page.$('.bnotis') === null && !(await synlig('#byggrad')), 'stängt besked kommer inte tillbaka när sidan öppnas igen');
 
   // Videoförslag under Titta (6.3). Bygget är klart här, så sökknappen får synas.
   const FV = (id, titel) => ({ id, titel, kanal: 'Kanal ' + id, avsnitt: ['2.3'], skal: 'Skäl ' + id, langd: '12:40', kalla: 'webb', foreslagen: '2026-11-25T10:00:00Z' });

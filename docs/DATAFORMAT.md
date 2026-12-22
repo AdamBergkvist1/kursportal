@@ -267,7 +267,8 @@ samlingen `innehall`, och portalen lägger dem över den inbyggda datan utan oml
   (bygge per avsnitt, BESLUT 2026-11-30; saknas när inget sådant finns). Raden överst i portalen byggs ur den
   (`logik.byggrad`) och försvinner när `klar` är `true`. Vad som är inläst: `logik.inlasta`.
 - `portal/byggko` (portalens egen samling, skrivs av portalen och körningen):
-  `{"poster": [{"typ": "avsnitt"|"kapitel", "nr"}], "pagar": post|null, "pausad": false, "fel": post|null}`.
+  `{"poster": [{"typ": "avsnitt"|"kapitel", "nr"}], "pagar": post|null, "pausad": false, "fel": post|null}`. `pagar` har också
+  `startad` (ISO): efter 45 minuter räknar portalen bygget som dött och skriver det som `fel` (`logik.koTyst`, kort 6.6/09).
   En post kan ha `"om": true`: kapitlet görs om (BESLUT 2026-12-22).
   Ett bygge i taget; körningen startar nästa när den är klar, ett fel pausar kön (BYGGKORNING steg 11).
 

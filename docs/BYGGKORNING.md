@@ -141,7 +141,7 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
   statusdokumentet har `portal` och indata har `kapitel` eller `avsnitt`: `ArtifactData` `get` `portal/byggko` i portalen, sedan
   `python3 ~/motor/bygg/grund.py ko-start '<kön som JSON, eller null>' '<indata som JSON>'`. En rad: `{"ko", "skriv"}`.
   `skriv` = `true`: skriv `portal/byggko` = `ko` (med versionen; finns dokumentet inte: `set`). Då visar portalen
-  "Bygger kapitel N" även när bygget startades från Mina kurser. `skriv` = `false` (portalen startade bygget själv):
+  "Bygger kapitel N" även när bygget startades från Mina kurser. `skriv` = `false` (portalen startade bygget själv, `pagar` är färskt):
   skicka ingenting. Går det inte: logga det och fortsätt. Steg 11 städar `pagar` som vanligt.
 - **Adams val i portalen** (kort 6.7/05), när statusdokumentet har `portal`: `ArtifactData` `get` `portal/val` i
   portalen, i samma anrop som `portal/byggko` om det görs. Finns dokumentet: spara `data` som `~/arbete/portalval.json`

@@ -358,6 +358,19 @@
   function koUpptagen(ko) { return !!(ko && (ko.pagar || ko.pausad || (ko.poster && ko.poster.length))); }
   // Reserv när körningen inte kan starta nästa själv: portalen startar första posten när inget pågår och kön inte är pausad.
   function koAutoStart(ko) { return ko && !ko.pagar && !ko.pausad && ko.poster && ko.poster.length ? ko.poster[0] : null; }
+  // Ett bygge som dött lämnar pagar kvar (uppgiftskort 6.6/09). Efter TYST_MIN minuter räknas det som ett bygge som inte
+  // blev klart: som när körningen själv säger fel, men kön pausas bara om något väntar i den. Saknas starttiden (äldre kö)
+  // börjar klockan nu. Ger kön att spara, eller null när inget ska ändras.
+  var TYST_MIN = 45; // samma som KO_TYST_MIN i bygg/grund.py; längsta uppmätta kapitelbygget är 17 minuter
+  function koTyst(ko, nu) {
+    if (!ko || !ko.pagar) return null;
+    var k = koNorm(ko), start = Date.parse(k.pagar.startad);
+    if (!start) { k.pagar = Object.assign({}, k.pagar, { startad: new Date(nu).toISOString() }); return k; }
+    if (nu - start <= TYST_MIN * 60000) return null;
+    var post = Object.assign({}, k.pagar); delete post.startad;
+    k.pagar = null; k.fel = post; k.pausad = k.poster.length > 0;
+    return k;
+  }
   // Knappens läge för ett avsnitt eller kapitel: null (ingen knapp), 'bygg', 'ko' (lägg i kö), 'iko', 'pagar'.
   function knappLage(I, st, ko, p) {
     if (p.typ === 'kapitel' ? !kapitelOlast(I, st, p.nr) : !avsnittOlast(I, st, p.nr)) return null;
@@ -909,6 +922,6 @@
     sokNorm: sokNorm, sokIndex: sokIndex, sok: sok, SOKRUBRIK: SOKRUBRIK,
     uppgiftsFraga: uppgiftsFraga, avsnittsFraga: avsnittsFraga, LEDTRAD: LEDTRAD, LOSNING: LOSNING, CHATTFEL: CHATTFEL, forsokIgen: forsokIgen, samtalDok: samtalDok,
     tentaVikter: tentaVikter, metodVikter: metodVikter, karnaLista: karnaLista, nastaKapitel: nastaKapitel, inlasta: inlasta, avsnittOlast: avsnittOlast, kapitelLage: kapitelLage, kapitelOlast: kapitelOlast,
-    koTom: koTom, koId: koId, koNamn: koNamn, koLagg: koLagg, koTaBort: koTaBort, koPlats: koPlats, koUpptagen: koUpptagen, koAutoStart: koAutoStart, knappLage: knappLage, byggNotis: byggNotis, metodKapitel: metodKapitel, metodInlast: metodInlast, metodSteg: metodSteg, vanligaMisstag: vanligaMisstag, exempelStart: exempelStart, exempelKanBorjaOm: exempelKanBorjaOm, varningsLage: varningsLage, datumText: datumText, VSTEG: VSTEG, nedrakning: nedrakning, valtTentadatum: valtTentadatum, idagLokal: idagLokal };
+    koTom: koTom, koId: koId, koNamn: koNamn, koLagg: koLagg, koTaBort: koTaBort, koPlats: koPlats, koUpptagen: koUpptagen, koAutoStart: koAutoStart, koTyst: koTyst, knappLage: knappLage, byggNotis: byggNotis, metodKapitel: metodKapitel, metodInlast: metodInlast, metodSteg: metodSteg, vanligaMisstag: vanligaMisstag, exempelStart: exempelStart, exempelKanBorjaOm: exempelKanBorjaOm, varningsLage: varningsLage, datumText: datumText, VSTEG: VSTEG, nedrakning: nedrakning, valtTentadatum: valtTentadatum, idagLokal: idagLokal };
   if (typeof module !== 'undefined' && module.exports) module.exports = Logik; else root.Logik = Logik;
 })(this);
