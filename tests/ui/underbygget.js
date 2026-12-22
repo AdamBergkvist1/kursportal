@@ -211,6 +211,23 @@ const LATSAS = latsas();
   // Videoförslag under Titta (6.3). Bygget är klart här, så sökknappen får synas.
   const FV = (id, titel) => ({ id, titel, kanal: 'Kanal ' + id, avsnitt: ['2.3'], skal: 'Skäl ' + id, langd: '12:40', kalla: 'webb', foreslagen: '2026-11-25T10:00:00Z' });
   await satt('installning/bygg', { trigger: 'trig_1', sida: 'mina-kurser', kurs: 'testkurs', motor: 'https://motor.example/' });
+  // Bygg om kapitlet på kapitlets sida (kort 6.6/07, BESLUT 2026-12-22): frågan först, sedan ett bygge med om: true
+  await gaTill('#kap-1'); await page.waitForTimeout(150);
+  const antalAnrop = () => page.evaluate(() => window.__anrop.length), anropFore = await antalAnrop();
+  kolla(/Bygg om kapitlet/.test(await page.innerText('.kaprub')), 'Bygg om kapitlet står i rubrikraden när allt är inläst');
+  await page.click('[data-omkap="1"]'); await page.waitForTimeout(100);
+  kolla(/Bygg om kapitel 1\?/.test(await page.innerText('.ombekr')) && await page.evaluate(() => document.activeElement.hasAttribute('data-omnej')) && await antalAnrop() === anropFore, 'frågan visas, fokus på Avbryt, inget startat');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(100);
+  kolla(await page.$('.ombekr') === null && await page.evaluate(() => document.activeElement.hasAttribute('data-omkap')), 'Escape stänger frågan, fokus tillbaka på knappen');
+  await page.click('[data-omkap="1"]'); await gaTill('#kap-2'); await gaTill('#kap-1'); await page.waitForTimeout(100);
+  kolla(await page.$('.ombekr') === null, 'frågan är stängd när sidan öppnas igen');
+  await page.click('[data-omkap="1"]'); await page.click('[data-omja="1"]'); await page.waitForTimeout(150);
+  const omAnrop = await page.evaluate(() => JSON.parse(window.__anrop[window.__anrop.length - 1].input.text));
+  kolla(await antalAnrop() === anropFore + 1 && omAnrop.om === true && JSON.stringify(omAnrop.kapitel) === '["1"]' && omAnrop.kalla === 'portal' && omAnrop.kurs === 'testkurs', 'Bygg om startar ett bygge med om: true');
+  kolla(await page.$('[data-omkap]') === null && await page.$('.ombekr') === null && /Bygger kapitel 1\./.test(await page.innerText('#byggrad')), 'under bygget: raden överst, ingen Bygg om-knapp');
+  await satt('portal/byggko', KOTOM); await page.waitForTimeout(150);
+  kolla(await page.$('[data-omkap="1"]') !== null, 'knappen är tillbaka när bygget är klart');
+  await page.evaluate(() => { const b = document.querySelector('.bnotis [data-bstang]'); if (b) b.click(); });
   await satt('innehall/videor-kap2', { typ: 'videor', kapitel: '2', sokt: '2020-01-01T00:00:00Z', videor: [Object.assign(FV('forslag0001', 'Alfa förslag'), { bild: 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==' }), FV('forslag0002', 'Beta förslag')], tomma: [] });
   await satt('innehall/karna', { typ: 'karna', karna: { grupper: [{ rubrik: 'G', metoder: ['M9'] }], metoder: [{ id: 'M9', namn: 'Ny', avsnitt: ['2.3'], tentor: [] }], regler: [] } });
   await gaTill('#a-2.3');

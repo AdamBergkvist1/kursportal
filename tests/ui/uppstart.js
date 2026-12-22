@@ -257,31 +257,29 @@ async function storPdf() {
   await klarMed({ kapitel: [2, 2], tentor: [13, 13], blad: [0, 0], kapitel_lista: [{ nr: '1', klar: true }, { nr: '2', klar: true }] }); await vanta(300);
   bt = await page.innerText('.byggruta');
   kolla(/Alla 2 kapitel är byggda/.test(bt) && /Tentor 13 av 13/.test(await page.innerText(".byggruta .block.nu")) && await page.$('.byggruta [data-bygg]') === null && await page.$('.byggruta a[href="https://claude.ai/artifact/portal"]') !== null, 'alla klara: rubriken säger det, delarna i Nu, ingen Bygg-knapp, Öppna kursen finns kvar');
-  // Bygg om ett byggt kapitel (kort 6.6/07): märkena är knappar, ett klick visar en bekräftelse, inget startas utan den
-  const omEt = await page.$$eval('.byggruta .kapmarken button.kapmarke', (n) => n.map((x) => x.getAttribute('data-ombygg') + ':' + x.getAttribute('aria-label') + ':' + x.type));
-  kolla(JSON.stringify(omEt) === JSON.stringify(['1:Bygg om kapitel 1:button', '2:Bygg om kapitel 2:button']), 'allt byggt: märkena är knappar med etiketten Bygg om kapitel N (' + omEt + ')');
-  kolla(/Tryck på ett kapitel för att bygga om det\./.test(await page.innerText('.byggruta')), 'allt byggt: en rad säger att märkena går att trycka på');
-  const aOm = await page.evaluate(() => window.__anrop.length);
-  await page.click('[data-ombygg="1"]'); await vanta(300);
-  const gorOm = await page.innerText('.byggruta .block.gor');
-  kolla(/Bygg om kapitel 1\?/i.test(gorOm) && await page.$('.byggruta .block.gor [data-bygg="grund"][data-kapitel="1"].prim') !== null && /^Bygg om$/.test((await page.innerText('.byggruta .block.gor [data-bygg]')).trim()) && /^ca \d+ minuter\s*Claude-användning\s*framstegen ligger kvar$/.test(await page.$eval('.byggruta .block.gor .byggval > .chips', (s) => s.innerText.trim())) && await page.$('.byggruta .block.gor [data-omavbryt]') !== null && (await page.evaluate(() => window.__anrop.length)) === aOm, 'klick på märket: bekräftelsen Bygg om kapitel 1? med Bygg om, tid och Claude-användning, Avbryt bredvid, inget startat');
-  kolla(await page.$eval('[data-ombygg="1"]', (b) => b.getAttribute('aria-expanded')) === 'true' && /Alla 2 kapitel är byggda/.test(await page.innerText('.byggruta .block.nu')), 'märket är valt och Nu är oförändrat');
+  // Bygg om ett kapitel (kort 6.6/07, BESLUT 2026-12-22): en knapp fäller ut valet, inget startas förrän Bygg om kapitel N
+  kolla(await page.$('.byggruta button.kapmarke') === null && (await page.$$('.byggruta .kapmarke')).length === 2 && !/Tryck på ett kapitel/.test(bt), 'märkena visar bara läget');
+  kolla(/^Bygg om ett kapitel$/.test((await page.innerText('.byggruta .block.gor [data-omoppna]')).trim()), 'allt byggt: knappen Bygg om ett kapitel under Öppna kursen');
+  const aOm = await page.evaluate(() => window.__anrop.length), aktiv = (n) => page.evaluate((x) => document.activeElement.getAttribute(x), n), gor = '.byggruta .block.gor ';
+  await page.click('[data-omoppna]'); await vanta(300);
+  kolla(/Vilket kapitel\?/.test(await page.innerText(gor)) && (await page.$$(gor + '[data-omkap]')).length === 2 && await page.$eval(gor + '[data-bygg]', (b) => b.disabled && b.textContent) === 'Bygg om' && await aktiv('data-omkap') === '1', 'utfällt: kapitlen att välja mellan, Bygg om grå, fokus på första kapitlet');
+  await page.evaluate(({ x }) => window.__skriv('bygg/' + x, Object.assign({}, window.__lager['bygg/' + x])), { x: id1 }); await vanta(300);
+  kolla(await page.$eval(gor + '[data-bygg]', (b) => b.disabled) && await aktiv('data-omkap') === '1', 'en omritning behåller utfällningen, fokus och grå Bygg om');
+  await page.click('[data-omkap="1"]'); await vanta(300);
+  kolla(await page.$eval('[data-omkap="1"]', (b) => b.getAttribute('aria-pressed')) === 'true' && await page.$eval(gor + '[data-bygg]', (b) => !b.disabled && b.getAttribute('data-kapitel') + b.textContent) === '1Bygg om kapitel 1' && /ca \d+ minuter\s*Claude-användning\s*framstegen ligger kvar/.test(await page.innerText(gor)) && (await page.evaluate(() => window.__anrop.length)) === aOm, 'valt kapitel: Bygg om kapitel 1 med tid och Claude-användning, inget startat');
   await page.click('[data-omavbryt]'); await vanta(300);
-  kolla((await page.evaluate(() => window.__anrop.length)) === aOm && !/Bygg om/i.test(await page.innerText('.byggruta')) && /Öppna kursen/.test(await page.innerText('.byggruta .block.gor')) && await page.$('.byggruta [data-bygg]') === null, 'Avbryt: bekräftelsen stängs, inget startat, Öppna kursen tillbaka');
-  // tangentbordet: Tab från märke 1 till märke 2, Enter öppnar bekräftelsen, Escape stänger den
-  await page.focus('[data-ombygg="1"]'); await page.keyboard.press('Tab'); await vanta(50);
-  const tabb = await page.evaluate(() => { const a = document.activeElement; return a.getAttribute('data-ombygg') + ':' + getComputedStyle(a).outlineStyle; });
-  kolla(tabb === '2:solid', 'Tab når märke 2 med synlig fokusmarkering (' + tabb + ')');
-  await page.keyboard.press('Enter'); await vanta(300);
-  kolla(/Bygg om kapitel 2\?/i.test(await page.innerText('.byggruta .block.gor')) && await page.evaluate(() => document.activeElement.hasAttribute('data-omavbryt')) && (await page.evaluate(() => window.__anrop.length)) === aOm, 'Enter på märket: bekräftelsen, fokus på Avbryt, inget startat');
+  kolla((await page.evaluate(() => window.__anrop.length)) === aOm && /Öppna kursen/.test(await page.innerText(gor)) && await page.$('.byggruta [data-bygg]') === null && await page.evaluate(() => document.activeElement.hasAttribute('data-omoppna')), 'Avbryt: ihopfällt, inget startat, fokus tillbaka på knappen');
+  // tangentbordet: Enter fäller ut, Tab till kapitel 2, Escape fäller ihop
+  await page.keyboard.press('Enter'); await vanta(300); await page.keyboard.press('Tab'); await vanta(50);
+  kolla(await aktiv('data-omkap') === '2' && await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle) === 'solid', 'Tab når kapitel 2 med synlig fokusmarkering');
   await page.keyboard.press('Escape'); await vanta(300);
-  kolla(!/Bygg om/i.test(await page.innerText('.byggruta')) && await page.evaluate(() => document.activeElement.getAttribute('data-ombygg')) === '2', 'Escape stänger bekräftelsen och fokus går tillbaka till märket');
-  await page.keyboard.press('Enter'); await vanta(300);
-  await page.click('.byggruta .block.gor [data-bygg]'); await vanta(400);
+  kolla(await page.$('[data-omkap]') === null && await page.evaluate(() => document.activeElement.hasAttribute('data-omoppna')), 'Escape fäller ihop och fokus går tillbaka till knappen');
+  await page.keyboard.press('Enter'); await vanta(300); await page.click('[data-omkap="2"]'); await vanta(300);
+  await page.click(gor + '[data-bygg]'); await vanta(400);
   const aom = await page.evaluate(() => window.__anrop[window.__anrop.length - 1]), pom = aom && JSON.parse(aom.input.text), som = await page.evaluate((x) => window.__lager['bygg/' + x], id1);
   kolla((await page.evaluate(() => window.__anrop.length)) === aOm + 1 && aom.tool === 'fire_trigger' && JSON.stringify(pom.kapitel) === '["2"]' && pom.modell_skriv === 'sonnet' && pom.del === 'grund' && pom.kurs === id1 && pom.om === true && som.om === true, 'Bygg om (kapitel 2) startar bygget med om: true');
   kolla(som.status === 'startar' && JSON.stringify(som.kapitel) === '["2"]' && Object.keys(som.steg).length === 0, 'startstatusen som för Bygg kapitel N');
-  kolla(await page.$('.byggruta button.kapmarke') === null && await page.$('.byggruta [data-bygg]') === null && /Kapitel 2 startar/.test(await page.innerText('.byggruta .block.nu')), 'under bygget: inga klickbara märken, ingen startknapp');
+  kolla(await page.$('.byggruta button.kapmarke') === null && await page.$('.byggruta [data-bygg]') === null && /Kapitel 2 startar/.test(await page.innerText('.byggruta .block.nu')) && await page.$('[data-omoppna]') === null, 'under bygget: ingen startknapp och ingen Bygg om-knapp');
   await page.evaluate((x) => window.__skriv('bygg/' + x, Object.assign({}, window.__lager['bygg/' + x], { status: 'kör', uppdaterad: new Date().toISOString() })), id1); await vanta(300);
   kolla(await page.$('.byggruta button.kapmarke') === null && (await page.$$('.byggruta .kapmarke')).length === 2, 'kör: märkena syns men är inga knappar');
   const klarVideo = (delar) => page.evaluate(({ x, delar }) => window.__skriv('bygg/' + x, { status: 'klar', del: 'grund', startad: new Date().toISOString(), uppdaterad: new Date().toISOString(), ordning: ['motor'], steg: { motor: { lage: 'klar', text: '' } }, logg: [], portal: 'https://claude.ai/artifact/portal', sammanfattning: 'Grunden är byggd.', delar, videoforslag: { kapitel: '3', antal: 7 } }), { x: id1, delar });

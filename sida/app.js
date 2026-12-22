@@ -380,6 +380,7 @@
     if (skriver || /^(uppgift|tenta)$/.test(vy.vy)) { uppdateraByggrad(); return; }
     var y = window.scrollY; render(false); window.scrollTo(0, y);
   }
+  function fokusPa(sel) { var e = document.querySelector(sel); if (e) e.focus({ preventScroll: true }); }
   function sparaKO() { if (db) db.doc('portal/byggko').set(KO).catch(function () { visaFel('Kön kunde inte sparas. Försök igen om en stund.'); }); }
   // Bekräftat tryck: i kön om något pågår eller väntar, annars starta.
   function bestallBygge(p) {
@@ -407,7 +408,7 @@
   }
   function nyBnotis(n) { if (n) { bnotis = n; if (n.typ === 'klar') ljud('klar'); ritaVsokRuta(); } }
   // Pluggvyns ikoner (inline-SVG, efter godkänd skiss).
-  var PIK = { steg: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01', las: 'M3 5.5C5 4 8 4 12 6c4-2 7-2 9-.5V19c-2-1.5-5-1.5-9 .5-4-2-7-2-9-.5zM12 6v13.5',
+  var PIK = { om: 'M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6', steg: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01', las: 'M3 5.5C5 4 8 4 12 6c4-2 7-2 9-.5V19c-2-1.5-5-1.5-9 .5-4-2-7-2-9-.5zM12 6v13.5',
     titta: 'M3 5h18v14H3zM10 9v6l5-3z', ova: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4', tenta: 'M8 3h8v3H8zM6 4.5H5V21h14V4.5h-1M9 14l2 2 4-4', vikt: 'M5 20v-7M12 20V4M19 20v-11',
     kal: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5', doc: 'M6 3h9l4 4v14H6zM14 3v5h5', mal: 'M12 3a9 9 0 1 0 .01 0zM12 8a4 4 0 1 0 .01 0z', pil: 'M5 12h14M13 6l6 6-6 6',
     varn: 'M12 4L2.5 20h19zM12 10v4.5M12 17.5v.01', lamp: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9V16h7v-2.1A6 6 0 0 0 12 3z', ex: 'M4 4h16v16H4zM8 9h8M8 13h8M8 17h4', ned: 'M6 9l6 6 6-6', hog: 'M9 6l6 6-6 6', regel: 'M6 3h12v18H6zM9 7h6M9 11h.01M12 11h.01M15 11h.01M9 15h.01M12 15h.01M15 15h.01', bygg: 'M4 20h16M6 16l9-9 3 3-9 9H6z' };
@@ -561,7 +562,12 @@
   function renderKapitel() {
     var k = I.kapitel.filter(function (x) { return x.nr === vy.nr; })[0];
     if (!k) return '<div class="tom">Kapitlet finns inte.</div>';
-    var h = '<div class="brod"><a href="#start">Start</a><span>/</span><span>Kapitel ' + esc(k.nr) + '</span></div><header><h1>Kapitel ' + esc(k.nr) + ' · ' + esc(k.titel) + '</h1></header>';
+    // Bygg om kapitlet (kort 6.6/07, BESLUT 2026-12-22): bara när allt i kapitlet är inläst och inget bygge pågår eller väntar.
+    var kanOm = !!(mcp && byggConf) && !L.kapitelOlast(I, BYGG, k.nr) && !L.koUpptagen(KO), omOppen = kanOm && ui.omKap === String(k.nr);
+    var h = '<div class="brod"><a href="#start">Start</a><span>/</span><span>Kapitel ' + esc(k.nr) + '</span></div><header class="kaprub"><h1>Kapitel ' + esc(k.nr) + ' · ' + esc(k.titel) + '</h1>' +
+      (kanOm && !omOppen ? '<button type="button" class="chip" data-omkap="' + esc(k.nr) + '">' + pik('om') + 'Bygg om kapitlet</button>' : '') + '</header>';
+    if (omOppen) h += '<section class="ombekr" aria-label="Bygg om kapitlet"><span><b>Bygg om kapitel ' + esc(k.nr) + '?</b><span class="liten dampad">Tar upp till cirka 20 minuter och drar Claude-användning. Framstegen ligger kvar.</span></span>' +
+      '<span class="omknappar"><button type="button" class="knapp prim liten" data-omja="' + esc(k.nr) + '">Bygg om</button><button type="button" class="knapp sek liten" data-omnej>Avbryt</button></span></section>';
     var kl = L.kapitelLage(I, BYGG, k.nr), olast = L.inlasta(I, BYGG), karta = L.harKarta(D, k);
     if (kl.saknas.length) h += '<div class="byggknapprad" style="margin-top:0"><span class="liten dampad">' + kl.inlasta + ' av ' + kl.totalt + ' avsnitt inlästa.</span>' + byggKnapp(byggPost('kapitel', k.nr), kl.inlasta ? 'Bygg resten av kapitel ' + k.nr : 'Bygg kapitel ' + k.nr + ' nu') + '</div>';
     // Kartan som en rad per avsnitt (B1x, BESLUT 2026-12-05); utan karta bara listan.
@@ -1205,7 +1211,7 @@
     var ny = location.hash || '#start';
     if (!gickTillbaka) { bakat = L.tillbakaLagg(bakat, aktuellHash, ny); sparaBakat(); }
     gickTillbaka = false; aktuellHash = ny;
-    var nv = L.lasHash(location.hash); if (nv.vy !== 'karna' || nv.id !== vy.id) { ui.flik = 'steg'; ui.dfor = false; ui.lasAlla = false; } ui.vradOppen = false; ui.facitBild = false; ui.oppetKap = null; if (chatt.abort) chatt.abort.abort(); stangSida(); avslutaTur(); render(true); });
+    var nv = L.lasHash(location.hash); if (nv.vy !== 'karna' || nv.id !== vy.id) { ui.flik = 'steg'; ui.dfor = false; ui.lasAlla = false; } ui.vradOppen = false; ui.facitBild = false; ui.oppetKap = null; ui.omKap = null; if (chatt.abort) chatt.abort.abort(); stangSida(); avslutaTur(); render(true); });
 
   /* ---------- Händelser ---------- */
   // Utfällbara <details> glider (inte i chatten): klicket på summary fångas, open sätts i fallDetails.
@@ -1259,6 +1265,9 @@
     if (t.hasAttribute('data-allaregler')) { ljud('klick'); ui.allaRegler = !ui.allaRegler; fall('#main .rvy', function () { render(false); }, '.rovriga + .rblocken'); var ar = mainEl.querySelector('[data-allaregler]'); if (ar) ar.focus(); return; }
     if (t.hasAttribute('data-karnaordning')) { ljud('klick'); lsSkriv('kursportal-karna-ordning', t.getAttribute('data-karnaordning')); render(false); return; }
     if (t.hasAttribute('data-bygg')) { var bid = t.getAttribute('data-bygg'); ui.bygg = ui.bygg || {}; if (ui.bygg[bid] === 'bekrafta') bestallBygge(idPost(bid)); else { ui.bygg = {}; ui.bygg[bid] = 'bekrafta'; ritaOmBygg(); } return; }
+    if (t.hasAttribute('data-omkap')) { ui.omKap = t.getAttribute('data-omkap'); ritaOmBygg(); fokusPa('[data-omnej]'); return; }
+    if (t.hasAttribute('data-omnej')) { ui.omKap = null; ritaOmBygg(); fokusPa('[data-omkap]'); return; }
+    if (t.hasAttribute('data-omja')) { ui.omKap = null; if (!L.koUpptagen(KO)) startaBygge({ typ: 'kapitel', nr: t.getAttribute('data-omja'), om: true }); else ritaOmBygg(); return; }
     if (t.hasAttribute('data-byggbort')) { KO = L.koTaBort(KO, idPost(t.getAttribute('data-byggbort'))); sparaKO(); ritaOmBygg(); return; }
     if (t.hasAttribute('data-bforsok')) { var fp = bnotis && bnotis.post; bnotis = null; ritaVsokRuta(); if (fp && mcp && byggConf) { KO = Object.assign(L.koTom(), KO || {}, { pausad: false, fel: null }); startaBygge(fp); } return; }
     if (t.hasAttribute('data-btom')) { KO = L.koTom(); sparaKO(); bnotis = null; ritaVsokRuta(); ritaOmBygg(); return; }
@@ -1305,7 +1314,7 @@
   document.addEventListener('submit', function (e) { if (e.target.id === 'chattform') { e.preventDefault(); var f2 = document.getElementById('chattfalt'); skicka(f2.value); } });
   document.addEventListener('keydown', function (e) {
     if (e.target.id === 'chattfalt' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); skicka(e.target.value); return; }
-    if (e.key === 'Escape') { if (!visare.hidden) { stangSida(); return; } if (turLista.length) { avslutaTur(); return; } }
+    if (e.key === 'Escape') { if (!visare.hidden) { stangSida(); return; } if (turLista.length) { avslutaTur(); return; } if (ui.omKap) { ui.omKap = null; ritaOmBygg(); fokusPa('[data-omkap]'); return; } }
     if (turLista.length && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { if (e.key === 'ArrowLeft') { if (turIdx > 0) { turIdx--; visaSteg(); } } else if (turIdx < turLista.length - 1) { turIdx++; visaSteg(); } else avslutaTur(); return; }
     if (!visare.hidden && visadSida != null && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { var i = I.sidor.indexOf(visadSida), n = I.sidor[i + (e.key === 'ArrowRight' ? 1 : -1)]; if (n != null) oppnaSida(n); return; }
     var skrivfalt = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;

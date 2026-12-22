@@ -164,10 +164,14 @@
   // Grov uppskattning av byggtiden i minuter. Kalibreras mot verkliga byggen (BESLUT 2026-11-01).
   // Kalibrerad 2026-12-01: tentor och blad skrivs parallellt. Provkursen (5 tentor, 3 blad, videosök) tog
   // 6,5 minuter, kapitelbyggen 4–4,3; videosöket ~1,5. Före: 8 + 20 (bok) + 5/tenta + 2/blad (≈ 9 gånger för högt).
-  function uppskattning(s, foljande) {
+  // Ett kapitel till (också Bygg om) tar ungefär lika lång tid som kursens förra bygge, när det är mätt (b = bygg/<kurs>,
+  // BESLUT 2026-12-22): LA2 tog 15 minuter, formeln sa 5.
+  function uppskattning(s, foljande, b) {
     var f = (s && s.filer) || {}, utan = function (l) { return (l || []).filter(function (x) { return !LOSN_RE.test(String(x.namn).replace(/\.[a-z0-9]+$/i, '').replace(/\s*\(\d+\)$/, '')); }).length; };
     var tentor = utan(f.tentor), blad = utan(f.lektioner), video = (s && s.installningar && s.installningar.videosok) ? 1 : 0;
     var min = foljande ? 4 + video : 4 + 0.5 * tentor + 0.5 * blad + video;
+    var matt = foljande && b && b.status === 'klar' ? (Date.parse(b.uppdaterad) - Date.parse(b.startad)) / 60000 : 0;
+    if (matt > min && matt <= 90) min = matt;
     return { minuter: min, tentor: tentor, blad: blad, bok: !!(f.bok || []).length };
   }
   // Kapitlens läge ur statusdokumentets delar (grund.py innehall): {lista, klara, totalt, nasta} eller null.
@@ -216,14 +220,14 @@
   // under), det man kan göra till höger (ett block med huvudknappen och vad varje val betyder, och Kön medan bygget
   // pågår). Skiss: docs/forslag/byggruta/skiss-2.html. b = bygg/<kurs>, bl = byggLage(), ko = byggko/<kurs>,
   // o = {u: uppskattning(), nu, sett (som i byggLage), pakopplat, kanKo, kanBygga, omBygg}; pakopplat, kanKo och kanBygga är
-  // sanna om de saknas; omBygg = kapitlet vars Bygg om-bekräftelse är öppen.
+  // sanna om de saknas; omBygg = Bygg om ett kapitel är utfällt: '' innan ett kapitel är valt, annars kapitlet.
   // Ger {ton: nu|patur|klar|fel|vila, ikon, rubrik, titel, innehall, chips, mater, marken, portal, video, gor, ko}:
   //   chips/val.chips = [{text, ikon?, stil?}] (ikon: klocka|moln|gnista|spara, stil: bra);
   //   mater = {steg: [{namn, lage: klar|kor|fel|''}], nr, av, namn, text, del} eller null;
-  //   marken = [{nr, lage, om?, vald?}] eller null, lägena är CSS-klasserna klar, byggs, iko (Mina kursers kö), patur,
-  //   avbrot, ''; om = märket är knappen Bygg om (kort 6.6/07), vald = dess bekräftelse visas (o.omBygg = kapitlet);
+  //   marken = [{nr, lage}] eller null, lägena är CSS-klasserna klar, byggs, iko (Mina kursers kö), patur,
+  //   avbrot, '';
   //   portal = '' | 'prim' | 'sek' (Öppna portalen i Nu medan bygget pågår);
-  //   gor = {rubrik, val: [{vad: bygg|kurs|portal, stil, text, kapitel?, av?, avbryt?, om?, chips}]} eller null;
+  //   gor = {rubrik, omval?: [{nr, vald}] (kapitlen att välja mellan), val: [{vad: bygg|kurs|portal|omval, stil, text, kapitel?, av?, avbryt?, om?, chips}]} eller null;
   //   ko = {rader: [{typ, nr, namn, text}], lagg: {nr, stil, text, efter} eller null} eller null.
   // Knapparna, Detaljer och HTML ritar app.js.
   function byggVy(b, bl, ko, o) {
@@ -241,10 +245,7 @@
       else if (!x.klar && felLage && nr === aktiv) l = 'avbrot';
       else if (!x.klar && t && nr === t.kapitel) l = 'patur';
       else if (!x.klar && pagar && iKo.indexOf(nr) >= 0) l = 'iko';
-      var m = { nr: nr, lage: l };
-      // Bygg om (kort 6.6/07): ett byggt kapitels märke är en knapp när läget är klart och bygget går att starta.
-      if (x.klar && bl === 'klar' && pakopplat && o.kanBygga !== false) { m.om = true; if (o.omBygg != null && String(o.omBygg) === nr) m.vald = true; }
-      return m;
+      return { nr: nr, lage: l };
     }) : null;
     var kostnad = function () { return (o.u ? [{ ikon: 'klocka', text: tidText(o.u.minuter) }] : []).concat([{ ikon: 'gnista', text: 'Claude-användning' }]); };
     // Startknappen ur byggVal; grå med skälet när bygget inte är påkopplat, grå utan kursnamn.
@@ -302,14 +303,16 @@
       var val = [];
       if (portal) val.push({ vad: 'kurs', stil: 'prim', text: 'Öppna kursen' });
       if (nastaVal) val.push(bygg(nastaVal, portal ? 'sek' : 'prim', kostnad()));
+      // Bygg om ett kapitel (kort 6.6/07, BESLUT 2026-12-22): knappen fäller ut valet av kapitel, bara bland de byggda.
+      var byggda = kl && pakopplat && o.kanBygga !== false ? kl.lista.filter(function (x) { return x.klar; }).map(function (x) { return String(x.nr); }) : [];
+      if (byggda.length) val.push({ vad: 'omval', stil: 'sek', text: 'Bygg om ett kapitel', chips: [] });
       if (val.length) v.gor = { rubrik: 'Nästa steg', val: val };
-      // Bekräftelsen för märket som klickats: samma bygge som Bygg kapitel N, Avbryt bredvid.
-      var vald = (marken || []).filter(function (x) { return x.vald; })[0];
-      if (vald) {
-        var omb = bygg({ text: 'Bygg om', kapitel: [vald.nr] }, 'prim', kostnad());
-        omb.avbryt = 'Avbryt'; omb.om = true;
-        if (!omb.av) omb.chips.push({ ikon: 'spara', stil: 'bra', text: 'framstegen ligger kvar' });
-        v.gor = { rubrik: 'Bygg om kapitel ' + vald.nr + '?', val: [omb] };
+      if (byggda.length && o.omBygg != null) {
+        var vald = byggda.indexOf(String(o.omBygg)) >= 0 ? String(o.omBygg) : null;
+        var omb = bygg({ text: vald ? 'Bygg om kapitel ' + vald : 'Bygg om', kapitel: vald ? [vald] : null }, 'prim', kostnad());
+        omb.avbryt = 'Avbryt'; omb.om = true; if (!vald) omb.av = true;
+        omb.chips.push({ ikon: 'spara', stil: 'bra', text: 'framstegen ligger kvar' });
+        v.gor = { rubrik: 'Bygg om ett kapitel', omval: byggda.map(function (nr) { return { nr: nr, vald: nr === vald }; }), val: [omb] };
       }
     } else if (felLage) {
       v.ton = 'fel'; v.ikon = bl === 'tyst' ? '?' : '!';
