@@ -58,8 +58,9 @@ en riktig webbläsare, ett test som lägger in fientligt innehåll i varje fält
 
 Det kräver Claude Pro eller högre. Öppna [claude.ai/code](https://claude.ai/code) och klistra in:
 
-> Installera Kursportal i mitt Claude-konto. Koden finns på https://github.com/AdamBergkvist1/kursportal. Följ
-> INSTALLERA.md.
+> Installera Kursportal i mitt Claude-konto. Hämta https://github.com/AdamBergkvist1/kursportal och följ INSTALLERA.md.
+> Skapa de två privata sidorna och den schemalagda uppgiften som beskrivs där. Uppgiften ska bara starta när jag själv
+> trycker på Bygg. Dela inget med någon.
 
 Claude sätter då upp privata sidor i det egna kontot enligt [INSTALLERA.md](INSTALLERA.md). Det här är nytt, och hela
 vägen är inte provad på någon annans konto än. Byggen drar av den egna Claude-användningen, så börja med tre eller fyra

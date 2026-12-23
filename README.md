@@ -58,8 +58,9 @@ real browser, a test that injects hostile content into every field, and the scor
 
 You need Claude Pro or higher. Open [claude.ai/code](https://claude.ai/code) and paste:
 
-> Installera Kursportal i mitt Claude-konto. Koden finns på https://github.com/AdamBergkvist1/kursportal. Följ
-> INSTALLERA.md.
+> Installera Kursportal i mitt Claude-konto. Hämta https://github.com/AdamBergkvist1/kursportal och följ INSTALLERA.md.
+> Skapa de två privata sidorna och den schemalagda uppgiften som beskrivs där. Uppgiften ska bara starta när jag själv
+> trycker på Bygg. Dela inget med någon.
 
 Claude then sets up private pages in your own account by following [INSTALLERA.md](INSTALLERA.md) (in Swedish). This is
 new, and the whole path has not been tried on someone else's account yet. Builds use your Claude allowance, so start
