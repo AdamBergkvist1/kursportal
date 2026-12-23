@@ -1,0 +1,72 @@
+# Kursportal
+
+[English](README.md) · [Så fungerar det](docs/ARCHITECTURE.md) (engelska) · [Utveckling](docs/DEVELOPMENT.md) (engelska)
+
+**Kursportal gör om en mattekurs till en studiesida.** Man laddar upp kursboken, gamla tentor och övningsblad.
+Kursportal tar reda på vilka metoder tentorna faktiskt testar och bygger en portal där man kan öva på dem.
+
+![En kort visning av Kursportal: från uppladdade filer till färdig studieportal](docs/media/kort-en.gif)
+
+*Kursen är påhittad, bygget är snabbspolat och chattsvaret är ett skrivet exempel.
+[Se hela videon (51 s)](docs/media/kursportal-sv.mp4).*
+
+Jag byggde den för att jag behövde den: den började som en studiesida för min egen kurs i linjär algebra, och jag
+använder den i kurserna jag läser nu.
+
+## Vad den gör
+
+| | |
+|---|---|
+| ![En metodsida med 3D-figur](docs/media/metod.png) | **Plugga på det tentorna testar.** Gamla tentor kokas ner till en kort lista med metoder, ordnade efter hur ofta och hur nyligen de kommit. Varje metod har steg, vanliga misstag, ett genomräknat exempel och en figur. |
+| ![En tentauppgift med chatten bredvid](docs/media/tentauppgift.png) | **Öva på originalet.** Varje uppgift visas på sin egen sida ur tentan eller boken. Chatten kan ge en ledtråd utan att avslöja svaret, och uppgifter som lösts med hjälp märks så att man kan göra om dem. |
+| ![Kurslistan](docs/media/mina-kurser.png) | **Börja med en hög filer.** Släpp allt på ett ställe och bygg ett kapitel i taget, när man kommer dit. |
+
+## Så fungerar det
+
+```mermaid
+flowchart LR
+  A[Uppladdning<br>bok, tentor, blad] --> B[Pythonskript<br>delar, hittar, förbereder]
+  B --> C[AI-modeller<br>skriver av och förklarar]
+  C --> D[Pythonskript<br>kontrollerar och räknar om]
+  D --> E[Studieportal<br>fast kod + kursdata]
+```
+
+- **AI:n skriver innehåll, aldrig kod.** Alla portaler kör samma testade JavaScript. Ett bygge tar bara fram JSON i ett
+  [dokumenterat format](docs/DATAFORMAT.md).
+- **Det modellen skriver kontrolleras.** Skript kontrollerar strukturen, SymPy räknar om svaren i exemplen och en andra
+  modell granskar tentametoderna.
+- **Byggena mäts.** En genererad testkurs med känt facit rättar varje bygge. Hela körningen den
+  1 december 2026 fick 176 av 176 kontroller rätt.
+
+Valen bakom, och vad som gick fel på vägen, står i [Så fungerar det](docs/ARCHITECTURE.md).
+
+**Byggt med:** vanlig JavaScript, Python, KaTeX, SymPy, Poppler och Playwright. Den ligger som Claude-artefakter, och
+Claude-modeller sköter avskrivningen och chatten.
+
+## Byggt med AI, med flit
+
+Claude har skrivit nästan all kod, och det syns i commit-historiken. Min del är att bestämma vad som ska byggas och
+varför, välja mellan prototyper, granska ändringar innan de publiceras och använda resultatet när jag pluggar.
+
+Det fungerar bara om felen fångas, så en stor del av projektet är kontroller: enhetstester, klicktester av alla vyer i
+en riktig webbläsare, ett test som lägger in fientligt innehåll i varje fält, och den rättade testkursen.
+
+## Prova på den egna datorn
+
+Det här bygger den påhittade kurs som testerna använder. Det enda som behövs är Python 3, inte ens ett konto.
+
+```sh
+python3 bygg/bygg.py tests/fixtur/kurs dist
+python3 -m http.server -d dist 8000   # öppna http://localhost:8000
+```
+
+Framsteg sparas inte och chatten är avstängd när den körs så här. Testerna beskrivs i
+[Utveckling](docs/DEVELOPMENT.md).
+
+## Läget
+
+Den fungerar, och jag använder den i mina egna kurser. För att bygga en kurs krävs ett betalt Claude-abonnemang, och
+installationen på någon annans konto är inte provad än.
+
+Inget kursmaterial ingår. Kursböcker och tentor tillhör dem som skrivit dem, så allt i det här repot är påhittat för
+testerna och demon.

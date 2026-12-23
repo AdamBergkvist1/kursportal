@@ -1,0 +1,55 @@
+name: Tests
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  unit:
+    name: Scripts and logic
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Install PDF tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends poppler-utils texlive-latex-base texlive-latex-recommended texlive-latex-extra texlive-fonts-recommended texlive-lang-european cm-super-minimal
+      - run: pip install -r requirements.txt pytest
+      - run: npm ci
+      - name: Generate the test book
+        working-directory: tests/fixtur/bok
+        run: |
+          pdflatex -interaction=nonstopmode testbok.tex > /dev/null
+          pdflatex -interaction=nonstopmode testbok.tex > /dev/null
+      - run: python -m pytest -q tests
+      - run: node --test tests/*.test.js
+  browser:
+    name: Browser tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: pip install -r requirements.txt
+      - run: npm ci
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - name: Build the test pages
+        run: |
+          python bygg/bygg.py tests/fixtur/kurs dist
+          python tests/varianter.py dist-varianter
+          python bygg/bygg_uppstart.py dist-uppstart
+      - run: node tests/ui/klicktest.js dist
+      - run: node tests/ui/rullning.js dist
+      - run: node tests/ui/underbygget.js
+      - run: node tests/ui/varianter.js dist-varianter
+      - run: node tests/ui/uppstart.js dist-uppstart
+      - run: node tests/ui/smuggel.js portal dist
+      - run: node tests/ui/smuggel.js uppstart dist-uppstart

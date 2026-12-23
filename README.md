@@ -1,49 +1,72 @@
-# Kursportal-mall
+# Kursportal
 
-Bygger en kursportal ur en kurs material: gamla tentor, kursbok eller kompendium, videor,
-kursplan och schema. Portalen kokar ner kursen till det viktigaste och hjälper en att lägga upp
-plugget. Första versionen är gjord för mattekurser.
+[Svenska](README.sv.md) · [How it works](docs/ARCHITECTURE.md) · [Development](docs/DEVELOPMENT.md)
 
-Portalen är en Claude-artefakt. En uppstartssida ("Mina kurser") samlar materialet på en sida
-(Ny kurs), och bygget körs i molnet en del i taget.
+**Kursportal turns a university maths course into a study site.** You upload the textbook, old exams and problem
+sheets. It works out which methods the exams actually test and builds a portal where you can practise them.
 
-## Läget
+![A short tour of Kursportal: from uploaded files to a finished study portal](docs/media/kort-en.gif)
 
-Under uppbyggnad. Se `docs/PLAN.md` för vad som är klart och `docs/BESLUT.md` för varför.
+*The course is made up, the build is sped up and the chat reply is a written example. The interface is in Swedish.
+[Watch the full video (51 s)](docs/media/kursportal-en.mp4).*
 
-## Innehåll
+I built it because I needed it: it started as a study site for my own linear algebra course, and I use it for the
+courses I take now.
 
-| Mapp | Vad |
+## What it does
+
+| | |
 |---|---|
-| `docs/` | Beslut, byggplan och dataformat |
-| `bygg/` | `validera.py` (kontroll av dataformatet), `bygg.py` (bygger sidan), `bygg_uppstart.py` (bygger Mina kurser), `motor.py` (motorns filer), `grund.py`, `bok.py`, `bilder.py`, `filer.py`, `tentapos.py` och `videor.py` (byggkörningens steg, `docs/BYGGKORNING.md`) |
-| `sida/` | Portalens sida: `mall.html`, `app.js`, `logik.js`, `matte.js`, `figur3d.js`. `vendor/katex` är KaTeX 0.16.47 (MIT), `vendor/typsnitt` är Source Serif 4, Public Sans och IBM Plex Mono (OFL) |
-| `uppstart/` | Mina kurser och Ny kurs: `sida.html`, `app.js`, `logik.js`, `pdfstruktur.js` |
-| `verktyg/` | Ombygge av en portal utan körning: `ombygg.py`, `jamfor-vyer.js` |
-| `tests/` | Tester och en påhittad testkurs i `tests/fixtur/kurs` |
+| ![A method page with a 3D figure](docs/media/metod.png) | **Study what the exams test.** Old exams are boiled down to a short list of methods, ranked by how often and how recently they came up. Each method has steps, common mistakes, a worked example and a figure. |
+| ![An exam problem with the chat beside it](docs/media/tentauppgift.png) | **Practise on the original.** Each problem is shown on its own page from the exam or book. The chat can give a hint without giving away the answer, and problems solved with help are marked so you can redo them. |
+| ![The course list](docs/media/mina-kurser.png) | **Start with a pile of files.** Drop everything in one place and build one chapter at a time, when you get to it. |
 
-## Regler
+## How it works
 
-- Ingen kursdata i det här repot: inga kursböcker, tentor, sidbilder eller utdrag ur dem.
-  Det som har committats ligger kvar i historiken för alltid.
-- Kör `gitleaks` innan repot någonsin görs publikt.
+```mermaid
+flowchart LR
+  A[Upload page<br>book, exams, sheets] --> B[Python scripts<br>split, locate, prepare]
+  B --> C[AI models<br>transcribe and explain]
+  C --> D[Python scripts<br>validate and recompute]
+  D --> E[Study portal<br>fixed code + course data]
+```
 
-## Tester
+- **The AI writes content, never code.** Every portal runs the same tested JavaScript. A build only produces JSON
+  in a [documented format](docs/DATAFORMAT.md).
+- **Model output is checked.** Scripts validate the structure, SymPy recomputes the answers in worked examples, and a
+  second model reviews the exam methods.
+- **Builds are measured.** A generated test course with a known answer key scores each build. The full run on
+  1 December 2026 got 176 of 176 checks right.
 
-    pip install -r requirements.txt
-    python3 -m unittest discover -s kontroll -v      # kontrollskripten
-    python3 -m unittest tests.test_validera tests.test_bygg   # dataformatet och bygget
-    node --test tests/*.test.js                      # matte och logik
-    python3 bygg/bygg.py tests/fixtur/kurs dist      # bygg testkursen
-    node tests/ui/klicktest.js dist                  # klicktest av alla vyer (Playwright)
-    node tests/ui/rullning.js dist                   # inga rutor som rullar lodrätt i onödan, dator och telefon
-    node tests/ui/varianter.js dist-varianter        # alla vyer i 8 varianter av uppstartens val
-    npm install && python3 bygg/bygg_uppstart.py dist-uppstart && node tests/ui/uppstart.js dist-uppstart   # Mina kurser
+The design choices, and what went wrong along the way, are in [How it works](docs/ARCHITECTURE.md).
 
-## Bygga en kurs
+**Built with:** plain JavaScript, Python, KaTeX, SymPy, Poppler and Playwright. It is hosted as Claude artifacts, with
+Claude models doing the transcription and the chat.
 
-    python3 bygg/validera.py <kursmapp>
-    python3 bygg/bygg.py <kursmapp> <utmapp>
+## Built with AI, on purpose
 
-`<utmapp>/index.html` publiceras som artefakt med förmågorna `db` (status, samtal, logg) och
-`sample` (chatten).
+Claude wrote almost all of the code, and the commit history says so. My part is deciding what to build and why,
+choosing between prototypes, reviewing changes before they go live, and using the result to study.
+
+That only works if mistakes get caught, so much of the project is checks: unit tests, click tests of every view in a
+real browser, a test that injects hostile content into every field, and the scored test course.
+
+## Try it locally
+
+This builds the made-up test course that the tests use. You need Python 3 and nothing else, not even an account.
+
+```sh
+python3 bygg/bygg.py tests/fixtur/kurs dist
+python3 -m http.server -d dist 8000   # open http://localhost:8000
+```
+
+Progress is not saved and the chat is off when it runs this way. The tests are described in
+[Development](docs/DEVELOPMENT.md).
+
+## Status
+
+It works, and I use it for my own courses. Building a course needs a paid Claude plan, and setting it up on someone
+else's account has not been tested yet.
+
+No course material is included. Textbooks and exams belong to their authors, so everything in this repository is
+made up for the tests and the demo.
