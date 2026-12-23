@@ -1655,6 +1655,13 @@ def plats(utmapp, status, finns_har, kurs, sida):
     return dict(ut, portal=gammal if egen else '#p-' + kurs)
 
 
+def _ligger_har(dok):
+    """Dokumentet portaler/<kurs>, som data eller som hela läsningens svar: det gäller bara när det pekar på en fil."""
+    d = dok.get('data') if isinstance(dok, dict) else None
+    d = d.get('data') if isinstance(d, dict) else d
+    return isinstance(d, str) and bool(d)
+
+
 def rot(utmapp):
     return (_las(os.path.join(utmapp, 'plats.json'), {}) or {}).get('rot') or ''
 
@@ -1886,7 +1893,7 @@ if __name__ == '__main__':
         sys.exit(1 if r['fel'] else 0)
     if sys.argv[1:2] == ['plats'] and len(sys.argv) == 7:
         # plats <ut> <status eller null> <portaler/<kurs> eller null> <kurs> <sida>: {"url", "rot", "portal"}
-        print(json.dumps(plats(sys.argv[2], _json_arg(sys.argv[3]), bool(_json_arg(sys.argv[4])), sys.argv[5], sys.argv[6]), ensure_ascii=False))
+        print(json.dumps(plats(sys.argv[2], _json_arg(sys.argv[3]), _ligger_har(_json_arg(sys.argv[4])), sys.argv[5], sys.argv[6]), ensure_ascii=False))
         sys.exit(0)
     if sys.argv[1:2] == ['koppling'] and len(sys.argv) == 8:
         r = koppling(sys.argv[2], _las(sys.argv[3], {}) or {}, *sys.argv[4:8])

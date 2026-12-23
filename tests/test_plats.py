@@ -20,6 +20,18 @@ def test_ny_kurs_flyttad_kurs_och_gammal_portal(tmp_path):
     assert grund.rot(ut) == ''
 
 
+def test_portaler_dokumentet_maste_ha_en_fil(tmp_path):
+    """Finns inget dokument kan läsningen ge ett svar som ändå är JSON. Då ligger kursen inte här."""
+    def kor(dok):
+        p = subprocess.run([sys.executable, os.path.join(ROT, 'bygg', 'grund.py'), 'plats', str(tmp_path),
+                            json.dumps({'portal': GAMMAL}), json.dumps(dok), 'k1', MK], capture_output=True, text=True, check=True)
+        return json.loads(p.stdout)['url']
+    for dok in (None, {}, {'exists': False}, {'exists': False, 'data': None}, {'data': ''}):
+        assert kor(dok) == GAMMAL, dok
+    for dok in ({'data': 'ab12', 'uppdaterad': 'x'}, {'exists': True, 'version': 2, 'data': {'data': 'ab12'}}):
+        assert kor(dok) == MK, dok
+
+
 def test_konstigt_kurs_id_stoppas(tmp_path):
     for k in ('../k2', 'a/b', '', None):
         try:

@@ -176,6 +176,9 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
 - Hämta mellanresultaten: `ArtifactData` `list` `bygg/<kurs>/resultat` med `out_dir`. Packa upp varje
   `data` till `~/arbete/resultat/<id>.json` och bildkartan till `~/arbete/bilder.json` med ett
   skript. Notera versionerna i `~/ut/versioner.json`.
+- Hämta versionerna för det portalen redan har (ett ombygge eller ett kapitel till), när statusdokumentet har `portal`:
+  `ArtifactData` `list` `innehall` i portalen med `out_dir`, och notera dem i samma fil som `"innehall/<id>": version`.
+  Utan dem nekas första batchen till portalen. Innehållet behövs inte, bara versionerna.
 - **Status 1:** `status: "kör"`, steg `motor`, `hamta` klara, `startad`, `ko_portal: null`.
 
 ### 3. forbered
