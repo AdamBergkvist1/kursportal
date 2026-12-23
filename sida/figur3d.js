@@ -89,7 +89,13 @@
     function stoppaVick() { if (raf) { cancelAnimationFrame(raf); raf = 0; el.classList.add('vriden'); } }
     if (!opt.last) {
       cv.addEventListener('pointerdown', function (e) { drar = [e.clientX, e.clientY]; flytt = 0; cv.setPointerCapture(e.pointerId); });
-      cv.addEventListener('pointermove', function (e) { if (!drar) return; flytt += Math.abs(e.clientX - drar[0]) + Math.abs(e.clientY - drar[1]); if (flytt > 3) stoppaVick(); yaw += (e.clientX - drar[0]) * 0.01; pitch = Math.max(-1.45, Math.min(1.45, pitch + (e.clientY - drar[1]) * 0.01)); drar = [e.clientX, e.clientY]; rita(); });
+      cv.addEventListener('pointermove', function (e) {
+        if (!drar) return;
+        // Flyttas figuren i sidan under draget (vyn ritas om) tappas greppet om pekaren: ta det igen, eller släpp om knappen är uppe.
+        if (!e.buttons) { drar = null; return; }
+        if (!cv.hasPointerCapture(e.pointerId)) cv.setPointerCapture(e.pointerId);
+        flytt += Math.abs(e.clientX - drar[0]) + Math.abs(e.clientY - drar[1]); if (flytt > 3) stoppaVick(); yaw += (e.clientX - drar[0]) * 0.01; pitch = Math.max(-1.45, Math.min(1.45, pitch + (e.clientY - drar[1]) * 0.01)); drar = [e.clientX, e.clientY]; rita();
+      });
       cv.addEventListener('pointerup', function () { drar = null; });
       // Ett drag ska inte räknas som klick på det som omger figuren (figurvalet i uppstarten); ett rent klick gör det.
       cv.addEventListener('click', function (e) { if (flytt > 3) { e.stopPropagation(); e.preventDefault(); } });

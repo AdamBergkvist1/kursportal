@@ -510,19 +510,27 @@
     return h;
   }
   function karnaOrdning() { return lsLas('kursportal-karna-ordning') === 'amne' ? 'amne' : 'vikt'; }
-  function visaDetalj(o) { document.getElementById('metoddetalj').innerHTML = metodDetalj(o); monteraFigurer(); }
+  function visaDetalj(o) { var figurer = monteradeFigurer(); document.getElementById('metoddetalj').innerHTML = metodDetalj(o); monteraFigurer(figurer); }
   // Ritar om metoden som visas och sätter fokus på första knappen som finns av selektorerna (fokus går annars förlorat).
   function ritaMetod(fokus) {
     visaDetalj(I.metoder[vy.id && I.metoder[vy.id] ? vy.id : I.metodOrdning[0]]);
     var b = null; (fokus || []).some(function (sel) { return (b = document.querySelector('#metoddetalj ' + sel)); });
     if (b) b.focus({ preventScroll: true });
   }
-  function monteraFigurer() {
+  // Figurerna som visas nu, per metod: de flyttas med när samma vy ritas om, så att vridningen och ett drag inte går förlorade.
+  function monteradeFigurer() {
+    var ut = {};
+    Array.prototype.forEach.call(document.querySelectorAll('[data-f3d]'), function (el) { if (el.f3dData) ut[el.getAttribute('data-f3d')] = el; });
+    return ut;
+  }
+  function monteraFigurer(forra) {
     if (!window.Figur3D) return;
     Array.prototype.forEach.call(document.querySelectorAll('[data-f3d]'), function (el) {
       if (el.firstChild) return;
       var o = I.metoder[el.getAttribute('data-f3d')];
-      try { if (o && o.figur3d) window.Figur3D.montera(el, o.figur3d); } catch (e) { el.textContent = 'Figuren kunde inte ritas.'; }
+      var data = o && o.figur3d ? JSON.stringify(o.figur3d) : '', gammal = forra && forra[el.getAttribute('data-f3d')];
+      if (data && gammal && gammal.f3dData === data) { el.parentNode.replaceChild(gammal, el); return; }
+      try { if (data) { window.Figur3D.montera(el, o.figur3d); el.f3dData = data; } } catch (e) { el.textContent = 'Figuren kunde inte ritas.'; }
     });
   }
   // Steg (pluggvy 08, DESIGN.md 12): kortet "Gör så här" med tidslinjen (varför och fallgrop vid sitt steg), metodens
@@ -1239,11 +1247,11 @@
     var inre = '<div class="inre" id="inre">' + byggradHtml() + h + '</div>';
     // samma vy ritas om (till exempel när status sparas): öppna fällbara delar förblir öppna
     var oppnaDelar = bytte ? [] : Array.prototype.map.call(mainEl.querySelectorAll('details'), function (d) { return d.open; });
-    var aterFokus = bytte ? null : minnsFokus(mainEl);
+    var aterFokus = bytte ? null : minnsFokus(mainEl), figurer = bytte ? null : monteradeFigurer();
     mainEl.innerHTML = inre;
     var delar = mainEl.querySelectorAll('details');
     if (oppnaDelar.length === delar.length) oppnaDelar.forEach(function (o, i) { if (o) delar[i].open = true; });
-    lagBakpil(); placeraBokbilder(); monteraFigurer(); if (typeof placeraTips === 'function') placeraTips();
+    lagBakpil(); placeraBokbilder(); monteraFigurer(figurer); if (typeof placeraTips === 'function') placeraTips();
     ritaVsokRuta();
     document.title = (vy.vy === 'start' ? '' : (mainEl.querySelector('h1') ? mainEl.querySelector('h1').textContent + ' · ' : '')) + KURS.namn;
     if (SKAL) SKAL.titel(document.title);

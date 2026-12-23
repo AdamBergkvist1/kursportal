@@ -428,6 +428,18 @@ const LATSAS = latsas(CHATTSVAR);
   const fore = await pix(); const cb = await (await page.$('canvas.figur3d')).boundingBox();
   await page.mouse.move(cb.x + 80, cb.y + 80); await page.mouse.down(); await page.mouse.move(cb.x + 200, cb.y + 120, { steps: 4 }); await page.mouse.up();
   kolla(await pix() !== fore, '3D-figuren går att vrida');
+  // Statusen sparas strax efter att en vy öppnats, och då ritas den om: vridningen ligger kvar och ett drag avbryts inte.
+  const figbild = () => page.evaluate(() => document.querySelector('canvas.figur3d').toDataURL());
+  const spara = async () => { await page.evaluate(() => window.__skriv('portal/status', JSON.parse(JSON.stringify(window.__lager['portal/status'] || {})))); await page.waitForTimeout(120); };
+  const vriden = await figbild(); await spara();
+  kolla(await figbild() === vriden, '3D-figurens vridning ligger kvar när vyn ritas om');
+  const cb2 = await (await page.$('canvas.figur3d')).boundingBox();
+  await page.mouse.move(cb2.x + 80, cb2.y + 80); await page.mouse.down(); await page.mouse.move(cb2.x + 100, cb2.y + 80, { steps: 2 }); await spara();
+  const mitti = await figbild(); await page.mouse.move(cb2.x + 160, cb2.y + 80, { steps: 3 });
+  kolla(await figbild() !== mitti, 'ett pågående drag i 3D-figuren fortsätter när vyn ritas om');
+  await page.mouse.move(cb2.x + 160, cb2.y - 200); await page.mouse.up(); const slappt = await figbild();
+  await page.mouse.move(cb2.x + 60, cb2.y + 60, { steps: 3 });
+  kolla(await figbild() === slappt, '3D-figuren släpps även när musen släpps utanför den efter en omritning');
   await gaTill('#a-1.2');
   t = await aflik('rakna');
   kolla(/Börja med de här/.test(t) && /Lektion 1/.test(t) && await page.$('a.ruta[href="#u-L1.1"]') !== null, 'lektionsuppgifterna som egen grupp under Räkna');
