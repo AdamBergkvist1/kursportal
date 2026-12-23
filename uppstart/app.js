@@ -11,6 +11,7 @@
   /* ---------- Hjälpare ---------- */
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function las(h) {
+    if (h === '#villkor') return { vy: 'villkor' };
     var m = /^#k-([a-z0-9-]+)(?:\/([a-z]+))?$/.exec(String(h || ''));
     return m ? { vy: 'kurs', id: m[1], steg: m[2] && STEG.some(function (s) { return s.id === m[2]; }) ? m[2] : null } : { vy: 'lista' };
   }
@@ -93,6 +94,18 @@
   function synliga() {
     return Object.keys(kurser).filter(function (id) { return !kurser[id].borttagen || markt[id]; })
       .sort(function (a, b) { return String(kurser[b].uppdaterad || '').localeCompare(String(kurser[a].uppdaterad || '')); });
+  }
+  // Integritet och villkor (Adam 2026-12-23). Ändras vad som sparas eller skickas ska texten ändras med.
+  var VILLKOR = [
+    ['Var allt sparas', 'Kursböcker, tentor, svar och chattar sparas i ditt eget Claude-konto. Den som har gjort Kursportal kan inte se dem.'],
+    ['Vad som skickas vidare', 'Claude läser ditt material för att bygga portalen och svara i chatten. Slår du på videosök skickas sökord till YouTube. Sidan har ingen reklam och ingen spårning.'],
+    ['Ditt material', 'Ladda bara upp sådant du får använda. En färdig portal innehåller kursboken, så dela den inte.'],
+    ['AI kan ha fel', 'Innehållet och chattsvaren skrivs av AI. Kontrollera mot kursboken och facit. Portalen är till för att lära, inte för att lämna in AI:ns lösningar.'],
+    ['Ta bort', '”Ta bort kursen” raderar allt om kursen i Mina kurser. Portalen är en egen sida som du tar bort i Claude.']
+  ];
+  function renderVillkor() {
+    return '<a class="liten tillbaka" href="#">← Mina kurser</a><section class="villkor"><h1 tabindex="-1">Integritet och villkor</h1><dl>' +
+      VILLKOR.map(function (r) { return '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join('') + '</dl></section>';
   }
   function renderLista() {
     var ids = synliga();
@@ -435,9 +448,9 @@
     vy = las(location.hash);
     var fokus = document.activeElement && document.activeElement.id, pos = fokus && document.activeElement.selectionStart;
     var fknapp = fokus ? null : fokusKnapp();
-    mainEl.innerHTML = vy.vy === 'kurs' ? renderKurs() : renderLista();
+    mainEl.innerHTML = vy.vy === 'kurs' ? renderKurs() : vy.vy === 'villkor' ? renderVillkor() : renderLista() + '<p class="villkorlank"><a class="lank" href="#villkor">Integritet och villkor</a></p>';
     figurbilder();
-    document.title = vy.vy === 'kurs' && kurser[vy.id] && !kurser[vy.id].borttagen ? (kurser[vy.id].namn || 'Ny kurs') + ' · Mina kurser' : 'Mina kurser';
+    document.title = vy.vy === 'kurs' && kurser[vy.id] && !kurser[vy.id].borttagen ? (kurser[vy.id].namn || 'Ny kurs') + ' · Mina kurser' : vy.vy === 'villkor' ? 'Integritet och villkor · Mina kurser' : 'Mina kurser';
     if (bytte) {
       var k = document.getElementById('kortinre') || mainEl;
       var h1 = mainEl.querySelector('h1'); if (h1) h1.focus({ preventScroll: true });

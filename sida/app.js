@@ -976,7 +976,8 @@
     // Uppgiftschattens platshållare är lång: rutans höjd vid smal skrivrad sätts i mall.html (@container skriv). Ändras texten, kör tests/ui/rullning.js.
     h += (knappar.length ? '<div class="forslag">' + knappar.join('') + '</div>' : '') +
       '<form class="skriv" id="chattform"><label for="chattfalt" class="liten" style="position:absolute;left:-9999px">Skriv en fråga</label><textarea id="chattfalt" rows="2"' + (c.uppg ? ' class="uppg"' : '') + ' placeholder="' + (c.uppg ? 'Fråga om uppgiften, eller skriv hur du har räknat' : 'Fråga om avsnittet') + '"' + (chatt.svarar ? ' disabled' : '') + '>' + esc(chatt.utkast || '') + '</textarea>' +
-      (chatt.svarar ? '<button type="button" class="knapp sek" id="chattstopp">Stoppa</button>' : '<button type="submit" class="knapp prim">Skicka</button>') + '</form>';
+      (chatt.svarar ? '<button type="button" class="knapp sek" id="chattstopp">Stoppa</button>' : '<button type="submit" class="knapp prim">Skicka</button>') + '</form>' +
+      '<p class="ainot">Svaren skrivs av AI och kan vara fel. Kontrollera mot ' + (c.uppg ? 'facit' : 'kursboken') + '.</p>';
     el.innerHTML = h;
     var b = document.getElementById('bubblor'); if (b) b.scrollTop = b.scrollHeight;
   }

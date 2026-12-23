@@ -636,6 +636,15 @@ async function storPdf() {
   await p2.goto(bas + 'ren'); await p2.waitForTimeout(500);
   kolla(/öppen i Claude/.test(await p2.innerText('#main')), 'utan Claude: förklaring i stället för lista');
 
+  // Integritet och villkor (Adam 2026-12-23): länken i listan, sidan och vägen tillbaka
+  await p2.click('.villkorlank a'); await p2.waitForTimeout(150);
+  kolla(await p2.innerText('h1') === 'Integritet och villkor' && await p2.$$eval('.villkor dt', (n) => n.length) === 5, 'länken öppnar villkoren');
+  kolla(await p2.evaluate(() => document.activeElement.tagName) === 'H1' && /^Integritet/.test(await p2.title()), 'fokus på rubriken, egen titel');
+  await p2.setViewportSize({ width: 390, height: 800 });
+  kolla(await p2.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'villkoren ryms på 390 px');
+  await p2.click('.tillbaka'); await p2.waitForTimeout(150);
+  kolla(await p2.innerText('h1') === 'Mina kurser' && await p2.$('.villkor') === null, 'tillbaka till listan');
+
   kolla(!sidfel.length, 'inga sidfel: ' + sidfel.join(' | '));
   console.log(ok + ' ok, ' + fel + ' fel');
   await browser.close(); server.close();
