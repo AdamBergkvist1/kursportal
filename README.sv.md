@@ -5,10 +5,10 @@
 **Kursportal gör om en mattekurs till en studiesida.** Man laddar upp kursboken, gamla tentor och övningsblad.
 Kursportal tar reda på vilka metoder tentorna faktiskt testar och bygger en portal där man kan öva på dem.
 
-![En kort visning av Kursportal: från uppladdade filer till färdig studieportal](docs/media/kort-en.gif)
+![En kort visning av en studieportal: tentametoderna, en metod steg för steg, en tentauppgift och sidan med framsteg](docs/media/kort-en.gif)
 
-*Kursen är påhittad, bygget är snabbspolat och chattsvaret är ett skrivet exempel.
-[Se hela videon (51 s)](docs/media/kursportal-sv.mp4).*
+*Kursen är påhittad och chattsvaret är ett skrivet exempel.
+[Hela videon (58 s)](docs/media/kursportal-sv.mp4) visar också hur en kurs läggs in och byggs, snabbspolat.*
 
 Jag byggde den för att jag behövde den: den började som en studiesida för min egen kurs i linjär algebra, och jag
 använder den i kurserna jag läser nu.
@@ -17,9 +17,12 @@ använder den i kurserna jag läser nu.
 
 | | |
 |---|---|
-| ![En metodsida med 3D-figur](docs/media/metod.png) | **Plugga på det tentorna testar.** Gamla tentor kokas ner till en kort lista med metoder, ordnade efter hur ofta och hur nyligen de kommit. Varje metod har steg, vanliga misstag, ett genomräknat exempel och en figur. |
-| ![En tentauppgift med chatten bredvid](docs/media/tentauppgift.png) | **Öva på originalet.** Varje uppgift visas på sin egen sida ur tentan eller boken. Chatten kan ge en ledtråd utan att avslöja svaret, och uppgifter som lösts med hjälp märks så att man kan göra om dem. |
-| ![Kurslistan](docs/media/mina-kurser.png) | **Börja med en hög filer.** Släpp allt på ett ställe och bygg ett kapitel i taget, när man kommer dit. |
+| ![Listan med tentametoder, tyngst först](docs/media/karna.png) | **Plugga på det tentorna testar.** Gamla tentor kokas ner till en kort lista med metoder, ordnade efter hur ofta och hur nyligen de kommit. |
+| ![En metodsida med 3D-figur](docs/media/metod.png) | **Lär dig varje metod steg för steg.** Alla metoder har steg, vanliga misstag, ett genomräknat exempel och en figur. |
+| ![En tentauppgift med chatten bredvid](docs/media/tentauppgift.png) | **Öva på originalet.** Varje uppgift visas på sin egen sida ur tentan eller boken. Chatten kan ge en ledtråd utan att avslöja svaret. |
+| ![Startsidan med läget för varje uppgift](docs/media/start.png) | **Se vad som är kvar.** Uppgifter som lösts med hjälp märks, så att man kan göra om dem själv före tentan. |
+
+En kurs läggs in genom att släppa alla filer på ett ställe. Sedan byggs den ett kapitel i taget, när man kommer dit.
 
 ## Så fungerar det
 

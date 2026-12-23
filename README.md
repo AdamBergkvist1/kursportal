@@ -5,10 +5,10 @@
 **Kursportal turns a university maths course into a study site.** You upload the textbook, old exams and problem
 sheets. It works out which methods the exams actually test and builds a portal where you can practise them.
 
-![A short tour of Kursportal: from uploaded files to a finished study portal](docs/media/kort-en.gif)
+![A short tour of a study portal: the exam methods, one method step by step, an exam problem and the progress page](docs/media/kort-en.gif)
 
-*The course is made up, the build is sped up and the chat reply is a written example. The interface is in Swedish.
-[Watch the full video (51 s)](docs/media/kursportal-en.mp4).*
+*The course is made up and the chat reply is a written example. The interface is in Swedish.
+[The full video (58 s)](docs/media/kursportal-en.mp4) also shows how a course is added and built, sped up.*
 
 I built it because I needed it: it started as a study site for my own linear algebra course, and I use it for the
 courses I take now.
@@ -17,9 +17,12 @@ courses I take now.
 
 | | |
 |---|---|
-| ![A method page with a 3D figure](docs/media/metod.png) | **Study what the exams test.** Old exams are boiled down to a short list of methods, ranked by how often and how recently they came up. Each method has steps, common mistakes, a worked example and a figure. |
-| ![An exam problem with the chat beside it](docs/media/tentauppgift.png) | **Practise on the original.** Each problem is shown on its own page from the exam or book. The chat can give a hint without giving away the answer, and problems solved with help are marked so you can redo them. |
-| ![The course list](docs/media/mina-kurser.png) | **Start with a pile of files.** Drop everything in one place and build one chapter at a time, when you get to it. |
+| ![The list of exam methods, heaviest first](docs/media/karna.png) | **Study what the exams test.** Old exams are boiled down to a short list of methods, ranked by how often and how recently they came up. |
+| ![A method page with a 3D figure](docs/media/metod.png) | **Learn each method step by step.** Every method has steps, common mistakes, a worked example and a figure. |
+| ![An exam problem with the chat beside it](docs/media/tentauppgift.png) | **Practise on the original.** Each problem is shown on its own page from the exam or book. The chat can give a hint without giving away the answer. |
+| ![The start page with progress for each problem](docs/media/start.png) | **See what is left.** Problems solved with help are marked, so you can redo them on your own before the exam. |
+
+Setting up a course means dropping all the files in one place. It is then built one chapter at a time, when you get to it.
 
 ## How it works
 
