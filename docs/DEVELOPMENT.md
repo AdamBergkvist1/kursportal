@@ -40,7 +40,7 @@ node tests/ui/uppstart.js dist-uppstart
 node tests/ui/smuggel.js uppstart dist-uppstart
 ```
 
-GitHub Actions runs all of them on every push.
+GitHub Actions runs all of them on every push to `main`.
 
 ## Build a course page from data
 
