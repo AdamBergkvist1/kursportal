@@ -21,7 +21,7 @@ jobs:
       - name: Install PDF tools
         run: |
           sudo apt-get update -q
-          sudo apt-get install -yq --no-install-recommends poppler-utils texlive-latex-base texlive-latex-recommended texlive-latex-extra texlive-fonts-recommended lmodern cm-super-minimal
+          sudo apt-get install -yq --no-install-recommends poppler-utils texlive-latex-base texlive-latex-recommended texlive-fonts-recommended lmodern cm-super-minimal
       - run: pip install -r requirements-dev.txt
       - run: npm ci
       - name: Generate the test book
@@ -49,10 +49,10 @@ jobs:
           python bygg/bygg.py tests/fixtur/kurs dist
           python tests/varianter.py dist-varianter
           python bygg/bygg_uppstart.py dist-uppstart
-      - name: Run the browser tests, four at a time
+      - run: node tests/ui/klicktest.js dist   # alone: it checks animations and timing
+      - name: Run the other browser tests, four at a time
         run: |
           xargs -P4 -I{} sh -c 'ut=$(node tests/ui/{} 2>&1); kod=$?; printf "== %s\n%s\n" "{}" "$ut"; exit $kod' <<'TESTER'
-          klicktest.js dist
           rullning.js dist
           underbygget.js
           varianter.js dist-varianter
