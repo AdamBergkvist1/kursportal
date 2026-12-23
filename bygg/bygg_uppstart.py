@@ -1,15 +1,20 @@
 """Bygger sidan Mina kurser (uppstarten) till en fil.
 
-Körs:  python3 bygg/bygg_uppstart.py <utmapp>   ->  <utmapp>/index.html
-Publiceras som egen artefakt med capabilities db och assets.
+Körs:  python3 bygg/bygg_uppstart.py <utmapp>   ->  <utmapp>/index.html och <utmapp>/kurs.html
+kurs.html är kurssidan utan data: den visas i en ram i samma fönster (BESLUT 2026-12-23).
+Båda filerna publiceras i samma artefakt, med capabilities db, assets, sample, mcp och desktop.
 """
 import os, re, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from bygg import skript, typsnitt_css  # noqa: E402
+from bygg import sida_html, skript, typsnitt_css  # noqa: E402
 
 ROT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UPP = os.path.join(ROT, 'uppstart')
+
+# index.html får sitt skelett av Claude när den publiceras; en fil bredvid serveras som den är
+SKELETT = ('<!doctype html><html lang="sv"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
+           '<style>:root{color-scheme:light}body{margin:0}</style></head><body>%s</body></html>')
 
 
 def _las(n):
@@ -25,6 +30,8 @@ def bygg(utmapp):
     ut = os.path.join(utmapp, 'index.html')
     with open(ut, 'w', encoding='utf-8') as f:
         f.write(sida)
+    with open(os.path.join(utmapp, 'kurs.html'), 'w', encoding='utf-8') as f:
+        f.write(SKELETT % sida_html('Kurs', 'null'))
     return ut
 
 

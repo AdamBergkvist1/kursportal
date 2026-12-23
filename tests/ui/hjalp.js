@@ -81,7 +81,7 @@ function startaServer(utmapp, latsas) {
     if (u === '/' || u === '/index.html') return sida(res, skal(html, latsas));
     if (u === '/ren') return sida(res, skal(html));
     const p = path.join(utmapp, u);
-    if (p.startsWith(utmapp) && fs.existsSync(p) && fs.statSync(p).isFile()) { res.writeHead(200); res.end(fs.readFileSync(p)); return; }
+    if (p.startsWith(utmapp) && fs.existsSync(p) && fs.statSync(p).isFile()) { res.writeHead(200, /\.html$/.test(p) ? { 'content-type': 'text/html; charset=utf-8' } : {}); res.end(fs.readFileSync(p)); return; }
     res.writeHead(404); res.end();
   }).listen(0);
   return { server, bas: 'http://localhost:' + server.address().port + '/', html };
@@ -99,19 +99,24 @@ function vyer(D) {
 }
 
 // Ett låtsat appfönster (desktop.d.ts) för page.addInitScript: macOS, fönstret har titelrad tills setOptions anropas,
-// och svarar applied "now". Anropen hamnar i window.__fonster.
-function latsasDesktop(plattform = 'darwin') {
-  return '(' + function (plattform) {
+// och svarar applied "now". Anropen hamnar i window.__fonster. lov = tillåtelsen overlay (Windows).
+function latsasDesktop(plattform = 'darwin', lov = 'granted') {
+  return '(' + function (plattform, lov) {
+    var ram = { x: 100, y: 50, width: 1280, height: 860 };
     var nu = {}; window.__fonster = [];
     window.__desktop = {
       install: { state: function () { return Promise.resolve('installed'); } },
+      permissions: { state: function () { return Promise.resolve(lov); } },
       os: { platform: function () { return Promise.resolve(plattform); } },
       window: {
         getOptions: function () { window.__fonster.push('get'); return Promise.resolve({ options: nu, applied: nu }); },
         setOptions: function (o) { window.__fonster.push(JSON.stringify(o)); nu = o; return Promise.resolve({ applied: 'now', reloading: false, options: o }); },
+        hide: function () { window.__fonster.push('hide'); return Promise.resolve(); },
+        getBounds: function () { return Promise.resolve(ram); },
+        setBounds: function (b) { window.__fonster.push('bounds ' + b.width); ram = b; return Promise.resolve(); },
       },
     };
-  } + ')(' + JSON.stringify(plattform) + ');';
+  } + ')(' + JSON.stringify(plattform) + ',' + JSON.stringify(lov) + ');';
 }
 
 module.exports = { latsas, CHATTSVAR, skal, startaServer, vyer, latsasDesktop };

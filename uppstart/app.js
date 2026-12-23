@@ -5,13 +5,14 @@
   'use strict';
   var U = window.Uppstart, STEG = U.STEG;
   var mainEl = document.getElementById('main'), sparEl = document.getElementById('sparlage');
-  var db = null, assets = null, mcp = null, byggConf = null, bygg = {}, byggko = {}, byggSett = {}, lage = 'laddar', kurser = {}, vy = las(location.hash);
+  var db = null, assets = null, mcp = null, byggConf = null, bygg = {}, byggko = {}, byggSett = {}, portaler = {}, portalerLasta = false, lage = 'laddar', kurser = {}, vy = las(location.hash);
   var laddar = {}; // pågående uppladdningar per grupp: [{tmp, namn, storlek, fel?}]
 
   /* ---------- Hjälpare ---------- */
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function las(h) {
     if (h === '#villkor') return { vy: 'villkor' };
+    var pv = U.portalVag(h); if (pv) return { vy: 'portal', id: pv.id, inre: pv.inre };
     var m = /^#k-([a-z0-9-]+)(?:\/([a-z]+))?$/.exec(String(h || ''));
     return m ? { vy: 'kurs', id: m[1], steg: m[2] && STEG.some(function (s) { return s.id === m[2]; }) ? m[2] : null } : { vy: 'lista' };
   }
@@ -101,12 +102,13 @@
     ['Vad som skickas vidare', 'Claude läser ditt material för att bygga portalen och svara i chatten. Slår du på videosök skickas sökord till YouTube. Sidan har ingen reklam och ingen spårning.'],
     ['Ditt material', 'Ladda bara upp sådant du får använda. En färdig portal innehåller kursboken, så dela den inte.'],
     ['AI kan ha fel', 'Innehållet och chattsvaren skrivs av AI. Kontrollera mot kursboken och facit. Portalen är till för att lära, inte för att lämna in AI:ns lösningar.'],
-    ['Ta bort', '”Ta bort kursen” raderar allt om kursen i Mina kurser. Portalen är en egen sida som du tar bort i Claude.']
+    ['Ta bort', '”Ta bort kursen” raderar allt om kursen, också portalen. En äldre portal som är en egen sida tar du bort i Claude.']
   ];
   function renderVillkor() {
     return '<a class="liten tillbaka" href="#">← Mina kurser</a><section class="villkor"><h1 tabindex="-1">Integritet och villkor</h1><dl>' +
       VILLKOR.map(function (r) { return '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join('') + '</dl></section>';
   }
+  function utat(lank) { return lank.inne ? '' : ' target="_blank" rel="noopener"'; } // en gammal portal är en egen sida
   function renderLista() {
     var ids = synliga();
     var h = '<div class="topp"><h1 tabindex="-1">Mina kurser</h1>' + (ids.length ? '<button type="button" class="knapp prim" data-ny>+ Ny kurs</button>' : '') + '</div>';
@@ -117,11 +119,11 @@
       var k = kurser[id], namn = k.namn || 'Ny kurs';
       if (k.borttagen) return '<div class="platshallare" role="status"><p><b>' + esc(namn) + '</b> är borttagen · <button type="button" class="lank" data-angra="' + esc(id) + '">Ångra</button></p></div>';
       if (fraga === id) return '<article class="kurskort fraga" role="group" aria-label="Ta bort ' + esc(namn) + '"><h2>Ta bort ' + esc(namn) + '?</h2>' + fragInnehall(id) + '</article>';
-      var l = kursLage(k, id), s = U.sammanfattning(k), portal = U.sakerLank((bygg[id] || {}).portal);
+      var l = kursLage(k, id), s = U.sammanfattning(k), portal = U.portalLank(id, bygg[id], portaler[id]);
       return '<article class="kurskort"><div class="rad1"><div><h2>' + esc(namn) + '</h2><div class="liten svag">' + esc(k.kod || ' ') + '</div></div><span class="lagetagg ' + l[0] + '">' + l[1] + '</span></div>' +
         '<div class="prickar" aria-label="' + s.filter(function (x) { return x.lage === 'klart'; }).length + ' av ' + s.length + ' steg klara">' + s.map(function (x) { return '<i class="' + x.lage + '" title="' + esc(x.etikett) + '"></i>'; }).join('') + '</div>' +
         (k.tentadatum ? '<div class="liten dampad">Tenta ' + esc(k.tentadatum) + '</div>' : '') +
-        '<div class="knappar">' + (portal ? '<a class="knapp prim liten" href="' + esc(portal) + '" target="_blank" rel="noopener">Öppna portalen</a>' : '') +
+        '<div class="knappar">' + (portal ? '<a class="knapp prim liten" href="' + esc(portal.href) + '"' + utat(portal) + '>Öppna portalen</a>' : '') +
         '<a class="knapp ' + (portal ? 'sek' : 'prim') + ' liten" href="#k-' + esc(id) + (l[1] === 'Uppstart' ? '' : '/klart') + '">' + (l[1] === 'Uppstart' ? 'Fortsätt uppstarten' : l[0] === 'redo' && l[1] !== 'Bygger …' ? 'Visa uppstarten' : 'Visa bygget') + '</a>' +
         '<button type="button" class="mer" data-mer="' + esc(id) + '" aria-label="Fler val för ' + esc(namn) + '" aria-haspopup="menu" aria-expanded="' + (meny === id) + '">⋯</button>' +
         (meny === id ? menyHtml(id) : '') + '</div></article>';
@@ -144,7 +146,7 @@
       : '<button type="button" class="lank" data-tabort="' + esc(id) + '">Ta bort kursen</button>') + '</span>';
   }
   function fragInnehall(id) {
-    var rad = U.taBortRad(kurser[id], bygg[id]);
+    var rad = U.taBortRad(kurser[id], bygg[id], U.harPortal(portaler[id]));
     return (rad.length ? '<p class="fragtext">' + rad.map(function (x) { return x.chip ? '<span class="chip">' + esc(x.chip) + '</span>' : esc(x.text); }).join('') + '</p>' : '') +
       '<div class="knappar hoger"><button type="button" class="knapp sek liten" data-avbryt>Avbryt</button><button type="button" class="knapp farlig liten" data-bekrafta="' + esc(id) + '">Ta bort</button></div>';
   }
@@ -188,6 +190,23 @@
   // kvar och nästa laddning försöker igen.
   // Saknas delete eller collection().get() i databasen avbryts raderingen innan något tagits bort (märket ligger kvar),
   // så att mellanresultaten aldrig blir kvar utan sitt bygge. Dokument som inte finns raderas inte (omförsök).
+  // Portalen i Mina kurser: kursens del av databasen, datafilen och bilderna. Dokumentet portaler/<id> tas sist, så att
+  // ett avbrutet försök hittar filerna igen.
+  function raderaPortal(id, ta) {
+    var rot = 'portaler/' + id;
+    return db.doc(rot).get().then(function (s) {
+      if (!s.exists) return null;
+      var data = s.data().data, alla = [];
+      var hamta = data ? fetch('/_blob/' + data).then(function (r) { return r.ok ? r.text() : ''; }).catch(function () { return ''; }) : Promise.resolve('');
+      return Promise.all([hamta].concat(['innehall', 'portal', 'samtal', 'installning'].map(function (c) {
+        return db.collection(rot + '/' + c).get().then(function (q) { return q.docs.map(function (d) { alla.push(rot + '/' + c + '/' + d.id); return JSON.stringify(d.data()); }).join(' '); });
+      }))).then(function (texter) {
+        var fil = U.blobIdn(texter).concat(data || []);
+        return (assets ? Promise.all(fil.map(function (x) { return Promise.resolve().then(function () { return assets.delete(x); }).catch(function () {}); })) : Promise.resolve())
+          .then(function () { return Promise.all(alla.map(ta)); }).then(function () { return ta(rot); });
+      });
+    }).then(function () { delete portaler[id]; if (oppen && oppen.id === id) stangPortal(); });
+  }
   function radera(id) {
     if (!db) return;
     var ta = function (p) { var d = db.doc(p); if (!d.delete) throw new Error('delete saknas'); return d.delete(); };
@@ -199,6 +218,7 @@
       var samling = db.collection && db.collection('bygg/' + id + '/resultat');
       if (!samling || !samling.get || !db.doc('kurser/' + id).delete) throw new Error('radering saknas i databasen');
       return samling.get().then(function (s) { return s.docs.reduce(function (p, d) { return p.then(function () { return ta('bygg/' + id + '/resultat/' + d.id); }); }, Promise.resolve()); })
+        .then(function () { return raderaPortal(id, ta); })
         .then(function () { if (r[1].exists) return ta('bygg/' + id); })
         .then(function () { if (r[2].exists) return ta('byggko/' + id); })
         .then(function () {
@@ -294,20 +314,20 @@
   var MARKETIKETT = { klar: 'byggt', byggs: 'byggs nu', iko: 'i kö', patur: 'står på tur', avbrot: 'stannade', '': 'inte byggt' };
   function byggRuta(k) {
     var id = vy.id, b = bygg[id], bl = U.byggLage(b, Date.now(), byggSett[id]), u = U.uppskattning(k, !!(b && b.portal), b);
-    var ko = byggko[id], portal = U.sakerLank(b && b.portal);
+    var ko = byggko[id], portal = U.portalLank(id, b, portaler[id]);
     var v = U.byggVy(b, bl, ko, { u: u, nu: Date.now(), sett: byggSett[id], pakopplat: !!byggConf, kanKo: !!(mcp && byggConf), kanBygga: U.kanBygga(k), omBygg: omBygg[id] });
     if (omBygg[id] != null && !(v.gor && v.gor.omval)) delete omBygg[id]; // läget har bytts
     var marken = v.marken ? '<div class="kapmarken" aria-label="Kapitel">' + v.marken.map(function (m) {
       var inre = (m.lage === 'klar' ? '✓ ' : m.lage === 'avbrot' ? '! ' : '') + esc(m.nr), kl = 'kapmarke' + (m.lage ? ' ' + m.lage : '');
       return '<span class="' + kl + '" title="Kapitel ' + esc(m.nr) + ' ' + MARKETIKETT[m.lage] + '">' + inre + '</span>';
     }).join('') + '</div>' : '';
-    var lank = function (text, stil) { return '<a class="knapp ' + stil + '" href="' + esc(portal) + '" target="_blank" rel="noopener">' + esc(text) + bik('ut') + '</a>'; };
+    var lank = function (text, stil) { return '<a class="knapp ' + stil + '" href="' + esc(portal.href) + '"' + utat(portal) + '>' + esc(text) + (portal.inne ? '' : bik('ut')) + '</a>'; };
     // Nu: ikon och rubrik, innehållet vid första bygget, stegmätaren, chips, videolänken och Öppna portalen
     var ikon = v.ton === 'nu' ? '<i class="snurr"></i>' : v.ton === 'klar' ? '✓' : v.ton === 'fel' ? esc(v.ikon) : v.ton === 'vila' ? bik('bok') : '';
     var m = v.mater, mater = m ? '<div class="segment" role="img" aria-label="Steg ' + m.nr + ' av ' + m.av + '" style="grid-template-columns:repeat(' + m.av + ',1fr)">' + m.steg.map(function (s) { return '<i class="' + (s.lage === 'fel' ? 'stopp' : s.lage) + '" title=""' + esc(s.namn) + '"' + (s.lage === 'kor' ? ' style="--del:' + Math.round(m.del * 100) + '%"' : '') + '></i>'; }).join('') + '</div>' +
       bchips([{ text: 'Steg ' + m.nr + ' av ' + m.av, stil: 'stark' }, { text: m.namn }].concat(m.text ? [{ text: m.text }] : [])) : '';
     // .videorad har ingen egen stil; klassen är krok för proven (tests/ui/uppstart.js)
-    var video = v.video && portal ? '<span class="chips videorad"><a class="chip lankchip" href="' + esc(portal + v.video.hash) + '" target="_blank" rel="noopener">' + bik('video') + esc(v.video.text) + '</a></span>' : '';
+    var video = v.video && portal ? '<span class="chips videorad"><a class="chip lankchip" href="' + esc(U.lankTill(portal, v.video.hash)) + '"' + utat(portal) + '>' + bik('video') + esc(v.video.text) + '</a></span>' : '';
     var nu = '<div class="block nu t-' + v.ton + '" role="status">' + blockrubrik(v.ton === 'vila' ? 'pil' : 'nu', v.rubrik) +
       '<div class="lage"><span class="lageikon t-' + v.ton + '" aria-hidden="true">' + ikon + '</span><span class="titel">' + esc(v.titel) + '</span></div>' +
       (v.innehall.length ? '<div class="innehall">' + v.innehall.map(function (x, i) { return '<span>' + bik(INNEHALLIKON[i] || 'lista') + esc(x) + '</span>'; }).join('') + '</div>' : '') +
@@ -446,6 +466,7 @@
   }
   function render(bytte) {
     vy = las(location.hash);
+    if (visaPortal(bytte)) return;
     var fokus = document.activeElement && document.activeElement.id, pos = fokus && document.activeElement.selectionStart;
     var fknapp = fokus ? null : fokusKnapp();
     mainEl.innerHTML = vy.vy === 'kurs' ? renderKurs() : vy.vy === 'villkor' ? renderVillkor() : renderLista() + '<p class="villkorlank"><a class="lank" href="#villkor">Integritet och villkor</a></p>';
@@ -470,6 +491,83 @@
       var tre = el.getAttribute('data-figbild') === '3d';
       try { window.Figur3D.montera(el, EXEMPELFIGUR, { hojd: 150, skala: 0.3, vinkel: [0.6, 0.7], last: !tre, vicka: tre, tyst: true }); } catch (e) { el.remove(); }
     });
+  }
+  /* ---------- Kursen i samma fönster (BESLUT 2026-12-23) ---------- */
+  // Kursens sida kurs.html i en ram. Den får kursens data, sin del av databasen och vägen tillbaka genom window.__kurs
+  // (sida/app.js). Ramen ligger kvar gömd när man går till Mina kurser, så att kursen står där man lämnade den; den
+  // byts när en annan kurs öppnas eller när ett bygge har gjort ny data.
+  var portalEl = document.getElementById('portal'), sidaEl = document.querySelector('.sida'), oppen = null, ramlos = false;
+  function stangPortal() { if (!oppen) return; if (oppen.db) oppen.db.stang(); portalEl.textContent = ''; oppen = null; }
+  function portalClaude(o) {
+    var use = function (n) { return window.claude.use(n); };
+    return { use: function (n) {
+      if (n === 'db') return use('db').then(function (d) { if (!d) return null; o.db = U.portalDb(d, o.id); if (oppen !== o) o.db.stang(); return o.db; });
+      if (n === 'sample') return use('sample').then(U.portalSample);
+      if (n === 'mcp') return use('mcp').then(function (m) { return m ? { callTool: function (s, v, x) { return m.callTool(s, v, U.ren(x)); } } : null; });
+      return Promise.resolve(null);
+    } };
+  }
+  function fonsterKlass(el) {
+    el.classList.toggle('utan-titelrad', document.documentElement.classList.contains('utan-titelrad')); el.classList.toggle('utan-ram', ramlos);
+  }
+  // Ger true när vyn är en portal (då ritas inget annat).
+  function visaPortal(bytte) {
+    var ar = vy.vy === 'portal', p = ar && portaler[vy.id], finns = ar && U.harPortal(p) && !(kurser[vy.id] || {}).borttagen;
+    portalEl.hidden = !finns; sidaEl.inert = finns; document.documentElement.classList.toggle('iportal', finns);
+    if (!ar) return false;
+    if (!finns) {
+      if (bytte && oppen && oppen.id === vy.id) stangPortal();
+      document.title = 'Mina kurser';
+      mainEl.innerHTML = lage === 'laddar' || (lage === 'ok' && !portalerLasta) ? '<p class="dampad">Öppnar kursen …</p>'
+        : '<a class="liten tillbaka" href="#">← Mina kurser</a><div class="tom"><b>Portalen finns inte här.</b><span>Kursen kan vara borttagen eller inte byggd än.</span></div>';
+      return true;
+    }
+    if (oppen && oppen.fel && bytte) stangPortal();
+    if (oppen && oppen.id === vy.id && (oppen.data === p.data || !bytte)) {
+      if (!oppen.ram) return true;
+      document.title = oppen.titel;
+      if (bytte) { if (vy.inre) oppen.ram.contentWindow.location.hash = vy.inre; oppen.ram.focus(); }
+      return true;
+    }
+    stangPortal();
+    var o = oppen = { id: vy.id, data: p.data, inre: vy.inre, titel: (kurser[vy.id] || {}).namn || 'Kurs', ram: null, db: null };
+    document.title = o.titel;
+    portalEl.innerHTML = '<div class="sida"><p class="dampad">Öppnar kursen …</p></div>';
+    fetch('/_blob/' + o.data).then(function (r) { if (!r.ok) throw new Error('svar ' + r.status); return r.text(); }).then(function (text) {
+      if (oppen !== o) return;
+      JSON.parse(text);
+      window.__kurs = { id: o.id, data: text, claude: portalClaude(o), fonsterKlass: fonsterKlass,
+        titel: function (t) { o.titel = t; if (oppen === o && !portalEl.hidden) document.title = t; },
+        tillbaka: function (h) { location.hash = h || '#'; } };
+      var f = document.createElement('iframe'); f.title = o.titel; f.src = 'kurs.html' + o.inre;
+      o.ram = f; portalEl.textContent = ''; portalEl.appendChild(f);
+      f.addEventListener('load', function () { if (oppen === o && !portalEl.hidden) f.focus(); });
+    }).catch(function () {
+      if (oppen !== o) return;
+      o.fel = true;
+      portalEl.innerHTML = '<div class="sida"><a class="liten tillbaka" href="#">← Mina kurser</a><div class="tom"><b>Kursen kunde inte öppnas.</b><span>Kontrollera anslutningen och försök igen.</span><button type="button" class="knapp prim" data-portaligen>Försök igen</button></div></div>';
+    });
+    return true;
+  }
+
+  /* ---------- Windows-fönstret utan titelrad (BESLUT 2026-12-23) ---------- */
+  var skrivbord = null, foreStor = null, lagra = { las: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, skriv: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { /* privat läge */ } } };
+  function provaRam(klick, forsok) {
+    return U.utanRam(skrivbord, lagra, klick).then(function (l) {
+      ramlos = l === 'borta'; document.documentElement.classList.toggle('utan-ram', ramlos);
+      if (oppen && oppen.ram && oppen.ram.contentDocument) fonsterKlass(oppen.ram.contentDocument.documentElement);
+      document.getElementById('utanram').hidden = l !== 'fraga';
+      if (l === 'okand' && forsok < 3) setTimeout(function () { provaRam(false, forsok + 1); }, 3000);
+    });
+  }
+  function fonsterKnapp(vad) {
+    var w = skrivbord && skrivbord.window, s = window.screen; if (!w) return;
+    if (vad === 'min') { w.hide().catch(function () {}); return; }
+    if (vad === 'stang') { slutfor(); window.close(); setTimeout(function () { visaFel('Fönstret kunde inte stängas härifrån. Tryck Alt + F4.'); }, 1200); return; }
+    w.getBounds().then(function (b) {
+      var r = U.storaFonstret(b, { x: s.availLeft || 0, y: s.availTop || 0, width: s.availWidth, height: s.availHeight }, foreStor);
+      foreStor = r.minns; return w.setBounds(r.till);
+    }).catch(function () {});
   }
   function gaTill(steg) {
     var ny = '#k-' + vy.id + '/' + steg;
@@ -678,6 +776,9 @@
     // klick utanför menyn stänger den (utan att rita om: länken som klickades ska fungera)
     if (meny != null && !(e.target.closest && e.target.closest('.meny,[data-mer]'))) stangMeny(false);
     var t = e.target.closest('button,a'); if (!t) return;
+    if (t.hasAttribute('data-fonster')) { fonsterKnapp(t.getAttribute('data-fonster')); return; }
+    if (t.id === 'utanram') { provaRam(true, 0); return; }
+    if (t.hasAttribute('data-portaligen')) { render(true); return; }
     if (t.hasAttribute('data-mer')) { var mid = t.getAttribute('data-mer'); if (meny === mid) { stangMeny(true); return; } meny = mid; fraga = null; ljud('mjuk'); render(false); fokusera('.meny button'); return; }
     if (t.hasAttribute('data-tabort')) { var tid = t.getAttribute('data-tabort'); slutfor(); meny = null; fraga = tid; ljud('klick'); render(false); fokusera('[data-avbryt]'); return; }
     if (t.hasAttribute('data-avbryt')) { ljud('av'); stangFraga(); return; }
@@ -763,10 +864,8 @@
   render(true);
   // Utan titelrad i Claude-appen på macOS (BESLUT 2026-12-10): eget anrop, så att resten av starten inte väntar.
   if (window.claude && window.claude.use) Promise.resolve().then(function () { return window.claude.use('desktop'); })
-    .then(function (d) {
-      return U.utanTitelrad(d, { las: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, skriv: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { /* privat läge */ } } });
-    })
-    .then(function (ja) { if (ja) document.documentElement.classList.add('utan-titelrad'); }).catch(function () {});
+    .then(function (d) { skrivbord = d; provaRam(false, 0); return U.utanTitelrad(d, lagra); })
+    .then(function (ja) { if (!ja) return; document.documentElement.classList.add('utan-titelrad'); if (oppen && oppen.ram && oppen.ram.contentDocument) fonsterKlass(oppen.ram.contentDocument.documentElement); }).catch(function () {});
   (async function () {
     try {
       if (!window.claude || !window.claude.use) { lage = 'saknas'; render(false); return; }
@@ -791,6 +890,12 @@
         }
         else if (!aktiv || !/^(INPUT|TEXTAREA)$/.test(aktiv.tagName)) render(false);
       }, function () {});
+      // kurserna som ligger här (BESLUT 2026-12-23)
+      db.collection('portaler').onSnapshot(function (snap) {
+        if (snap.metadata && snap.metadata.hasPendingWrites) return;
+        portaler = {}; snap.docs.forEach(function (d) { portaler[d.id] = JSON.parse(JSON.stringify(d.data() || {})); }); portalerLasta = true;
+        var a = document.activeElement; if (!a || !/^(INPUT|TEXTAREA)$/.test(a.tagName)) render(false);
+      }, function () { portalerLasta = true; render(false); });
       // tiden går: "inget hörts på ett tag" ska synas utan ny data
       setInterval(ritaByggruta, 60000);
       var vakt = setTimeout(function () { if (lage === 'laddar') { lage = 'fel'; visaFel('Kurserna kunde inte läsas. Ladda om sidan.'); } }, 10000);

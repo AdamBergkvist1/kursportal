@@ -3,7 +3,13 @@
 (function () {
   'use strict';
   var L = window.Logik, M = window.Matte;
-  var D0 = JSON.parse(document.getElementById('kursdata').textContent), D = D0;
+  // Inuti Mina kurser (BESLUT 2026-12-23) ger det yttre fönstret kursens data, databasdel och vägen tillbaka i __kurs.
+  // En fristående portal har ingen sådan (föräldern är då Claude och går inte att läsa) och läser datan ur sidan.
+  var SKAL = null; try { SKAL = (window.parent !== window && window.parent.__kurs) || null; } catch (e) { /* fristående */ }
+  var CLAUDE = SKAL ? SKAL.claude : window.claude;
+  var D0 = JSON.parse(SKAL ? SKAL.data : document.getElementById('kursdata').textContent), D = D0;
+  if (!D0) { document.getElementById('main').innerHTML = '<div class="inre"><p>Kursen öppnas från Mina kurser.</p></div>'; return; }
+  if (SKAL) SKAL.fonsterKlass(document.documentElement);
   var VB = {}, senasteDocs = []; // portal/videor (beslut om videoförslag, sökningar) och sista listan ur innehall
   var BYGG = null; // innehall/status medan bygget pågår (null = inget bygge)
   var KO = null, forraBYGG, forraKO, bnotis = null; // portal/byggko: kön (BESLUT 2026-11-30); notisen när ett bygge är klart eller fel
@@ -195,7 +201,7 @@
         '<div class="kapnr">' + I.kapitel.map(function (k) { return '<a href="#kap-' + esc(k.nr) + '" class="' + (ak === k.nr ? 'aktiv' : '') + '" title="Kapitel ' + esc(k.nr) + ' · ' + esc(k.titel) + '">' + esc(k.nr) + '</a>'; }).join('') + '</div>';
       ritaMenyknapp(); aterFokus(); return;
     }
-    var h = (L.sakerLank(KURS.minakurser) ? '<a class="tillkurser" href="' + esc(KURS.minakurser) + '" target="_top">' + IKON.vanster + 'Mina kurser</a>' : '') +
+    var h = (SKAL || L.sakerLank(KURS.minakurser) ? '<a class="tillkurser" href="' + esc(SKAL ? '#' : KURS.minakurser) + '" target="_top">' + IKON.vanster + 'Mina kurser</a>' : '') +
       '<div class="mtopp"><a class="marke" href="#start"><svg width="26" height="26" viewBox="0 0 28 28" aria-hidden="true"><rect x="2" y="2" width="24" height="24" rx="7" fill="#2F5BD3"></rect><path d="M9 9h10M9 14h10M9 19h6" stroke="#fff" stroke-width="2.2" stroke-linecap="round"></path></svg><b>' + esc(KURS.namn) + '</b></a></div>' +
       '<a class="soknapp" data-tur="sok" href="#sok">' + IKON.sok + '<span>Sök</span><kbd>/</kbd></a>' + lankar + '<div class="nrub">Kursen</div>';
     I.kapitel.forEach(function (k) {
@@ -1201,9 +1207,10 @@
   window.addEventListener('resize', placeraTips);
 
   /* ---------- Tillbaka (Adam 2026-11-02, val 4 C) ---------- */
+  var BAKAT = 'kursportal-bakat' + (SKAL ? '-' + SKAL.id : ''); // kurserna i Mina kurser delar webbläsarens minne
   var bakat = [], aktuellHash = location.hash || '#start', gickTillbaka = false;
-  try { bakat = JSON.parse(sessionStorage.getItem('kursportal-bakat') || '[]'); } catch (e) { bakat = []; }
-  function sparaBakat() { try { sessionStorage.setItem('kursportal-bakat', JSON.stringify(bakat)); } catch (e) { /* inget */ } }
+  try { bakat = JSON.parse(sessionStorage.getItem(BAKAT) || '[]'); } catch (e) { bakat = []; }
+  function sparaBakat() { try { sessionStorage.setItem(BAKAT, JSON.stringify(bakat)); } catch (e) { /* inget */ } }
   function gaTillbaka() { if (!bakat.length) return; var mal = bakat[bakat.length - 1]; bakat = bakat.slice(0, -1); sparaBakat(); gickTillbaka = true; location.hash = mal; }
   function lagBakpil() {
     var inre = document.getElementById('inre'); if (!inre) return;
@@ -1239,6 +1246,7 @@
     lagBakpil(); placeraBokbilder(); monteraFigurer(); if (typeof placeraTips === 'function') placeraTips();
     ritaVsokRuta();
     document.title = (vy.vy === 'start' ? '' : (mainEl.querySelector('h1') ? mainEl.querySelector('h1').textContent + ' · ' : '')) + KURS.namn;
+    if (SKAL) SKAL.titel(document.title);
     startaChatt();
     if (aterFokus) aterFokus();
     if (bytte) {
@@ -1269,6 +1277,7 @@
   });
   document.addEventListener('click', function (e) {
     var t = e.target.closest('button,a'); if (!t) return;
+    if (SKAL && t.target === '_top') { e.preventDefault(); ljud('mjuk'); SKAL.tillbaka((/#k-[a-z0-9-]+(\/[a-z]+)?$/.exec(t.getAttribute('href')) || ['#'])[0]); return; }
     if (t.hasAttribute('data-sida')) { e.preventDefault(); ljud('klick'); oppnaSida(t.getAttribute('data-sida'), lasPos(t)); return; }
     if (t.hasAttribute('data-tittai')) ui.aflik[t.getAttribute('data-tittai')] = 'titta';
     if (t.id === 'bakpil') { e.preventDefault(); ljud('mjuk'); gaTillbaka(); return; }
@@ -1381,13 +1390,13 @@
   render(false);
   visaTipsForsta();
   // Utan titelrad i Claude-appen på macOS (BESLUT 2026-12-10): eget anrop, så att resten av starten inte väntar.
-  if (window.claude && window.claude.use) Promise.resolve().then(function () { return window.claude.use('desktop'); })
+  if (!SKAL && window.claude && window.claude.use) Promise.resolve().then(function () { return window.claude.use('desktop'); })
     .then(function (d) { return L.utanTitelrad(d, { las: lsLas, skriv: lsSkriv }); })
     .then(function (ja) { if (ja) document.documentElement.classList.add('utan-titelrad'); }).catch(function () {});
   (async function () {
     try {
-      if (!window.claude || !window.claude.use) { dbLage = 'saknas'; ritaChatt(); nyOkand(); return; }
-      var res = await Promise.all([window.claude.use('db'), window.claude.use('sample'), window.claude.use('mcp').catch(function () { return null; })]);
+      if (!CLAUDE || !CLAUDE.use) { dbLage = 'saknas'; ritaChatt(); nyOkand(); return; }
+      var res = await Promise.all([CLAUDE.use('db'), CLAUDE.use('sample'), CLAUDE.use('mcp').catch(function () { return null; })]);
       db = res[0]; sampleFn = res[1]; mcp = res[2];
       if (!db) { dbLage = 'saknas'; ritaChatt(); nyOkand(); return; }
       ref = db.doc('portal/status');
