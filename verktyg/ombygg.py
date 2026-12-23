@@ -14,8 +14,9 @@ def delar(repo):
     fast = {'{{KATEX_CSS}}': B.katex_css(), '{{KATEX_JS}}': B.skript(B._las(os.path.join(S, 'vendor', 'katex', 'katex.min.js'))),
             '{{MATTE_JS}}': B.skript(B._las(os.path.join(S, 'matte.js'))), '{{FIGUR3D_JS}}': B.skript(B._las(os.path.join(S, 'figur3d.js'))),
             '{{LOGIK_JS}}': B.skript(B._las(os.path.join(S, 'logik.js'))), '{{APP_JS}}': B.skript(B._las(os.path.join(S, 'app.js')))}
+    if hasattr(B, 'typsnitt_css'): fast['{{TYPSNITT_CSS}}'] = B.typsnitt_css()  # saknas i kod före 2026-12-23
     mall = B._las(os.path.join(S, 'mall.html'))
-    return re.split(r'(\{\{(?:TITEL|KATEX_CSS|DATA|KATEX_JS|MATTE_JS|FIGUR3D_JS|LOGIK_JS|APP_JS)\}\})', mall), fast
+    return re.split(r'(\{\{(?:TITEL|TYPSNITT_CSS|KATEX_CSS|DATA|KATEX_JS|MATTE_JS|FIGUR3D_JS|LOGIK_JS|APP_JS)\}\})', mall), fast
 
 def rendera(repo, titel, data):
     bitar, fast = delar(repo)

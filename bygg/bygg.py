@@ -37,6 +37,23 @@ def katex_css():
     return re.sub(r'src:[^;}]+', src, css)
 
 
+# Google Fonts latinska urval; andra tecken visas med systemets typsnitt
+LATIN = 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD'
+TYPSNITT = [('Source Serif 4', '500 600', 'source-serif-4.woff2'), ('Public Sans', '400 700', 'public-sans.woff2'),
+            ('IBM Plex Mono', '500', 'ibm-plex-mono-500.woff2')]
+
+
+def typsnitt_css():
+    """Sidornas typsnitt inbakade, så att inget hämtas från Google när någon öppnar sidan (säkerhetsrapporten, L1)."""
+    ut = []
+    for namn, vikt, fil in TYPSNITT:
+        with open(os.path.join(SIDA, 'vendor', 'typsnitt', fil), 'rb') as f:
+            b64 = base64.b64encode(f.read()).decode('ascii')
+        ut.append('@font-face{font-family:"%s";font-style:normal;font-weight:%s;font-display:swap;'
+                  'src:url(data:font/woff2;base64,%s) format("woff2");unicode-range:%s}' % (namn, vikt, b64, LATIN))
+    return ''.join(ut)
+
+
 def skript(text):
     """Text som ska ligga i ett <script>: får aldrig innehålla </script."""
     return text.replace('</script', '<\\/script').replace('<!--', '<\\!--')
@@ -71,6 +88,7 @@ def bygg(kursmapp, utmapp):
     sida = _las(os.path.join(SIDA, 'mall.html'))
     ersatt = {
         '{{TITEL}}': D['kurs'].get('namn', 'Kursportal').replace('<', ''),
+        '{{TYPSNITT_CSS}}': typsnitt_css(),
         '{{KATEX_CSS}}': katex_css(),
         '{{DATA}}': json.dumps(D, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/'),
         '{{KATEX_JS}}': skript(_las(os.path.join(SIDA, 'vendor', 'katex', 'katex.min.js'))),
@@ -79,7 +97,7 @@ def bygg(kursmapp, utmapp):
         '{{LOGIK_JS}}': skript(_las(os.path.join(SIDA, 'logik.js'))),
         '{{APP_JS}}': skript(_las(os.path.join(SIDA, 'app.js'))),
     }
-    sida = re.sub(r'\{\{(TITEL|KATEX_CSS|DATA|KATEX_JS|MATTE_JS|FIGUR3D_JS|LOGIK_JS|APP_JS)\}\}', lambda m: ersatt[m.group(0)], sida)
+    sida = re.sub(r'\{\{(TITEL|TYPSNITT_CSS|KATEX_CSS|DATA|KATEX_JS|MATTE_JS|FIGUR3D_JS|LOGIK_JS|APP_JS)\}\}', lambda m: ersatt[m.group(0)], sida)
     ut = os.path.join(utmapp, 'index.html')
     with open(ut, 'w', encoding='utf-8') as f:
         f.write(sida)

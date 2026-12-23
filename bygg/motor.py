@@ -7,7 +7,7 @@ import glob, json, os, shutil, subprocess, sys
 
 ROT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MONSTER = ['bygg/*.py', 'sida/*.js', 'sida/mall.html', 'sida/vendor/katex/katex.min.js', 'sida/vendor/katex/katex.min.css',
-           'sida/vendor/katex/fonts/*.woff2', 'uppstart/logik.js', 'docs/BYGGKORNING*.md', 'docs/DATAFORMAT.md']
+           'sida/vendor/katex/fonts/*.woff2', 'sida/vendor/typsnitt/*', 'uppstart/logik.js', 'docs/BYGGKORNING*.md', 'docs/DATAFORMAT.md']
 
 
 def filer():

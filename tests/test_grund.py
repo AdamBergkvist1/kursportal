@@ -210,6 +210,20 @@ class Grund(unittest.TestCase):
         self.assertTrue(os.path.getsize(ut) > 100000)
 
 
+class Typsnitt(unittest.TestCase):
+    """Säkerhet, L1: sidorna hämtar inga typsnitt utifrån."""
+
+    def test_inbakade_i_bada_sidorna(self):
+        import bygg_uppstart
+        with tempfile.TemporaryDirectory() as d:
+            for p in (bygg.bygg(os.path.join(HAR, 'fixtur', 'kurs'), os.path.join(d, 'p')), bygg_uppstart.bygg(os.path.join(d, 'u'))):
+                with open(p, encoding='utf-8') as f:
+                    s = f.read()
+                self.assertNotRegex(s, r'fonts\.(googleapis|gstatic)|\{\{[A-Z_]+\}\}')
+                for namn in ('Source Serif 4', 'Public Sans', 'IBM Plex Mono'):
+                    self.assertIn('@font-face{font-family:"%s"' % namn, s)
+
+
 if __name__ == '__main__':
     unittest.main()
 

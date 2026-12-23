@@ -17,7 +17,7 @@ Under uppbyggnad. Se `docs/PLAN.md` för vad som är klart och `docs/BESLUT.md` 
 |---|---|
 | `docs/` | Beslut, byggplan och dataformat |
 | `bygg/` | `validera.py` (kontroll av dataformatet), `bygg.py` (bygger sidan), `bygg_uppstart.py` (bygger Mina kurser), `motor.py` (motorns filer), `grund.py`, `bok.py`, `bilder.py`, `filer.py`, `tentapos.py` och `videor.py` (byggkörningens steg, `docs/BYGGKORNING.md`) |
-| `sida/` | Portalens sida: `mall.html`, `app.js`, `logik.js`, `matte.js`, `figur3d.js`. `vendor/katex` är KaTeX 0.16.47 (MIT) |
+| `sida/` | Portalens sida: `mall.html`, `app.js`, `logik.js`, `matte.js`, `figur3d.js`. `vendor/katex` är KaTeX 0.16.47 (MIT), `vendor/typsnitt` är Source Serif 4, Public Sans och IBM Plex Mono (OFL) |
 | `uppstart/` | Mina kurser och Ny kurs: `sida.html`, `app.js`, `logik.js`, `pdfstruktur.js` |
 | `verktyg/` | Ombygge av en portal utan körning: `ombygg.py`, `jamfor-vyer.js` |
 | `tests/` | Tester och en påhittad testkurs i `tests/fixtur/kurs` |

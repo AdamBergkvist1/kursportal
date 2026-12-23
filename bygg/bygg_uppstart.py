@@ -5,6 +5,9 @@ Publiceras som egen artefakt med capabilities db och assets.
 """
 import os, re, sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from bygg import skript, typsnitt_css  # noqa: E402
+
 ROT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UPP = os.path.join(ROT, 'uppstart')
 
@@ -14,14 +17,10 @@ def _las(n):
         return f.read()
 
 
-def skript(text):
-    return text.replace('</script', '<\\/script').replace('<!--', '<\\!--')
-
-
 def bygg(utmapp):
-    ersatt = {'{{LOGIK_JS}}': skript(_las('logik.js')), '{{PDFSTRUKTUR_JS}}': skript(_las('pdfstruktur.js')), '{{APP_JS}}': skript(_las('app.js')),
+    ersatt = {'{{TYPSNITT_CSS}}': typsnitt_css(), '{{LOGIK_JS}}': skript(_las('logik.js')), '{{PDFSTRUKTUR_JS}}': skript(_las('pdfstruktur.js')), '{{APP_JS}}': skript(_las('app.js')),
               '{{FIGUR3D_JS}}': skript(_las(os.path.join('..', 'sida', 'figur3d.js')))}
-    sida = re.sub(r'\{\{(LOGIK_JS|PDFSTRUKTUR_JS|FIGUR3D_JS|APP_JS)\}\}', lambda m: ersatt[m.group(0)], _las('sida.html'))
+    sida = re.sub(r'\{\{(TYPSNITT_CSS|LOGIK_JS|PDFSTRUKTUR_JS|FIGUR3D_JS|APP_JS)\}\}', lambda m: ersatt[m.group(0)], _las('sida.html'))
     os.makedirs(utmapp, exist_ok=True)
     ut = os.path.join(utmapp, 'index.html')
     with open(ut, 'w', encoding='utf-8') as f:
