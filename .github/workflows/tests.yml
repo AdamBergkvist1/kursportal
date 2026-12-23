@@ -58,6 +58,7 @@ jobs:
           underbygget.js
           varianter.js dist-varianter
           uppstart.js dist-uppstart
+          ihop.js dist-uppstart dist
           smuggel.js portal dist
           smuggel.js uppstart dist-uppstart
           TESTER

@@ -278,6 +278,18 @@ portalen om med allt inbyggt, och dokumenten i `innehall` får ligga kvar. Att l
 igen ändrar ingenting.
 
 
+## Portalen i Mina kurser (BESLUT 2026-12-23)
+
+Mina kurser är två filer: `index.html` (listan, uppstarten och bygget) och `kurs.html` (kurssidan utan data, samma mall som
+en fristående portal). Kursen visas i en ram i samma fönster på `#p-<kurs>` och `#p-<kurs>/<vy>` (till exempel `#p-la2/a-2.3`).
+
+- `portaler/<kurs>` = `{"data": "<id i fillagret>", "uppdaterad": "<ISO>"}`: filen är `kurs.json` ur `bygg.py`. En ny fil
+  visas nästa gång kursen öppnas. Att dokumentet finns är det som gör att kursen öppnas här och inte som egen artefakt.
+- `portaler/<kurs>/portal/…`, `/samtal/…`, `/innehall/…`, `/installning/bygg`: samma dokument som i en egen portals databas
+  (nedan och ovan), med den här sökvägen framför. Kurssidan når bara sin egen del (`portalDb` i `uppstart/logik.js`).
+- `portal` i `bygg/<kurs>` är `#p-<kurs>` här, och länken till artefakten för en portal byggd före 2026-12-23.
+- "Ta bort kursen" tar också bort kursens del, datafilen och bilderna som dokumenten och datafilen pekar på.
+
 ## Kopplingen till byggkörningen (portalens databas och deklaration)
 
 Portalens knappar "Bygg kapitel N nu" och "Hitta videor" startar byggkörningen med `fire_trigger`. De visas

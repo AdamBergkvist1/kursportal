@@ -8,6 +8,21 @@ och ändra inget annat.
 - `{{MINA_KURSER}}` = länken till användarens Mina kurser. `{{MOTOR}}` = länken till användarens motor.
 - Uppgiftens id läggs som `trigger` i `installning/bygg` i Mina kurser.
 
+## Ny användare
+
+Görs av Claude i personens eget konto enligt `INSTALLERA.md` (skript: `bygg/installera.py`). Det här är vad som skapas:
+
+1. **Mina kurser:** en artefakt med `index.html` och `kurs.html` ur `bygg/bygg_uppstart.py`, och samma deklaration som
+   Adams (`docs/NULAGE.md` säger vilken version): fillager, databas där bara ägaren läser och skriver, skrivbord,
+   `fire_trigger` och Claude i sidan.
+2. **Motorn:** en egen artefakt med filerna ur `bygg/motor.py`.
+3. **Uppgiften:** en schemalagd uppgift utan schema och utan kopplingar, med texten nedan och de två länkarna.
+4. **Kopplingen:** dokumentet `installning/bygg` i Mina kurser = `{"trigger", "sida", "motor", "modell"}`.
+
+Sedan sköter sig resten: varje ny kurs hamnar i personens egna Mina kurser (provat utan AI i `tests/kedja.py`).
+
+## Uppgiftens text
+
 ```text
 Du är byggkörningen för användarens kursportaler ("Kursportal: bygg"). Du startas bara från sidan Mina kurser eller en kursportal, som skickar med ett <routine-fire-payload>-block med en rad JSON.
 

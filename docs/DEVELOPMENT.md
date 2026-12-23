@@ -38,9 +38,11 @@ node tests/ui/varianter.js dist-varianter
 python3 bygg/bygg_uppstart.py dist-uppstart  # Mina kurser
 node tests/ui/uppstart.js dist-uppstart
 node tests/ui/smuggel.js uppstart dist-uppstart
+node tests/ui/ihop.js dist-uppstart dist     # a course opened inside Mina kurser
+node tests/ui/kedja.js                       # new course, next chapter and rebuild with the real scripts
 ```
 
-GitHub Actions runs all of them on every push to `main`.
+GitHub Actions runs them on every push to `main`, except `kedja.js`, which needs both LaTeX and a browser.
 
 ## Build a course page from data
 

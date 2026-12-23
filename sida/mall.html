@@ -486,6 +486,11 @@ html.utan-titelrad nav.meny,html.utan-titelrad .app.menyinfalld nav.meny{padding
 html.utan-titelrad main{padding-top:52px}
 html.utan-titelrad .visare{padding-top:44px}
 html.utan-titelrad .seg{top:40px}
+/* Windows utan titelrad (BESLUT 2026-12-23): sidan börjar högst upp, fönsterknapparna ligger i Mina kurser ovanpå. */
+html.utan-ram .seg{top:32px}
+html.utan-ram .visare{padding-top:40px}
+@media (max-width:1100px){html.utan-ram main{padding-top:44px}}
+@media (max-width:720px){html.utan-ram main{padding-top:24px}html.utan-ram .app{padding-top:32px}}
 @media (prefers-reduced-motion:reduce){.markering::before{animation:none!important}.snurr{animation:none!important}*{transition:none!important;animation:none!important}.turram{transition:none}.knapp:active,.chip:active,.ruta:active,.nl:active,.video:hover,.vforslag:hover,.video:active,.vmini img{transform:none!important}}
 </style>
 

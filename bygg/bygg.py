@@ -59,7 +59,25 @@ def skript(text):
     return text.replace('</script', '<\\/script').replace('<!--', '<\\!--')
 
 
+def sida_html(titel, data):
+    """Kurssidan. data = kursens data som JSON-text; 'null' ger sidan som visas inuti Mina kurser (kurs.html)."""
+    ersatt = {
+        '{{TITEL}}': titel.replace('<', ''),
+        '{{TYPSNITT_CSS}}': typsnitt_css(),
+        '{{KATEX_CSS}}': katex_css(),
+        '{{DATA}}': data.replace('</', '<\\/'),
+        '{{KATEX_JS}}': skript(_las(os.path.join(SIDA, 'vendor', 'katex', 'katex.min.js'))),
+        '{{MATTE_JS}}': skript(_las(os.path.join(SIDA, 'matte.js'))),
+        '{{FIGUR3D_JS}}': skript(_las(os.path.join(SIDA, 'figur3d.js'))),
+        '{{LOGIK_JS}}': skript(_las(os.path.join(SIDA, 'logik.js'))),
+        '{{APP_JS}}': skript(_las(os.path.join(SIDA, 'app.js'))),
+    }
+    return re.sub(r'\{\{(TITEL|TYPSNITT_CSS|KATEX_CSS|DATA|KATEX_JS|MATTE_JS|FIGUR3D_JS|LOGIK_JS|APP_JS)\}\}', lambda m: ersatt[m.group(0)], _las(os.path.join(SIDA, 'mall.html')))
+
+
 def bygg(kursmapp, utmapp):
+    """Ger <utmapp>/index.html (fristående sida, för kontrollen och äldre portaler) och <utmapp>/kurs.json (samma data,
+    som laddas upp till Mina kursers fillager när kursen ligger där, BESLUT 2026-12-23)."""
     fel = validera.validera(kursmapp)
     if fel:
         raise SystemExit('Kursen har fel, inget byggt:\n' + '\n'.join('  ' + x for x in fel))
@@ -85,19 +103,10 @@ def bygg(kursmapp, utmapp):
         mal = os.path.join(utmapp, p)
         os.makedirs(os.path.dirname(mal), exist_ok=True)
         shutil.copyfile(os.path.join(kursmapp, p), mal)
-    sida = _las(os.path.join(SIDA, 'mall.html'))
-    ersatt = {
-        '{{TITEL}}': D['kurs'].get('namn', 'Kursportal').replace('<', ''),
-        '{{TYPSNITT_CSS}}': typsnitt_css(),
-        '{{KATEX_CSS}}': katex_css(),
-        '{{DATA}}': json.dumps(D, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/'),
-        '{{KATEX_JS}}': skript(_las(os.path.join(SIDA, 'vendor', 'katex', 'katex.min.js'))),
-        '{{MATTE_JS}}': skript(_las(os.path.join(SIDA, 'matte.js'))),
-        '{{FIGUR3D_JS}}': skript(_las(os.path.join(SIDA, 'figur3d.js'))),
-        '{{LOGIK_JS}}': skript(_las(os.path.join(SIDA, 'logik.js'))),
-        '{{APP_JS}}': skript(_las(os.path.join(SIDA, 'app.js'))),
-    }
-    sida = re.sub(r'\{\{(TITEL|TYPSNITT_CSS|KATEX_CSS|DATA|KATEX_JS|MATTE_JS|FIGUR3D_JS|LOGIK_JS|APP_JS)\}\}', lambda m: ersatt[m.group(0)], sida)
+    data = json.dumps(D, ensure_ascii=False, separators=(',', ':'))
+    with open(os.path.join(utmapp, 'kurs.json'), 'w', encoding='utf-8') as f:
+        f.write(data)
+    sida = sida_html(D['kurs'].get('namn', 'Kursportal'), data)
     ut = os.path.join(utmapp, 'index.html')
     with open(ut, 'w', encoding='utf-8') as f:
         f.write(sida)

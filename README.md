@@ -54,6 +54,17 @@ choosing between prototypes, reviewing changes before they go live, and using th
 That only works if mistakes get caught, so much of the project is checks: unit tests, click tests of every view in a
 real browser, a test that injects hostile content into every field, and the scored test course.
 
+## Use it for your own course
+
+You need Claude Pro or higher. Open [claude.ai/code](https://claude.ai/code) and paste:
+
+> Installera Kursportal i mitt Claude-konto. Koden finns på https://github.com/AdamBergkvist1/kursportal. Följ
+> INSTALLERA.md.
+
+Claude then sets up private pages in your own account by following [INSTALLERA.md](INSTALLERA.md) (in Swedish). This is
+new, and the whole path has not been tried on someone else's account yet. Builds use your Claude allowance, so start
+with three or four old exams.
+
 ## Try it locally
 
 This builds the made-up test course that the tests use. You need Python 3 and nothing else, not even an account.
@@ -68,8 +79,7 @@ Progress is not saved and the chat is off when it runs this way. The tests are d
 
 ## Status
 
-It works, and I use it for my own courses. Building a course needs a paid Claude plan, and setting it up on someone
-else's account has not been tested yet.
+It works, and I use it for my own courses. Next up is having other people install it.
 
 No course material is included. Textbooks and exams belong to their authors, so everything in this repository is
 made up for the tests and the demo.

@@ -461,7 +461,7 @@
   function byggPagar(b, nu, sett) { var l = byggLage(b, nu, sett); return l === 'startar' || l === 'kor' || l === 'vantar'; }
   // Bekräftelsens enda rad, som delar [{text} | {chip}]: svaren, filerna (en delad PDF är en fil) och byggets
   // mellanresultat tas bort; portalen finns kvar. Tom kurs (bara namn eller inget): [] och bara rubriken syns.
-  function taBortRad(k, b) {
+  function taBortRad(k, b, inne) {
     k = k || {};
     var svar = sammanfattning(k).some(function (x) { return x.id !== 'kurs' && x.lage === 'klart'; });
     var sedda = {}, n = 0, bytes = 0;
@@ -473,13 +473,14 @@
     if (svar) delar.push({ text: 'svaren' });
     if (n) delar.push({ chip: antal(n, 'fil', 'filer') + ' · ' + storlek(bytes) });
     if (b && b.status) delar.push({ text: 'byggets mellanresultat' });
+    if (inne) delar.push({ text: 'portalen' });
     var ut = [];
     delar.forEach(function (d, i) {
       if (i) ut.push({ text: i === delar.length - 1 ? ' och ' : ', ' });
       ut.push(i === 0 && d.text ? { text: d.text.charAt(0).toUpperCase() + d.text.slice(1) } : d);
     });
     if (ut.length) ut.push({ text: ' tas bort.' });
-    if (b && b.portal) ut.push({ text: (ut.length ? ' ' : '') + 'Portalen finns kvar i Claude.' });
+    if (!inne && b && sakerLank(b.portal)) ut.push({ text: (ut.length ? ' ' : '') + 'Portalen finns kvar i Claude.' });
     return ut;
   }
   // Märket borttagen: <iso-tid> på kurser/<id>. Vid laddning raderas bara märken äldre än RADERA_EFTER, så att en
@@ -516,9 +517,107 @@
       });
     }).catch(function () { return false; });
   }
+  /* ---------- Kurserna inuti Mina kurser (BESLUT 2026-12-23) ---------- */
+  // Kursens sida (kurs.html) ligger i en ram i samma fönster. Dess data är en fil i fillagret (portaler/<kurs>.data)
+  // och dess databas är delen portaler/<kurs>/… i Mina kursers databas.
+  function portalVag(h) {
+    var m = /^#p-([a-z0-9-]+)(?:\/([A-Za-z0-9._-]+))?$/.exec(String(h || ''));
+    return m ? { id: m[1], inre: m[2] ? '#' + m[2] : '' } : null;
+  }
+  var BLOBID = /^[A-Za-z0-9_-]{8,80}$/;
+  function harPortal(p) { return !!(p && typeof p.data === 'string' && BLOBID.test(p.data)); }
+  // {href, inne}: #p-<kurs> när kursen ligger här, annars den gamla portalens länk, annars null.
+  function portalLank(id, b, p) {
+    if (harPortal(p)) return { href: '#p-' + id, inne: true };
+    var u = sakerLank(b && b.portal); return u ? { href: u, inne: false } : null;
+  }
+  function lankTill(lank, hash) { return lank.inne ? lank.href + '/' + String(hash || '').replace(/^#/, '') : lank.href + (hash || ''); }
+  // Id:n på filerna som texterna pekar på (för att ta bort kursens bilder).
+  function blobIdn(texter) {
+    var ut = [];
+    texter.forEach(function (t) { (String(t || '').match(/\/_blob\/[A-Za-z0-9_-]{8,80}/g) || []).forEach(function (u) { var id = u.slice(7); if (ut.indexOf(id) < 0) ut.push(id); }); });
+    return ut;
+  }
+  function ren(x) { return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); } // en kopia gjord i det här fönstret
+  function portalDb(db, id) {
+    var av = [];
+    function vag(p) {
+      if (!/^[^/]+(\/[^/]+)*$/.test(p) || p.split('/').indexOf('..') >= 0) throw new Error('Ogiltig sökväg: ' + p);
+      return 'portaler/' + id + '/' + p;
+    }
+    function lyssna(r) { return function (f, fel) {
+      var sluta = r.onSnapshot(f, fel), klar = false;
+      var s = function () { if (!klar) { klar = true; if (sluta) sluta(); } };
+      av.push(s); return s;
+    }; }
+    return {
+      doc: function (p) { var r = db.doc(vag(p)); return { get: function () { return r.get(); }, set: function (x) { return r.set(ren(x)); }, update: function (x) { return r.update(ren(x)); }, delete: function () { return r.delete(); }, onSnapshot: lyssna(r) }; },
+      collection: function (p) { var r = db.collection(vag(p)); return { get: function () { return r.get(); }, onSnapshot: lyssna(r) }; },
+      stang: function () { av.forEach(function (s) { s(); }); av = []; }
+    };
+  }
+  // Avbryt-signalen hör till ramens fönster och görs om till en från det här.
+  function portalSample(s) {
+    return s ? function (turer, o) {
+      var c = new AbortController(), sig = o && o.signal, val = { signal: c.signal };
+      if (sig) { if (sig.aborted) c.abort(); else sig.addEventListener('abort', function () { c.abort(); }); }
+      if (o && o.cache !== undefined) val.cache = o.cache;
+      if (o && o.onText) val.onText = function (x) { o.onText(x); };
+      return s(ren(turer), val);
+    } : null;
+  }
+
+  // Windows: bara frame: false tar bort titelraden (desktop.d.ts). Tillåtelsen gäller en version av sidan, så efter en ny
+  // version visas en knapp i stället för en fråga som dyker upp av sig själv. klick = användaren tryckte på den.
+  // Ger 'borta', 'laddar' (fönstret byggs om), 'fraga' (visa knappen), 'okand' (prova igen) eller 'nej'.
+  var RAMLOS = Object.freeze({ frame: false, dragHeight: 0, roundedCorners: true });
+  function utanRam(desktop, lagra, klick, nu) {
+    var w = desktop && desktop.window, os = desktop && desktop.os, lov = desktop && desktop.permissions, NYCKEL = 'kursportal-ram-forsok';
+    if (!w || !w.setOptions || !w.getOptions || !os || !lov) return Promise.resolve('nej');
+    nu = nu == null ? Date.now() : nu;
+    return Promise.resolve().then(function () { return os.platform(); }).then(function (p) {
+      if (p !== 'win32') return 'nej';
+      return w.getOptions().then(function (o) {
+        if (o && o.applied && o.applied.frame === false) return 'borta';
+        // Båda behövs: overlay tar bort titelraden, menu-bar (ikonen vid klockan) gör att krysset kan stänga
+        var LOV = ['overlay', 'menu-bar'], lage = function (alla) { return alla.indexOf('denied') >= 0 ? 'denied' : alla.indexOf('unavailable') >= 0 ? 'unavailable' : alla.indexOf('prompt') >= 0 ? 'prompt' : 'granted'; };
+        return Promise.all(LOV.map(function (n) { return lov.state(n); })).then(lage).then(function (l) {
+          return klick && l === 'prompt' ? lov.request(LOV).then(function (r) { return lage(LOV.map(function (n) { return r[n]; })); }) : l;
+        }).then(function (l) {
+          if (l === 'unavailable') return 'okand';
+          if (l === 'denied') return 'nej';
+          if (l !== 'granted') return 'fraga';
+          if (!klick) {
+            var forra = Number(lagra.las(NYCKEL)) || 0;
+            if (forra && nu - forra < 60000) return 'nej';
+            lagra.skriv(NYCKEL, String(nu));
+          }
+          return w.setOptions(RAMLOS).then(function (r) {
+            if (!r || r.applied !== 'now') return 'nej';
+            return r.reloading ? 'laddar' : 'borta';
+          });
+        });
+      });
+    }).catch(function () { return 'nej'; });
+  }
+  // Krysset utan titelrad: en sida kan inte stänga sitt fönster, så det göms med en ikon vid klockan (Adam 2026-12-23: "vi
+  // vill ha kryss"). Ikonen finns bara medan fönstret är gömt; annars skulle också Minimera ta bort det ur aktivitetsfältet.
+  function gomFonster(desktop, ikon) {
+    var w = desktop.window, t = desktop.tray;
+    return t.set({ icon: ikon, iconIsTemplate: false, toolTip: 'Klicka för att öppna. Högerklicka och välj Exit för att avsluta.', click: function () { w.show().catch(function () {}); } })
+      .then(function () { return w.hide(); });
+  }
+  // Knappen Maximera: hela skärmen, eller tillbaka till storleken innan. minns = storleken innan (null när den används).
+  function storaFonstret(nu, skarm, minns) {
+    if (nu.width >= skarm.width - 8 && nu.height >= skarm.height - 8) {
+      var b = Math.round(skarm.width * 0.75), h = Math.min(860, skarm.height);
+      return { till: minns || { x: skarm.x + Math.round((skarm.width - b) / 2), y: skarm.y + Math.round((skarm.height - h) / 2), width: b, height: h }, minns: null };
+    }
+    return { till: skarm, minns: nu };
+  }
   // Glidande utfällning (BESLUT 2026-12-10): hur länge höjden glider, i ms; 0 = ingen animation. Samma som i portalen.
   function fallTid(h0, h1) { var d = Math.abs(h1 - h0); return d < 1 ? 0 : d > 160 ? 420 : 280; }
-  var Uppstart = { sakerLank: sakerLank, kortLage: kortLage, fallTid: fallTid, FONSTER: FONSTER, utanTitelrad: utanTitelrad, byggPagar: byggPagar, taBortRad: taBortRad, RADERA_EFTER: RADERA_EFTER, attRadera: attRadera, gissaGrupp: gissaGrupp, HJUL: HJUL, hjulVinklar: hjulVinklar, hjulTraff: hjulTraff, hjulSektor: hjulSektor, sorteringsrad: sorteringsrad, STEG: STEG, BYGGSTEG: BYGGSTEG, BYGGORDNING: BYGGORDNING, uppskattning: uppskattning, klocka: klocka, kapitelLage: kapitelLage, paTur: paTur, byggVy: byggVy, koKapitel: koKapitel, byggVal: byggVal, videoRad: videoRad, delarRader: delarRader, tidText: tidText, byggLage: byggLage, GRUPPER: GRUPPER, MAXTEXT: MAXTEXT, MAX: MAX, filtyp: filtyp, delaPlan: delaPlan, storlek: storlek, lage: lage, sammanfattning: sammanfattning, kanBygga: kanBygga, DELAR: DELAR, delForSteg: delForSteg, delar: delar, fragor: fragor, bokFraga: bokFraga, slaIhopBocker: slaIhopBocker,
+  var Uppstart = { portalVag: portalVag, harPortal: harPortal, portalLank: portalLank, lankTill: lankTill, blobIdn: blobIdn, ren: ren, portalDb: portalDb, portalSample: portalSample, RAMLOS: RAMLOS, utanRam: utanRam, gomFonster: gomFonster, storaFonstret: storaFonstret, sakerLank: sakerLank, kortLage: kortLage, fallTid: fallTid, FONSTER: FONSTER, utanTitelrad: utanTitelrad, byggPagar: byggPagar, taBortRad: taBortRad, RADERA_EFTER: RADERA_EFTER, attRadera: attRadera, gissaGrupp: gissaGrupp, HJUL: HJUL, hjulVinklar: hjulVinklar, hjulTraff: hjulTraff, hjulSektor: hjulSektor, sorteringsrad: sorteringsrad, STEG: STEG, BYGGSTEG: BYGGSTEG, BYGGORDNING: BYGGORDNING, uppskattning: uppskattning, klocka: klocka, kapitelLage: kapitelLage, paTur: paTur, byggVy: byggVy, koKapitel: koKapitel, byggVal: byggVal, videoRad: videoRad, delarRader: delarRader, tidText: tidText, byggLage: byggLage, GRUPPER: GRUPPER, MAXTEXT: MAXTEXT, MAX: MAX, filtyp: filtyp, delaPlan: delaPlan, storlek: storlek, lage: lage, sammanfattning: sammanfattning, kanBygga: kanBygga, DELAR: DELAR, delForSteg: delForSteg, delar: delar, fragor: fragor, bokFraga: bokFraga, slaIhopBocker: slaIhopBocker,
     videolankar: videolankar, giltigtDatum: giltigtDatum, kursJson: kursJson, nyttId: nyttId };
   if (typeof module !== 'undefined' && module.exports) module.exports = Uppstart; else root.Uppstart = Uppstart;
 })(this);

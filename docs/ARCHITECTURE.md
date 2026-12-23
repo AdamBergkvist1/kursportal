@@ -11,6 +11,7 @@ portal it produces. The code and most of the documentation are in Swedish; this 
 | `bygg/` | The build scripts: read PDFs, find where each problem sits on the page, validate the data, assemble a page |
 | `docs/BYGGKORNING.md` | The instructions the build agent follows, step by step |
 | `sida/` | The study portal: views (`app.js`), pure logic (`logik.js`), maths rendering (`matte.js`), 3D figures |
+| `INSTALLERA.md` | Instructions that let Claude install everything in a new user's account |
 | `tests/` | Unit tests, browser tests, a made-up course and a generated course with an answer key |
 
 ## What happens in a build

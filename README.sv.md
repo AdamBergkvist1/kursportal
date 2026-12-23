@@ -54,6 +54,17 @@ varför, välja mellan prototyper, granska ändringar innan de publiceras och an
 Det fungerar bara om felen fångas, så en stor del av projektet är kontroller: enhetstester, klicktester av alla vyer i
 en riktig webbläsare, ett test som lägger in fientligt innehåll i varje fält, och den rättade testkursen.
 
+## Använd den för en egen kurs
+
+Det kräver Claude Pro eller högre. Öppna [claude.ai/code](https://claude.ai/code) och klistra in:
+
+> Installera Kursportal i mitt Claude-konto. Koden finns på https://github.com/AdamBergkvist1/kursportal. Följ
+> INSTALLERA.md.
+
+Claude sätter då upp privata sidor i det egna kontot enligt [INSTALLERA.md](INSTALLERA.md). Det här är nytt, och hela
+vägen är inte provad på någon annans konto än. Byggen drar av den egna Claude-användningen, så börja med tre eller fyra
+gamla tentor.
+
 ## Prova på den egna datorn
 
 Det här bygger den påhittade kurs som testerna använder. Det enda som behövs är Python 3, inte ens ett konto.
@@ -68,8 +79,7 @@ Framsteg sparas inte och chatten är avstängd när den körs så här. Testerna
 
 ## Läget
 
-Den fungerar, och jag använder den i mina egna kurser. För att bygga en kurs krävs ett betalt Claude-abonnemang, och
-installationen på någon annans konto är inte provad än.
+Den fungerar, och jag använder den i mina egna kurser. Nästa steg är att låta andra installera den.
 
 Inget kursmaterial ingår. Kursböcker och tentor tillhör dem som skrivit dem, så allt i det här repot är påhittat för
 testerna och demon.
