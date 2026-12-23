@@ -2,6 +2,9 @@ name: Tests
 on:
   push:
   workflow_dispatch:
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -46,10 +49,14 @@ jobs:
           python bygg/bygg.py tests/fixtur/kurs dist
           python tests/varianter.py dist-varianter
           python bygg/bygg_uppstart.py dist-uppstart
-      - run: node tests/ui/klicktest.js dist
-      - run: node tests/ui/rullning.js dist
-      - run: node tests/ui/underbygget.js
-      - run: node tests/ui/varianter.js dist-varianter
-      - run: node tests/ui/uppstart.js dist-uppstart
-      - run: node tests/ui/smuggel.js portal dist
-      - run: node tests/ui/smuggel.js uppstart dist-uppstart
+      - name: Run the browser tests, four at a time
+        run: |
+          xargs -P4 -I{} sh -c 'ut=$(node tests/ui/{} 2>&1); kod=$?; printf "== %s\n%s\n" "{}" "$ut"; exit $kod' <<'TESTER'
+          klicktest.js dist
+          rullning.js dist
+          underbygget.js
+          varianter.js dist-varianter
+          uppstart.js dist-uppstart
+          smuggel.js portal dist
+          smuggel.js uppstart dist-uppstart
+          TESTER
