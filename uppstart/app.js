@@ -321,7 +321,7 @@
       var inre = (m.lage === 'klar' ? '✓ ' : m.lage === 'avbrot' ? '! ' : '') + esc(m.nr), kl = 'kapmarke' + (m.lage ? ' ' + m.lage : '');
       return '<span class="' + kl + '" title="Kapitel ' + esc(m.nr) + ' ' + MARKETIKETT[m.lage] + '">' + inre + '</span>';
     }).join('') + '</div>' : '';
-    var lank = function (text, stil) { return '<a class="knapp ' + stil + '" href="' + esc(portal.href) + '"' + utat(portal) + '>' + esc(text) + (portal.inne ? '' : bik('ut')) + '</a>'; };
+    var lank = function (text, stil) { return !portal ? '' : '<a class="knapp ' + stil + '" href="' + esc(portal.href) + '"' + utat(portal) + '>' + esc(text) + (portal.inne ? '' : bik('ut')) + '</a>'; };
     // Nu: ikon och rubrik, innehållet vid första bygget, stegmätaren, chips, videolänken och Öppna portalen
     var ikon = v.ton === 'nu' ? '<i class="snurr"></i>' : v.ton === 'klar' ? '✓' : v.ton === 'fel' ? esc(v.ikon) : v.ton === 'vila' ? bik('bok') : '';
     var m = v.mater, mater = m ? '<div class="segment" role="img" aria-label="Steg ' + m.nr + ' av ' + m.av + '" style="grid-template-columns:repeat(' + m.av + ',1fr)">' + m.steg.map(function (s) { return '<i class="' + (s.lage === 'fel' ? 'stopp' : s.lage) + '" title=""' + esc(s.namn) + '"' + (s.lage === 'kor' ? ' style="--del:' + Math.round(m.del * 100) + '%"' : '') + '></i>'; }).join('') + '</div>' +

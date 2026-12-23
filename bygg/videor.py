@@ -831,13 +831,14 @@ def batch(arbete, utmapp, kurs_id, versioner, kapitel):
         if nyckel in versioner:
             d['if_version'] = versioner[nyckel]
         return d
+    rot = (_las(os.path.join(utmapp, 'plats.json'), {}) or {}).get('rot') or ''  # skriven av grund.py plats
     portal = []
     for k in [str(x) for x in kapitel]:
         kalla = os.path.join(rm, 'videor-kap%s.json' % k)
         if os.path.exists(kalla):
             fil = os.path.join(utmapp, 'innehall', 'videor-kap%s.json' % k)
             _skriv(fil, dict(_las(kalla, {}) or {}, typ='videor'))
-            portal.append(w('innehall', 'videor-kap' + k, fil, 'innehall/videor-kap' + k))
+            portal.append(w(rot + 'innehall', 'videor-kap' + k, fil, 'innehall/videor-kap' + k))
     mk = []
     for fn in sorted(os.listdir(rm)) if os.path.isdir(rm) else []:
         namn = fn[:-5] if fn.endswith('.json') else None

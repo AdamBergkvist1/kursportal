@@ -1640,6 +1640,25 @@ def karna_kapitel_ut(arbete, upp, utk, ka, rutor, provtentor):
     return ka
 
 
+def plats(utmapp, status, finns_har, kurs, sida):
+    """Var kursens portal ligger (BESLUT 2026-12-23). Nya kurser, och kurser som redan ligger i Mina kurser (dokumentet
+    portaler/<kurs> finns), får {"url": <sida>, "rot": "portaler/<kurs>/"}. En kurs med en egen portalartefakt sedan
+    tidigare fortsätter där: {"url": <portal>, "rot": ""}. Sparas i <utmapp>/plats.json, som fyll, koppling och
+    videor.py batch läser, så att samlingarna i deras batchar redan har rätt sökväg."""
+    if not re.fullmatch(KOPPLING_FORM['kurs'], kurs or ''):
+        raise ValueError('plats: konstigt kurs-id %r' % kurs)
+    gammal = (status or {}).get('portal')
+    egen = not finns_har and isinstance(gammal, str) and re.fullmatch(r'https://claude\.ai/(code/)?artifact/[A-Za-z0-9-]+', gammal)
+    ut = {'url': gammal, 'rot': ''} if egen else {'url': sida, 'rot': 'portaler/%s/' % kurs}
+    os.makedirs(utmapp, exist_ok=True)
+    _skriv(os.path.join(utmapp, 'plats.json'), ut)
+    return dict(ut, portal=gammal if egen else '#p-' + kurs)
+
+
+def rot(utmapp):
+    return (_las(os.path.join(utmapp, 'plats.json'), {}) or {}).get('rot') or ''
+
+
 def fyll(arbete, *a, **k):
     """Påfyllningen (_fyll); under ett ombygge gäller det gamla resultatet tills det nya finns (_med_gamla)."""
     with _med_gamla(arbete):
@@ -1676,7 +1695,7 @@ def _fyll(arbete, kursmapp, utmapp, karta, versioner=None, kurs_id='<kurs>'):
             w['if_version'] = versioner[nyckel]
         return w
 
-    portal = [w for w in (skrivning('innehall/' + i, i, os.path.join(docs_mapp, i + '.json'), 'innehall') for i in ids) if w]
+    portal = [w for w in (skrivning('innehall/' + i, i, os.path.join(docs_mapp, i + '.json'), rot(utmapp) + 'innehall') for i in ids) if w]
     # mellanresultat: varje resultatfil och bildkartan, inslagna som {"data": …}
     mr_mapp = os.path.join(utmapp, 'mellanresultat')
     os.makedirs(mr_mapp, exist_ok=True)
@@ -1803,10 +1822,13 @@ def koppling(utmapp, nu, trigger, sida, kurs, motor):
         os.makedirs(os.path.dirname(fil), exist_ok=True)
         _skriv(fil, w.pop('data'))
         w['file_path'] = os.path.abspath(fil)
+        w['collection'] = rot(utmapp) + w['collection']
         batch.append(w)
     _skriv(os.path.join(utmapp, 'koppling-batch.json'), batch)
     caps = nu.get('capabilities')
-    if not (isinstance(caps, dict) and 'db' in caps):
+    if rot(utmapp):
+        dekl = 'ok'  # portalen ligger i Mina kurser, som redan har tillåtelserna; dess deklaration rörs aldrig av ett bygge
+    elif not (isinstance(caps, dict) and 'db' in caps):
         # en portal har alltid db: utan den är deklarationen inte läst riktigt, och då gissas ingenting
         dekl = 'okand'
     else:
@@ -1862,6 +1884,10 @@ if __name__ == '__main__':
         r = fyll(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], _json_arg(sys.argv[7]) if len(sys.argv) == 8 else None, kurs_id=sys.argv[6])
         print(json.dumps(r, ensure_ascii=False))
         sys.exit(1 if r['fel'] else 0)
+    if sys.argv[1:2] == ['plats'] and len(sys.argv) == 7:
+        # plats <ut> <status eller null> <portaler/<kurs> eller null> <kurs> <sida>: {"url", "rot", "portal"}
+        print(json.dumps(plats(sys.argv[2], _json_arg(sys.argv[3]), bool(_json_arg(sys.argv[4])), sys.argv[5], sys.argv[6]), ensure_ascii=False))
+        sys.exit(0)
     if sys.argv[1:2] == ['koppling'] and len(sys.argv) == 8:
         r = koppling(sys.argv[2], _las(sys.argv[3], {}) or {}, *sys.argv[4:8])
         print(json.dumps(r, ensure_ascii=False))

@@ -586,7 +586,7 @@ async function storPdf() {
         kolla(x.syns && x.h === 40 && /drag/.test(x.drag) && x.sidaTopp === 52 && x.forstaKlick >= 40 && x.utanNoDrag === 0, 'Mina kurser: dragremsa 40 px, luft upptill, allt klickbart no-drag och under remsan (' + JSON.stringify(x) + ')');
         await p.click('[data-ny]'); await p.waitForTimeout(300);
         kolla(/^#k-/.test(await p.evaluate(() => location.hash)), 'Mina kurser går att använda med remsan på plats (+ Ny kurs)');
-      } else kolla(!x.klass && JSON.stringify(x.fonster) === '[]' && !x.syns && x.sidaTopp === 36, 'Mina kurser på Windows: ingen klass, som i dag');
+      } else kolla(!x.klass && JSON.stringify(x.fonster) === JSON.stringify(['get', '{"frame":false,"dragHeight":0,"roundedCorners":true}']) && x.syns && x.h === 32 && /drag/.test(x.drag) && x.sidaTopp === 44 && x.utanNoDrag === 0, 'Mina kurser på Windows: utan titelrad när det är tillåtet, dragremsa 32 px (' + JSON.stringify(x) + ')');
       await p.close();
     }
     const x = await page.evaluate(lage);
