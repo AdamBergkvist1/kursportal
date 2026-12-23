@@ -579,11 +579,15 @@
       if (p !== 'win32') return 'nej';
       return w.getOptions().then(function (o) {
         if (o && o.applied && o.applied.frame === false) return 'borta';
-        return lov.state('overlay').then(function (l) {
+        // Båda behövs: overlay tar bort titelraden, menu-bar (ikonen vid klockan) gör att krysset kan stänga
+        var LOV = ['overlay', 'menu-bar'], lage = function (alla) { return alla.indexOf('denied') >= 0 ? 'denied' : alla.indexOf('unavailable') >= 0 ? 'unavailable' : alla.indexOf('prompt') >= 0 ? 'prompt' : 'granted'; };
+        return Promise.all(LOV.map(function (n) { return lov.state(n); })).then(lage).then(function (l) {
+          return klick && l === 'prompt' ? lov.request(LOV).then(function (r) { return lage(LOV.map(function (n) { return r[n]; })); }) : l;
+        }).then(function (l) {
           if (l === 'unavailable') return 'okand';
           if (l === 'denied') return 'nej';
+          if (l !== 'granted') return 'fraga';
           if (!klick) {
-            if (l !== 'granted') return 'fraga';
             var forra = Number(lagra.las(NYCKEL)) || 0;
             if (forra && nu - forra < 60000) return 'nej';
             lagra.skriv(NYCKEL, String(nu));
@@ -596,6 +600,13 @@
       });
     }).catch(function () { return 'nej'; });
   }
+  // Krysset utan titelrad: en sida kan inte stänga sitt fönster, så det göms med en ikon vid klockan (Adam 2026-12-23: "vi
+  // vill ha kryss"). Ikonen finns bara medan fönstret är gömt; annars skulle också Minimera ta bort det ur aktivitetsfältet.
+  function gomFonster(desktop, ikon) {
+    var w = desktop.window, t = desktop.tray;
+    return t.set({ icon: ikon, iconIsTemplate: false, toolTip: 'Klicka för att öppna. Högerklicka och välj Exit för att avsluta.', click: function () { w.show().catch(function () {}); } })
+      .then(function () { return w.hide(); });
+  }
   // Knappen Maximera: hela skärmen, eller tillbaka till storleken innan. minns = storleken innan (null när den används).
   function storaFonstret(nu, skarm, minns) {
     if (nu.width >= skarm.width - 8 && nu.height >= skarm.height - 8) {
@@ -606,7 +617,7 @@
   }
   // Glidande utfällning (BESLUT 2026-12-10): hur länge höjden glider, i ms; 0 = ingen animation. Samma som i portalen.
   function fallTid(h0, h1) { var d = Math.abs(h1 - h0); return d < 1 ? 0 : d > 160 ? 420 : 280; }
-  var Uppstart = { portalVag: portalVag, harPortal: harPortal, portalLank: portalLank, lankTill: lankTill, blobIdn: blobIdn, ren: ren, portalDb: portalDb, portalSample: portalSample, RAMLOS: RAMLOS, utanRam: utanRam, storaFonstret: storaFonstret, sakerLank: sakerLank, kortLage: kortLage, fallTid: fallTid, FONSTER: FONSTER, utanTitelrad: utanTitelrad, byggPagar: byggPagar, taBortRad: taBortRad, RADERA_EFTER: RADERA_EFTER, attRadera: attRadera, gissaGrupp: gissaGrupp, HJUL: HJUL, hjulVinklar: hjulVinklar, hjulTraff: hjulTraff, hjulSektor: hjulSektor, sorteringsrad: sorteringsrad, STEG: STEG, BYGGSTEG: BYGGSTEG, BYGGORDNING: BYGGORDNING, uppskattning: uppskattning, klocka: klocka, kapitelLage: kapitelLage, paTur: paTur, byggVy: byggVy, koKapitel: koKapitel, byggVal: byggVal, videoRad: videoRad, delarRader: delarRader, tidText: tidText, byggLage: byggLage, GRUPPER: GRUPPER, MAXTEXT: MAXTEXT, MAX: MAX, filtyp: filtyp, delaPlan: delaPlan, storlek: storlek, lage: lage, sammanfattning: sammanfattning, kanBygga: kanBygga, DELAR: DELAR, delForSteg: delForSteg, delar: delar, fragor: fragor, bokFraga: bokFraga, slaIhopBocker: slaIhopBocker,
+  var Uppstart = { portalVag: portalVag, harPortal: harPortal, portalLank: portalLank, lankTill: lankTill, blobIdn: blobIdn, ren: ren, portalDb: portalDb, portalSample: portalSample, RAMLOS: RAMLOS, utanRam: utanRam, gomFonster: gomFonster, storaFonstret: storaFonstret, sakerLank: sakerLank, kortLage: kortLage, fallTid: fallTid, FONSTER: FONSTER, utanTitelrad: utanTitelrad, byggPagar: byggPagar, taBortRad: taBortRad, RADERA_EFTER: RADERA_EFTER, attRadera: attRadera, gissaGrupp: gissaGrupp, HJUL: HJUL, hjulVinklar: hjulVinklar, hjulTraff: hjulTraff, hjulSektor: hjulSektor, sorteringsrad: sorteringsrad, STEG: STEG, BYGGSTEG: BYGGSTEG, BYGGORDNING: BYGGORDNING, uppskattning: uppskattning, klocka: klocka, kapitelLage: kapitelLage, paTur: paTur, byggVy: byggVy, koKapitel: koKapitel, byggVal: byggVal, videoRad: videoRad, delarRader: delarRader, tidText: tidText, byggLage: byggLage, GRUPPER: GRUPPER, MAXTEXT: MAXTEXT, MAX: MAX, filtyp: filtyp, delaPlan: delaPlan, storlek: storlek, lage: lage, sammanfattning: sammanfattning, kanBygga: kanBygga, DELAR: DELAR, delForSteg: delForSteg, delar: delar, fragor: fragor, bokFraga: bokFraga, slaIhopBocker: slaIhopBocker,
     videolankar: videolankar, giltigtDatum: giltigtDatum, kursJson: kursJson, nyttId: nyttId };
   if (typeof module !== 'undefined' && module.exports) module.exports = Uppstart; else root.Uppstart = Uppstart;
 })(this);

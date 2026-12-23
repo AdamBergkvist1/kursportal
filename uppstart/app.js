@@ -565,9 +565,24 @@
       if (l === 'okand' && forsok < 3) setTimeout(function () { provaRam(false, forsok + 1); }, 3000);
     });
   }
+  // Fönstret syns igen: ikonen vid klockan behövs inte längre
+  var gomt = 0;
+  function framme() { if (gomt && Date.now() - gomt > 500 && document.visibilityState === 'visible') { gomt = 0; skrivbord.tray.remove().catch(function () {}); } }
+  document.addEventListener('visibilitychange', framme); window.addEventListener('focus', framme);
+  function ikonBild() { // märket överst på sidan, 64 px
+    var c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 64; x.scale(64 / 24, 64 / 24); x.translate(-2, -2);
+    x.fillStyle = '#2F5BD3'; x.beginPath(); x.roundRect(2, 2, 24, 24, 7); x.fill();
+    x.strokeStyle = '#FFFFFF'; x.lineWidth = 2.2; x.lineCap = 'round'; x.stroke(new Path2D('M9 9h10M9 14h10M9 19h6'));
+    return c.toDataURL('image/png');
+  }
   function fonsterKnapp(vad) {
     var w = skrivbord && skrivbord.window, s = window.screen; if (!w) return;
     if (vad === 'min') { w.hide().catch(function () {}); return; }
+    if (vad === 'stang') {
+      slutfor(); gomt = 0;
+      U.gomFonster(skrivbord, ikonBild()).then(function () { gomt = Date.now(); }).catch(function () { visaFel('Krysset behöver ikonen vid klockan. Tryck Alt + mellanslag, välj Permissions och tillåt den.'); });
+      return;
+    }
     w.getBounds().then(function (b) {
       var r = U.storaFonstret(b, { x: s.availLeft || 0, y: s.availTop || 0, width: s.availWidth, height: s.availHeight }, foreStor);
       foreStor = r.minns; return w.setBounds(r.till);

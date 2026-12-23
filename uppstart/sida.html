@@ -276,14 +276,14 @@ html.utan-titelrad :is(a,button,input,textarea,select,summary,label,[tabindex]){
 html.utan-titelrad .sida{padding-top:52px}
 /* Windows utan titelrad (BESLUT 2026-12-23): remsan drar fönstret, knapparna ligger på sidan. Med en kurs öppen börjar
    remsan efter kursens meny (272 px), så att "Mina kurser" överst i menyn går att klicka på. */
-html.utan-ram .dragremsa{display:block;position:fixed;left:0;right:92px;top:0;height:32px;z-index:45;pointer-events:none;-webkit-app-region:drag;app-region:drag}
+html.utan-ram .dragremsa{display:block;position:fixed;left:0;right:138px;top:0;height:32px;z-index:45;pointer-events:none;-webkit-app-region:drag;app-region:drag}
 html.utan-ram.iportal .dragremsa{left:272px}
 html.utan-ram :is(a,button,input,textarea,select,summary,label,[tabindex]){-webkit-app-region:no-drag;app-region:no-drag}
 html.utan-ram .sida{padding-top:44px}
 .fknappar{display:none}
 html.utan-ram .fknappar{position:fixed;top:0;right:0;z-index:70;display:flex;background:var(--bg);border-bottom-left-radius:8px}
 .fknappar button{width:46px;height:32px;padding:0;border:0;border-radius:0;background:none;color:#1C1B1F;display:grid;place-items:center;cursor:default}
-.fknappar button:hover{background:rgba(0,0,0,.07)}
+.fknappar button:hover{background:rgba(0,0,0,.07)}.fknappar button:last-child:hover{background:#C42B1C;color:#fff}
 .fknappar button:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
 /* Kursen i samma fönster */
 #portal{position:fixed;inset:0;z-index:40;background:var(--bg)}#portal[hidden]{display:block;visibility:hidden;pointer-events:none} /* inte display:none: kursen behåller sin bredd */
@@ -292,17 +292,18 @@ html.iportal,html.iportal body{overflow:hidden}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.knapp:active,.val:active,.slapp:active{transform:none}}
 </style>
 
-<script type="application/json" id="claude-artifacts-manifest">{"permissions":["overlay"]}</script>
+<script type="application/json" id="claude-artifacts-manifest">{"permissions":["overlay","menu-bar"]}</script>
 <div class="dragremsa" aria-hidden="true"></div>
 <div class="fknappar" role="group" aria-label="Fönstret">
   <button type="button" data-fonster="min" aria-label="Minimera" title="Minimera"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" aria-hidden="true"><path d="M0 5h10"/></svg></button>
   <button type="button" data-fonster="max" aria-label="Maximera" title="Maximera"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" aria-hidden="true"><rect x=".5" y=".5" width="9" height="9"/></svg></button>
+  <button type="button" data-fonster="stang" aria-label="Stäng" title="Stäng"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" aria-hidden="true"><path d="M0 0l10 10M10 0L0 10"/></svg></button>
 </div>
 <div id="portal" hidden></div>
 <div class="sida">
   <header class="topp">
     <a class="marke" href="#"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect x="2" y="2" width="24" height="24" rx="7" fill="#2F5BD3"></rect><path d="M9 9h10M9 14h10M9 19h6" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"></path></svg><b>Kursportal</b></a>
-    <span class="huvudhoger"><span class="liten svag" id="sparlage" aria-live="polite"></span><button type="button" class="knapp sek liten" id="utanram" title="Fönstret stängs då med Alt + F4" hidden>Ta bort titelraden</button></span>
+    <span class="huvudhoger"><span class="liten svag" id="sparlage" aria-live="polite"></span><button type="button" class="knapp sek liten" id="utanram" hidden>Ta bort titelraden</button></span>
   </header>
   <main id="main"><p class="dampad">Laddar …</p></main>
 </div>

@@ -106,12 +106,14 @@ function latsasDesktop(plattform = 'darwin', lov = 'granted') {
     var nu = {}; window.__fonster = [];
     window.__desktop = {
       install: { state: function () { return Promise.resolve('installed'); } },
-      permissions: { state: function () { return Promise.resolve(lov); } },
+      permissions: { state: function () { return Promise.resolve(lov); }, request: function (l) { lov = 'granted'; var r = {}; l.forEach(function (n) { r[n] = lov; }); return Promise.resolve(r); } },
+      tray: { set: function (o) { window.__ikon = o; window.__fonster.push('ikon'); return Promise.resolve(true); }, remove: function () { window.__fonster.push('ikon bort'); return Promise.resolve(); } },
       os: { platform: function () { return Promise.resolve(plattform); } },
       window: {
         getOptions: function () { window.__fonster.push('get'); return Promise.resolve({ options: nu, applied: nu }); },
         setOptions: function (o) { window.__fonster.push(JSON.stringify(o)); nu = o; return Promise.resolve({ applied: 'now', reloading: false, options: o }); },
         hide: function () { window.__fonster.push('hide'); return Promise.resolve(); },
+        show: function () { window.__fonster.push('show'); window.dispatchEvent(new Event('focus')); return Promise.resolve(); },
         getBounds: function () { return Promise.resolve(ram); },
         setBounds: function (b) { window.__fonster.push('bounds ' + b.width); ram = b; return Promise.resolve(); },
       },

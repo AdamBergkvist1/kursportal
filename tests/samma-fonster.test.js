@@ -55,16 +55,19 @@ test('portalSample: frågan kopieras och avbryt förs vidare', async () => {
   assert.strictEqual(U.portalSample(null), null);
 });
 
-function fonster({ plattform = 'win32', lov = 'granted', applied = {}, svar = { applied: 'now', reloading: true }, fel = null } = {}) {
+function fonster({ plattform = 'win32', lov = 'granted', efter = null, applied = {}, svar = { applied: 'now', reloading: true }, fel = null } = {}) {
   const anrop = [];
-  return { anrop, d: { os: { platform: () => Promise.resolve(plattform) }, permissions: { state: () => Promise.resolve(lov) },
+  return { anrop, d: { os: { platform: () => Promise.resolve(plattform) }, permissions: { state: (n) => Promise.resolve(lov[n] || lov), request: (l) => { anrop.push('fraga ' + l); return Promise.resolve(Object.fromEntries(l.map((n) => [n, (efter || {})[n] || 'granted']))); } },
     window: { getOptions: () => Promise.resolve({ options: {}, applied }), setOptions: (o) => { anrop.push(o); return fel ? Promise.reject(new Error(fel)) : Promise.resolve(svar); } } } };
 }
 const minne = () => { const m = {}; return { las: (k) => m[k] || null, skriv: (k, v) => { m[k] = v; } }; };
 test('utanRam (Windows): frågar aldrig av sig själv, tar bort titelraden när den är tillåten', async () => {
   let f = fonster({ lov: 'prompt' });
   assert.strictEqual(await U.utanRam(f.d, minne(), false), 'fraga'); assert.deepStrictEqual(f.anrop, []);
-  assert.strictEqual(await U.utanRam(f.d, minne(), true), 'laddar', 'efter ett klick'); assert.deepStrictEqual(f.anrop, [{ frame: false, dragHeight: 0, roundedCorners: true }]);
+  assert.strictEqual(await U.utanRam(f.d, minne(), true), 'laddar', 'efter ett klick'); assert.deepStrictEqual(f.anrop, ['fraga overlay,menu-bar', { frame: false, dragHeight: 0, roundedCorners: true }]);
+  f = fonster({ lov: 'prompt', efter: { 'menu-bar': 'denied' } });
+  assert.strictEqual(await U.utanRam(f.d, minne(), true), 'nej', 'utan ikonen vid klockan finns inget kryss: titelraden är kvar'); assert.strictEqual(f.anrop.length, 1);
+  assert.strictEqual(await U.utanRam(fonster({ lov: { overlay: 'granted', 'menu-bar': 'prompt' } }).d, minne(), false), 'fraga');
   f = fonster(); const m = minne();
   assert.strictEqual(await U.utanRam(f.d, m, false, 1000), 'laddar');
   assert.strictEqual(await U.utanRam(f.d, m, false, 2000), 'nej', 'ingen omladdning i en slinga'); assert.strictEqual(f.anrop.length, 1);
@@ -77,6 +80,14 @@ test('utanRam: nekad, okänd, macOS, vanlig flik och fel', async () => {
   assert.strictEqual(await U.utanRam({ install: {} }, minne(), true), 'nej');
   assert.strictEqual(await U.utanRam(null, minne(), true), 'nej');
   assert.strictEqual(await U.utanRam(fonster({ lov: 'prompt', fel: 'EPERM: nej' }).d, minne(), true), 'nej');
+});
+test('gomFonster: ikonen först, sedan göms fönstret; ett klick visar det igen', async () => {
+  const a = []; let ikon;
+  const d = { tray: { set: (o) => { ikon = o; a.push('ikon'); return Promise.resolve(true); } }, window: { hide: () => { a.push('göm'); return Promise.resolve(); }, show: () => { a.push('visa'); return Promise.resolve(); } } };
+  await U.gomFonster(d, 'data:x'); ikon.click();
+  assert.deepStrictEqual(a, ['ikon', 'göm', 'visa']); assert.strictEqual(ikon.iconIsTemplate, false);
+  d.tray.set = () => Promise.reject(new Error('EPERM')); a.length = 0;
+  await assert.rejects(U.gomFonster(d, 'data:x')); assert.deepStrictEqual(a, [], 'nekad ikon: fönstret göms inte');
 });
 test('storaFonstret: fyll skärmen och tillbaka', () => {
   const skarm = { x: 0, y: 0, width: 1920, height: 1040 }, fore = { x: 200, y: 100, width: 1200, height: 800 };

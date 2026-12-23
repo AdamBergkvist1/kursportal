@@ -58,4 +58,4 @@ def test_mina_kurser_har_kurssidan_utan_data(tmp_path):
     bygg_uppstart.bygg(str(tmp_path))
     k = (tmp_path / 'kurs.html').read_text(encoding='utf-8')
     assert k.startswith('<!doctype html>') and '<script id="kursdata" type="application/json">null</script>' in k and '{{' not in k.split('</style>')[0]
-    assert '"permissions":["overlay"]' in (tmp_path / 'index.html').read_text(encoding='utf-8')
+    assert '"permissions":["overlay","menu-bar"]' in (tmp_path / 'index.html').read_text(encoding='utf-8')
