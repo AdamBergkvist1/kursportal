@@ -10,7 +10,7 @@ och ändra inget annat.
 
 ## Ny användare
 
-Görs för hand i dag, en gång per person, på personens eget Claude-konto. Ordningen spelar roll, för länkarna behövs i nästa steg.
+Görs av Claude i personens eget konto enligt `INSTALLERA.md` (skript: `bygg/installera.py`). Det här är vad som skapas:
 
 1. **Mina kurser:** en artefakt med `index.html` och `kurs.html` ur `bygg/bygg_uppstart.py`, och samma deklaration som
    Adams (`docs/NULAGE.md` säger vilken version): fillager, databas där bara ägaren läser och skriver, skrivbord,
