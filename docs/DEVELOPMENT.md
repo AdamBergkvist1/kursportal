@@ -7,7 +7,7 @@
 - Playwright with Chromium, for the browser tests
 
 ```sh
-pip install -r requirements.txt pytest
+pip install -r requirements-dev.txt
 npm ci
 npm install --no-save playwright && npx playwright install chromium
 ```

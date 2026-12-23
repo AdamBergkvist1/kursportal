@@ -18,8 +18,8 @@ jobs:
       - name: Install PDF tools
         run: |
           sudo apt-get update -q
-          sudo apt-get install -yq --no-install-recommends poppler-utils texlive-latex-base texlive-latex-recommended texlive-latex-extra texlive-fonts-recommended texlive-lang-european cm-super-minimal
-      - run: pip install -r requirements.txt pytest
+          sudo apt-get install -yq --no-install-recommends poppler-utils texlive-latex-base texlive-latex-recommended texlive-latex-extra texlive-fonts-recommended lmodern cm-super-minimal
+      - run: pip install -r requirements-dev.txt
       - run: npm ci
       - name: Generate the test book
         working-directory: tests/fixtur/bok
