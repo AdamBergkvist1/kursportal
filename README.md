@@ -70,3 +70,9 @@ else's account has not been tested yet.
 
 No course material is included. Textbooks and exams belong to their authors, so everything in this repository is
 made up for the tests and the demo.
+
+## License
+
+[AGPL-3.0](LICENSE). You may use, change and share the code. If you distribute a changed version or run one as a
+service for others, you have to make its source code available under the same license. KaTeX and the fonts in
+`sida/vendor/` have their own licenses, included next to them.

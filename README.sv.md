@@ -70,3 +70,9 @@ installationen på någon annans konto är inte provad än.
 
 Inget kursmaterial ingår. Kursböcker och tentor tillhör dem som skrivit dem, så allt i det här repot är påhittat för
 testerna och demon.
+
+## Licens
+
+[AGPL-3.0](LICENSE). Koden får användas, ändras och delas. Den som sprider en ändrad version, eller kör en som tjänst åt
+andra, måste göra källkoden tillgänglig under samma licens. KaTeX och typsnitten i `sida/vendor/` har egna licenser, som
+ligger bredvid dem.
