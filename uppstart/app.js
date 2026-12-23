@@ -538,7 +538,12 @@
       JSON.parse(text);
       window.__kurs = { id: o.id, data: text, claude: portalClaude(o), fonsterKlass: fonsterKlass,
         titel: function (t) { o.titel = t; if (oppen === o && !portalEl.hidden) document.title = t; },
-        tillbaka: function (h) { location.hash = h || '#'; } };
+        tillbaka: function (h) { location.hash = h || '#'; },
+        // Claude öppnar bara webblänkar som klickas i det yttre fönstret, aldrig i ramen
+        oppna: function (url) {
+          var l = document.createElement('a'); l.href = url; l.target = '_blank'; l.rel = 'noopener'; l.hidden = true;
+          document.body.appendChild(l); l.click(); l.remove();
+        } };
       var f = document.createElement('iframe'); f.title = o.titel; f.src = 'kurs.html' + o.inre;
       o.ram = f; portalEl.textContent = ''; portalEl.appendChild(f);
       f.addEventListener('load', function () { if (oppen === o && !portalEl.hidden) f.focus(); });
@@ -563,7 +568,6 @@
   function fonsterKnapp(vad) {
     var w = skrivbord && skrivbord.window, s = window.screen; if (!w) return;
     if (vad === 'min') { w.hide().catch(function () {}); return; }
-    if (vad === 'stang') { slutfor(); window.close(); setTimeout(function () { visaFel('Fönstret kunde inte stängas härifrån. Tryck Alt + F4.'); }, 1200); return; }
     w.getBounds().then(function (b) {
       var r = U.storaFonstret(b, { x: s.availLeft || 0, y: s.availTop || 0, width: s.availWidth, height: s.availHeight }, foreStor);
       foreStor = r.minns; return w.setBounds(r.till);

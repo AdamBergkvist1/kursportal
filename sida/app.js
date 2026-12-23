@@ -1275,6 +1275,12 @@
     var d = s.parentNode; if (!d || d.tagName !== 'DETAILS' || d.querySelector(':scope > summary') !== s) return;
     e.preventDefault(); fallDetails(d);
   });
+  // En webblänk (video) öppnas av det yttre fönstret: i ramen händer inget (Adams prov 2026-12-23)
+  function utLank(e) {
+    var l = e.target.closest('a[href]'); if (!SKAL || !l || l.target === '_top' || !/^https?:$/.test(l.protocol) || l.origin === location.origin || (e.type === 'auxclick' && e.button !== 1)) return;
+    e.preventDefault(); SKAL.oppna(l.href);
+  }
+  document.addEventListener('click', utLank); document.addEventListener('auxclick', utLank);
   document.addEventListener('click', function (e) {
     var t = e.target.closest('button,a'); if (!t) return;
     if (SKAL && t.target === '_top') { e.preventDefault(); ljud('mjuk'); SKAL.tillbaka((/#k-[a-z0-9-]+(\/[a-z]+)?$/.exec(t.getAttribute('href')) || ['#'])[0]); return; }

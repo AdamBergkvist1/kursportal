@@ -61,6 +61,14 @@ const DATA = 'd'.repeat(32), DATA2 = 'e'.repeat(32), BILD = 'b'.repeat(32);
   kolla(await p.evaluate(() => document.activeElement.tagName) === 'H1', 'fokus på rubriken');
   await oppna(p);
   kolla(await ram(p).evaluate(() => document.documentElement.dataset.prov === '1' && location.hash === '#a-1.1'), 'kursen står där man lämnade den');
+  // Claude öppnar bara länkar som klickas i det yttre fönstret (Adams prov 2026-12-23: inget hände för en video)
+  await p.evaluate(() => { window.__lankar = []; ['click', 'auxclick'].forEach((n) => window.addEventListener(n, (e) => { const l = e.target.closest('a[href^="http"]'); if (l) { e.preventDefault(); window.__lankar.push(l.href + ' ' + l.target); } }, true)); });
+  await ram(p).evaluate(() => { location.hash = '#a-1.2'; }); await p.waitForTimeout(200); await ram(p).click('[data-aflik="titta"]'); await p.waitForTimeout(200);
+  const video = await ram(p).$eval('#main a[href*="youtube.com/watch"]', (l) => l.href);
+  await ram(p).click('#main a[href*="youtube.com/watch"]'); await p.waitForTimeout(150);
+  await ram(p).click('#main a[href*="youtube.com/watch"]', { button: 'middle' }); await p.waitForTimeout(150);
+  kolla(await p.evaluate((v) => window.__lankar.join() === [v, v].map((x) => x + ' _blank').join(), video), 'en video öppnas genom det yttre fönstret: ' + await p.evaluate(() => window.__lankar.join()));
+  kolla(p.context().pages().length === 1 && !await p.$('body > a[href*="youtube"]'), 'videon öppnas en gång, länken städas bort');
   // chatten: fråga, svar och samtal i kursens del
   const u = vyer(D).find((h) => /^#u-/.test(h));
   await ram(p).evaluate((h) => { location.hash = h; }, u); await p.waitForTimeout(300);
@@ -104,6 +112,7 @@ const DATA = 'd'.repeat(32), DATA2 = 'e'.repeat(32), BILD = 'b'.repeat(32);
   const anrop = () => w.evaluate(() => window.__fonster.filter((x) => x !== 'get'));
   kolla((await anrop())[0] === '{"frame":false,"dragHeight":0,"roundedCorners":true}', 'Windows: titelraden tas bort när den är tillåten');
   kolla(await w.isVisible('.fknappar') && !await w.isVisible('#utanram'), 'fönsterknapparna syns');
+  kolla(await w.$$eval('.fknappar button', (b) => b.map((x) => x.title).join()) === 'Minimera,Maximera', 'ingen stängknapp: en sida kan inte stänga fönstret (Adams prov 2026-12-23)');
   if (BILDER) await w.screenshot({ path: path.join(BILDER, 'lista-windows.png') });
   await oppna(w); await ram(w).evaluate(() => { location.hash = '#a-1.1'; }); await w.waitForTimeout(400);
   kolla(await ram(w).evaluate(() => document.documentElement.classList.contains('utan-ram')), 'kursen vet att titelraden är borta');
@@ -113,7 +122,7 @@ const DATA = 'd'.repeat(32), DATA2 = 'e'.repeat(32), BILD = 'b'.repeat(32);
     kolla(!(await krock()).length, bredd + ' px: inget under fönsterknapparna: ' + await krock());
     if (BILDER) await w.screenshot({ path: path.join(BILDER, 'kurs-windows-' + bredd + '.png') }); }
   await w.setViewportSize({ width: 1440, height: 860 });
-  kolla(await w.evaluate(() => { const r = document.querySelector('.dragremsa').getBoundingClientRect(); return r.left === 272 && r.height === 32 && r.right === innerWidth - 138; }), 'remsan börjar efter menyn');
+  kolla(await w.evaluate(() => { const r = document.querySelector('.dragremsa').getBoundingClientRect(); return r.left === 272 && r.height === 32 && r.right === innerWidth - 92; }), 'remsan börjar efter menyn');
   await w.click('[data-fonster=min]'); await w.click('[data-fonster=max]'); await w.waitForTimeout(100); await w.click('[data-fonster=max]'); await w.waitForTimeout(100);
   const a = await anrop(); kolla(a.includes('hide') && a.filter((x) => /^bounds/.test(x)).length === 2, 'Minimera och Maximera: ' + a.join(' '));
   await w.context().close();
