@@ -33,7 +33,7 @@ def main(live_p, gammal, ny, ut):
     titel, data = titlar.pop(), m.group('data')
     fore, efter = live[:m.start()], live[m.end():]
     if fore + rendera(gammal, titel, data) + efter != live: sys.exit('Gammal kod + samma data ger inte exakt live-sidan.')
-    open(ut, 'w', encoding='utf-8').write(fore + rendera(ny, titel, data) + efter)
+    open(ut, 'w', encoding='utf-8').write(fore + rendera(ny, titel, data.replace('<', '\\u003c')) + efter)  # samma escapning som bygg.py; <\\/ blir \\u003c\\/, samma värde i JSON
     print('ok: gammal kod ger exakt live-sidan; ny skriven till', ut, '(skal före %d tecken, efter %d)' % (len(fore), len(efter)))
 
 if __name__ == '__main__':
