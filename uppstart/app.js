@@ -102,7 +102,7 @@
     ['Vad som skickas vidare', 'Claude läser ditt material för att bygga portalen och svara i chatten. Slår du på videosök skickas sökord till YouTube. Sidan har ingen reklam och ingen spårning.'],
     ['Ditt material', 'Ladda bara upp sådant du får använda. En färdig portal innehåller kursboken, så dela den inte.'],
     ['AI kan ha fel', 'Innehållet och chattsvaren skrivs av AI. Kontrollera mot kursboken och facit. Portalen är till för att lära, inte för att lämna in AI:ns lösningar.'],
-    ['Ta bort', '”Ta bort kursen” raderar allt om kursen, också portalen. En äldre portal som är en egen sida tar du bort i Claude.']
+    ['Ta bort', '”Ta bort kursen” raderar allt om kursen i Mina kurser, också portalen. Samtalen där kursen byggdes ligger kvar i Claude och kan innehålla text ur materialet. Dem tar du bort där. En äldre portal som är en egen sida tar du bort i Claude.']
   ];
   function renderVillkor() {
     return '<a class="liten tillbaka" href="#">← Mina kurser</a><section class="villkor"><h1 tabindex="-1">Integritet och villkor</h1><dl>' +
