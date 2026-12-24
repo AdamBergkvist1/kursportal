@@ -26,10 +26,13 @@ En kurs läggs in genom att släppa alla filer på ett ställe. Sedan byggs den 
 
 ## Så fungerar det
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/media/steps-sv-dark.svg">
-  <img alt="Fem steg: du laddar upp filerna, skript förbereder dem, AI skriver innehållet, skript kontrollerar det och du pluggar i portalen" src="docs/media/steps-sv-light.svg" width="540">
-</picture>
+1. **Du laddar upp** kursboken, gamla tentor och övningsblad.
+2. **Skript förbereder** dem: delar boken och hittar varje uppgift på sidan.
+3. **AI skriver** innehållet: skriver av uppgifterna och förklarar metoderna.
+4. **Skript kontrollerar** det: granskar datan och räknar om svaren.
+5. **Du pluggar** i en portal där bara kursdatan är ny.
+
+Tre saker gör det pålitligt:
 
 - **AI:n skriver innehåll, aldrig kod.** Alla portaler kör samma testade JavaScript. Ett bygge tar bara fram JSON i ett
   [dokumenterat format](docs/DATAFORMAT.md).

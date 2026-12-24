@@ -26,10 +26,13 @@ Setting up a course means dropping all the files in one place. It is then built 
 
 ## How it works
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/media/steps-en-dark.svg">
-  <img alt="Five steps: you upload the files, scripts prepare them, AI writes the content, scripts check it, and you study in the portal" src="docs/media/steps-en-light.svg" width="540">
-</picture>
+1. **You upload** the textbook, old exams and problem sheets.
+2. **Scripts prepare** them: split the book and find every problem on its page.
+3. **AI writes** the content: transcribes the problems and explains the methods.
+4. **Scripts check** it: validate the data and recompute the answers.
+5. **You study** in a portal where only the course data is new.
+
+Three things keep it reliable:
 
 - **The AI writes content, never code.** Every portal runs the same tested JavaScript. A build only produces JSON
   in a [documented format](docs/DATAFORMAT.md).
