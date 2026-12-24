@@ -357,7 +357,8 @@
   // Upptagen = ett nytt bygge hamnar i kön i stället för att starta (något pågår, väntar eller kön är pausad).
   function koUpptagen(ko) { return !!(ko && (ko.pagar || ko.pausad || (ko.poster && ko.poster.length))); }
   // Reserv när körningen inte kan starta nästa själv: portalen startar första posten när inget pågår och kön inte är pausad.
-  function koAutoStart(ko) { return ko && !ko.pagar && !ko.pausad && ko.poster && ko.poster.length ? ko.poster[0] : null; }
+  function koPost(p) { return !!p && (p.typ === 'kapitel' || p.typ === 'avsnitt') && /^[A-Za-z0-9.]{1,12}$/.test(String(p.nr)); }
+  function koAutoStart(ko) { return ko && !ko.pagar && !ko.pausad && ko.poster && ko.poster.length && koPost(ko.poster[0]) ? ko.poster[0] : null; }
   // Ett bygge som dött lämnar pagar kvar (uppgiftskort 6.6/09). Efter TYST_MIN minuter räknas det som ett bygge som inte
   // blev klart: som när körningen själv säger fel, men kön pausas bara om något väntar i den. Saknas starttiden (äldre kö)
   // börjar klockan nu. Ger kön att spara, eller null när inget ska ändras.
@@ -591,6 +592,11 @@
   /* ---------- Innehåll utifrån (säkerhet 2026-12-22) ---------- */
   // Länken om den går till en artefakt på claude.ai, annars null (aldrig javascript: eller en främmande sida).
   function sakerLank(u) { return typeof u === 'string' && /^https:\/\/claude\.ai\/(code\/)?artifact\/[A-Za-z0-9-]+$/.test(u) ? u : null; }
+  // Kopplingen till bygget (installning/bygg), eller null om något värde kan vara fri text: den skickas till en uppgift (granskningen 2026-12-24).
+  function byggKoppling(c) {
+    var enkel = /^[A-Za-z0-9_-]{1,80}$/;
+    return c && enkel.test(c.trigger || '') && sakerLank(c.sida) && sakerLank(c.motor) && (!c.kurs || enkel.test(c.kurs)) && (!c.modell || /^[a-z0-9.-]{1,40}$/.test(c.modell)) ? c : null;
+  }
   // Samma vitlista som SVG_ELEMENT och SVG_ATTRIBUT i bygg/grund.py (tests/test_grund.py jämför dem).
   var SVG_ELEMENT = 'svg g defs marker path line polyline polygon circle ellipse rect text tspan title desc'.split(' ');
   var SVG_ATTRIBUT = ('id viewBox width height preserveAspectRatio role aria-label aria-hidden x y x1 y1 x2 y2 cx cy r rx ry d points transform dx dy ' +
@@ -971,7 +977,7 @@
     markeraHjalp: markeraHjalp, hjalpTagen: hjalpTagen, osakra: osakra, kapitelRakning: kapitelRakning, oppetKapitel: oppetKapitel, vaxlaKapitel: vaxlaKapitel,
     grannar: grannar, flikar: flikar, tillbakaLagg: tillbakaLagg, tentaGrannar: tentaGrannar, synligaSteg: synligaSteg, stjarnmarkt: stjarnmarkt, videoLista: videoLista, kallor: kallor, utdrag: utdrag,
     lost: lost, sattLost: sattLost, migreraST: migreraST, nyHash: nyHash, taBortLost: taBortLost, lostaIdag: lostaIdag, kvittensText: kvittensText, kvittensEjSparad: kvittensEjSparad, harStjarna: harStjarna, vaxlaStjarna: vaxlaStjarna, loggaVy: loggaVy,
-    sakerLank: sakerLank, SVG_ELEMENT: SVG_ELEMENT, SVG_ATTRIBUT: SVG_ATTRIBUT, svgElement: svgElement, svgAttribut: svgAttribut, fortsatt: fortsatt, hashTitel: hashTitel, overblick: overblick, sekunder: sekunder, ytLank: ytLank, videorFor: videorFor, tittaFor: tittaFor, forslagFor: forslagFor, tomtSkal: tomtSkal, nyttBeslut: nyttBeslut, sokPagar: sokPagar, videoSokKnapp: videoSokKnapp, kanalText: kanalText, skalText: skalText, sokSteg: sokSteg, sokUtfall: sokUtfall, forslagIKapitel: forslagIKapitel,
+    sakerLank: sakerLank, byggKoppling: byggKoppling, koPost: koPost, SVG_ELEMENT: SVG_ELEMENT, SVG_ATTRIBUT: SVG_ATTRIBUT, svgElement: svgElement, svgAttribut: svgAttribut, fortsatt: fortsatt, hashTitel: hashTitel, overblick: overblick, sekunder: sekunder, ytLank: ytLank, videorFor: videorFor, tittaFor: tittaFor, forslagFor: forslagFor, tomtSkal: tomtSkal, nyttBeslut: nyttBeslut, sokPagar: sokPagar, videoSokKnapp: videoSokKnapp, kanalText: kanalText, skalText: skalText, sokSteg: sokSteg, sokUtfall: sokUtfall, forslagIKapitel: forslagIKapitel,
     sokNorm: sokNorm, sokIndex: sokIndex, sok: sok, SOKRUBRIK: SOKRUBRIK,
     uppgiftsFraga: uppgiftsFraga, avsnittsFraga: avsnittsFraga, LEDTRAD: LEDTRAD, LOSNING: LOSNING, CHATTFEL: CHATTFEL, forsokIgen: forsokIgen, samtalDok: samtalDok,
     tentaVikter: tentaVikter, metodVikter: metodVikter, karnaLista: karnaLista, nastaKapitel: nastaKapitel, inlasta: inlasta, avsnittOlast: avsnittOlast, kapitelLage: kapitelLage, kapitelOlast: kapitelOlast,

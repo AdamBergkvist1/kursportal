@@ -411,6 +411,7 @@
     startaBygge(p);
   }
   function startaBygge(p) {
+    if (!L.koPost(p)) return;
     var id = L.koId(p); ui.bygg = {}; ui.bygg[id] = 'startad';
     KO = Object.assign(L.koTom(), KO || {}, { pagar: Object.assign({}, p, { startad: new Date().toISOString() }), fel: null }); sparaKO(); ljud('klar'); ritaOmBygg();
     var ind = { sida: byggConf.sida, kurs: byggConf.kurs, del: 'grund', motor: byggConf.motor, modell_skriv: byggConf.modell || 'sonnet', kalla: 'portal' }; // kalla: spärren i körningen (kort 6.6/06 (a))
@@ -974,7 +975,7 @@
     if (!sampleFn) { el.innerHTML = '<p class="dampad liten">' + (dbLage === 'laddar' ? 'Ansluter …' : 'Chatten fungerar när sidan är öppen i Claude.') + '</p>'; return; }
     var vl = L.videoLista(I, c.avsnitt);
     var igen = !chatt.svarar && L.forsokIgen(chatt.meddelanden), sist = chatt.meddelanden.length - 1;
-    var h = '<div class="bubblor" id="bubblor" aria-live="polite">' + chatt.meddelanden.map(function (m, i) { return '<div class="bubbla ' + m.role + '">' + (m.role === 'user' ? '<p>' + esc(m.content) + '</p>' : M.formatSvar(m.content, { harSida: I.harSida }) + kallorHtml(m.content, vl)) + (igen && i === sist ? '<button type="button" class="chip" data-chattigen>Försök igen</button>' : '') + '</div>'; }).join('');
+    var h = '<div class="bubblor" id="bubblor" aria-live="polite">' + chatt.meddelanden.map(function (m, i) { return '<div class="bubbla ' + (m.role === 'user' ? 'user' : 'assistant') + '">' + (m.role === 'user' ? '<p>' + esc(m.content) + '</p>' : M.formatSvar(m.content, { harSida: I.harSida }) + kallorHtml(m.content, vl)) + (igen && i === sist ? '<button type="button" class="chip" data-chattigen>Försök igen</button>' : '') + '</div>'; }).join('');
     if (chatt.svarar) h += '<div class="bubbla assistant">' + (chatt.strom ? M.formatSvar(M.utanOppenMatte(chatt.strom), { harSida: I.harSida }) : '<p class="svag">Tänker …</p>') + '</div>';
     h += '</div>';
     var knappar = [];
@@ -1415,7 +1416,7 @@
       if (!db) { dbLage = 'saknas'; ritaChatt(); nyOkand(); return; }
       ref = db.doc('portal/status');
       // byggets inställningar (uppgiftens id, Mina kurser, motorn, kursens id) skrivs en gång när portalen kopplas på
-      db.doc('installning/bygg').onSnapshot(function (s) { var c = (s.exists && s.data()) || null; byggConf = c && c.trigger && c.sida && c.kurs ? c : null; uppdateraByggrad(); }, function () {});
+      db.doc('installning/bygg').onSnapshot(function (s) { var c = (s.exists && s.data()) || null; byggConf = c && c.kurs ? L.byggKoppling(c) : null; uppdateraByggrad(); }, function () {});
       db.doc('portal/val').onSnapshot(function (s) { if (s.metadata && s.metadata.hasPendingWrites) return; VAL = (s.exists && s.data()) || {}; if (vy.vy === 'start') render(false); }, function () {});
       db.doc('portal/videor').onSnapshot(function (s) { VB = (s.exists && s.data()) || {}; fyllPaNu(senasteDocs); }, function () {});
       db.doc('portal/byggko').onSnapshot(function (s) {

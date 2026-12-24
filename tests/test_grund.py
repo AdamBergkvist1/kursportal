@@ -201,6 +201,8 @@ class Grund(unittest.TestCase):
         self.assertEqual(bilder.att_ladda_upp(km, {lok[0]: karta[lok[0]]}), lok[1:])
         bilder.skriv_om(km, karta)
         self.assertEqual(bilder.lokala(km), [])
+        for p in ('../hemlig.png', 'bilder/../../x.png', '..\\x.png', '/etc/passwd', 'https://x.se/a.png'):
+            self.assertFalse(bilder._lokal(p), p)
         self.assertEqual(json.load(open(os.path.join(km, 'tentor.json')))['tentor'][1]['original']['uppgift'][0], karta[t['tentor'][1]['original']['uppgift'][0]])
         self.assertEqual(grund.validera.validera(km), [])
         self.assertTrue([a for k in st['kapitel'] for a in k['avsnitt'] if a['nr'] == '2.1'][0]['extra'])

@@ -570,7 +570,7 @@ const LATSAS = latsas(CHATTSVAR);
   const p3 = await browser.newPage({ viewport: { width: 390, height: 844 } });
   p3.on('pageerror', (e) => sidfel.push('koppling: ' + e));
   await p3.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
-  await p3.addInitScript(() => { if (!sessionStorage.getItem('__lager')) sessionStorage.setItem('__lager', JSON.stringify({ 'installning/bygg': { trigger: 'trig_x', sida: 'https://claude.ai/artifact/MinaKurserTest1', kurs: 'kurs-ab1', motor: 'm' } })); });
+  await p3.addInitScript(() => { if (!sessionStorage.getItem('__lager')) sessionStorage.setItem('__lager', JSON.stringify({ 'installning/bygg': { trigger: 'trig_x', sida: 'https://claude.ai/artifact/MinaKurserTest1', kurs: 'kurs-ab1', motor: 'https://claude.ai/artifact/MotorTest1' } })); });
   await p3.goto(bas + '#start'); await p3.waitForTimeout(500);
   await p3.click('.vradhuv'); await p3.waitForTimeout(300);
   const lank = await p3.$eval('.vpost a.knapp', (a) => [a.getAttribute('href'), a.getAttribute('target'), a.textContent]);
@@ -592,7 +592,7 @@ const LATSAS = latsas(CHATTSVAR);
 
   // Metod i ett kapitel som inte är byggt (pluggvy 09): fixturens M4 i 2.3 utan innehåll, kapitel 2 inte inläst enligt
   // statusdokumentet, obesvarade videoförslag i 2.3 (ett också i 2.2). Byggknappens flöde (bekräfta, startad) prövas i underbygget.js.
-  const lagerM4 = { 'installning/bygg': { trigger: 'trig_x', sida: 'https://claude.ai/artifact/MinaKurserTest1', kurs: 'kurs-ab1', motor: 'm' },
+  const lagerM4 = { 'installning/bygg': { trigger: 'trig_x', sida: 'https://claude.ai/artifact/MinaKurserTest1', kurs: 'kurs-ab1', motor: 'https://claude.ai/artifact/MotorTest1' },
     'innehall/status': { klar: false, kapitel: [1, 2], tentor: [1, 1], blad: [0, 0] },
     'innehall/videor-kap2': { typ: 'videor', kapitel: '2', sokt: '2026-12-01T10:00:00Z', videor: [
       { id: 'forslag0091', titel: 'Påhittat förslag ett', kanal: 'Kanal', avsnitt: ['2.3'], skal: 'Passar.', langd: '5:00', kalla: 'webb', foreslagen: '2026-12-01T10:00:00Z' },

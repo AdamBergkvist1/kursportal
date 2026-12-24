@@ -24,7 +24,8 @@ def _skriv(p, d):
 
 
 def _lokal(p):
-    return isinstance(p, str) and p and not p.startswith('/') and '://' not in p
+    """En sökväg inne i kursmappen: aldrig absolut, en länk eller på väg ut ur mappen."""
+    return isinstance(p, str) and p and not p.startswith('/') and '://' not in p and '..' not in p.replace('\\', '/').split('/')
 
 
 def _besok(km, gor):

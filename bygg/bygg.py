@@ -65,7 +65,7 @@ def sida_html(titel, data):
         '{{TITEL}}': titel.replace('<', ''),
         '{{TYPSNITT_CSS}}': typsnitt_css(),
         '{{KATEX_CSS}}': katex_css(),
-        '{{DATA}}': data.replace('</', '<\\/'),
+        '{{DATA}}': data.replace('<', '\\u003c'),
         '{{KATEX_JS}}': skript(_las(os.path.join(SIDA, 'vendor', 'katex', 'katex.min.js'))),
         '{{MATTE_JS}}': skript(_las(os.path.join(SIDA, 'matte.js'))),
         '{{FIGUR3D_JS}}': skript(_las(os.path.join(SIDA, 'figur3d.js'))),

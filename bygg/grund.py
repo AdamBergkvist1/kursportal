@@ -1756,8 +1756,8 @@ def _ren(t):
 MCP_SERVER, MCP_VERKTYG = 'Claude Code Remote', 'fire_trigger'
 # Formen på värdena, som de ser ut i de riktiga portalerna (säkerhetskopian docs/backup/koppling-2026-11-29.json).
 # Ett värde av annan form (en platshållare, en halv länk) skrivs aldrig.
-KOPPLING_FORM = {'trigger': r'trig_[A-Za-z0-9]+', 'sida': r'https://claude\.ai/artifact/[A-Za-z0-9]+',
-                 'kurs': r'[a-z0-9][a-z0-9-]*', 'motor': r'https://claude\.ai/artifact/[A-Za-z0-9]+'}
+KOPPLING_FORM = {'trigger': r'trig_[A-Za-z0-9]+', 'sida': r'https://claude\.ai/(code/)?artifact/[A-Za-z0-9-]+',
+                 'kurs': r'[a-z0-9][a-z0-9-]*', 'motor': r'https://claude\.ai/(code/)?artifact/[A-Za-z0-9-]+'}
 
 
 def koppling_bygg(nu, version, trigger, sida, kurs, motor):

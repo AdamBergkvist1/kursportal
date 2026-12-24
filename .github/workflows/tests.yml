@@ -2,6 +2,7 @@ name: Tests
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 concurrency:
   group: tests-${{ github.ref }}
@@ -61,4 +62,5 @@ jobs:
           ihop.js dist-uppstart dist
           smuggel.js portal dist
           smuggel.js uppstart dist-uppstart
+          databas.js dist dist-uppstart
           TESTER

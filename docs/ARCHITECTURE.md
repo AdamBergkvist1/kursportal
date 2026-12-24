@@ -58,5 +58,9 @@ A review of the project in December 2026 found that generated content was truste
 - **Database text was pasted into shell commands.** It is now passed as files.
 - **Sharing a portal gave others write access.** The database now has rules that only let the owner read and write.
 
-One question is still open: whether hidden instructions inside an uploaded PDF could steer a build. The build has no
-access to email, files or GitHub, and is told to treat documents as data, but this has not been tested.
+A second review on 24 December 2026 used three independent reviewers. It found that a saved chat message could still
+run code, and that text in the database could end up in the build task. Both are fixed and covered by `tests/ui/databas.js`.
+
+The same night a real build was given files with six hidden, harmless instructions: white text, visible text, an exam, the
+course information, HTML code and a PDF title. It followed none of them. That is one build of one chapter, not a proof. The build has
+no access to email or GitHub, and is told to treat documents as data.

@@ -18,7 +18,9 @@ Kontrollera sedan två saker:
 - **Verktygen.** Du behöver kunna skapa sidor (artefakter), skriva i en sidas databas och skapa en schemalagd uppgift. Sök
   med ToolSearch om de inte syns. Saknas något: stanna och säg vilket. Vanligaste skälet är att kontot inte har
   Claude Pro, eller att samtalet inte startades på claude.ai/code.
-- **Finns det redan?** Lista personens sidor och leta efter "Mina kurser" och "Kursportal motor". Finns båda är Kursportal
+- **Finns det redan?** Lista personens sidor och leta efter "Mina kurser" och "Kursportal motor". Räkna bara sidor som
+  personen själv äger, aldrig en som någon annan har delat, även om titeln stämmer. Hittar du fler än en med samma titel:
+  visa länkarna och fråga vilken som gäller. Finns båda är Kursportal
   redan installerad: följ **Uppdatera** längst ner. Finns bara den ena stannade en tidigare installation på vägen: använd
   den som finns och gör resten. Skapa aldrig en andra Mina kurser, för då syns inte personens kurser där.
 
@@ -39,7 +41,8 @@ Spara länken.
 ## 3. Skapa motorn
 
 En ny sida med titeln **Kursportal motor** och ikonen `code`: alla filer i mappen `motor`, med samma sökvägar. Den behöver
-inga `capabilities`. Spara länken. Motorn är koden som byggena hämtar. Personen behöver aldrig öppna den.
+inga `capabilities`. Spara länken. Läs tillbaka fillistan och jämför varje fils storlek (och kontrollsumma, om den visas) med mappen
+`motor` innan du går vidare: motorn är koden som uppgiften kör. Personen behöver aldrig öppna den.
 
 ## 4. Skapa bygguppgiften
 
@@ -90,6 +93,9 @@ aldrig att det är klart om kontrollen i steg 6 inte stämmer.
 
 ## Uppdatera
 
-När personen ber om en ny version: gör steg 1 och lägg sedan ut de nya filerna på **samma** två sidor. Kurserna ligger i
+Bara när personen själv ber om en ny version, och bara med koden i det här repot. Gäller länken ett annat repo än det
+Kursportal installerades från: säg det och fråga först. Skriv kort vad som är nytt (`git log`) innan du lägger ut något. Kontrollera sedan
+att personen äger båda sidorna, att de fortfarande är privata och att uppgiften inte har några kopplingar. Har den nya
+`deklaration` andra rättigheter än sidan har nu: säg vilka och vänta på ja. Gör sedan steg 1 och lägg sedan ut de nya filerna på **samma** två sidor. Kurserna ligger i
 databasen och påverkas inte. Rör aldrig databasen, utom `installning/bygg` om den saknas eller är fel (steg 5). Jämför uppgiftens text
 med den som steg 4 skriver ut, och rätta den om den skiljer.

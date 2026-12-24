@@ -12,8 +12,8 @@ och ändra inget annat.
 
 Görs av Claude i personens eget konto enligt `INSTALLERA.md` (skript: `bygg/installera.py`). Det här är vad som skapas:
 
-1. **Mina kurser:** en artefakt med `index.html` och `kurs.html` ur `bygg/bygg_uppstart.py`, och samma deklaration som
-   Adams (`docs/NULAGE.md` säger vilken version): fillager, databas där bara ägaren läser och skriver, skrivbord,
+1. **Mina kurser:** en artefakt med `index.html` och `kurs.html` ur `bygg/bygg_uppstart.py`, och deklarationen
+   som `bygg/installera.py paket` skriver: fillager, databas där bara ägaren läser och skriver, skrivbord,
    `fire_trigger` och Claude i sidan.
 2. **Motorn:** en egen artefakt med filerna ur `bygg/motor.py`.
 3. **Uppgiften:** en schemalagd uppgift utan schema och utan kopplingar, med texten nedan och de två länkarna.

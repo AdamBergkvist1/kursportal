@@ -64,7 +64,7 @@ const pagarNu = (ko, nr) => ko.pagar && ko.pagar.typ === 'avsnitt' && ko.pagar.n
 
   // Knappen "Bygg kapitel N nu" i raden (PLAN 6.4, 2026-11-29): bara med kopplingen, två steg, Avbryt
   kolla(await page.$('#byggrad [data-bygg]') === null, 'utan kopplingen ingen byggknapp i raden');
-  await satt('installning/bygg', { trigger: 'trig_1', sida: 'mina-kurser', kurs: 'testkurs', motor: 'https://motor.example/' });
+  await satt('installning/bygg', { trigger: 'trig_1', sida: 'https://claude.ai/artifact/MinaKurserTest1', kurs: 'testkurs', motor: 'https://claude.ai/artifact/MotorTest1' });
   await page.waitForTimeout(150);
   kolla(/Bygg kapitel 2 nu/.test(await page.innerText('#byggrad')), 'raden visar Bygg kapitel 2 nu');
   if (process.env.SKARMBILD) await page.locator('#byggrad').screenshot({ path: process.env.SKARMBILD + '-vilar.png' });
@@ -224,7 +224,7 @@ const pagarNu = (ko, nr) => ko.pagar && ko.pagar.typ === 'avsnitt' && ko.pagar.n
 
   // Videoförslag under Titta (6.3). Bygget är klart här, så sökknappen får synas.
   const FV = (id, titel) => ({ id, titel, kanal: 'Kanal ' + id, avsnitt: ['2.3'], skal: 'Skäl ' + id, langd: '12:40', kalla: 'webb', foreslagen: '2026-11-25T10:00:00Z' });
-  await satt('installning/bygg', { trigger: 'trig_1', sida: 'mina-kurser', kurs: 'testkurs', motor: 'https://motor.example/' });
+  await satt('installning/bygg', { trigger: 'trig_1', sida: 'https://claude.ai/artifact/MinaKurserTest1', kurs: 'testkurs', motor: 'https://claude.ai/artifact/MotorTest1' });
   // Bygg om kapitlet på kapitlets sida (kort 6.6/07, BESLUT 2026-12-22): frågan först, sedan ett bygge med om: true
   await gaTill('#kap-1'); await page.waitForTimeout(150);
   const antalAnrop = () => page.evaluate(() => window.__anrop.length), anropFore = await antalAnrop();
@@ -281,7 +281,7 @@ const pagarNu = (ko, nr) => ko.pagar && ko.pagar.typ === 'avsnitt' && ko.pagar.n
   kolla((await page.evaluate(() => window.__anrop.length)) === antalFore && await page.$('[data-vsok]') !== null, '5: Ångra under väntan: ingen körning startas');
   await page.click('[data-vsok]'); await page.waitForTimeout(3400);
   const an = await page.evaluate(() => window.__anrop.slice(-1)[0]), pl = an && JSON.parse(an.input.text);
-  kolla((await page.evaluate(() => window.__anrop.length)) === antalFore + 1 && an.tool === 'fire_trigger' && pl.del === 'videor' && JSON.stringify(pl.kapitel) === '["2"]' && pl.kurs === 'testkurs' && pl.sida === 'mina-kurser' && pl.modell_skriv === undefined, '5: fire_trigger efter väntan, med del videor och kapitel 2');
+  kolla((await page.evaluate(() => window.__anrop.length)) === antalFore + 1 && an.tool === 'fire_trigger' && pl.del === 'videor' && JSON.stringify(pl.kapitel) === '["2"]' && pl.kurs === 'testkurs' && pl.sida === 'https://claude.ai/artifact/MinaKurserTest1' && pl.modell_skriv === undefined, '5: fire_trigger efter väntan, med del videor och kapitel 2');
   b = await beslut();
   const start = b && b.sok && b.sok['2'];
   kolla(start && !isNaN(Date.parse(start)), '5: portal/videor.sok[2] är satt');

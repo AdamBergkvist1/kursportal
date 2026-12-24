@@ -192,16 +192,29 @@
   // så att mellanresultaten aldrig blir kvar utan sitt bygge. Dokument som inte finns raderas inte (omförsök).
   // Portalen i Mina kurser: kursens del av databasen, datafilen och bilderna. Dokumentet portaler/<id> tas sist, så att
   // ett avbrutet försök hittar filerna igen.
+  // Portalens filer: datafilen och allt som den och portalens dokument pekar på. alla (valfri) fylls med dokumentens sökvägar.
+  function portalFiler(rot, data, alla) {
+    var hamta = data ? fetch('/_blob/' + data).then(function (r) { return r.ok ? r.text() : ''; }).catch(function () { return ''; }) : Promise.resolve('');
+    return Promise.all([hamta].concat(['innehall', 'portal', 'samtal', 'installning'].map(function (c) {
+      return db.collection(rot + '/' + c).get().then(function (q) { return q.docs.map(function (d) { if (alla) alla.push(rot + '/' + c + '/' + d.id); return JSON.stringify(d.data()); }).join(' '); });
+    }))).then(function (texter) { return U.blobIdn(texter).concat(data || []); });
+  }
+  // Filerna som de andra kurserna använder. De raderas aldrig, även om den här kursens data pekar på dem (granskningen 2026-12-24).
+  function andrasFiler(id) {
+    return Promise.all([db.collection('kurser').get(), db.collection('portaler').get()]).then(function (r) {
+      var ut = [];
+      r[0].docs.forEach(function (d) { var f = d.data().filer || {}; if (d.id !== id) Object.keys(f).forEach(function (g) { (f[g] || []).forEach(function (x) { if (x && x.id) ut.push(x.id); }); }); });
+      return Promise.all(r[1].docs.filter(function (d) { return d.id !== id; }).map(function (d) { return portalFiler('portaler/' + d.id, d.data().data); }))
+        .then(function (l) { return { filer: ut, portal: [].concat.apply([], l) }; });
+    });
+  }
   function raderaPortal(id, ta) {
     var rot = 'portaler/' + id;
     return db.doc(rot).get().then(function (s) {
       if (!s.exists) return null;
-      var data = s.data().data, alla = [];
-      var hamta = data ? fetch('/_blob/' + data).then(function (r) { return r.ok ? r.text() : ''; }).catch(function () { return ''; }) : Promise.resolve('');
-      return Promise.all([hamta].concat(['innehall', 'portal', 'samtal', 'installning'].map(function (c) {
-        return db.collection(rot + '/' + c).get().then(function (q) { return q.docs.map(function (d) { alla.push(rot + '/' + c + '/' + d.id); return JSON.stringify(d.data()); }).join(' '); });
-      }))).then(function (texter) {
-        var fil = U.blobIdn(texter).concat(data || []);
+      var alla = [];
+      return Promise.all([portalFiler(rot, s.data().data, alla), andrasFiler(id)]).then(function (r) {
+        var fil = U.blobAttRadera(r[0], r[1].filer, r[1].portal);
         return (assets ? Promise.all(fil.map(function (x) { return Promise.resolve().then(function () { return assets.delete(x); }).catch(function () {}); })) : Promise.resolve())
           .then(function () { return Promise.all(alla.map(ta)); }).then(function () { return ta(rot); });
       });
@@ -224,7 +237,7 @@
         .then(function () {
           var fil = []; Object.keys(k.filer || {}).forEach(function (g) { (k.filer[g] || []).forEach(function (f) { if (f && f.id && fil.indexOf(f.id) < 0) fil.push(f.id); }); });
           // en fil som inte går att ta bort (redan borta efter ett avbrutet försök) stoppar inte raderingen
-          return assets ? Promise.all(fil.map(function (x) { return Promise.resolve().then(function () { return assets.delete(x); }).catch(function () {}); })) : null;
+          return andrasFiler(id).then(function (r) { fil = U.blobAttRadera(fil, r.filer, r.portal); return assets ? Promise.all(fil.map(function (x) { return Promise.resolve().then(function () { return assets.delete(x); }).catch(function () {}); })) : null; });
         })
         .then(function () { return ta('kurser/' + id); })
         .then(function () { delete kurser[id]; delete bygg[id]; delete byggko[id]; });
@@ -892,7 +905,7 @@
       db = r[0]; assets = r[1]; mcp = r[2];
       if (!db) { lage = 'saknas'; render(false); return; }
       // byggets inställningar (uppgiftens id och motorns länk) skrivs en gång när mallen kopplas på
-      db.doc('installning/bygg').onSnapshot(function (s) { byggConf = (s.exists && s.data()) || null; if (byggConf && !byggConf.trigger) byggConf = null; render(false); }, function () {});
+      db.doc('installning/bygg').onSnapshot(function (s) { byggConf = U.byggKoppling((s.exists && s.data()) || null); render(false); }, function () {});
       if (db.collection) db.collection('byggko').onSnapshot(function (snap) {
         if (snap.metadata && snap.metadata.hasPendingWrites) return;
         snap.docs.forEach(function (d) { byggko[d.id] = JSON.parse(JSON.stringify(d.data() || {})); });

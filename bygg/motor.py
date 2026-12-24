@@ -7,11 +7,14 @@ import glob, json, os, shutil, subprocess, sys
 
 ROT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MONSTER = ['bygg/*.py', 'sida/*.js', 'sida/mall.html', 'sida/vendor/katex/katex.min.js', 'sida/vendor/katex/katex.min.css',
-           'sida/vendor/katex/fonts/*.woff2', 'sida/vendor/typsnitt/*', 'uppstart/logik.js', 'docs/BYGGKORNING*.md', 'docs/DATAFORMAT.md']
+           'sida/vendor/katex/fonts/*.woff2', 'sida/vendor/katex/LICENSE.txt', 'sida/vendor/typsnitt/*', 'uppstart/logik.js', 'docs/BYGGKORNING*.md', 'docs/DATAFORMAT.md']
+
+
+LICENS = 'LICENSE.txt'  # LICENSE i roten: en fil i en artefakt behöver en ändelse
 
 
 def filer():
-    ut = []
+    ut = [LICENS]
     for m in MONSTER:
         ut += sorted(os.path.relpath(p, ROT) for p in glob.glob(os.path.join(ROT, m)) if not os.path.basename(p).startswith('test_'))
     return ut
@@ -23,7 +26,7 @@ def bygg(utmapp):
     lista = filer()
     for p in lista:
         os.makedirs(os.path.dirname(os.path.join(utmapp, p)), exist_ok=True)
-        shutil.copyfile(os.path.join(ROT, p), os.path.join(utmapp, p))
+        shutil.copyfile(os.path.join(ROT, 'LICENSE' if p == LICENS else p), os.path.join(utmapp, p))
     try:
         version = subprocess.run(['git', '-C', ROT, 'rev-parse', '--short', 'HEAD'], capture_output=True, text=True, check=True).stdout.strip()
     except Exception:
