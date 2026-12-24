@@ -91,6 +91,24 @@ Starta inget bygge. Det drar av personens användning och görs med ett klick i 
 Gick något steg inte: säg vilket och vad som redan är gjort. Be personen skriva "fortsätt installationen" när det är löst. Säg
 aldrig att det är klart om kontrollen i steg 6 inte stämmer.
 
+## Videoförslag (valfritt)
+
+Ta inte upp det här under installationen. Kursportal fungerar utan. Valet **Sök videor per avsnitt** i Mina kurser är avstängt
+från början och ska vara det tills personen har en egen nyckel till YouTube. Utan nyckel ger sökningen inga förslag, men kursen
+byggs ändå.
+
+Ber personen om det, förklara stegen:
+
+1. Skapa ett projekt i [Google Cloud](https://console.cloud.google.com/), slå på **YouTube Data API v3** och skapa en API-nyckel.
+   Begränsa nyckeln till just det API:t.
+2. Öppna [claude.ai/code](https://claude.ai/code), redigera molnmiljön som bygguppgiften använder och välj **Network secrets** och **Add secret**.
+   Fyll i `www.googleapis.com` under **Allowed websites**. Byt **Header name** till `X-Goog-Api-Key`, töm **Prefix** och klistra in
+   nyckeln som **Value**.
+   Aktuella fält står i [Claudes guide](https://code.claude.com/docs/en/cloud-environments.md).
+3. Slå på **Sök videor per avsnitt** för kursen.
+
+Be aldrig personen skriva nyckeln i chatten, och spara den aldrig i databasen, koden eller uppgiftens text.
+
 ## Uppdatera
 
 Bara när personen själv ber om en ny version, och bara med koden i det här repot. Gäller länken ett annat repo än det
