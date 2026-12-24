@@ -26,13 +26,10 @@ Setting up a course means dropping all the files in one place. It is then built 
 
 ## How it works
 
-```mermaid
-flowchart LR
-  A[Upload page<br>book, exams, sheets] --> B[Python scripts<br>split, locate, prepare]
-  B --> C[AI models<br>transcribe and explain]
-  C --> D[Python scripts<br>validate and recompute]
-  D --> E[Study portal<br>fixed code + course data]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/steps-en-dark.svg">
+  <img alt="Five steps: you upload the files, scripts prepare them, AI writes the content, scripts check it, and you study in the portal" src="docs/media/steps-en-light.svg" width="540">
+</picture>
 
 - **The AI writes content, never code.** Every portal runs the same tested JavaScript. A build only produces JSON
   in a [documented format](docs/DATAFORMAT.md).
