@@ -20,9 +20,11 @@ Kontrollera sedan två saker:
   Claude Pro, eller att samtalet inte startades på claude.ai/code.
 - **Finns det redan?** Lista personens sidor och leta efter "Mina kurser" och "Kursportal motor". Räkna bara sidor som
   personen själv äger, aldrig en som någon annan har delat, även om titeln stämmer. Hittar du fler än en med samma titel:
-  visa länkarna och fråga vilken som gäller. Finns båda är Kursportal
-  redan installerad: följ **Uppdatera** längst ner. Finns bara den ena stannade en tidigare installation på vägen: använd
-  den som finns och gör resten. Skapa aldrig en andra Mina kurser, för då syns inte personens kurser där.
+  visa länkarna och fråga vilken som gäller. Leta också efter
+  den schemalagda uppgiften "Kursportal: bygg" och dokumentet `installning/bygg` i Mina kurser. Finns alla fyra är Kursportal
+  redan installerad: följ **Uppdatera** längst ner. Finns bara en del stannade en tidigare installation på vägen: använd
+  det som finns och gör resten. Fanns motorn redan, jämför dess filer som i steg 3 och lägg ut dem som saknas eller skiljer. Fanns
+  uppgiften redan, jämför dess text med den som steg 4 skriver ut i stället för att skapa en till. Skapa aldrig en andra Mina kurser, för då syns inte personens kurser där.
 
 ## 1. Gör filerna
 

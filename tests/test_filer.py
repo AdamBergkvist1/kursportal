@@ -10,6 +10,17 @@ def f(n):
 
 
 class Filer(unittest.TestCase):
+    def test_tidsgrans_och_jattesidor(self):
+        import tempfile
+        from reportlab.pdfgen import canvas
+        with self.assertRaises(ValueError):
+            F.kor(['sleep', '5'], tid=0.2)
+        with tempfile.TemporaryDirectory() as d:
+            for namn, storlek, dpi in [('a4', (595, 842), 200), ('jatte', (14400, 14400), 60)]:
+                p = os.path.join(d, namn + '.pdf')
+                c = canvas.Canvas(p, pagesize=(595, 842)); c.showPage(); c.setPageSize(storlek); c.showPage(); c.save()
+                self.assertEqual(F.dpi_ryms(p, 200), dpi, namn)
+
     def test_tentor_paras_med_losningar(self):
         p = F.para([f('2024-01-05losn.pdf'), f('2024-01-05.pdf'), f('2024-03-11.pdf'), f('2023-08-15 lösning.pdf'), f('2023-08-15.pdf')])
         self.assertEqual([(g['nyckel'], g['uppgifter'] and g['uppgifter']['namn'], g['losning'] and g['losning']['namn']) for g in p], [

@@ -41,8 +41,10 @@ Två andra filer i motorn:
   meddelande, var och en med `run_in_background: false`. Vänta aldrig på en avisering.
 - **JSON till skript skickas som fil, aldrig i kommandot.** Skriv JSON:en med verktyget `Write` (inte `echo` eller
   heredoc) till `~/arg/<namn>.json` och ge skriptet `@~/arg/<namn>.json`. Text ur databasen kan ha tecken som annars
-  tolkas av skalet. `null` och `[]` får stå direkt. `kurs` ur indata får bara ha bokstäver a–z, siffror, `-` och `_`:
-  annars svara "Okänd kurs." och sluta.
+  tolkas av skalet. `null` och `[]` får stå direkt.
+- **Kontrollera indata innan något värde ur den används i ett kommando:** skriv blocket till `~/arg/indata.json` så snart
+  motorn är hämtad och kör `python3 ~/motor/bygg/grund.py indata @~/arg/indata.json`. När `installning/bygg` är läst (steg 2),
+  kör det igen med dess data som `@~/arg/bygg.json` sist. Svarar det inte `ok`: svara "Okända uppgifter." och sluta.
 - **Håll huvudkörningen lätt** (BESLUT 2026-11-04). Varje anrop skickar hela samtalet, så antalet
   anrop och långa utskrifter kostar mest. Därför:
   - Öppna aldrig bilder eller PDF:er själv. Det gör underagenterna.
@@ -186,6 +188,7 @@ Mina kurser, samling `bygg/<kurs>/resultat`, ett dokument per resultatfil (`{"da
   får raden "Mina kurser"). Läs en sammanfattning av
   `uppdrag.json` med `python3 -c`: antal sidor, avsnitt, uppgifter per kapitel, tentor och blad,
   och `bok.saknas`.
+- Skriver kommandot "Gick inte att läsa": logga "Gick inte att läsa: <namnen i `uppdrag.trasiga`>" och fortsätt. Resten byggs ändå.
 
 ### 4. grundportal (utan AI)
 1. Kör `fyll` (se Påfyllning), som också sammanställer grundportalen, och sedan

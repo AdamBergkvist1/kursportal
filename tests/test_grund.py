@@ -102,6 +102,46 @@ class Grund(unittest.TestCase):
         self.assertEqual((u['blad'][0]['samling'], u['blad'][0]['prefix']), ('Arbetsblad 1', 'A1.'))
         self.assertEqual((t['2025-01-10']['id'], t['2024-06-01']['id']), ('25-01-10', '24-06-01'), 'fasta id:n ur filnamnen')
 
+    def test_trasiga_filer_och_samma_datum(self):
+        in_ = os.path.join(self.tmp, 'in-trasig'); os.makedirs(os.path.join(in_, 'filer'))
+        for n in ('a', 'b'):
+            pdf(os.path.join(in_, 'filer', n + '.pdf'), ['Tenta', '1. Berakna.'])
+        open(os.path.join(in_, 'filer', 'tom.pdf'), 'w').close()
+        with open(os.path.join(in_, 'filer', 'skrap.pdf'), 'w') as f:
+            f.write('inte en pdf')
+        post = {'namn': 'T', 'filer': {'tentor': [{'id': 'a', 'namn': '2024-01-05.pdf'}, {'id': 'b', 'namn': 'tenta 2024-01-05 B.pdf'},
+                                                  {'id': 'tom', 'namn': '2023-01-05.pdf'}], 'lektioner': [{'id': 'skrap', 'namn': 'blad_1.pdf'}]}}
+        with open(os.path.join(in_, 'kurspost.json'), 'w') as f:
+            json.dump(post, f)
+        u = grund.forbered(in_, os.path.join(self.tmp, 'arbete-trasig'))
+        self.assertEqual([t['id'] for t in u['tentor']], ['24-01-05', '24-01-05-2'], 'två tentor samma datum skriver inte över varandra')
+        self.assertEqual((u['trasiga'], u['blad']), (['2023-01-05.pdf', 'blad_1.pdf'], []))
+
+    def test_filens_id_far_inte_peka_ut_ur_mappen(self):
+        in_ = os.path.join(self.tmp, 'in')
+        self.assertTrue(grund._fil(in_, {'id': 't1', 'namn': 'x.PDF'}).endswith('t1.pdf'))
+        self.assertTrue(grund._fil(in_, {'id': 't1', 'namn': 'Tenta 1.2 om vektorer'}).endswith('t1.pdf'), 'punkt i namnet är ingen ändelse')
+        for fid in ('../kurspost', '', 'a/b', None):
+            with self.assertRaises(ValueError):
+                grund._fil(in_, {'id': fid, 'namn': 'x.json'})
+
+    def test_indata_kontrolleras_innan_kommandon(self):
+        l = 'https://claude.ai/artifact/abc'
+        ok = {'kurs': 'kurs-1', 'sida': l, 'motor': l, 'del': 'grund', 'kapitel': ['2'], 'modell_skriv': 'sonnet', 'videor': False}
+        self.assertIsNone(grund.indata_fel(ok, {'trigger': 'trig_01A'}))
+        self.assertIsNone(grund.indata_fel(dict(ok, kapitel=None, avsnitt=['2.3'], metod='text_bild', modell_skriv=None)))
+        for falt, v in [('kurs', 'a b'), ('kurs', None), ('kapitel', ['2; ls']), ('kapitel', '2'), ('avsnitt', ['$(ls)']), ('metod', 'bild x'), ('sida', l + '?a'), ('del', 'x')]:
+            self.assertEqual(grund.indata_fel(dict(ok, **{falt: v})), falt)
+        self.assertEqual(grund.indata_fel(ok, {'trigger': 'x y'}), 'trigger')
+
+    def test_trasigt_resultat_sager_vilken_fil(self):
+        p = os.path.join(self.tmp, 'avbruten.json')
+        with open(p, 'w') as f:
+            f.write('{"a": [1,')
+        with self.assertRaises(SystemExit) as e:
+            grund._las(p)
+        self.assertIn('avbruten.json', str(e.exception))
+
     def test_sammanstall_utan_ai_resultat_ger_giltig_kurs(self):
         km = os.path.join(self.tmp, 'kurs0')
         self.assertEqual(grund.sammanstall(self.arbete, km), [])
@@ -1474,6 +1514,25 @@ class KarnaKapitel(unittest.TestCase):
         for kod, svar in [('from itertools import combinations\na = symbols("a")\nM = Matrix([[a, 0], [0, 1]])\nresultat = [M[list(r), :].rank() for r in combinations(range(2), 1)]', '[1, 1]'),
                           ('f = Function("f")\nx = symbols("x")\nresultat = f(x).diff(x).subs(f(x), x**2).doit().subs(x, 3)', '6'),
                           ('A = Matrix([[3, 1], [1, 3]])\nresultat = sorted(A.eigenvals().keys())', '[2, 4]')]:
+            self.assertEqual(grund.karna_sympy({'kod': kod, 'svar': svar}), (True, None), kod)
+
+    def test_sympy_text_som_byggs_ihop_och_minnet_stoppas(self):
+        # säkerhet 2026-12-24: granskaren kom förbi vitlistan med text ur en symbols namn
+        ihop = 'x = symbols("ab")\nresultat = S(x.name + x.name)'
+        self.assertIn('attributet name', grund.karna_kod_fel(ihop, '1'))
+        self.assertIsNotNone(grund.karna_kod_fel('x = symbols("ab")\nresultat = list(x.assumptions0)', '1'))
+        orig, grund.karna_kod_fel = grund.karna_kod_fel, lambda *a: None
+        try:
+            ok_, skal = grund.karna_sympy({'kod': ihop, 'svar': '1'})
+        finally:
+            grund.karna_kod_fel = orig
+        self.assertIn('text som uttryck', skal, 'stoppas också när koden körs')
+        ok_, skal = grund.karna_sympy({'kod': 'resultat = len([0]*10**9)', 'svar': '10**9'})
+        self.assertIn('MemoryError', skal)
+        for kod, svar in [('t = symbols("t")\nA = Matrix([[4, -2], [1, 1]])\nresultat = ((A*t).exp()*Matrix([1, 1])).applyfunc(expand)', 'Matrix([exp(2*t), exp(2*t)])'),
+                          ('x = symbols("x")\nresultat = integrate(x*exp(x), (x, 0, 1))', '1'),
+                          ('x = symbols("x")\nf = Function("f")\nresultat = dsolve(f(x).diff(x) - f(x), f(x), ics={f(0): 2}).rhs', '2*exp(x)'),
+                          ('resultat = nsimplify(0.5) + Float(1.5)', '2')]:
             self.assertEqual(grund.karna_sympy({'kod': kod, 'svar': svar}), (True, None), kod)
 
     def test_svg_vitlistan_ar_samma_i_sidan(self):

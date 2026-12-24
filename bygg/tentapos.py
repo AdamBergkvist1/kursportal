@@ -11,7 +11,10 @@ var varje uppgift börjar och slutar, i stället för att AI:n uppskattar det ur
 - färre än två uppgifter hittas, eller numreringen börjar inte på 1
 En tvåspråkig tenta har två följder 1, 2, 3 …; den på svenska väljs.
 """
-import html, json, re, subprocess, sys, unicodedata
+import html, json, os, re, sys, unicodedata
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import filer as F  # noqa: E402
 
 ORDET = re.compile(r'^(?:uppgift|problem|question|exercise|fråga|task)\s+(\d{1,2})(?=[\s.):]|$)', re.I)
 LOSNING = re.compile(r'^(?:lösning|losning|svar)\s+(?:till\s+)?(?:problem|uppgift|fråga)\s+(\d{1,2})(?=[\s.):]|$)', re.I)
@@ -27,7 +30,7 @@ def _rader(pdf):
     """Rader per sida: {x, y, nedre, text} med koordinater som andel av sidan."""
     if not str(pdf).lower().endswith('.pdf'):
         return []
-    r = subprocess.run(['pdftotext', '-q', '-bbox-layout', pdf, '-'], capture_output=True)
+    r = F.kor(['pdftotext', '-q', '-bbox-layout', pdf, '-'])
     if r.returncode != 0:
         return []
     xml = r.stdout.decode('utf-8', 'replace')

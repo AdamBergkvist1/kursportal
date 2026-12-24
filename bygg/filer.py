@@ -4,10 +4,26 @@ Namnen avgör: "2024-01-05.pdf" och "2024-01-05losn.pdf" blir ett par, liksom "a
 och "arbetsblad_3_losningar.pdf". En fil utan par kan innehålla både uppgifter och lösningar;
 det avgör byggkörningen genom att läsa den.
 """
-import re
+import re, subprocess
 
 LOSNING_RE = re.compile(r'[\s_\-]*(l[oö]sn(ing(ar|sförslag)?)?|losningar|solutions?|sol|facit|svar)$', re.I)
 DATUM_RE = re.compile(r'(\d{4})-?(\d{2})-?(\d{2})')
+
+
+def kor(arg, tid=300, check=False):
+    """Kör pdftotext eller pdftoppm med tidsgräns, så att en trasig PDF aldrig hänger bygget."""
+    try:
+        return subprocess.run(arg, check=check, capture_output=True, timeout=tid)
+    except subprocess.TimeoutExpired:
+        raise ValueError('%s tog för lång tid (över %d s)' % (arg[0], tid))
+
+
+def dpi_ryms(pdf, dpi, mest=12000):
+    """Upplösningen, sänkt om filens största sida annars blir över mest bildpunkter (en sida kan vara hur stor som helst)."""
+    r = kor(['pdfinfo', '-f', '1', '-l', '100000', pdf])
+    sidor = re.findall(r'size:\s+([\d.]+) x ([\d.]+) pts', r.stdout.decode('utf-8', 'replace'))
+    storst = max([float(x) for s in sidor for x in s] or [0])
+    return min(dpi, max(1, int(mest * 72 / storst))) if storst else dpi
 
 
 def _bas(namn):

@@ -11,9 +11,12 @@ rutor står på egen rad som "Sats 2.3: Namn"; uppgifter står som "2.13)" under
 "Avsnitt 2.1" i ett avsnitt "Uppgifter" eller "Övningar"; facit i ett kapitel "Lösningar",
 "Facit" eller "Svar". Det som inte hittas lämnas tomt, och utkastet säger vad som saknas.
 """
-import json, os, re, subprocess, sys
+import json, os, re, sys
 
 import pypdf
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import filer as F  # noqa: E402
 
 RUTTYPER = ['Definition', 'Sats', 'Lemma', 'Följdsats', 'Korollarium', 'Proposition', 'Metod', 'Exempel', 'Anmärkning']
 RUTA_RE = re.compile(r'^(%s)\s+(\d+(?:\.\d+)+)\s*(?::\s*(.+))?$' % '|'.join(RUTTYPER))
@@ -137,7 +140,7 @@ def _rader_alla(pdf):
     """Textrader per sida med överkant som andel av sidans höjd, ur pdftotext -bbox-layout
     (klarar ligaturer som "fi", vilket pdfplumber inte gör med alla typsnitt)."""
     import html
-    xml = subprocess.run(['pdftotext', '-bbox-layout', pdf, '-'], check=True, capture_output=True).stdout.decode('utf-8', 'replace')
+    xml = F.kor(['pdftotext', '-bbox-layout', pdf, '-'], check=True).stdout.decode('utf-8', 'replace')
     sidor = []
     for sm in re.finditer(r'<page width="([\d.]+)" height="([\d.]+)">(.*?)</page>', xml, re.S):
         h = float(sm.group(2))
@@ -303,12 +306,12 @@ def rendera(pdf, utmapp, dpi=200, kvalitet=78, forsta=None, sista=None, extra=No
     sn = _sidnummer(reader, extra)
     tmp = os.path.join(utmapp, '_png')
     os.makedirs(tmp, exist_ok=True)
-    arg = ['pdftoppm', '-r', str(dpi), '-png']
+    arg = ['pdftoppm', '-r', str(F.dpi_ryms(pdf, dpi)), '-png']
     if forsta:
         arg += ['-f', str(forsta)]
     if sista:
         arg += ['-l', str(sista)]
-    subprocess.run(arg + [pdf, os.path.join(tmp, 's')], check=True, stderr=subprocess.DEVNULL)
+    F.kor(arg + [pdf, os.path.join(tmp, 's')], 3600, check=True)
     filer = sorted((int(m.group(1)) - 1, f) for f in os.listdir(tmp) for m in [re.match(r's-0*(\d+)\.png$', f)] if m)
     # beskärningen räknas på en nedskalad kopia av varje sida, så att alla 250 sidor inte behöver ligga i minnet
     sma = []
@@ -350,10 +353,11 @@ def utklipp(pdf, sida_index, y, h, utfil, dpi=150, marginal=0.012, fortsattning=
     läggs under, så att en uppgift som går över sidbrytningen blir hel."""
     from PIL import Image
     os.makedirs(os.path.dirname(utfil) or '.', exist_ok=True)
+    upplosning = F.dpi_ryms(pdf, dpi)
 
     def sida(i):
         tmp = utfil + '.tmp%d' % i
-        subprocess.run(['pdftoppm', '-r', str(dpi), '-png', '-singlefile', '-f', str(i + 1), '-l', str(i + 1), pdf, tmp], check=True, stderr=subprocess.DEVNULL)
+        F.kor(['pdftoppm', '-r', str(upplosning), '-png', '-singlefile', '-f', str(i + 1), '-l', str(i + 1), pdf, tmp], check=True)
         im = Image.open(tmp + '.png'); im.load()
         os.remove(tmp + '.png')
         return im

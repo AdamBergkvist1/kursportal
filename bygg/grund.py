@@ -52,7 +52,10 @@ def _las(p, standard=None):
     if not os.path.exists(p):
         return standard
     with open(p, encoding='utf-8') as f:
-        return json.load(f)
+        try:
+            return json.load(f)
+        except ValueError:
+            raise SystemExit('%s är inte giltig JSON. Skriv om filen.' % p)
 
 
 def _las_karna(p, standard=None):
@@ -69,11 +72,16 @@ def kurs_json(post):
 
 
 def _fil(in_, f):
-    p = os.path.join(in_, 'filer', f['id'] + '.' + (f['namn'].rsplit('.', 1)[-1].lower() if '.' in f['namn'] else 'pdf'))
+    # id och namn kommer ur kursposten i databasen: bara en fil direkt i in/filer (säkerhet 2026-12-24)
+    fid, namn = str(f.get('id') or ''), str(f.get('namn') or '')
+    if not re.fullmatch(r'[A-Za-z0-9_-]{1,200}', fid):
+        raise ValueError('ogiltigt fil-id')
+    m = re.search(r'\.([A-Za-z0-9]{1,8})$', namn)
+    p = os.path.join(in_, 'filer', fid + '.' + (m.group(1).lower() if m else 'pdf'))
     if not os.path.exists(p):
-        alt = [x for x in os.listdir(os.path.join(in_, 'filer')) if x.startswith(f['id'])]
+        alt = [x for x in os.listdir(os.path.join(in_, 'filer')) if x.split('.')[0] == fid]
         if not alt:
-            raise SystemExit('Filen %s (%s) saknas i %s/filer' % (f['namn'], f['id'], in_))
+            raise SystemExit('Filen %s (%s) saknas i %s/filer' % (namn, fid, in_))
         p = os.path.join(in_, 'filer', alt[0])
     return p
 
@@ -96,7 +104,7 @@ def _sidor_som_bilder(pdf, mapp, prefix, dpi=170):
         ut = os.path.join(mapp, prefix + '-1' + os.path.splitext(pdf)[1].lower())
         shutil.copyfile(pdf, ut)
         return [ut]
-    subprocess.run(['pdftoppm', '-r', str(dpi), '-png', pdf, os.path.join(mapp, prefix)], check=True, stderr=subprocess.DEVNULL)
+    F.kor(['pdftoppm', '-r', str(F.dpi_ryms(pdf, dpi)), '-png', pdf, os.path.join(mapp, prefix)], check=True)
     return sorted([os.path.join(mapp, x) for x in os.listdir(mapp) if x.startswith(prefix + '-') and x.endswith('.png')],
                   key=lambda p: int(re.search(r'-(\d+)\.png$', p).group(1)))
 
@@ -105,7 +113,7 @@ def _har_text(fil):
     """Har filen ett textlager? Nej betyder inskannad eller handskriven (bilden måste läsas)."""
     if not fil.lower().endswith('.pdf'):
         return False
-    r = subprocess.run(['pdftotext', '-q', fil, '-'], capture_output=True)
+    r = F.kor(['pdftotext', '-q', fil, '-'])
     return len(re.sub(r'\s+', '', r.stdout.decode('utf-8', 'replace'))) >= 20
 
 
@@ -113,7 +121,7 @@ def _kodtext(fil):
     """Tentans text utan mellanrum och med versaler, för att se om en kurskod står där. None utan textlager."""
     if not fil or not _har_text(fil):
         return None
-    r = subprocess.run(['pdftotext', '-q', fil, '-'], capture_output=True)
+    r = F.kor(['pdftotext', '-q', fil, '-'])
     return re.sub(r'\s+', '', r.stdout.decode('utf-8', 'replace')).upper()
 
 
@@ -126,6 +134,30 @@ def kurskod(kod, kodtext):
     return kod if re.sub(r'\s+', '', str(kod)).upper() in kodtext else None
 
 
+def _hela(in_, par, trasiga):
+    """Paren utan de filer som inte går att läsa. Namnen läggs i trasiga: en trasig fil ska inte stoppa hela bygget."""
+    for g in par:
+        for sida in ('uppgifter', 'losning'):
+            f = g[sida]
+            if f and not _gar_att_lasa(_fil(in_, f)):
+                trasiga.append(f['namn'])
+                g[sida] = None
+        if g['uppgifter'] or g['losning']:
+            yield g
+
+
+def _gar_att_lasa(p):
+    if not p.lower().endswith('.pdf'):
+        return os.path.getsize(p) > 0
+    return F.kor(['pdfinfo', p]).returncode == 0
+
+
+def _eget_id(tid, ids):
+    """Två tentor samma datum får var sitt id: den första i namnordning behåller sitt."""
+    ids[tid] = ids.get(tid, 0) + 1
+    return tid if ids[tid] == 1 else _eget_id('%s-%d' % (tid, ids[tid]), ids)
+
+
 def forbered(in_, arbete, minakurser=None):
     post = _las(os.path.join(in_, 'kurspost.json'))
     if not post:
@@ -133,7 +165,7 @@ def forbered(in_, arbete, minakurser=None):
     os.makedirs(arbete, exist_ok=True)
     fil = post.get('filer') or {}
     uppdrag = {'kurs': kurs_json(post), 'text': post.get('text') or {}, 'lankar': post.get('lankar') or {}, 'bok': None,
-               'uppgiftsgrupper': [], 'tentor': [], 'blad': [], 'ovrigt': [], 'kursplan': [], 'schema': [], 'info': [], 'resultat': {}}
+               'uppgiftsgrupper': [], 'tentor': [], 'blad': [], 'ovrigt': [], 'kursplan': [], 'schema': [], 'info': [], 'trasiga': [], 'resultat': {}}
     if minakurser:
         uppdrag['kurs']['minakurser'] = minakurser  # länken tillbaka från portalens meny
     # kursboken: delar som hör ihop slås ihop, varje bok läses för sig (oftast en)
@@ -156,7 +188,10 @@ def forbered(in_, arbete, minakurser=None):
             bocker.append(dst)
     if bocker:
         pdf = bocker[0]  # den första boken är kursboken; fler böcker läses som övrigt material
-        u = B.las_bok(pdf, extra.get(0))
+        try:
+            u = B.las_bok(pdf, extra.get(0))
+        except Exception as e:
+            raise SystemExit('Kursboken gick inte att läsa (%s). Ladda upp den igen.' % type(e).__name__)
         _skriv(os.path.join(arbete, 'utkast_bok.json'), u)
         bilder = B.rendera(pdf, os.path.join(arbete, 'sidor'), extra=extra.get(0))
         uppdrag['bok'] = {'pdf': pdf, 'sidor': u['sidor'], 'sidbilder': bilder, 'saknas': u['saknas'],
@@ -174,10 +209,11 @@ def forbered(in_, arbete, minakurser=None):
         uppdrag['ovrigt'] += [{'namn': os.path.basename(p), 'pdf': p} for p in bocker[1:]]
     # tentor: varje par av tenta och lösning blir ett uppdrag
     provnamn = {F._bas(f['namn'])[0].lower() for f in fil.get('tentor') or [] if f.get('provtenta')}
-    for g in F.para(fil.get('tentor') or []):
+    ids = {}
+    for g in _hela(in_, F.para(fil.get('tentor') or []), uppdrag['trasiga']):
         nyckel = g['nyckel']
         mapp = os.path.join(arbete, 'ai', 'tentor', re.sub(r'[^\w.-]+', '_', nyckel))
-        t = {'nyckel': nyckel, 'id': tenta_id(nyckel), 'datum': F.datum(nyckel), 'provtenta': nyckel.lower() in provnamn,
+        t = {'nyckel': nyckel, 'id': _eget_id(tenta_id(nyckel), ids), 'datum': F.datum(nyckel), 'provtenta': nyckel.lower() in provnamn,
              'uppgiftssidor': _sidor_som_bilder(_fil(in_, g['uppgifter']), mapp, 'uppgift') if g['uppgifter'] else [],
              'losningssidor': _sidor_som_bilder(_fil(in_, g['losning']), mapp, 'losning') if g['losning'] else [],
              'losning_textlager': _har_text(_fil(in_, g['losning'])) if g['losning'] else None,
@@ -189,7 +225,7 @@ def forbered(in_, arbete, minakurser=None):
              'resultat': os.path.join(arbete, 'resultat', 'tenta-%s.json' % re.sub(r'[^\w.-]+', '_', nyckel))}
         uppdrag['tentor'].append(t)
     # lektionsblad och räkneövningar
-    for g in F.para(fil.get('lektioner') or []):
+    for g in _hela(in_, F.para(fil.get('lektioner') or []), uppdrag['trasiga']):
         mapp = os.path.join(arbete, 'ai', 'blad', re.sub(r'[^\w.-]+', '_', g['nyckel']))
         bladtext = ' '.join(_pdftext(_fil(in_, x)) for x in (g['uppgifter'], g['losning']) if x)
         uppdrag['blad'].append({'nyckel': g['nyckel'], 'samling': F.samlingsnamn(g['nyckel']), 'prefix': prefix(F.samlingsnamn(g['nyckel'])),
@@ -209,7 +245,7 @@ def forbered(in_, arbete, minakurser=None):
 def _pdftext(p):
     if not str(p).lower().endswith('.pdf'):
         return ''
-    r = subprocess.run(['pdftotext', '-q', p, '-'], capture_output=True)
+    r = F.kor(['pdftotext', '-q', p, '-'])
     return r.stdout.decode('utf-8', 'replace') if r.returncode == 0 else ''
 
 
@@ -803,6 +839,26 @@ def indata_post(indata):
     return None
 
 
+def indata_fel(indata, bygg=None):
+    """Första värdet i blocket (eller i installning/bygg) med fel form, annars None. Värdena hamnar i skalkommandon i
+    BYGGKORNING, så de kontrolleras i en fil innan något kommando byggs av dem (säkerhet 2026-12-24)."""
+    lank, nr = r'https://claude\.ai/(code/)?artifact/[A-Za-z0-9-]+', r'[A-Za-z0-9]{1,8}(\.[A-Za-z0-9]{1,8}){0,3}'
+    if not isinstance(indata, dict) or not isinstance(bygg or {}, dict):
+        return 'indata'
+    former = [(indata, 'kurs', r'[A-Za-z0-9_-]{1,100}', True), (indata, 'sida', lank, True), (indata, 'motor', lank, True),
+              (indata, 'del', r'grund|videor', False), (indata, 'metod', r'[a-z_]{1,20}', False),
+              (indata, 'modell_skriv', r'[a-z0-9-]{1,40}', False), (bygg or {}, 'trigger', r'trig_[A-Za-z0-9]+', False)]
+    for d, falt, form, kravs in former:
+        v = d.get(falt)
+        if (v is None and kravs) or (v is not None and not (isinstance(v, str) and re.fullmatch(form, v))):
+            return falt
+    for falt in ('kapitel', 'avsnitt'):
+        v = indata.get(falt)
+        if v is not None and not (isinstance(v, list) and all(isinstance(x, (str, int)) and re.fullmatch(nr, str(x)) for x in v)):
+            return falt
+    return None
+
+
 def los_resultat(t, kap):
     return re.sub(r'\.json$', '-los-kap%s.json' % kap, t['resultat'])
 
@@ -1241,7 +1297,25 @@ def karna_kapitel_uppdrag(arbete, upp, utk, kap):
     return 'karna kapitel %s granska' % kap, 'karna-kapitel-granska', dict(data, utkast=utkast, resultat=gransk)
 
 
-_SYMPY_PROGRAM = """from sympy import *
+_SYMPY_PROGRAM = """try:
+    import resource as _r
+    _r.setrlimit(_r.RLIMIT_AS, (2 * 1024 ** 3, 2 * 1024 ** 3))
+except (ImportError, ValueError, OSError):
+    pass  # gränsen finns inte på alla system
+import re as _re
+import sympy.parsing.sympy_parser as _tolk
+import sympy.physics.units, sympy.solvers.ode, sympy.integrals.manualintegrate  # läser egna namn som text första gången
+
+
+def _bara_tal(s, *a, _tolka=_tolk.parse_expr, **k):
+    # sympy läser text som kod. Text kan byggas ihop medan koden körs, så här släpps bara tal igenom.
+    if not _re.fullmatch(r'[-+]?[0-9.]+(e[-+]?[0-9]+)?', str(s).strip()):
+        raise ValueError('text som uttryck')
+    return _tolka(s, *a, **k)
+
+
+_tolk.parse_expr = _bara_tal
+from sympy import *
 from sympy.sets.sets import Set as _Mangd
 
 
@@ -1276,7 +1350,8 @@ print('LIKA' if _lika(resultat, _angivet) else 'OLIKA: ' + str(resultat)[:200])
 
 # Koden kommer från modellen, som läst kursens PDF:er, och python3 -I är ingen sandlåda. Därför bara räkneuttryck:
 # kända namn, inga understreck, ingen import utom de nedan, och text bara som namn på symboler (sympy tolkar annars
-# text som kod: solve("…")). Säkerhet 2026-12-22, provat mot LA2:s alla exempel.
+# text som kod: solve("…")). Säkerhet 2026-12-22, provat mot LA2:s alla exempel. Sedan 2026-12-24 är också attributen
+# en vitlista (KOD_ATTR), och _SYMPY_PROGRAM stoppar text som byggs ihop medan koden körs och sätter en minnesgräns.
 KOD_TEXT_I = {'symbols', 'Symbol', 'Dummy', 'Function', 'MatrixSymbol'}
 KOD_IMPORT = {'itertools': {'combinations', 'permutations', 'product'}}
 KOD_NAMN = KOD_TEXT_I | set("""
@@ -1301,7 +1376,31 @@ KOD_NODER = {getattr(ast, n) for n in """Module Expression Expr Assign AugAssign
     BinOp UnaryOp BoolOp Compare IfExp Lambda arguments arg ListComp SetComp DictComp GeneratorExp comprehension
     Add Sub Mult Div FloorDiv Mod Pow MatMult USub UAdd Not Invert And Or BitAnd BitOr BitXor
     Eq NotEq Lt LtE Gt GtE Is IsNot In NotIn""".split()}
-_KOD_ATTR_NEJ = re.compile(r'_|(?:gi|f|tb|cr|ag|co|func)_|mro$|format$')
+# attribut och metoder på matriser, uttryck, mängder, geometri och Pythons listor och uppslag
+KOD_ATTR = set("""
+    T H C shape rows cols row col row_join col_join row_insert col_insert row_del col_del hstack vstack diag eye zeros ones
+    det rank inv pinv transpose adjoint adjugate conjugate trace norm normalized dot cross project multiply multiply_elementwise
+    nullspace columnspace rowspace orthogonalize rref echelon_form is_echelon eigenvals eigenvects diagonalize is_diagonalizable
+    jordan_form charpoly minor cofactor cofactor_matrix minor_submatrix solve LUsolve QRsolve gauss_jordan_solve cholesky
+    LUdecomposition QRdecomposition LDLdecomposition singular_values condition_number exp log sqrt applyfunc extract reshape vec
+    tolist flat values copy elementary_row_op elementary_col_op row_swap col_swap permute is_symmetric is_square is_zero_matrix
+    is_positive_definite is_positive_semidefinite is_negative_definite is_negative_semidefinite is_indefinite is_hermitian
+    is_diagonal is_upper is_lower is_nilpotent jacobian hessian as_mutable as_immutable
+    subs xreplace replace evalf n doit simplify expand factor cancel together apart collect trigsimp radsimp ratsimp powsimp
+    nsimplify rewrite coeff coeffs all_coeffs coeff_monomial as_coefficients_dict as_coeff_Mul as_coeff_Add as_numer_denom
+    as_real_imag as_expr as_poly as_ordered_terms as_ordered_factors args free_symbols atoms has equals diff integrate limit
+    series removeO is_real is_integer is_rational is_positive is_negative is_zero is_nonzero is_number is_finite is_even is_odd
+    is_prime is_constant is_polynomial numerator denominator p q lhs rhs reversed real imag degree LC TC nth terms monoms gens
+    eval all_roots nroots real_roots roots div quo rem gcd lcm discriminant resultant
+    union intersect intersection complement contains is_subset is_superset issubset issuperset is_disjoint boundary closure
+    interior start end left right inf sup measure as_relational sets
+    distance midpoint length slope direction direction_ratio direction_cosine points p1 p2 x y z equation arbitrary_point
+    parallel_line perpendicular_line perpendicular_plane parallel_plane perpendicular_segment projection projection_line
+    angle_between smallest_angle_between is_parallel is_perpendicular is_collinear is_coplanar is_concurrent normal_vector
+    center radius area perimeter circumference vertices sides angles centroid tangent_lines unit scale rotate translate reflect
+    keys items get append extend insert pop remove index count sort reverse add update discard difference
+    symmetric_difference as_integer_ratio bit_length
+""".split())
 
 
 def _kod_text_ok(v, nyckelord):
@@ -1336,7 +1435,7 @@ def karna_kod_fel(kod, svar):
             return 'namnet %s är inte tillåtet' % n.id[:40]
         if isinstance(n, (ast.arg, ast.keyword)) and (n.arg or '').startswith('_'):
             return 'namnet %s är inte tillåtet' % n.arg[:40]
-        if isinstance(n, ast.Attribute) and _KOD_ATTR_NEJ.match(n.attr):
+        if isinstance(n, ast.Attribute) and n.attr not in KOD_ATTR:
             return 'attributet %s är inte tillåtet' % n.attr[:40]
         if isinstance(n, ast.Constant) and isinstance(n.value, (str, bytes)) and id(n) not in okej:
             return 'text är bara tillåten som namn på symboler'
@@ -1867,6 +1966,11 @@ if __name__ == '__main__':
         kapitel = json.load(open(gr[0]['fil']))['kapitel'] if gr else (kap or [])
         print(json.dumps({'kapitel': kapitel, 'avsnitt': avs or [], 'grupper': [{k: x[k] for k in ('namn', 'avsnitt', 'fil')} for x in gr]}, ensure_ascii=False))
         sys.exit(0)
+    if sys.argv[1:2] == ['indata'] and len(sys.argv) in (3, 4):
+        # indata <blocket> [installning/bygg]: "ok", annars vilket fält som har fel form
+        fel = indata_fel(_json_arg(sys.argv[2]), _json_arg(sys.argv[3]) if len(sys.argv) == 4 else None)
+        print('stopp: ' + fel if fel else 'ok')
+        sys.exit(1 if fel else 0)
     if sys.argv[1:2] == ['ko-efter'] and len(sys.argv) in (5, 6):
         # ko-efter <kö som JSON, eller null> <indata som JSON> <ok|fel> [<Mina kursers köposter som JSON>]:
         # kön efter körningen och vad som startas härnäst
@@ -1907,6 +2011,8 @@ if __name__ == '__main__':
     if sys.argv[1] == 'forbered':
         u = forbered(sys.argv[2], sys.argv[3], sys.argv[4] if len(sys.argv) == 5 else None)
         print('Förberett: bok %s, %d uppgiftsgrupper, %d tentor, %d blad' % ('ja' if u['bok'] else 'nej', len(u['uppgiftsgrupper']), len(u['tentor']), len(u['blad'])))
+        if u['trasiga']:
+            print('Gick inte att läsa: %d filer (namnen i uppdrag.trasiga)' % len(u['trasiga']))
     else:
         fel = sammanstall(sys.argv[2], sys.argv[3])
         print('\n'.join(fel) if fel else 'Kursmappen är giltig.')
