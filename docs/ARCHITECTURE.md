@@ -58,7 +58,7 @@ A review of the project in December 2026 found that generated content was truste
 - **Database text was pasted into shell commands.** It is now passed as files.
 - **Sharing a portal gave others write access.** The database now has rules that only let the owner read and write.
 
-A second review on 24 December 2026 used three independent reviewers. It found that a saved chat message could still
+A second review on 24 December 2026 used independent AI reviewers, one of which was cut short. It found that a saved chat message could still
 run code, and that text in the database could end up in the build task. Both are fixed and covered by `tests/ui/databas.js`.
 
 The same night a real build was given files with six hidden, harmless instructions: white text, visible text, an exam, the

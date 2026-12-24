@@ -64,7 +64,7 @@ You need Claude Pro or higher. Open [claude.ai/code](https://claude.ai/code) and
 
 Claude then sets up private pages in your own account by following [INSTALLERA.md](INSTALLERA.md) (in Swedish). This is
 new, and the whole path has not been tried on someone else's account yet. Builds use your Claude allowance, so start
-with three or four old exams.
+with three or four old exams. Automatic video suggestions are optional and need your own YouTube API key.
 
 ## Try it locally
 
@@ -87,6 +87,6 @@ made up for the tests and the demo.
 
 ## License
 
-[AGPL-3.0](LICENSE). You may use, change and share the code. If you distribute a changed version or run one as a
+Copyright © 2026 Adam Bergkvist. Licensed under [AGPL-3.0](LICENSE): you may use, change and share the code. If you distribute a changed version or run one as a
 service for others, you have to make its source code available under the same license. KaTeX and the fonts in
 `sida/vendor/` have their own licenses, included next to them.

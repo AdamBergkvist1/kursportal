@@ -64,7 +64,7 @@ Det kräver Claude Pro eller högre. Öppna [claude.ai/code](https://claude.ai/c
 
 Claude sätter då upp privata sidor i det egna kontot enligt [INSTALLERA.md](INSTALLERA.md). Det här är nytt, och hela
 vägen är inte provad på någon annans konto än. Byggen drar av den egna Claude-användningen, så börja med tre eller fyra
-gamla tentor.
+gamla tentor. Automatiska videoförslag är valfria och kräver en egen YouTube-nyckel.
 
 ## Prova på den egna datorn
 
@@ -87,6 +87,6 @@ testerna och demon.
 
 ## Licens
 
-[AGPL-3.0](LICENSE). Koden får användas, ändras och delas. Den som sprider en ändrad version, eller kör en som tjänst åt
+Copyright © 2026 Adam Bergkvist. Licens: [AGPL-3.0](LICENSE). Koden får användas, ändras och delas. Den som sprider en ändrad version, eller kör en som tjänst åt
 andra, måste göra källkoden tillgänglig under samma licens. KaTeX och typsnitten i `sida/vendor/` har egna licenser, som
 ligger bredvid dem.
