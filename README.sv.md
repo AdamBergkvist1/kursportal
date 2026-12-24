@@ -26,13 +26,13 @@ En kurs läggs in genom att släppa alla filer på ett ställe. Sedan byggs den 
 
 ## Så fungerar det
 
-```mermaid
-flowchart LR
-  A[Uppladdning<br>bok, tentor, blad] --> B[Pythonskript<br>delar, hittar, förbereder]
-  B --> C[AI-modeller<br>skriver av och förklarar]
-  C --> D[Pythonskript<br>kontrollerar och räknar om]
-  D --> E[Studieportal<br>fast kod + kursdata]
-```
+1. **Du laddar upp** kursboken, gamla tentor och övningsblad.
+2. **Skript förbereder** dem: delar boken och hittar varje uppgift på sidan.
+3. **AI skriver** innehållet: skriver av uppgifterna och förklarar metoderna.
+4. **Skript kontrollerar** det: granskar datan och räknar om svaren.
+5. **Du pluggar** i en portal där bara kursdatan är ny.
+
+Tre saker gör det pålitligt:
 
 - **AI:n skriver innehåll, aldrig kod.** Alla portaler kör samma testade JavaScript. Ett bygge tar bara fram JSON i ett
   [dokumenterat format](docs/DATAFORMAT.md).
