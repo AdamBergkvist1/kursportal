@@ -60,6 +60,7 @@ jobs:
           varianter.js dist-varianter
           uppstart.js dist-uppstart
           ihop.js dist-uppstart dist
+          rapport.js dist dist-uppstart
           smuggel.js portal dist
           smuggel.js uppstart dist-uppstart
           databas.js dist dist-uppstart
