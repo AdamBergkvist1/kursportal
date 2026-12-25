@@ -63,6 +63,21 @@ nav.meny{flex:1 1 240px;max-width:272px;transition:max-width 200ms ease-out,flex
 /* "Fel eller förslag?" längst ner i menyn; syns också när kapitlen är fler än vad som ryms (BESLUT 2026-12-25) */
 nav.meny{padding-bottom:0}.tyck{display:flex;align-items:center;gap:10px;flex:none;position:sticky;bottom:0;margin:auto -12px 0;padding:0 22px;min-height:52px;border:0;border-top:1px solid var(--linje);background:var(--yta2);color:var(--dampad);font-size:14px;font-weight:600;text-align:left;cursor:pointer}
 .tyck:hover{color:var(--accent-mork);background:#ECECE6}.app.menyinfalld nav.meny{padding-bottom:0}.app.menyinfalld .tyck{width:68px;margin:auto -10px 0;padding:0;justify-content:center}
+/* Datorbredd: menyn är en flytande panel, så hög som innehållet och centrerad i höjdled; infälld blir den ett piller
+   (BESLUT 2026-12-25). Läget i höjdled sätts av placeraMeny i app.js. --menytopp: minsta luften ovanför. */
+:root{--menytopp:14px}
+@media (min-width:721px){
+nav.meny{height:auto;max-height:calc(100vh - var(--menytopp) - 14px);top:var(--menytopp);margin-left:max(14px,env(safe-area-inset-left,0px));padding:18px 12px 0;border:1px solid var(--linje);border-radius:24px;background:var(--yta);box-shadow:0 1px 2px rgba(31,35,40,.04),0 10px 30px rgba(31,35,40,.09);scrollbar-width:thin}
+nav.meny.paplats{transition:max-width 200ms ease-out,flex 200ms ease-out,padding 200ms ease-out,top 200ms ease-out}
+nav.meny :is(.nl,.navs a){border-radius:12px}nav.meny .soknapp{flex:none;border-radius:999px;background:var(--yta2)}
+nav.meny .tyck{background:var(--yta);margin-top:14px;min-height:50px}
+nav.meny :is(.nl:not(.aktiv),.tyck,.kappil,.kapnr a:not(.aktiv)):hover{background:var(--linje2)}
+.menyknapp{background:var(--yta)}
+.app.menyinfalld nav.meny{flex:0 0 64px;max-width:64px;padding:10px 9px;border-radius:32px;gap:4px;scrollbar-width:none}
+.app.menyinfalld nav.meny :is(.soknapp,.nl){border-radius:50%;flex:none}
+.app.menyinfalld .kapnr{margin-top:4px;padding-top:8px}.app.menyinfalld .kapnr a{width:36px;height:36px;border-radius:50%;flex:none}
+.app.menyinfalld nav.meny .tyck{position:static;width:44px;min-height:44px;margin:4px 0 0;border:0;border-radius:50%}
+}
 .nkap{font-size:15px}
 .navs{display:flex;flex-direction:column;margin:2px 0 6px 18px;padding-left:10px;border-left:2px solid var(--linje)}
 .navs a{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:7px;font-size:14px;color:var(--text);text-decoration:none}
@@ -485,7 +500,7 @@ details.exvarfor summary{font-size:13px}
 .dragremsa{display:none}
 html.utan-titelrad .dragremsa{display:block;position:fixed;left:0;right:0;top:0;height:40px;z-index:45;pointer-events:none;-webkit-app-region:drag;app-region:drag}
 html.utan-titelrad :is(a,button,input,textarea,select,summary,label,[tabindex]){-webkit-app-region:no-drag;app-region:no-drag}
-html.utan-titelrad nav.meny,html.utan-titelrad .app.menyinfalld nav.meny{padding-top:46px}
+html.utan-titelrad{--menytopp:46px}
 html.utan-titelrad main{padding-top:52px}
 html.utan-titelrad .visare{padding-top:44px}
 html.utan-titelrad .seg{top:40px}

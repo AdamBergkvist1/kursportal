@@ -523,6 +523,32 @@ const LATSAS = latsas(CHATTSVAR);
   await page.evaluate(() => window.scrollTo(0, 400)); await page.waitForTimeout(60);
   kolla(await page.evaluate(() => { const b = document.getElementById('menyknapp').getBoundingClientRect(); return Math.abs(b.top + b.height / 2 - innerHeight / 2) < 3; }), 'menyknappen följer med när man rullar');
 
+  // Flytande meny (BESLUT 2026-12-25): så hög som innehållet, centrerad i höjdled, stilla när ett kapitel fälls ut
+  {
+    const pm = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
+    pm.on('pageerror', (e) => sidfel.push('flytande meny: ' + e));
+    await pm.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+    await pm.goto(bas + '#start'); await pm.waitForTimeout(600);
+    const m = () => pm.evaluate(() => { const n = document.getElementById('meny'), r = n.getBoundingClientRect(), p = document.querySelector('[data-kapvaxla="1"]'); return { topp: r.top, botten: innerHeight - r.bottom, h: r.height, rullar: n.scrollHeight > n.clientHeight + 1, pil: p && p.getBoundingClientRect().top, sida: document.documentElement.scrollWidth > innerWidth }; });
+    const a = await m();
+    kolla(Math.abs(a.topp - a.botten) <= 2 && a.topp > 30 && !a.rullar, 'menyn är centrerad och så hög som innehållet (' + JSON.stringify(a) + ')');
+    await pm.click('[data-kapvaxla="1"]'); await pm.waitForTimeout(600);
+    const b = await m();
+    kolla(b.h > a.h && Math.abs(b.pil - a.pil) <= 1, 'kapitelpilen står still när kapitlet fälls ut (' + a.pil + ' och ' + b.pil + ')');
+    await pm.click('nav.meny a[href="#karna"]'); await pm.waitForTimeout(600);
+    const c = await m();
+    kolla(Math.abs(c.topp - c.botten) <= 2, 'nästa sidbyte centrerar menyn igen (' + JSON.stringify(c) + ')');
+    await pm.click('#menyknapp'); await pm.waitForTimeout(600);
+    const d = await m();
+    kolla(Math.abs(d.topp - d.botten) <= 2, 'infälld meny är centrerad (' + JSON.stringify(d) + ')');
+    await pm.click('#menyknapp'); await pm.setViewportSize({ width: 760, height: 380 }); await pm.waitForTimeout(600);
+    const e = await m();
+    kolla(e.topp >= 13 && e.botten >= 13 && e.rullar && !e.sida, 'lågt fönster: menyn ryms och rullar inuti (' + JSON.stringify(e) + ')');
+    await pm.setViewportSize({ width: 390, height: 844 }); await pm.waitForTimeout(400);
+    kolla(await pm.evaluate(() => { const n = document.getElementById('meny'), r = n.getBoundingClientRect(); return getComputedStyle(n).position === 'static' && r.top + scrollY === 0 && r.width === innerWidth; }), 'mobilbredd: menyn ligger överst som förut');
+    await pm.close();
+  }
+
   // Byte av metod i Pluggvyn: överst och fliken Steg (pluggvy 07); reglaget fäst överst vid rullning
   await page.setViewportSize({ width: 1280, height: 360 });
   await gaTill('#k-M3'); await page.click('[data-exalla="M3"]'); await page.waitForTimeout(80);
@@ -861,7 +887,8 @@ const LATSAS = latsas(CHATTSVAR);
     const lage = () => ({
       klass: document.documentElement.classList.contains('utan-titelrad'), fonster: window.__fonster || null,
       remsa: (() => { const r = document.querySelector('.dragremsa'), c = getComputedStyle(r), b = r.getBoundingClientRect(); return { syns: c.display !== 'none', fast: c.position === 'fixed', h: b.height, w: b.width, drag: c.getPropertyValue('-webkit-app-region') || c.getPropertyValue('app-region'), pe: c.pointerEvents }; })(),
-      menyTopp: parseFloat(getComputedStyle(document.querySelector('nav.meny')).paddingTop),
+      luft: getComputedStyle(document.documentElement).getPropertyValue('--menytopp').trim(),
+      menyTopp: document.querySelector('nav.meny').getBoundingClientRect().top,
       forstaKlick: Math.min.apply(null, Array.from(document.querySelectorAll('nav.meny a, nav.meny button, main a, main button')).filter((x) => x.offsetParent).map((x) => x.getBoundingClientRect().top)),
       utanNoDrag: Array.from(document.querySelectorAll('a, button, input, summary')).filter((x) => x.offsetParent && !/no-drag/.test(getComputedStyle(x).getPropertyValue('-webkit-app-region') + getComputedStyle(x).getPropertyValue('app-region'))).length,
     });
@@ -873,12 +900,12 @@ const LATSAS = latsas(CHATTSVAR);
     let x = await pd.evaluate(lage);
     kolla(x.klass && JSON.stringify(x.fonster) === JSON.stringify(['get', FONSTER, 'get']), 'appfönster på macOS: getOptions, setOptions en gång med exakt samma alternativ, klassen när applied bekräftar (' + JSON.stringify(x.fonster) + ')');
     kolla(x.remsa.syns && x.remsa.fast && x.remsa.h === 40 && x.remsa.w === 1280 && /drag/.test(x.remsa.drag) && !/no-drag/.test(x.remsa.drag) && x.remsa.pe === 'none', 'dragremsan: fast överst, 40 px, app-region drag (' + JSON.stringify(x.remsa) + ')');
-    kolla(x.menyTopp === 46 && x.forstaKlick >= 40, 'luft för trafikljusen: menyn 46 px upptill, inget klickbart under remsan (' + x.menyTopp + ', ' + x.forstaKlick + ')');
+    kolla(x.menyTopp >= 46 && x.forstaKlick >= 40, 'luft för trafikljusen: menyn börjar minst 46 px ner, inget klickbart under remsan (' + x.menyTopp + ', ' + x.forstaKlick + ')');
     kolla(x.utanNoDrag === 0, 'allt klickbart är no-drag (' + x.utanNoDrag + ' utan)');
     await pd.click('nav.meny a[href="#karna"]'); await pd.waitForTimeout(150);
     kolla(await pd.evaluate(() => location.hash) === '#karna', 'menyn går att klicka med remsan på plats');
     await pd.click('#menyknapp'); await pd.waitForTimeout(250);
-    kolla(await pd.evaluate(() => parseFloat(getComputedStyle(document.querySelector('nav.meny')).paddingTop)) === 46, 'infälld meny: samma luft för trafikljusen');
+    kolla(await pd.evaluate(() => document.querySelector('nav.meny').getBoundingClientRect().top) >= 46, 'infälld meny: samma luft för trafikljusen');
     await pd.click('#menyknapp'); await pd.waitForTimeout(250);
     await pd.close();
     const pw = await browser.newPage({ viewport: { width: 1280, height: 844 } });
@@ -887,10 +914,10 @@ const LATSAS = latsas(CHATTSVAR);
     await pw.addInitScript(latsasDesktop('win32'));
     await pw.goto(bas + '#start'); await pw.waitForTimeout(500);
     x = await pw.evaluate(lage);
-    kolla(!x.klass && JSON.stringify(x.fonster) === '[]' && !x.remsa.syns && x.menyTopp === 20, 'Windows: inget setOptions, ingen klass, som i dag');
+    kolla(!x.klass && JSON.stringify(x.fonster) === '[]' && !x.remsa.syns && x.luft === '14px', 'Windows: inget setOptions, ingen klass, som i dag');
     await pw.close();
     x = await page.evaluate(lage);
-    kolla(!x.klass && x.fonster === null && !x.remsa.syns && x.menyTopp === 20, 'vanlig flik (desktop null): ingen klass, ingen remsa, som i dag');
+    kolla(!x.klass && x.fonster === null && !x.remsa.syns && x.luft === '14px', 'vanlig flik (desktop null): ingen klass, ingen remsa, som i dag');
   }
 
   // Sömmar (premium 13 dec, fynd 6–8): menyns mått med ordet avsnitt, ett mönster för nästa, raden vid okänd länk.

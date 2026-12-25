@@ -267,16 +267,30 @@
     menyEl.innerHTML = h + '<button type="button" class="tyck" data-rapport>' + window.Rapport.IKON + 'Fel eller förslag?</button>';
     ritaMenyknapp(); aterFokus();
   }
-  // Knappen ligger fast mitt på menyns kant och följer med när man rullar.
+  // Menyn är centrerad i höjdled (BESLUT 2026-12-25). När ett kapitel fälls ut eller ihop står den kvar, så att pilen inte
+  // flyttar sig under muspekaren; den glider bara upp om den annars inte ryms. Nästa sidbyte centrerar den igen.
+  var menyKvar = null;
+  function placeraMeny() {
+    if (smalMQ && smalMQ.matches) { menyEl.style.top = ''; return; }
+    var minst = parseFloat(getComputedStyle(menyEl).getPropertyValue('--menytopp')) || 14, h = menyEl.offsetHeight, vh = window.innerHeight;
+    var topp = menyKvar === null ? (vh - h) / 2 : menyKvar;
+    menyEl.style.top = Math.round(Math.max(minst, Math.min(topp, vh - 14 - h))) + 'px';
+    foljMeny();
+  }
+  if (window.ResizeObserver) new ResizeObserver(placeraMeny).observe(menyEl);
+  window.addEventListener('hashchange', function () { menyKvar = null; placeraMeny(); });
+  requestAnimationFrame(function () { requestAnimationFrame(function () { menyEl.classList.add('paplats'); }); });
+  // Knappen ligger mitt på menyns kant och följer med när man rullar.
   function ritaMenyknapp() {
     var b = document.getElementById('menyknapp');
     if (!b) { var d = document.createElement('div'); d.innerHTML = menyknapp(); b = d.firstChild; document.body.appendChild(b); }
     else { var d2 = document.createElement('div'); d2.innerHTML = menyknapp(); b.replaceWith(d2.firstChild); b = d2.firstChild; }
-    foljMeny();
+    placeraMeny(); foljMeny();
   }
   function placeraMenyknapp() {
     var b = document.getElementById('menyknapp'); if (!b) return;
-    b.style.left = Math.round(menyEl.getBoundingClientRect().right - 1) + 'px';
+    var r = menyEl.getBoundingClientRect();
+    b.style.left = Math.round(r.right - 1) + 'px'; b.style.top = Math.round(r.top + r.height / 2) + 'px';
   }
   // Under menyns animation följer handtaget kanten bildruta för bildruta, så att de rör sig i takt
   // (Adam 2026-11-06: handtaget hamnade en stund mitt i den utfällda menyn).
@@ -287,7 +301,7 @@
     if (!start) return;
     (function steg() { placeraMenyknapp(); if (Date.now() < foljTill) requestAnimationFrame(steg); else foljTill = 0; })();
   }
-  window.addEventListener('resize', placeraMenyknapp);
+  window.addEventListener('resize', placeraMeny);
   menyEl.addEventListener('transitionend', placeraMenyknapp);
 
   /* ---------- Gemensamma bitar ---------- */
@@ -1367,9 +1381,10 @@
     if (t.id === 'bakpil') { e.preventDefault(); ljud('mjuk'); gaTillbaka(); return; }
     if (t.id === 'stangvisare') { stangSida(); return; }
     if (t.hasAttribute('data-bild')) { ljud('klick'); oppnaBild(t.getAttribute('data-bild')); return; }
-    if (t.id === 'menyknapp') { ljud('mjuk'); menyInfalld = !menyInfalld; lsSkriv('kursportal-meny-infalld', menyInfalld ? '1' : '0'); renderMeny(); var mk = document.getElementById('menyknapp'); if (mk) mk.focus({ preventScroll: true }); return; }
+    if (t.id === 'menyknapp') { ljud('mjuk'); menyInfalld = !menyInfalld; menyKvar = null; lsSkriv('kursportal-meny-infalld', menyInfalld ? '1' : '0'); renderMeny(); var mk = document.getElementById('menyknapp'); if (mk) mk.focus({ preventScroll: true }); return; }
     if (t.hasAttribute('data-kapvaxla')) {
       ljud('mjuk'); var forut = L.oppetKapitel(ui.oppetKap, aktivtKapitel()), knr = t.getAttribute('data-kapvaxla'), grupp = function (nr) { return function () { return Array.prototype.filter.call(menyEl.querySelectorAll('[data-kapgrupp]'), function (g) { return g.getAttribute('data-kapgrupp') === nr; })[0]; }; };
+      menyKvar = menyEl.getBoundingClientRect().top;
       ui.oppetKap = L.vaxlaKapitel(forut, knr);
       fall(forut && forut !== knr ? [grupp(knr), grupp(forut)] : [grupp(knr)], renderMeny, '.navs');
       var kp = menyEl.querySelector('[data-kapvaxla="' + t.getAttribute('data-kapvaxla') + '"]'); if (kp) kp.focus({ preventScroll: true }); return; }
