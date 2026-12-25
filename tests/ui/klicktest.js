@@ -546,6 +546,20 @@ const LATSAS = latsas(CHATTSVAR);
     kolla(e.topp >= 13 && e.botten >= 13 && e.rullar && !e.sida, 'lågt fönster: menyn ryms och rullar inuti (' + JSON.stringify(e) + ')');
     await pm.setViewportSize({ width: 390, height: 844 }); await pm.waitForTimeout(400);
     kolla(await pm.evaluate(() => { const n = document.getElementById('meny'), r = n.getBoundingClientRect(); return getComputedStyle(n).position === 'static' && r.top + scrollY === 0 && r.width === innerWidth; }), 'mobilbredd: menyn ligger överst som förut');
+    const kapSyns = () => pm.evaluate(() => { const l = document.querySelector('[data-kaplista]'); return !!l && l.offsetHeight > 0; });
+    const lank = await pm.$$eval('nav.meny .mlankar .nl', (e) => e.map((x) => x.getBoundingClientRect().top));
+    kolla(!(await kapSyns()) && new Set(lank).size === 1, 'mobilbredd: kapitlen ligger bakom Kapitel och länkarna på en rad');
+    await pm.click('[data-kapvisa]'); kolla(await kapSyns(), 'mobilbredd: Kapitel visar listan');
+    await pm.click('nav.meny a[href="#kap-1"]'); await pm.waitForTimeout(200);
+    kolla(!(await kapSyns()) && await pm.evaluate(() => location.hash === '#kap-1'), 'mobilbredd: listan stängs när ett kapitel väljs');
+    // många kapitel: bara listan rullar, Start och Fel eller förslag? ligger kvar och den aktiva raden syns
+    await pm.setViewportSize({ width: 1280, height: 640 }); await pm.goto(bas + '#start'); await pm.waitForTimeout(400);
+    const lang = await pm.evaluate(() => {
+      const l = document.querySelector('[data-kaplista]'), g = l.firstElementChild; for (let i = 0; i < 20; i++) l.appendChild(g.cloneNode(true));
+      const n = document.getElementById('meny'), r = n.getBoundingClientRect(), s = n.querySelector('.mlankar').getBoundingClientRect(), t = n.querySelector('.tyck').getBoundingClientRect();
+      return { rullar: l.scrollHeight > l.clientHeight, inne: s.top > r.top && t.bottom <= r.bottom, panel: n.scrollHeight <= n.clientHeight + 1 };
+    });
+    kolla(lang.rullar && lang.inne && lang.panel, 'många kapitel: bara kapitellistan rullar (' + JSON.stringify(lang) + ')');
     await pm.close();
   }
 

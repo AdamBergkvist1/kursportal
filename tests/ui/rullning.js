@@ -17,6 +17,7 @@ const LATSAS = latsas(CHATTSVAR);
 // Ytor som ska rulla lodrätt, med skäl.
 const UNDANTAG = [
   ['nav.meny', 'menyn är fäst i fönstrets höjd på datorn och rullar själv'],
+  ['[data-kaplista]', 'kapitellistan i menyn: rullar för sig när kapitlen är många (BESLUT 2026-12-25)'],
   ['.bubblor', 'chattens meddelandelista har en högsta höjd och rullar när samtalet blir långt'],
   ['.vbild', 'sidvisaren (boksidan eller tentans original i stort format) rullar som i dag'],
   ['#chattfalt', 'skrivrutan rullar när den egna texten blir längre än rutan (men inte när den är tom)'],

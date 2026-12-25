@@ -237,21 +237,27 @@
       e.focus({ preventScroll: true });
     };
   }
+  // Kapitlen rullar för sig när de är många, så att Sök, Start och tentorna alltid syns. I mobilbredd ligger de bakom knappen Kapitel.
+  var kapVisas = false;
+  function kaplista() { return menyEl.querySelector('[data-kaplista]'); }
+  function rullaTill(y) { var l = kaplista(); if (l) l.scrollTop = y; }
   function renderMeny() {
     sattMenyKlass();
-    var aterFokus = minnsFokus(menyEl);
+    var aterFokus = minnsFokus(menyEl), rullat = (kaplista() || {}).scrollTop || 0;
     var ak = aktivtKapitel(), oppet = L.oppetKapitel(ui.oppetKap, ak);
     var nl = function (href, ikon, text, aktiv) { return '<a class="nl' + (aktiv ? ' aktiv' : '') + '" href="' + href + '"' + (aktiv ? ' aria-current="page"' : '') + ' title="' + esc(text) + '">' + ikon + '<span class="nltext">' + esc(text) + '</span></a>'; };
     var fl = L.flikar(I);
     var lankar = nl('#start', IKON.start, 'Start', vy.vy === 'start') + (fl.karna ? nl('#karna', IKON.karna, 'Tentakärnan', vy.vy === 'karna') : fl.karnaByggs ? (function () { var pagar = !!(BYGG && !BYGG.klar); return '<span class="nl spard" aria-disabled="true" title="' + (pagar ? 'Tentakärnan byggs' : 'Tentakärnan byggs i ett senare steg') + '">' + IKON.karna + '<span class="nltext">Tentakärnan<small> · ' + (pagar ? 'byggs' : 'kommer senare') + '</small></span></span>'; })() : '') + (fl.tentor ? nl('#tentor', IKON.tentor, 'Gamla tentor', vy.vy === 'tentor' || vy.vy === 'tenta') : '');
     if (infalld()) {
-      menyEl.innerHTML = '<a class="soknapp" data-tur="sok" href="#sok" title="Sök (/)" aria-label="Sök">' + IKON.sok + '</a>' + lankar +
-        '<div class="kapnr">' + I.kapitel.map(function (k) { return '<a href="#kap-' + esc(k.nr) + '" class="' + (ak === k.nr ? 'aktiv' : '') + '" title="Kapitel ' + esc(k.nr) + ' · ' + esc(k.titel) + '">' + esc(k.nr) + '</a>'; }).join('') + '</div>' + '<button type="button" class="tyck" data-rapport title="Fel eller förslag?" aria-label="Fel eller förslag?">' + window.Rapport.IKON + '</button>';
-      ritaMenyknapp(); aterFokus(); return;
+      menyEl.innerHTML = '<a class="soknapp" data-tur="sok" href="#sok" title="Sök (/)" aria-label="Sök">' + IKON.sok + '</a><div class="mlankar">' + lankar +
+        '</div><div class="kapnr" data-kaplista>' + I.kapitel.map(function (k) { return '<a href="#kap-' + esc(k.nr) + '" class="' + (ak === k.nr ? 'aktiv' : '') + '" title="Kapitel ' + esc(k.nr) + ' · ' + esc(k.titel) + '">' + esc(k.nr) + '</a>'; }).join('') + '</div>' + '<button type="button" class="tyck" data-rapport title="Fel eller förslag?" aria-label="Fel eller förslag?">' + window.Rapport.IKON + '</button>';
+      rullaTill(rullat); ritaMenyknapp(); aterFokus(); return;
     }
     var h = (SKAL || L.sakerLank(KURS.minakurser) ? '<a class="tillkurser" href="' + esc(SKAL ? '#' : KURS.minakurser) + '" target="_top">' + IKON.vanster + 'Mina kurser</a>' : '') +
       '<div class="mtopp"><a class="marke" href="#start"><svg width="26" height="26" viewBox="0 0 28 28" aria-hidden="true"><rect x="2" y="2" width="24" height="24" rx="7" fill="#2F5BD3"></rect><path d="M9 9h10M9 14h10M9 19h6" stroke="#fff" stroke-width="2.2" stroke-linecap="round"></path></svg><b>' + esc(KURS.namn) + '</b></a></div>' +
-      '<a class="soknapp" data-tur="sok" href="#sok">' + IKON.sok + '<span>Sök</span><kbd>/</kbd></a>' + lankar + '<div class="nrub">Kursen</div>';
+      '<a class="soknapp" data-tur="sok" href="#sok">' + IKON.sok + '<span>Sök</span><kbd>/</kbd></a><div class="mlankar">' + lankar + '</div><div class="nrub">Kursen</div>' +
+      (I.kapitel.length ? '<button type="button" class="kapknapp" data-kapvisa aria-expanded="' + kapVisas + '">' + (I.kapitel.length === 1 ? 'Kapitlet' : 'Kapitel') + '<span class="kapantal">' + I.kapitel.length + '</span>' + IKON.pil + '</button>' : '') +
+      '<div class="kaplista' + (kapVisas ? ' visas' : '') + '" data-kaplista>';
     I.kapitel.forEach(function (k) {
       var r = L.kapitelRakning(I, ST, k.nr), ar = oppet === k.nr;
       h += '<div class="kapgrupp" data-kapgrupp="' + esc(k.nr) + '"><div class="kaprad"><a class="nl' + (vy.vy === 'kapitel' && ak === k.nr ? ' aktiv' : '') + '" href="#kap-' + esc(k.nr) + '"><span class="nkap">' + esc(k.nr) + ' · ' + esc(k.titel) + '</span>' + (r.totalt ? '<span class="nantal" title="Avsnitt du kan">' + r.kan + '/' + r.totalt + ' avsnitt</span>' : '') + '</a>' +
@@ -264,8 +270,8 @@
       }
       h += '</div>';
     });
-    menyEl.innerHTML = h + '<button type="button" class="tyck" data-rapport>' + window.Rapport.IKON + 'Fel eller förslag?</button>';
-    ritaMenyknapp(); aterFokus();
+    menyEl.innerHTML = h + '</div><button type="button" class="tyck" data-rapport>' + window.Rapport.IKON + 'Fel eller förslag?</button>';
+    rullaTill(rullat); ritaMenyknapp(); aterFokus();
   }
   // Menyn är centrerad i höjdled (BESLUT 2026-12-25). När ett kapitel fälls ut eller ihop står den kvar, så att pilen inte
   // flyttar sig under muspekaren; den glider bara upp om den annars inte ryms. Nästa sidbyte centrerar den igen.
@@ -277,8 +283,15 @@
     menyEl.style.top = Math.round(Math.max(minst, Math.min(topp, vh - 14 - h))) + 'px';
     foljMeny();
   }
+  // Den aktiva raden ska synas i listan efter ett sidbyte.
+  function visaAktiv() {
+    var l = kaplista(), a = l && (l.querySelector('.navs .aktiv') || l.querySelector('.aktiv')); if (!a || l.scrollHeight <= l.clientHeight) return;
+    var m = l.getBoundingClientRect(), r = a.getBoundingClientRect();
+    if (r.top < m.top) l.scrollTop -= m.top - r.top + 40; else if (r.bottom > m.bottom) l.scrollTop += r.bottom - m.bottom + 40;
+  }
   if (window.ResizeObserver) new ResizeObserver(placeraMeny).observe(menyEl);
-  window.addEventListener('hashchange', function () { menyKvar = null; placeraMeny(); });
+  window.addEventListener('hashchange', function () { menyKvar = null; if (kapVisas) { kapVisas = false; renderMeny(); } placeraMeny(); setTimeout(visaAktiv, 0); });
+  setTimeout(visaAktiv, 0);
   requestAnimationFrame(function () { requestAnimationFrame(function () { menyEl.classList.add('paplats'); }); });
   // Knappen ligger mitt på menyns kant och följer med när man rullar.
   function ritaMenyknapp() {
@@ -1382,6 +1395,7 @@
     if (t.id === 'stangvisare') { stangSida(); return; }
     if (t.hasAttribute('data-bild')) { ljud('klick'); oppnaBild(t.getAttribute('data-bild')); return; }
     if (t.id === 'menyknapp') { ljud('mjuk'); menyInfalld = !menyInfalld; menyKvar = null; lsSkriv('kursportal-meny-infalld', menyInfalld ? '1' : '0'); renderMeny(); var mk = document.getElementById('menyknapp'); if (mk) mk.focus({ preventScroll: true }); return; }
+    if (t.hasAttribute('data-kapvisa')) { ljud('mjuk'); kapVisas = !kapVisas; if (kapVisas) stangTips(); renderMeny(); var kv = menyEl.querySelector('[data-kapvisa]'); if (kv) kv.focus({ preventScroll: true }); return; }
     if (t.hasAttribute('data-kapvaxla')) {
       ljud('mjuk'); var forut = L.oppetKapitel(ui.oppetKap, aktivtKapitel()), knr = t.getAttribute('data-kapvaxla'), grupp = function (nr) { return function () { return Array.prototype.filter.call(menyEl.querySelectorAll('[data-kapgrupp]'), function (g) { return g.getAttribute('data-kapgrupp') === nr; })[0]; }; };
       menyKvar = menyEl.getBoundingClientRect().top;

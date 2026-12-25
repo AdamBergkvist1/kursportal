@@ -63,10 +63,23 @@ nav.meny{flex:1 1 240px;max-width:272px;transition:max-width 200ms ease-out,flex
 /* "Fel eller förslag?" längst ner i menyn; syns också när kapitlen är fler än vad som ryms (BESLUT 2026-12-25) */
 nav.meny{padding-bottom:0}.tyck{display:flex;align-items:center;gap:10px;flex:none;position:sticky;bottom:0;margin:auto -12px 0;padding:0 22px;min-height:52px;border:0;border-top:1px solid var(--linje);background:var(--yta2);color:var(--dampad);font-size:14px;font-weight:600;text-align:left;cursor:pointer}
 .tyck:hover{color:var(--accent-mork);background:#ECECE6}.app.menyinfalld nav.meny{padding-bottom:0}.app.menyinfalld .tyck{width:68px;margin:auto -10px 0;padding:0;justify-content:center}
+.mlankar{display:flex;flex-direction:column;gap:2px;flex:none}.kapknapp{display:none}
+.kaplista{display:flex;flex-direction:column;gap:2px}
+/* Mobilbredd: menyn överst, låg även när kapitlen är många (BESLUT 2026-12-25) */
+@media (max-width:720px){
+.kapantal{font-family:var(--mono);font-size:12px;font-weight:400;color:var(--svag)}
+.mlankar{flex-direction:row;flex-wrap:wrap;gap:6px}.mlankar .nl svg{display:none}.mlankar .nl{flex:1 1 auto;justify-content:center;white-space:nowrap;padding:10px 8px;font-size:14px;border:1px solid var(--linje);background:var(--yta)}
+.mlankar .nl.aktiv{background:var(--accent-ljus);border-color:var(--accent-kant)}
+nav.meny .nrub,nav.meny .kaplista:not(.visas),nav.meny .kaplista:not(.visas)+.tyck{display:none}
+.kapknapp{display:flex;align-items:center;gap:8px;min-height:44px;margin:6px 0 10px;padding:0 12px;border:1px solid var(--linje);border-radius:9px;background:var(--yta);color:var(--text);font:600 14px var(--sans);cursor:pointer}
+.kapknapp svg{margin-left:auto;transition:transform 160ms ease-out}.kapknapp[aria-expanded="true"] svg{transform:rotate(90deg)}
+}
 /* Datorbredd: menyn är en flytande panel, så hög som innehållet och centrerad i höjdled; infälld blir den ett piller
    (BESLUT 2026-12-25). Läget i höjdled sätts av placeraMeny i app.js. --menytopp: minsta luften ovanför. */
 :root{--menytopp:14px}
 @media (min-width:721px){
+nav.meny>*{flex:none}nav.meny>[data-kaplista]{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.app.menyinfalld nav.meny>.kapnr{scrollbar-width:none;width:100%}
 nav.meny{height:auto;max-height:calc(100vh - var(--menytopp) - 14px);top:var(--menytopp);margin-left:max(14px,env(safe-area-inset-left,0px));padding:18px 12px 0;border:1px solid var(--linje);border-radius:24px;background:var(--yta);box-shadow:0 1px 2px rgba(31,35,40,.04),0 10px 30px rgba(31,35,40,.09);scrollbar-width:thin}
 nav.meny.paplats{transition:max-width 200ms ease-out,flex 200ms ease-out,padding 200ms ease-out,top 200ms ease-out}
 nav.meny :is(.nl,.navs a){border-radius:12px}nav.meny .soknapp{flex:none;border-radius:999px;background:var(--yta2)}
@@ -76,8 +89,9 @@ nav.meny :is(.nl:not(.aktiv),.tyck,.kappil,.kapnr a:not(.aktiv)):hover{backgroun
 .app.menyinfalld nav.meny{flex:0 0 64px;max-width:64px;padding:10px 9px;border-radius:32px;gap:4px;scrollbar-width:none}
 .app.menyinfalld nav.meny :is(.soknapp,.nl){border-radius:50%;flex:none}
 .app.menyinfalld .kapnr{margin-top:4px;padding-top:8px}.app.menyinfalld .kapnr a{width:36px;height:36px;border-radius:50%;flex:none}
-.app.menyinfalld nav.meny .tyck{position:static;width:44px;min-height:44px;margin:4px 0 0;border:0;border-radius:50%}
-}
+.app.menyinfalld nav.meny .tyck{bottom:0;width:100%;min-height:54px;margin:4px 0 0;padding:0 0 6px;border:0;border-radius:0}}
+/* Lågt fönster: hela panelen rullar i stället, annars blir kapitellistan för liten */
+@media (min-width:721px) and (max-height:520px){nav.meny>[data-kaplista]{flex:none;overflow:visible}}
 .nkap{font-size:15px}
 .navs{display:flex;flex-direction:column;margin:2px 0 6px 18px;padding-left:10px;border-left:2px solid var(--linje)}
 .navs a{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:7px;font-size:14px;color:var(--text);text-decoration:none}
