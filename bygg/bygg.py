@@ -6,7 +6,7 @@ pekar på lokala filer, en kopia av dem under <utmapp>/ med samma relativa sökv
 
 Kursen kontrolleras först med validera.py. Finns fel byggs inget.
 """
-import base64, json, os, re, shutil, sys
+import base64, json, os, re, shutil, subprocess, sys
 
 HAR = os.path.dirname(os.path.abspath(__file__))
 ROT = os.path.dirname(HAR)
@@ -59,6 +59,25 @@ def skript(text):
     return text.replace('</script', '<\\/script').replace('<!--', '<\\!--')
 
 
+def version():
+    """Kodens version, som står i en felrapport: motorns manifest i en byggkörning, annars senaste commit som rörde sidorna."""
+    v = ''
+    try:
+        with open(os.path.join(ROT, 'manifest.json'), encoding='utf-8') as f:
+            v = json.load(f).get('version')
+    except (OSError, ValueError, AttributeError):
+        try:
+            v = subprocess.run(['git', '-C', ROT, 'log', '-1', '--format=%h', '--', 'sida', 'uppstart'], capture_output=True, text=True, check=True).stdout.strip()
+        except (OSError, subprocess.CalledProcessError):
+            pass
+    return v if isinstance(v, str) and re.fullmatch(r'[0-9A-Za-zåäö._-]{1,40}', v) else 'okänd'
+
+
+def rapport_js():
+    """"Fel eller förslag?" (sida/rapport.js) med versionen ifylld. Samma i portalen och Mina kurser."""
+    return skript(_las(os.path.join(SIDA, 'rapport.js')).replace('@VERSION@', version()))
+
+
 def sida_html(titel, data):
     """Kurssidan. data = kursens data som JSON-text; 'null' ger sidan som visas inuti Mina kurser (kurs.html)."""
     ersatt = {
@@ -69,10 +88,11 @@ def sida_html(titel, data):
         '{{KATEX_JS}}': skript(_las(os.path.join(SIDA, 'vendor', 'katex', 'katex.min.js'))),
         '{{MATTE_JS}}': skript(_las(os.path.join(SIDA, 'matte.js'))),
         '{{FIGUR3D_JS}}': skript(_las(os.path.join(SIDA, 'figur3d.js'))),
+        '{{RAPPORT_JS}}': rapport_js(),
         '{{LOGIK_JS}}': skript(_las(os.path.join(SIDA, 'logik.js'))),
         '{{APP_JS}}': skript(_las(os.path.join(SIDA, 'app.js'))),
     }
-    return re.sub(r'\{\{(TITEL|TYPSNITT_CSS|KATEX_CSS|DATA|KATEX_JS|MATTE_JS|FIGUR3D_JS|LOGIK_JS|APP_JS)\}\}', lambda m: ersatt[m.group(0)], _las(os.path.join(SIDA, 'mall.html')))
+    return re.sub(r'\{\{(TITEL|TYPSNITT_CSS|KATEX_CSS|DATA|KATEX_JS|MATTE_JS|FIGUR3D_JS|RAPPORT_JS|LOGIK_JS|APP_JS)\}\}', lambda m: ersatt[m.group(0)], _las(os.path.join(SIDA, 'mall.html')))
 
 
 def bygg(kursmapp, utmapp):

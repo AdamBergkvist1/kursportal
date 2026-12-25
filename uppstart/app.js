@@ -47,7 +47,8 @@
   }
   function hojdTill(el, del) { var cs = getComputedStyle(el); return del.getBoundingClientRect().bottom - el.getBoundingClientRect().top + parseFloat(cs.paddingBottom) + parseFloat(cs.borderBottomWidth); }
   function visaFel(t) { var e = document.createElement('div'); e.className = 'fel'; e.setAttribute('role', 'alert'); e.textContent = t; document.body.appendChild(e); setTimeout(function () { e.remove(); }, 6000); }
-  window.addEventListener('error', function (e) { visaFel('Fel på sidan: ' + (e.message || 'okänt')); });
+  // kraschkortet och "Fel eller förslag?" (sida/rapport.js, BESLUT 2026-12-25)
+  window.Rapport.starta({ sida: function () { return { kurs: 'Ny kurs eller kursens uppgifter', villkor: 'Integritet och villkor', portal: 'En kurs i Mina kurser' }[vy.vy] || 'Mina kurser'; } });
   function nu() { return new Date().toISOString(); }
 
   /* ---------- Ljud: korta, mjuka toner (BESLUT: ljud och rörelse) ---------- */
@@ -99,7 +100,7 @@
   // Integritet och villkor (Adam 2026-12-23). Ändras vad som sparas eller skickas ska texten ändras med.
   var VILLKOR = [
     ['Var allt sparas', 'Kursböcker, tentor, svar och chattar sparas i ditt eget Claude-konto. Den som har gjort Kursportal kan inte se dem.'],
-    ['Vad som skickas vidare', 'Claude läser ditt material för att bygga portalen och svara i chatten. Slår du på videosök skickas sökord till YouTube. Sidan har ingen reklam och ingen spårning.'],
+    ['Vad som skickas vidare', 'Claude läser ditt material för att bygga portalen och svara i chatten. Slår du på videosök skickas sökord till YouTube. Sidan har ingen reklam och ingen spårning. En rapport under ”Fel eller förslag?” skickas bara om du själv kopierar den eller öppnar den på GitHub.'],
     ['Ditt material', 'Ladda bara upp sådant du får använda. En färdig portal innehåller kursboken, så dela den inte.'],
     ['AI kan ha fel', 'Innehållet och chattsvaren skrivs av AI. Kontrollera mot kursboken och facit. Portalen är till för att lära, inte för att lämna in AI:ns lösningar.'],
     ['Ta bort', '”Ta bort kursen” raderar allt om kursen i Mina kurser, också portalen. Samtalen där kursen byggdes ligger kvar i Claude och kan innehålla text ur materialet. Dem tar du bort där. En äldre portal som är en egen sida tar du bort i Claude.']
@@ -483,7 +484,7 @@
     if (visaPortal(bytte)) return;
     var fokus = document.activeElement && document.activeElement.id, pos = fokus && document.activeElement.selectionStart;
     var fknapp = fokus ? null : fokusKnapp();
-    mainEl.innerHTML = vy.vy === 'kurs' ? renderKurs() : vy.vy === 'villkor' ? renderVillkor() : renderLista() + '<p class="villkorlank"><a class="lank" href="#villkor">Integritet och villkor</a></p>';
+    mainEl.innerHTML = vy.vy === 'kurs' ? renderKurs() : vy.vy === 'villkor' ? renderVillkor() : renderLista() + '<p class="villkorlank"><a class="lank" href="#villkor">Integritet och villkor</a><button type="button" class="lank" data-rapport>Fel eller förslag?</button></p>';
     figurbilder();
     document.title = vy.vy === 'kurs' && kurser[vy.id] && !kurser[vy.id].borttagen ? (kurser[vy.id].namn || 'Ny kurs') + ' · Mina kurser' : vy.vy === 'villkor' ? 'Integritet och villkor · Mina kurser' : 'Mina kurser';
     if (bytte) {

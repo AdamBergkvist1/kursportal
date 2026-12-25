@@ -67,7 +67,11 @@
   function idag() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function sidor(s) { return !s ? '' : s[0] === s[1] ? 's. ' + esc(s[0]) : 's. ' + esc(s[0]) + '–' + esc(s[1]); }
   function visaFel(t, kvar) { var e = document.createElement('div'); e.className = 'fel'; e.setAttribute('role', 'alert'); e.textContent = t; document.body.appendChild(e); if (!kvar) setTimeout(function () { e.remove(); }, 6000); return e; }
-  window.addEventListener('error', function (e) { visaFel('Fel på sidan: ' + (e.message || 'okänt')); });
+  // kraschkortet och "Fel eller förslag?" (sida/rapport.js, BESLUT 2026-12-25); numret säger var, aldrig vad som står där
+  window.Rapport.starta({ sida: function () {
+    if (vy.okand) return 'Okänd länk';
+    return { start: 'Start', karna: vy.regler ? 'Räkneregler' : 'Tentakärnan', tentor: 'Gamla tentor', sok: 'Sök', tenta: 'Tentauppgift ', kapitel: 'Kapitel ', avsnitt: 'Avsnitt ', uppgift: 'Uppgift ' }[vy.vy] + (vy.vy === 'karna' && vy.id ? ', metod ' + vy.id : '') + (vy.nr || '');
+  } });
   function lugn() { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
   // Glidande utfällning (BESLUT 2026-12-10, designidé 2): mät höjden på delen som fälls, gör ändringen, mät igen och
   // låt höjden glida (L.fallTid: 280 ms, 420 ms över 160 px); det som kommer fram tonar in (220 ms). Ingenting vid
@@ -242,7 +246,7 @@
     var lankar = nl('#start', IKON.start, 'Start', vy.vy === 'start') + (fl.karna ? nl('#karna', IKON.karna, 'Tentakärnan', vy.vy === 'karna') : fl.karnaByggs ? (function () { var pagar = !!(BYGG && !BYGG.klar); return '<span class="nl spard" aria-disabled="true" title="' + (pagar ? 'Tentakärnan byggs' : 'Tentakärnan byggs i ett senare steg') + '">' + IKON.karna + '<span class="nltext">Tentakärnan<small> · ' + (pagar ? 'byggs' : 'kommer senare') + '</small></span></span>'; })() : '') + (fl.tentor ? nl('#tentor', IKON.tentor, 'Gamla tentor', vy.vy === 'tentor' || vy.vy === 'tenta') : '');
     if (infalld()) {
       menyEl.innerHTML = '<a class="soknapp" data-tur="sok" href="#sok" title="Sök (/)" aria-label="Sök">' + IKON.sok + '</a>' + lankar +
-        '<div class="kapnr">' + I.kapitel.map(function (k) { return '<a href="#kap-' + esc(k.nr) + '" class="' + (ak === k.nr ? 'aktiv' : '') + '" title="Kapitel ' + esc(k.nr) + ' · ' + esc(k.titel) + '">' + esc(k.nr) + '</a>'; }).join('') + '</div>';
+        '<div class="kapnr">' + I.kapitel.map(function (k) { return '<a href="#kap-' + esc(k.nr) + '" class="' + (ak === k.nr ? 'aktiv' : '') + '" title="Kapitel ' + esc(k.nr) + ' · ' + esc(k.titel) + '">' + esc(k.nr) + '</a>'; }).join('') + '</div>' + '<button type="button" class="tyck" data-rapport title="Fel eller förslag?" aria-label="Fel eller förslag?">' + window.Rapport.IKON + '</button>';
       ritaMenyknapp(); aterFokus(); return;
     }
     var h = (SKAL || L.sakerLank(KURS.minakurser) ? '<a class="tillkurser" href="' + esc(SKAL ? '#' : KURS.minakurser) + '" target="_top">' + IKON.vanster + 'Mina kurser</a>' : '') +
@@ -260,7 +264,7 @@
       }
       h += '</div>';
     });
-    menyEl.innerHTML = h;
+    menyEl.innerHTML = h + '<button type="button" class="tyck" data-rapport>' + window.Rapport.IKON + 'Fel eller förslag?</button>';
     ritaMenyknapp(); aterFokus();
   }
   // Knappen ligger fast mitt på menyns kant och följer med när man rullar.

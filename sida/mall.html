@@ -60,6 +60,9 @@ nav.meny{flex:1 1 240px;max-width:272px;transition:max-width 200ms ease-out,flex
 .nl:hover{background:#ECECE6;color:var(--text)}
 .nl.aktiv{background:var(--accent-ljus);color:var(--accent-mork);font-weight:600}
 .nrub{margin:16px 10px 6px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--svag)}
+/* "Fel eller förslag?" längst ner i menyn; syns också när kapitlen är fler än vad som ryms (BESLUT 2026-12-25) */
+nav.meny{padding-bottom:0}.tyck{display:flex;align-items:center;gap:10px;flex:none;position:sticky;bottom:0;margin:auto -12px 0;padding:0 22px;min-height:52px;border:0;border-top:1px solid var(--linje);background:var(--yta2);color:var(--dampad);font-size:14px;font-weight:600;text-align:left;cursor:pointer}
+.tyck:hover{color:var(--accent-mork);background:#ECECE6}.app.menyinfalld nav.meny{padding-bottom:0}.app.menyinfalld .tyck{width:68px;margin:auto -10px 0;padding:0;justify-content:center}
 .nkap{font-size:15px}
 .navs{display:flex;flex-direction:column;margin:2px 0 6px 18px;padding-left:10px;border-left:2px solid var(--linje)}
 .navs a{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:7px;font-size:14px;color:var(--text);text-decoration:none}
@@ -506,5 +509,6 @@ html.utan-ram .visare{padding-top:40px}
 <script>{{KATEX_JS}}</script>
 <script>{{MATTE_JS}}</script>
 <script>{{FIGUR3D_JS}}</script>
+<script>{{RAPPORT_JS}}</script>
 <script>{{LOGIK_JS}}</script>
 <script>{{APP_JS}}</script>
