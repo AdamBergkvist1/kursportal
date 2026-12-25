@@ -29,11 +29,12 @@ test('rapporten går att skicka utan att skriva något', () => {
   assert.equal(R.rapportText('fel', '  ', f), 'Fel i Kursportal\n\nSida: Uppgift 1.2\nVersion: abc1234\nWebbläsare: okänd\nFelkod: x');
   assert.match(R.rapportText('forslag', 'Större text', f), /^Förslag i Kursportal\n\nStörre text\n\nSida/);
 });
-test('ärendelänken är kodad och hålls kort, också med emoji', () => {
+test('formulärlänken är kodad och hålls kort, också med emoji', () => {
   const f = R.fakta({ sida: 'Start', version: 'v', ua: '' });
-  const u = new URL(R.arendeLank('fel', 'a&b=c #1\nrad två', f));
-  assert.equal(u.searchParams.get('title'), 'Fel: a&b=c #1');
-  assert.match(u.searchParams.get('body'), /a&b=c #1\nrad två/);
-  assert.ok(R.arendeLank('fel', '😀'.repeat(4000), f).length < 6000);
-  assert.equal(new URL(R.arendeLank('bra', '', f)).searchParams.get('title'), 'Bra: Start');
+  const u = new URL(R.formularLank('fel', 'a&b=c #1\nrad två', f));
+  assert.equal(u.origin + u.pathname.split('/').pop(), 'https://docs.google.comviewform');
+  const falt = [...u.searchParams.keys()].filter((k) => k !== 'usp');
+  assert.equal(falt.length, 1); assert.match(falt[0], /^entry\.[1-9]\d+$/);
+  assert.equal(u.searchParams.get(falt[0]), R.rapportText('fel', 'a&b=c #1\nrad två', f));
+  assert.ok(R.formularLank('fel', '😀'.repeat(4000), f).length < 6000);
 });

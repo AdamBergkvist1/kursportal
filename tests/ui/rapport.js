@@ -29,7 +29,10 @@ const [PORTAL, UPP, BILDER] = [process.argv[2] || 'dist', process.argv[3] || 'di
     await p.click('[data-rtyp="forslag"]'); await p.fill('#rapporttext', '<b>/ större</b>');
     await p.click('[data-rkopiera]'); await p.waitForTimeout(100); t = await utskrift();
     kolla(/^Förslag i Kursportal\n\n<b>\/ större<\/b>\n/.test(t), namn + ': det skrivna följer med');
-    kolla(new URL(await p.getAttribute('[data-rgit]', 'href')).searchParams.get('body') === t, namn + ': GitHub-ärendet har samma text');
+    kolla([...new URL(await p.getAttribute('[data-rskicka]', 'href')).searchParams.values()].includes(t), namn + ': formuläret får samma text');
+    await c.route(/docs\.google\.com/, (r) => r.fulfill({ contentType: 'text/html', body: 'formulär' }));
+    const [flik] = await Promise.all([c.waitForEvent('page'), p.click('[data-rskicka]')]); await flik.waitForLoadState();
+    kolla(/^https:\/\/docs\.google\.com\/forms\//.test(flik.url()) && /Tryck Skicka/.test(await p.innerText('.rklar')), namn + ': Skicka öppnar formuläret i en ny flik'); await flik.close(); await p.bringToFront();
     await p.focus('[data-rkopiera]'); const h = await p.evaluate(() => location.hash); await p.keyboard.press('/');
     kolla(await p.evaluate(() => location.hash) === h, namn + ': sidans genvägar är av i rutan');
     await p.keyboard.press('Escape'); kolla(!(await p.isVisible('.rapport')), namn + ': Esc stänger');

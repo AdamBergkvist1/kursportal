@@ -68,7 +68,7 @@
   function sidor(s) { return !s ? '' : s[0] === s[1] ? 's. ' + esc(s[0]) : 's. ' + esc(s[0]) + '–' + esc(s[1]); }
   function visaFel(t, kvar) { var e = document.createElement('div'); e.className = 'fel'; e.setAttribute('role', 'alert'); e.textContent = t; document.body.appendChild(e); if (!kvar) setTimeout(function () { e.remove(); }, 6000); return e; }
   // kraschkortet och "Fel eller förslag?" (sida/rapport.js, BESLUT 2026-12-25); numret säger var, aldrig vad som står där
-  window.Rapport.starta({ sida: function () {
+  window.Rapport.starta({ oppna: SKAL ? function (url) { SKAL.oppna(url); } : null, sida: function () {
     if (vy.okand) return 'Okänd länk';
     return { start: 'Start', karna: vy.regler ? 'Räkneregler' : 'Tentakärnan', tentor: 'Gamla tentor', sok: 'Sök', tenta: 'Tentauppgift ', kapitel: 'Kapitel ', avsnitt: 'Avsnitt ', uppgift: 'Uppgift ' }[vy.vy] + (vy.vy === 'karna' && vy.id ? ', metod ' + vy.id : '') + (vy.nr || '');
   } });

@@ -1,9 +1,10 @@
 // "Fel eller förslag?": rutan där en rapport kopieras, och kortet när sidan kraschar (BESLUT 2026-12-25).
-// Används av både portalen och Mina kurser. Inget skickas härifrån: texten kopieras eller öppnas som ärende på GitHub.
+// Används av både portalen och Mina kurser. Claude blockerar anrop härifrån, så "Skicka rapporten" öppnar Adams
+// Google-formulär med texten ifylld (BESLUT 2026-12-25). Användaren trycker Skicka där; att kopiera är reserven.
 (function (root) {
   'use strict';
   var VERSION = '@VERSION@'; // sätts av bygg.rapport_js
-  var ARENDEN = 'https://github.com/AdamBergkvist1/kursportal/issues/new';
+  var FORMULAR = 'https://docs.google.com/forms/d/e/1FAIpQLSd9oXg2PqVZDVlVareGVWYD5N9v7VmEpzG4KzxEoSfz1aClkQ/viewform', FALT = 'entry.694027637';
   var TYPER = [['fel', 'Något är fel', 'Fel'], ['forslag', 'Förslag', 'Förslag'], ['bra', 'Det här är bra', 'Bra']];
 
   // Felets text utan kursinnehåll. Webbläsaren citerar ibland det den läste ("… is not valid JSON"): allt mellan
@@ -36,12 +37,11 @@
     skrivet = String(skrivet || '').trim();
     return namn(typ) + ' i Kursportal\n\n' + (skrivet ? skrivet + '\n\n' : '') + rader.map(function (r) { return r[0] + ': ' + r[1]; }).join('\n');
   }
-  // Webbadressen kapas: GitHub nekar för långa adresser. Hela texten går alltid att kopiera.
-  function arendeLank(typ, skrivet, rader) {
+  // Webbadressen kapas, så att den inte blir för lång. Hela texten går alltid att kopiera.
+  function formularLank(typ, skrivet, rader) {
     var kort = String(skrivet || '').trim(), n = 1500;
     while (encodeURIComponent(kort = Array.from(kort).slice(0, n).join('')).length > 4500) n = Math.floor(n * 0.7);
-    var rubrik = Array.from(kort.split('\n')[0]).slice(0, 60).join('') || (rader[0] || [])[1] || '';
-    return ARENDEN + '?title=' + encodeURIComponent(namn(typ) + ': ' + rubrik) + '&body=' + encodeURIComponent(rapportText(typ, kort, rader));
+    return FORMULAR + '?usp=pp_url&' + FALT + '=' + encodeURIComponent(rapportText(typ, kort, rader));
   }
 
   var IKON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>';
@@ -63,7 +63,7 @@
       var r = rader(), dl = q('dl'); dl.textContent = '';
       r.forEach(function (x) { x.forEach(function (t, i) { var e = d.createElement(i ? 'dd' : 'dt'); e.textContent = t; dl.appendChild(e); }); });
       Array.prototype.forEach.call(ruta.querySelectorAll('[data-rtyp]'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-rtyp') === typ)); });
-      q('[data-rgit]').href = arendeLank(typ, q('textarea').value, r);
+      q('[data-rskicka]').href = formularLank(typ, q('textarea').value, r);
       q('.rklar').hidden = true; q('.rsjalv').hidden = true;
     }
     function kopiera() {
@@ -82,13 +82,19 @@
         '<div><label for="rapporttext">Beskriv kort <span>(valfritt)</span></label><textarea id="rapporttext" rows="2" maxlength="4000"></textarea></div>' +
         '<div class="rmed"><b>Det här följer med</b><dl></dl><p>Kursens namn, böcker, tentor, svar och chattar läggs inte till.</p></div>' +
         '<div class="rklar" role="status" hidden></div><textarea class="rsjalv" readonly hidden rows="5" aria-label="Rapporten"></textarea>' +
-        '<div class="rknappar"><button type="button" class="knapp prim" data-rkopiera>Kopiera rapporten</button><a class="knapp sek" data-rgit target="_blank" rel="noopener noreferrer">Öppna på GitHub ↗</a></div>' +
-        '<p class="rnot">Inget skickas automatiskt. På GitHub blir rapporten offentlig, och det krävs ett konto.</p></div>';
+        '<div class="rknappar"><a class="knapp prim" data-rskicka target="_blank" rel="noopener noreferrer">Skicka rapporten ↗</a><button type="button" class="knapp sek" data-rkopiera>Kopiera i stället</button></div>' +
+        '<p class="rnot">Ett Google-formulär öppnas med rapporten ifylld. Den skickas till Kursportals utvecklare först när du trycker Skicka där.</p></div>';
       d.body.appendChild(ruta);
       // sidans egna lyssnare (genvägar, klick, sökfältet) ska inte se det som händer i rutan
       ['click', 'keydown', 'input', 'change'].forEach(function (n) { ruta.addEventListener(n, function (e) { e.stopPropagation(); }); });
       ruta.addEventListener('click', function (e) {
         var t = e.target.closest ? e.target.closest('button') : null;
+        var l = e.target.closest ? e.target.closest('[data-rskicka]') : null;
+        if (l) {
+          if (o.oppna) { e.preventDefault(); o.oppna(l.href); } // i Mina kurser: Claude öppnar inga länkar från kursens ram
+          q('.rklar').textContent = 'Formuläret öppnas i webbläsaren. Tryck Skicka där.'; q('.rsjalv').hidden = true; q('.rklar').hidden = false;
+          return;
+        }
         if (e.target === ruta || (t && t.hasAttribute('data-rstang'))) { ruta.close(); return; }
         if (!t) return;
         if (t.hasAttribute('data-rtyp')) { typ = t.getAttribute('data-rtyp'); rita(); }
@@ -119,6 +125,6 @@
     });
   }
 
-  var Rapport = { rensaFel: rensaFel, felkod: felkod, webblasare: webblasare, fakta: fakta, rapportText: rapportText, arendeLank: arendeLank, starta: starta, IKON: IKON };
+  var Rapport = { rensaFel: rensaFel, felkod: felkod, webblasare: webblasare, fakta: fakta, rapportText: rapportText, formularLank: formularLank, starta: starta, IKON: IKON };
   if (typeof module !== 'undefined' && module.exports) module.exports = Rapport; else root.Rapport = Rapport;
 })(typeof window !== 'undefined' ? window : this);

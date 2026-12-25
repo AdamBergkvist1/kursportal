@@ -68,6 +68,10 @@ const DATA = 'd'.repeat(32), DATA2 = 'e'.repeat(32), BILD = 'b'.repeat(32);
   await ram(p).click('#main a[href*="youtube.com/watch"]'); await p.waitForTimeout(150);
   await ram(p).click('#main a[href*="youtube.com/watch"]', { button: 'middle' }); await p.waitForTimeout(150);
   kolla(await p.evaluate((v) => window.__lankar.join() === [v, v].map((x) => x + ' _blank').join(), video), 'en video öppnas genom det yttre fönstret: ' + await p.evaluate(() => window.__lankar.join()));
+  // "Skicka rapporten" går samma väg: Claude öppnar inga länkar från kursens ram
+  await p.evaluate(() => { window.__lankar.length = 0; }); await ram(p).click('#meny [data-rapport]'); await ram(p).click('[data-rskicka]'); await p.waitForTimeout(100);
+  kolla(await p.evaluate(() => window.__lankar.length === 1 && /^https:\/\/docs\.google\.com\/forms\/.* _blank$/.test(window.__lankar[0])), 'rapporten öppnas genom det yttre fönstret: ' + await p.evaluate(() => window.__lankar.join()));
+  await ram(p).click('[data-rstang]');
   kolla(p.context().pages().length === 1 && !await p.$('body > a[href*="youtube"]'), 'videon öppnas en gång, länken städas bort');
   // chatten: fråga, svar och samtal i kursens del
   const u = vyer(D).find((h) => /^#u-/.test(h));
