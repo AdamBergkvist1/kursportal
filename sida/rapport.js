@@ -1,6 +1,6 @@
-// "Fel eller förslag?": rutan där en rapport kopieras, och kortet när sidan kraschar (BESLUT 2026-12-25).
-// Används av både portalen och Mina kurser. Claude blockerar anrop härifrån, så "Skicka rapporten" öppnar Adams
-// Google-formulär med texten ifylld (BESLUT 2026-12-25). Användaren trycker Skicka där; att kopiera är reserven.
+// "Fel eller förslag?": rutan där en rapport skickas, och kortet när sidan kraschar (BESLUT 2026-12-25).
+// Används av både portalen och Mina kurser. Claude blockerar anrop härifrån, så knappen öppnar Adams
+// Google-formulär med texten ifylld (BESLUT 2026-12-25). Användaren trycker Skicka där.
 (function (root) {
   'use strict';
   var VERSION = '@VERSION@'; // sätts av bygg.rapport_js
@@ -37,7 +37,7 @@
     skrivet = String(skrivet || '').trim();
     return namn(typ) + ' i Kursportal\n\n' + (skrivet ? skrivet + '\n\n' : '') + rader.map(function (r) { return r[0] + ': ' + r[1]; }).join('\n');
   }
-  // Webbadressen kapas, så att den inte blir för lång. Hela texten går alltid att kopiera.
+  // Webbadressen kapas, så att den inte blir för lång: resten går att skriva i formuläret.
   function formularLank(typ, skrivet, rader) {
     var kort = String(skrivet || '').trim(), n = 1500;
     while (encodeURIComponent(kort = Array.from(kort).slice(0, n).join('')).length > 4500) n = Math.floor(n * 0.7);
@@ -64,16 +64,7 @@
       r.forEach(function (x) { x.forEach(function (t, i) { var e = d.createElement(i ? 'dd' : 'dt'); e.textContent = t; dl.appendChild(e); }); });
       Array.prototype.forEach.call(ruta.querySelectorAll('[data-rtyp]'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-rtyp') === typ)); });
       q('[data-rskicka]').href = formularLank(typ, q('textarea').value, r);
-      q('.rklar').hidden = true; q('.rsjalv').hidden = true;
-    }
-    function kopiera() {
-      var t = rapportText(typ, q('textarea').value, rader());
-      var klar = function (ok) {
-        q('.rklar').textContent = ok ? 'Kopierat. Klistra in i ett meddelande till den som delade Kursportal.' : 'Det gick inte att kopiera automatiskt. Markera och kopiera texten här:';
-        q('.rklar').hidden = false;
-        if (!ok) { var s = q('.rsjalv'); s.value = t; s.hidden = false; s.focus(); s.select(); }
-      };
-      try { navigator.clipboard.writeText(t).then(function () { klar(true); }, function () { klar(false); }); } catch (e) { klar(false); }
+      q('.rklar').hidden = true;
     }
     function bygg() {
       ruta = d.createElement('dialog'); ruta.className = 'rapport'; ruta.setAttribute('aria-labelledby', 'rapportrubrik');
@@ -81,9 +72,9 @@
         '<div class="rtyper" role="group" aria-label="Vad gäller det?">' + TYPER.map(function (t) { return '<button type="button" data-rtyp="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
         '<div><label for="rapporttext">Beskriv kort <span>(valfritt)</span></label><textarea id="rapporttext" rows="2" maxlength="4000"></textarea></div>' +
         '<div class="rmed"><b>Det här följer med</b><dl></dl><p>Kursens namn, böcker, tentor, svar och chattar läggs inte till.</p></div>' +
-        '<div class="rklar" role="status" hidden></div><textarea class="rsjalv" readonly hidden rows="5" aria-label="Rapporten"></textarea>' +
-        '<div class="rknappar"><a class="knapp prim" data-rskicka target="_blank" rel="noopener noreferrer">Skicka rapporten ↗</a><button type="button" class="knapp sek" data-rkopiera>Kopiera i stället</button></div>' +
-        '<p class="rnot">Ett Google-formulär öppnas med rapporten ifylld. Den skickas till Kursportals utvecklare först när du trycker Skicka där.</p></div>';
+        '<div class="rklar" role="status" hidden></div>' +
+        '<div class="rknappar"><a class="knapp prim" data-rskicka target="_blank" rel="noopener noreferrer">Fortsätt till formuläret ↗</a></div>' +
+        '<p class="rnot">Rapporten är redan ifylld i formuläret (Google). Den skickas till Kursportals utvecklare först när du trycker Skicka där.</p></div>';
       d.body.appendChild(ruta);
       // sidans egna lyssnare (genvägar, klick, sökfältet) ska inte se det som händer i rutan
       ['click', 'keydown', 'input', 'change'].forEach(function (n) { ruta.addEventListener(n, function (e) { e.stopPropagation(); }); });
@@ -92,13 +83,12 @@
         var l = e.target.closest ? e.target.closest('[data-rskicka]') : null;
         if (l) {
           if (o.oppna) { e.preventDefault(); o.oppna(l.href); } // i Mina kurser: Claude öppnar inga länkar från kursens ram
-          q('.rklar').textContent = 'Formuläret öppnas i webbläsaren. Tryck Skicka där.'; q('.rsjalv').hidden = true; q('.rklar').hidden = false;
+          q('.rklar').textContent = 'Formuläret öppnas i webbläsaren. Tryck Skicka där.'; q('.rklar').hidden = false;
           return;
         }
         if (e.target === ruta || (t && t.hasAttribute('data-rstang'))) { ruta.close(); return; }
         if (!t) return;
         if (t.hasAttribute('data-rtyp')) { typ = t.getAttribute('data-rtyp'); rita(); }
-        else if (t.hasAttribute('data-rkopiera')) kopiera();
       });
       q('#rapporttext').addEventListener('input', rita);
     }

@@ -9,10 +9,10 @@ const [PORTAL, UPP, BILDER] = [process.argv[2] || 'dist', process.argv[3] || 'di
   const kolla = (v, t) => { if (v) ok++; else { fel++; console.log('FEL:', t); } };
   for (const [namn, mapp] of [['portal', PORTAL], ['uppstart', UPP]]) {
     const { server, bas } = startaServer(mapp, latsas());
-    const c = await b.newContext({ viewport: { width: 1280, height: 800 }, permissions: ['clipboard-read', 'clipboard-write'] });
+    const c = await b.newContext({ viewport: { width: 1280, height: 800 } });
     const p = await c.newPage(); const sidfel = []; p.on('pageerror', (e) => sidfel.push(String(e)));
     const bild = (n) => BILDER ? p.screenshot({ path: path.join(BILDER, namn + '-' + n + '.png') }) : null;
-    const utskrift = () => p.evaluate(() => navigator.clipboard.readText());
+    const utskrift = () => p.getAttribute('[data-rskicka]', 'href').then((h) => new URL(h).searchParams.get('entry.694027637'));
     await p.goto(bas + (namn === 'portal' ? '#u-1.1' : '')); await p.waitForTimeout(600);
     const knapp = namn === 'portal' ? '#meny [data-rapport]' : '.villkorlank [data-rapport]';
     kolla(await p.isVisible(knapp), namn + ': knappen syns');
@@ -21,26 +21,19 @@ const [PORTAL, UPP, BILDER] = [process.argv[2] || 'dist', process.argv[3] || 'di
     await p.click(knapp);
     kolla(await p.isVisible('.rapport') && await p.evaluate(() => document.activeElement.getAttribute('data-rtyp')) === 'fel', namn + ': rutan öppnas, fokus på typen');
     await bild('2-ruta');
-    await p.click('[data-rkopiera]'); await p.waitForTimeout(100);
     let t = await utskrift();
-    kolla(/^Fel i Kursportal\n\nSida: /.test(t) && /Version: \S+/.test(t) && !/@VERSION@/.test(t) && !/Felkod/.test(t), namn + ': rapporten går att kopiera utan att skriva: ' + t);
+    kolla(/^Fel i Kursportal\n\nSida: /.test(t) && /Version: \S+/.test(t) && !/@VERSION@/.test(t) && !/Felkod/.test(t), namn + ': rapporten går att skicka utan att skriva: ' + t);
     if (namn === 'portal') kolla(/Sida: Uppgift 1\.1/.test(t), 'rapporten säger vilken uppgift');
-    kolla(/Kopierat/.test(await p.innerText('.rklar')), namn + ': kvittens'); await bild('3-kopierat');
+    kolla(!(await p.$('[data-rkopiera]')), namn + ': ingen kopieringsknapp');
     await p.click('[data-rtyp="forslag"]'); await p.fill('#rapporttext', '<b>/ större</b>');
-    await p.click('[data-rkopiera]'); await p.waitForTimeout(100); t = await utskrift();
+    t = await utskrift();
     kolla(/^Förslag i Kursportal\n\n<b>\/ större<\/b>\n/.test(t), namn + ': det skrivna följer med');
-    kolla([...new URL(await p.getAttribute('[data-rskicka]', 'href')).searchParams.values()].includes(t), namn + ': formuläret får samma text');
     await c.route(/docs\.google\.com/, (r) => r.fulfill({ contentType: 'text/html', body: 'formulär' }));
     const [flik] = await Promise.all([c.waitForEvent('page'), p.click('[data-rskicka]')]); await flik.waitForLoadState();
     kolla(/^https:\/\/docs\.google\.com\/forms\//.test(flik.url()) && /Tryck Skicka/.test(await p.innerText('.rklar')), namn + ': Skicka öppnar formuläret i en ny flik'); await flik.close(); await p.bringToFront();
-    await p.focus('[data-rkopiera]'); const h = await p.evaluate(() => location.hash); await p.keyboard.press('/');
+    await p.focus('[data-rskicka]'); const h = await p.evaluate(() => location.hash); await p.keyboard.press('/');
     kolla(await p.evaluate(() => location.hash) === h, namn + ': sidans genvägar är av i rutan');
     await p.keyboard.press('Escape'); kolla(!(await p.isVisible('.rapport')), namn + ': Esc stänger');
-    // urklipp nekat: texten går att markera
-    await p.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('nej')); });
-    await p.click(knapp); await p.click('[data-rkopiera]'); await p.waitForTimeout(100);
-    kolla(await p.isVisible('.rsjalv') && /^Fel i Kursportal/.test(await p.inputValue('.rsjalv')), namn + ': reservläge när kopieringen nekas');
-    await p.click('[data-rstang]');
     // krasch
     await p.evaluate(() => { [1, 2, 3].forEach(() => window.dispatchEvent(new ErrorEvent('error', { message: 'Oväntat "hemlig boktext" här', filename: location.origin + '/index.html', lineno: 12, colno: 3 }))); });
     kolla((await p.$$('.krasch')).length === 1, namn + ': ett kort, inte tre'); await bild('4-krasch');
