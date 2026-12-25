@@ -143,22 +143,66 @@
   /* ---------- Spara status ---------- */
   // Misslyckas sparningen står felet kvar (sparFel) och kvittensen säger Inte sparad, tills en sparning lyckats
   // (premiumgranskningen 13 dec, fynd 1). Bara den senaste sparningens svar räknas.
+  // Dokumentet skrivs alltid i sin helhet, så inget skrivs förrän databasen har bekräftat vad som redan finns (statusLast):
+  // en tom eller gammal kopia skulle annars ersätta framstegen. Ändringar före det ligger i vantande och görs om på det
+  // inlästa. Därför tar andraST en funktion från status till status, inte en färdig status.
   var sparTimer = null, sparNr = 0, sparFel = null, sparIgenFokus = false;
-  function sattST(ny, direkt) {
-    ST = ny;
-    if (!ref) return;
+  var statusLast = false, vantande = [], statusRad = null, statusTimer = null, statusAvbrott = false;
+  function andraST(andring, direkt) {
+    ST = andring(ST);
+    if (!statusLast) { if (dbLage !== 'saknas') vantande.push(andring); return; }
     clearTimeout(sparTimer);
-    sparTimer = setTimeout(function () {
-      var nr = ++sparNr;
-      ref.set(ST).then(function () {
-        if (nr !== sparNr || !sparFel) return;
-        sparFel.remove(); sparFel = null; kvittensLage();
-      }, function () {
-        if (nr !== sparNr) return;
-        if (!sparFel) sparFel = visaFel('Det gick inte att spara. Försök igen om en stund.', true);
-        kvittensLage();
-      });
-    }, direkt ? 0 : 1500);
+    sparTimer = setTimeout(sparaST, direkt ? 0 : 1500);
+  }
+  function sparaST() {
+    clearTimeout(sparTimer); sparTimer = null;
+    var nr = ++sparNr;
+    ref.set(ST).then(function () {
+      if (nr !== sparNr || !sparFel) return;
+      sparFel.remove(); sparFel = null; kvittensLage();
+    }, function () {
+      if (nr !== sparNr) return;
+      if (!sparFel) sparFel = visaFel('Det gick inte att spara. Försök igen om en stund.', true);
+      kvittensLage();
+    });
+  }
+  // Stängs eller göms sidan innan väntetiden gått ut sparas det direkt.
+  function sparaVantande() { if (sparTimer) sparaST(); }
+  window.addEventListener('pagehide', sparaVantande);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') sparaVantande(); });
+  // Raden om att framstegen inte är inlästa. Den står kvar tills de är det.
+  function visaStatusRad(text, igen) {
+    if (statusRad) statusRad.remove();
+    statusRad = visaFel(text, true);
+    if (igen) { var k = document.createElement('button'); k.type = 'button'; k.className = 'lank'; k.setAttribute('data-statusigen', ''); k.textContent = 'Försök igen'; statusRad.appendChild(k); }
+    kvittensLage();
+  }
+  function lasStatus() {
+    statusAvbrott = false;
+    if (statusRad) { statusRad.remove(); statusRad = null; }
+    clearTimeout(statusTimer);
+    // Utan nät svarar databasen inte alls, inte ens med ett fel, men lyssnaren fortsätter försöka (db.d.ts).
+    statusTimer = setTimeout(function () { if (!statusLast) visaStatusRad('Framstegen är inte inlästa än. Det du gör nu sparas när de har lästs in.'); }, 10000);
+    ref.onSnapshot(function (s) {
+      var m = s.metadata || {};
+      if (m.hasPendingWrites || (m.fromCache && statusLast)) return;
+      var forsta = !statusLast && !m.fromCache;
+      ST = L.migreraST((s.exists && s.data()) || {}); // gamla metod-id K<n> (pluggvy 13), sparas med loggen nedan
+      vantande.forEach(function (andring) { ST = andring(ST); });
+      if (forsta) {
+        statusLast = true; clearTimeout(statusTimer);
+        if (statusRad) { statusRad.remove(); statusRad = null; }
+        dbLage = 'ok';
+        var direkt = vantande.length > 0, vag = location.hash || '#start', tid = new Date().toISOString(); vantande = [];
+        andraST(function (st) { return L.loggaVy(st, vag, tid); }, direkt);
+      }
+      if (/^(uppgift|tenta)$/.test(vy.vy) && uppdateraUppgiftsstatus()) renderMeny();
+      else if (!document.activeElement || !/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) render(false); else renderMeny();
+      if (forsta) { kvittensLage(); if (L.fragorKvar(ST, idag()) <= 10 && document.activeElement !== document.getElementById('chattfalt')) ritaChatt(); }
+    }, function () {
+      clearTimeout(statusTimer); dbLage = 'fel'; statusAvbrott = true;
+      visaStatusRad(statusLast ? 'Kontakten med databasen bröts.' : 'Framstegen kunde inte läsas in. Inget sparas förrän de har lästs in.', true); nyOkand();
+    });
   }
 
   /* ---------- Meny ---------- */
@@ -959,13 +1003,31 @@
     if (vy.vy === 'avsnitt' && I.avsnitt[vy.nr]) return { nyckel: 'a-' + vy.nr, nr: vy.nr, uppg: false, avsnitt: vy.nr };
     return null;
   }
+  // Det sparade samtalet. Det läggs före det som hunnit skrivas, och ett samtal sparas aldrig innan det gamla är inläst.
+  function hamtaSamtal(ch) {
+    if (ch.last) return Promise.resolve();
+    if (!ch.hamtar) ch.hamtar = db.doc('samtal/' + ch.nyckel).get().then(function (s) {
+      ch.hamtar = null;
+      if (ch.last) return;
+      if (s.metadata && s.metadata.fromCache) throw new Error('inte bekräftat av databasen');
+      var d = s.exists && s.data(); ch.last = true;
+      if (d && d.meddelanden && d.meddelanden.length) { ch.meddelanden = d.meddelanden.concat(ch.meddelanden); if (chatt === ch) ritaChatt(); }
+    }).catch(function (e) { ch.hamtar = null; throw e; });
+    return ch.hamtar;
+  }
+  function sparaSamtal(ch) {
+    if (!db) return;
+    hamtaSamtal(ch).then(function () { return db.doc('samtal/' + ch.nyckel).set(L.samtalDok(ch.meddelanden, new Date().toISOString())); })
+      .catch(function () { visaFel('Samtalet kunde inte sparas.'); });
+  }
   function startaChatt() {
     var c = chattFor(), el = document.getElementById('chatt');
     if (!c || !el) return;
     if (chatt.nyckel !== c.nyckel) {
-      chatt = { nyckel: c.nyckel, meddelanden: [], svarar: false, strom: '', abort: null, utkast: '' };
-      if (db) db.doc('samtal/' + c.nyckel).get().then(function (s) { var d = s.exists && s.data(); if (d && chatt.nyckel === c.nyckel && !chatt.meddelanden.length) { chatt.meddelanden = d.meddelanden || []; ritaChatt(); } }).catch(function () {});
+      chatt = { nyckel: c.nyckel, meddelanden: [], svarar: false, strom: '', abort: null, utkast: '', last: false, hamtar: null };
     }
+    // Databasen kan svara först efter att vyn ritats (portalen öppnad direkt på en uppgift): hämtas då härifrån igen.
+    if (db && !chatt.last && !chatt.hamtar) hamtaSamtal(chatt).catch(function () { /* prövas igen före sparningen */ });
     ritaChatt();
   }
   function ritaChatt() {
@@ -978,8 +1040,8 @@
     var h = '<div class="bubblor" id="bubblor" aria-live="polite">' + chatt.meddelanden.map(function (m, i) { return '<div class="bubbla ' + (m.role === 'user' ? 'user' : 'assistant') + '">' + (m.role === 'user' ? '<p>' + esc(m.content) + '</p>' : M.formatSvar(m.content, { harSida: I.harSida }) + kallorHtml(m.content, vl)) + (igen && i === sist ? '<button type="button" class="chip" data-chattigen>Försök igen</button>' : '') + '</div>'; }).join('');
     if (chatt.svarar) h += '<div class="bubbla assistant">' + (chatt.strom ? M.formatSvar(M.utanOppenMatte(chatt.strom), { harSida: I.harSida }) : '<p class="svag">Tänker …</p>') + '</div>';
     h += '</div>';
-    var knappar = [];
-    if (c.uppg) {
+    var knappar = [], kvar = L.fragorKvar(ST, idag()), slut = !kvar && !chatt.svarar;
+    if (slut) { /* inga färdiga frågor när dagens är slut */ } else if (c.uppg) {
       if (INST.ledtrad !== false) knappar.push('<button type="button" class="chip" data-chattsnabb="ledtrad">Ledtråd</button>');
       knappar.push('<button type="button" class="chip" data-chattsnabb="losning">Visa lösningsförslag</button>');
     } else if (!chatt.meddelanden.length) {
@@ -989,10 +1051,10 @@
     }
     if (chatt.meddelanden.length && !chatt.svarar) knappar.push('<button type="button" class="chip" data-chattrensa>Börja om</button>');
     // Uppgiftschattens platshållare är lång: rutans höjd vid smal skrivrad sätts i mall.html (@container skriv). Ändras texten, kör tests/ui/rullning.js.
-    h += (knappar.length ? '<div class="forslag">' + knappar.join('') + '</div>' : '') +
+    h += (knappar.length ? '<div class="forslag">' + knappar.join('') + '</div>' : '') + (slut ? '<div class="varning fragslut">Dagens ' + L.FRAGOR_PER_DAG + ' frågor i kursen är använda. I morgon finns ' + L.FRAGOR_PER_DAG + ' nya. <button type="button" class="lank" data-merfragor>Ge ' + L.FRAGOR_EXTRA + ' till idag</button></div>' :
       '<form class="skriv" id="chattform"><label for="chattfalt" class="liten" style="position:absolute;left:-9999px">Skriv en fråga</label><textarea id="chattfalt" rows="2"' + (c.uppg ? ' class="uppg"' : '') + ' placeholder="' + (c.uppg ? 'Fråga om uppgiften, eller skriv hur du har räknat' : 'Fråga om avsnittet') + '"' + (chatt.svarar ? ' disabled' : '') + '>' + esc(chatt.utkast || '') + '</textarea>' +
-      (chatt.svarar ? '<button type="button" class="knapp sek" id="chattstopp">Stoppa</button>' : '<button type="submit" class="knapp prim">Skicka</button>') + '</form>' +
-      '<p class="ainot">Svaren skrivs av AI och kan vara fel. Kontrollera mot ' + (c.uppg ? 'facit' : 'kursboken') + '.</p>';
+      (chatt.svarar ? '<button type="button" class="knapp sek" id="chattstopp">Stoppa</button>' : '<button type="submit" class="knapp prim">Skicka</button>') + '</form>') +
+      '<p class="ainot">' + (kvar && kvar <= 10 ? '<b>' + kvar + (kvar === 1 ? ' fråga' : ' frågor') + ' kvar idag.</b> ' : '') + 'Svaren skrivs av AI och kan vara fel. Kontrollera mot ' + (c.uppg ? 'facit' : 'kursboken') + '.</p>';
     el.innerHTML = h;
     var b = document.getElementById('bubblor'); if (b) b.scrollTop = b.scrollHeight;
   }
@@ -1034,8 +1096,9 @@
   }
   // Kvittensens innehåll: variant B när statusen är sparad, annars Inte sparad med Försök igen.
   function fyllKvittens(k, l) {
-    k.classList.toggle('ejsparad', !!sparFel);
-    if (sparFel) { k.innerHTML = '<span class="bock" aria-hidden="true">!</span><span>' + esc(L.kvittensEjSparad(l.hjalp)) + '</span> <button type="button" class="lank" data-sparigen>Försök igen</button>'; return; }
+    var ej = !!sparFel || (!statusLast && dbLage !== 'saknas'), igen = sparFel || statusAvbrott;
+    k.classList.toggle('ejsparad', ej);
+    if (ej) { k.innerHTML = '<span class="bock" aria-hidden="true">!</span><span>' + esc(L.kvittensEjSparad(l.hjalp)) + '</span>' + (igen ? ' <button type="button" class="lank" data-sparigen>Försök igen</button>' : ''); return; }
     var t = L.kvittensText(l.hjalp, L.lostaIdag(ST, idag()));
     k.innerHTML = '<span class="bock" aria-hidden="true">' + (l.hjalp ? '◐' : '✓') + '</span><span>' + esc(t[0]) + ' <span class="d">' + esc(t[1]) + '</span></span><i aria-hidden="true"></i>';
     // Knappen Försök igen försvinner när sparningen lyckas: fokus till den valda Klar?-knappen.
@@ -1062,11 +1125,13 @@
   }
   function markeraHjalp() {
     var c = chattFor(); if (!c || !c.uppg || L.hjalpTagen(ST, c.lost)) return;
-    sattST(L.markeraHjalp(ST, c.lost, idag()), true);
+    var dag = idag(); andraST(function (st) { return L.markeraHjalp(st, c.lost, dag); }, true);
   }
   function skicka(text) {
     var c = chattFor(); text = String(text || '').trim();
     if (!c || !text || chatt.svarar || !sampleFn) return;
+    if (!L.fragorKvar(ST, idag())) { ritaChatt(); return; }
+    var fragDag = idag(), rakna = function () { andraST(function (st) { return L.raknaFraga(st, fragDag); }, true); };
     // hjälp räknas först när ett svar har visats (Adam 2026-12-13; före: redan när frågan skickades)
     var hjalpVisad = function () { if (c.uppg && chatt.nyckel === nyckel) { markeraHjalp(); visaHjalpNot(); } };
     var historik = chatt.meddelanden.slice();
@@ -1075,17 +1140,18 @@
     var nyckel = chatt.nyckel; chatt.abort = new AbortController();
     ljud('mjuk'); ritaChatt();
     sampleFn(tur, { signal: chatt.abort.signal, cache: false, onText: function (x) { if (chatt.nyckel !== nyckel) return; chatt.strom = x.text; var sista = document.querySelector('#bubblor .bubbla:last-child'); if (sista) { sista.innerHTML = M.formatSvar(M.utanOppenMatte(x.text), { harSida: I.harSida }); var bb = document.getElementById('bubblor'); bb.scrollTop = bb.scrollHeight; } } })
-      .then(function (r) { if (chatt.nyckel !== nyckel) return; chatt.meddelanden.push({ role: 'assistant', content: r.text }); hjalpVisad(); })
+      .then(function (r) { rakna(); if (chatt.nyckel !== nyckel) return; chatt.meddelanden.push({ role: 'assistant', content: r.text }); hjalpVisad(); })
       .catch(function (e) {
+        if (e && e.text) rakna();
         if (chatt.nyckel !== nyckel) return;
         if (e && e.text) { chatt.meddelanden.push({ role: 'assistant', content: e.text }); hjalpVisad(); }
-        else if (!(e && e.code === 'cancelled')) chatt.meddelanden.push({ role: 'assistant', content: e && e.code === 'rate_limited' ? 'För många frågor just nu. Vänta en stund och försök igen.' : L.CHATTFEL });
+        else if (!(e && e.code === 'cancelled')) chatt.meddelanden.push({ role: 'assistant', content: e && e.code === 'rate_limited' ? L.CHATTGRANS : L.CHATTFEL });
         else chatt.meddelanden.pop();
       })
       .then(function () {
         if (chatt.nyckel !== nyckel) return;
         chatt.svarar = false; chatt.strom = ''; chatt.abort = null; ritaChatt();
-        if (db) db.doc('samtal/' + nyckel).set(L.samtalDok(chatt.meddelanden, new Date().toISOString())).catch(function () {});
+        sparaSamtal(chatt);
       });
   }
 
@@ -1266,9 +1332,8 @@
       if (vy.vy === 'sok') { var s = document.getElementById('sokfalt'); if (s) s.focus(); }
       var h1 = mainEl.querySelector('h1'); if (h1 && vy.vy !== 'sok') { h1.setAttribute('tabindex', '-1'); h1.focus({ preventScroll: true }); }
       // användningslogg och "fortsätt där du var"
-      var ny = L.loggaVy(ST, location.hash || '#start', new Date().toISOString());
-      if (/^(avsnitt|uppgift|tenta)$/.test(vy.vy) || (vy.vy === 'karna' && vy.id)) ny.aktuellt = L.nyHash(location.hash);
-      sattST(ny);
+      var vag = location.hash, tid = new Date().toISOString(), aktuell = /^(avsnitt|uppgift|tenta)$/.test(vy.vy) || (vy.vy === 'karna' && vy.id);
+      andraST(function (st) { var ny = L.loggaVy(st, vag || '#start', tid); if (aktuell) ny.aktuellt = L.nyHash(vag); return ny; });
     }
   }
   window.addEventListener('hashchange', function () {
@@ -1312,12 +1377,12 @@
       ritaMetod(['[data-exlage="' + dl[0] + '|' + dl[1] + '"]']); return;
     }
     if (t.hasAttribute('data-chattrensa')) {
-      ljud('klick'); var rn = chatt.nyckel; chatt.meddelanden = []; ritaChatt();
-      if (db && rn) db.doc('samtal/' + rn).set(L.samtalDok([], new Date().toISOString())).catch(function () {});
+      ljud('klick'); chatt.meddelanden = []; chatt.last = true; ritaChatt();
+      if (chatt.nyckel) sparaSamtal(chatt);
       var cf = document.getElementById('chattfalt'); if (cf) cf.focus(); return;
     }
     if (t.id === 'hjalp') { startaTur(); return; }
-    if (t.hasAttribute('data-stj')) { ljud('klick'); sattST(L.vaxlaStjarna(ST, t.getAttribute('data-stj'), idag())); if (!visare.hidden && visadSida != null) oppnaSida(visadSida); else if (!(/^(uppgift|tenta)$/.test(vy.vy) && uppdateraUppgiftsstatus())) render(false); return; }
+    if (t.hasAttribute('data-stj')) { ljud('klick'); var stj = t.getAttribute('data-stj'), stjDag = idag(), stjFore = L.harStjarna(ST, stj); andraST(function (st) { return L.harStjarna(st, stj) === stjFore ? L.vaxlaStjarna(st, stj, stjDag) : st; }, true); if (!visare.hidden && visadSida != null) oppnaSida(visadSida); else if (!(/^(uppgift|tenta)$/.test(vy.vy) && uppdateraUppgiftsstatus())) render(false); return; }
     if (t.hasAttribute('data-vrad')) { ljud('mjuk'); ui.vradOppen = !ui.vradOppen; var vr = t.closest('.vrad'); vr.classList.toggle('oppen', ui.vradOppen); t.setAttribute('aria-expanded', String(ui.vradOppen)); return; }
     if (t.hasAttribute('data-vdatum')) {
       // Adams val av tentadatum (kort 6.7/05): sparas i portalen, nästa bygge skriver det till Mina kurser
@@ -1373,17 +1438,19 @@
       if (sista && sista.animate && !lugn()) sista.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'ease-out' });
       return;
     }
-    if (t.hasAttribute('data-status')) { ljud(t.getAttribute('data-status') === 'kan' ? 'klar' : 'klick'); sattST(L.sattStatus(ST, vy.nr, t.getAttribute('data-status'), idag()), true); render(false); return; }
+    if (t.hasAttribute('data-status')) { ljud(t.getAttribute('data-status') === 'kan' ? 'klar' : 'klick'); var anr = vy.nr, nyStatus = t.getAttribute('data-status'), stDag = idag(); andraST(function (st) { return L.sattStatus(st, anr, nyStatus, stDag); }, true); render(false); return; }
     if (t.hasAttribute('data-lost')) {
       var nyckel = vy.vy === 'tenta' ? L.tentaNyckel(vy.tenta, vy.nr) : vy.nr, v = t.getAttribute('data-lost');
       ljud(v === 'sjalv' ? 'klar' : v === 'hjalp' ? 'hjalp' : 'klick');
-      sattST(v === 'ej' ? L.taBortLost(ST, nyckel) : L.sattLost(ST, nyckel, v === 'hjalp', idag()), true); if (!uppdateraUppgiftsstatus(true)) render(false); renderMeny(); return;
+      var lostDag = idag(); andraST(function (st) { return v === 'ej' ? L.taBortLost(st, nyckel) : L.sattLost(st, nyckel, v === 'hjalp', lostDag); }, true); if (!uppdateraUppgiftsstatus(true)) render(false); renderMeny(); return;
     }
     if (t.hasAttribute('data-chattsnabb')) { skicka(t.getAttribute('data-chattsnabb') === 'ledtrad' ? L.LEDTRAD : L.LOSNING); return; }
     if (t.hasAttribute('data-chattfraga')) { skicka(t.getAttribute('data-chattfraga')); return; }
     // Villkoren prövas före skicka, eftersom historiken kortas innan frågan skickas igen.
-    if (t.hasAttribute('data-chattigen')) { var fi = L.forsokIgen(chatt.meddelanden); if (fi && !chatt.svarar && sampleFn) { chatt.meddelanden = fi.meddelanden; skicka(fi.fraga); } return; }
-    if (t.hasAttribute('data-sparigen')) { ljud('klick'); sparIgenFokus = true; sattST(ST, true); return; }
+    if (t.hasAttribute('data-chattigen')) { var fi = L.forsokIgen(chatt.meddelanden); if (fi && !chatt.svarar && sampleFn && L.fragorKvar(ST, idag())) { chatt.meddelanden = fi.meddelanden; skicka(fi.fraga); } return; }
+    if (t.hasAttribute('data-sparigen')) { ljud('klick'); sparIgenFokus = true; if (statusLast) sparaST(); else lasStatus(); return; }
+    if (t.hasAttribute('data-statusigen')) { ljud('klick'); lasStatus(); return; }
+    if (t.hasAttribute('data-merfragor')) { ljud('klick'); var merDag = idag(); andraST(function (st) { return L.merFragor(st, merDag); }, true); ritaChatt(); var mf = document.getElementById('chattfalt'); if (mf) mf.focus(); return; }
     if (t.id === 'chattstopp') { if (chatt.abort) chatt.abort.abort(); return; }
   });
   document.addEventListener('submit', function (e) { if (e.target.id === 'chattform') { e.preventDefault(); var f2 = document.getElementById('chattfalt'); skicka(f2.value); } });
@@ -1442,15 +1509,8 @@
         forraBYGG = st;
       }, function () { innehallLast = true; nyOkand(); });
       else innehallLast = true;
-      var forsta = true;
-      ref.onSnapshot(function (s) {
-        if (s.metadata && s.metadata.hasPendingWrites) return;
-        ST = L.migreraST((s.exists && s.data()) || {}); // gamla metod-id K<n> (pluggvy 13), sparas med loggen nedan
-        dbLage = 'ok';
-        if (forsta) { forsta = false; sattST(L.loggaVy(ST, location.hash || '#start', new Date().toISOString())); }
-        if (/^(uppgift|tenta)$/.test(vy.vy) && uppdateraUppgiftsstatus()) renderMeny();
-        else if (!document.activeElement || !/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) render(false); else renderMeny();
-      }, function () { dbLage = 'fel'; visaFel('Statusen kunde inte läsas. Ladda om sidan.'); nyOkand(); });
-    } catch (e) { dbLage = 'fel'; ritaChatt(); nyOkand(); }
+      lasStatus();
+      startaChatt();
+    } catch (e) { dbLage = 'fel'; visaStatusRad('Databasen kunde inte öppnas. Inget sparas. Ladda om sidan.'); ritaChatt(); nyOkand(); }
   })();
 })();

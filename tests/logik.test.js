@@ -1304,7 +1304,20 @@ test('forsokIgen (premium 13 dec, fynd 3): chattfelet ger samma fråga och histo
   assert.strictEqual(L.forsokIgen(fore), null, 'sista svaret kom');
   assert.strictEqual(L.forsokIgen([]), null);
   assert.strictEqual(L.forsokIgen([{ role: 'assistant', content: L.CHATTFEL }]), null, 'ingen fråga före felet');
-  assert.strictEqual(L.forsokIgen([{ role: 'user', content: 'C?' }, { role: 'assistant', content: 'För många frågor just nu. Vänta en stund och försök igen.' }]), null, 'bara chattfelet');
+  assert.strictEqual(L.CHATTGRANS, 'För många frågor just nu. Vänta en stund och försök igen.');
+  assert.deepStrictEqual(L.forsokIgen([{ role: 'user', content: 'C?' }, { role: 'assistant', content: L.CHATTGRANS }]), { meddelanden: [], fraga: 'C?' }, 'även gränsen för antal frågor (2026-12-25)');
+});
+
+test('chattens gräns per dag: räknas per dag, kan höjas, rör inget annat (2026-12-25)', () => {
+  const st = { losta: { a: 1 } }, d = '2026-12-25';
+  assert.strictEqual(L.fragorKvar(st, d), 50);
+  const ett = L.raknaFraga(st, d);
+  assert.strictEqual(L.fragorKvar(ett, d), 49); assert.deepStrictEqual(ett.losta, st.losta); assert.strictEqual(st.fragor, undefined);
+  const slut = { fragor: { d, n: 50, extra: 0 } };
+  assert.strictEqual(L.fragorKvar(slut, d), 0); assert.strictEqual(L.fragorKvar(slut, '2026-12-26'), 50, 'ny dag');
+  assert.strictEqual(L.fragorKvar(L.merFragor(slut, d), d), 20);
+  assert.strictEqual(L.fragorKvar(L.merFragor({ fragor: { d, n: 75, extra: 20 } }, d), d), 20, 'även när flera enheter gått över gränsen');
+  assert.strictEqual(L.fragorKvar({ fragor: { d, n: 'x' } }, d), 50, 'trasigt värde');
 });
 
 test('fallTid (glidande utfällning): 280 ms, 420 ms över 160 px, 0 när höjden inte ändras', () => {

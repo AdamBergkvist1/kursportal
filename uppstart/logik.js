@@ -547,7 +547,7 @@
   function blobAttRadera(egna, andrasFiler, andrasPortal) { return egna.filter(function (x) { return andrasFiler.indexOf(x) < 0 && andrasPortal.indexOf(x) < 0; }); }
   function ren(x) { return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); } // en kopia gjord i det här fönstret
   function portalDb(db, id) {
-    var av = [];
+    var av = [], raderas = false; // raderas: kursen tas bort, så det portalen sparar när den stängs släpps
     function vag(p) {
       if (!/^[^/]+(\/[^/]+)*$/.test(p) || p.split('/').indexOf('..') >= 0) throw new Error('Ogiltig sökväg: ' + p);
       return 'portaler/' + id + '/' + p;
@@ -558,9 +558,9 @@
       av.push(s); return s;
     }; }
     return {
-      doc: function (p) { var r = db.doc(vag(p)); return { get: function () { return r.get(); }, set: function (x) { return r.set(ren(x)); }, update: function (x) { return r.update(ren(x)); }, delete: function () { return r.delete(); }, onSnapshot: lyssna(r) }; },
+      doc: function (p) { var r = db.doc(vag(p)); return { get: function () { return r.get(); }, set: function (x) { return raderas ? Promise.reject(new Error('Kursen tas bort')) : r.set(ren(x)); }, update: function (x) { return r.update(ren(x)); }, delete: function () { return r.delete(); }, onSnapshot: lyssna(r) }; },
       collection: function (p) { var r = db.collection(vag(p)); return { get: function () { return r.get(); }, onSnapshot: lyssna(r) }; },
-      stang: function () { av.forEach(function (s) { s(); }); av = []; }
+      stang: function (raderad) { if (raderad) raderas = true; av.forEach(function (s) { s(); }); av = []; }
     };
   }
   // Avbryt-signalen hör till ramens fönster och görs om till en från det här.

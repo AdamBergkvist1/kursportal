@@ -210,6 +210,7 @@
   }
   function raderaPortal(id, ta) {
     var rot = 'portaler/' + id;
+    if (oppen && oppen.id === id) stangPortal(true); // före raderingen: portalen sparar när den stängs
     return db.doc(rot).get().then(function (s) {
       if (!s.exists) return null;
       var alla = [];
@@ -218,7 +219,7 @@
         return (assets ? Promise.all(fil.map(function (x) { return Promise.resolve().then(function () { return assets.delete(x); }).catch(function () {}); })) : Promise.resolve())
           .then(function () { return Promise.all(alla.map(ta)); }).then(function () { return ta(rot); });
       });
-    }).then(function () { delete portaler[id]; if (oppen && oppen.id === id) stangPortal(); });
+    }).then(function () { delete portaler[id]; if (oppen && oppen.id === id) stangPortal(true); });
   }
   function radera(id) {
     if (!db) return;
@@ -510,7 +511,7 @@
   // (sida/app.js). Ramen ligger kvar gömd när man går till Mina kurser, så att kursen står där man lämnade den; den
   // byts när en annan kurs öppnas eller när ett bygge har gjort ny data.
   var portalEl = document.getElementById('portal'), sidaEl = document.querySelector('.sida'), oppen = null, ramlos = false;
-  function stangPortal() { if (!oppen) return; if (oppen.db) oppen.db.stang(); portalEl.textContent = ''; oppen = null; }
+  function stangPortal(raderas) { if (!oppen) return; if (oppen.db) oppen.db.stang(raderas); portalEl.textContent = ''; oppen = null; }
   function portalClaude(o) {
     var use = function (n) { return window.claude.use(n); };
     return { use: function (n) {

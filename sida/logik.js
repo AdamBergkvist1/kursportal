@@ -683,11 +683,20 @@
   // Försök igen efter chattfelet (premiumgranskningen 13 dec, fynd 3): historiken utan frågan och felet, och frågan att
   // skicka igen. Null om samtalet inte slutar med en fråga och chattfelet.
   var CHATTFEL = 'Svaret kunde inte hämtas. Försök igen.';
+  // Gränsen för antal frågor får samma knapp sedan 2026-12-25 (före: bara chattfelet).
+  var CHATTGRANS = 'För många frågor just nu. Vänta en stund och försök igen.';
   function forsokIgen(m) {
     var n = (m || []).length;
-    if (n < 2 || m[n - 1].role !== 'assistant' || m[n - 1].content !== CHATTFEL || m[n - 2].role !== 'user') return null;
+    if (n < 2 || m[n - 1].role !== 'assistant' || (m[n - 1].content !== CHATTFEL && m[n - 1].content !== CHATTGRANS) || m[n - 2].role !== 'user') return null;
     return { meddelanden: m.slice(0, n - 2), fraga: m[n - 2].content };
   }
+  // Gräns för chattens frågor per dag och kurs (S3 i ai-workbench): den som ställer frågorna betalar med sin egen
+  // Claude-användning, så gränsen är en broms och går att höja för dagen. Bara frågor som fått svar räknas.
+  var FRAGOR_PER_DAG = 50, FRAGOR_EXTRA = 20;
+  function fragorIdag(st, dag) { var x = st && st.fragor; return x && x.d === dag ? { d: dag, n: Number(x.n) || 0, extra: Number(x.extra) || 0 } : { d: dag, n: 0, extra: 0 }; }
+  function fragorKvar(st, dag) { var x = fragorIdag(st, dag); return Math.max(0, FRAGOR_PER_DAG + x.extra - x.n); }
+  function raknaFraga(st, dag) { var ny = kopia(st), x = fragorIdag(st, dag); x.n++; ny.fragor = x; return ny; }
+  function merFragor(st, dag) { var ny = kopia(st), x = fragorIdag(st, dag); x.extra = Math.max(0, x.n - FRAGOR_PER_DAG) + FRAGOR_EXTRA; ny.fragor = x; return ny; }
   function samtalDok(meddelanden, datum) {
     var m = (meddelanden || []).slice(-40);
     while (m.length && m[0].role !== 'user') m = m.slice(1);
@@ -979,7 +988,7 @@
     lost: lost, sattLost: sattLost, migreraST: migreraST, nyHash: nyHash, taBortLost: taBortLost, lostaIdag: lostaIdag, kvittensText: kvittensText, kvittensEjSparad: kvittensEjSparad, harStjarna: harStjarna, vaxlaStjarna: vaxlaStjarna, loggaVy: loggaVy,
     sakerLank: sakerLank, byggKoppling: byggKoppling, koPost: koPost, SVG_ELEMENT: SVG_ELEMENT, SVG_ATTRIBUT: SVG_ATTRIBUT, svgElement: svgElement, svgAttribut: svgAttribut, fortsatt: fortsatt, hashTitel: hashTitel, overblick: overblick, sekunder: sekunder, ytLank: ytLank, videorFor: videorFor, tittaFor: tittaFor, forslagFor: forslagFor, tomtSkal: tomtSkal, nyttBeslut: nyttBeslut, sokPagar: sokPagar, videoSokKnapp: videoSokKnapp, kanalText: kanalText, skalText: skalText, sokSteg: sokSteg, sokUtfall: sokUtfall, forslagIKapitel: forslagIKapitel,
     sokNorm: sokNorm, sokIndex: sokIndex, sok: sok, SOKRUBRIK: SOKRUBRIK,
-    uppgiftsFraga: uppgiftsFraga, avsnittsFraga: avsnittsFraga, LEDTRAD: LEDTRAD, LOSNING: LOSNING, CHATTFEL: CHATTFEL, forsokIgen: forsokIgen, samtalDok: samtalDok,
+    uppgiftsFraga: uppgiftsFraga, avsnittsFraga: avsnittsFraga, LEDTRAD: LEDTRAD, LOSNING: LOSNING, CHATTFEL: CHATTFEL, CHATTGRANS: CHATTGRANS, FRAGOR_PER_DAG: FRAGOR_PER_DAG, FRAGOR_EXTRA: FRAGOR_EXTRA, fragorKvar: fragorKvar, raknaFraga: raknaFraga, merFragor: merFragor, forsokIgen: forsokIgen, samtalDok: samtalDok,
     tentaVikter: tentaVikter, metodVikter: metodVikter, karnaLista: karnaLista, nastaKapitel: nastaKapitel, inlasta: inlasta, avsnittOlast: avsnittOlast, kapitelLage: kapitelLage, kapitelOlast: kapitelOlast,
     koTom: koTom, koId: koId, koNamn: koNamn, koLagg: koLagg, koTaBort: koTaBort, koPlats: koPlats, koUpptagen: koUpptagen, koAutoStart: koAutoStart, koTyst: koTyst, knappLage: knappLage, byggNotis: byggNotis, metodKapitel: metodKapitel, metodInlast: metodInlast, metodSteg: metodSteg, vanligaMisstag: vanligaMisstag, exempelStart: exempelStart, exempelKanBorjaOm: exempelKanBorjaOm, varningsLage: varningsLage, datumText: datumText, VSTEG: VSTEG, nedrakning: nedrakning, valtTentadatum: valtTentadatum, idagLokal: idagLokal };
   if (typeof module !== 'undefined' && module.exports) module.exports = Logik; else root.Logik = Logik;

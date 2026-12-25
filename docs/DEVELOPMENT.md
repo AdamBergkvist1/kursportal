@@ -39,6 +39,7 @@ python3 bygg/bygg_uppstart.py dist-uppstart  # Mina kurser
 node tests/ui/uppstart.js dist-uppstart
 node tests/ui/smuggel.js uppstart dist-uppstart
 node tests/ui/databas.js dist dist-uppstart   # hostile documents in the database
+node tests/ui/framsteg.js dist               # progress and chats are never overwritten by unread data
 node tests/ui/ihop.js dist-uppstart dist     # a course opened inside Mina kurser
 node tests/ui/kedja.js                       # new course, next chapter and rebuild with the real scripts
 ```
