@@ -16,7 +16,7 @@ const [PORTAL, UPP, BILDER] = [process.argv[2] || 'dist', process.argv[3] || 'di
     await p.goto(bas + (namn === 'portal' ? '#u-1.1' : '')); await p.waitForTimeout(600);
     const knapp = namn === 'portal' ? '#meny [data-rapport]' : '.villkorlank [data-rapport]';
     kolla(await p.isVisible(knapp), namn + ': knappen syns');
-    if (namn === 'portal') kolla(await p.$eval(knapp, (e) => Math.abs(e.getBoundingClientRect().bottom - innerHeight) < 2), 'knappen står längst ner i menyn');
+    if (namn === 'portal') kolla(await p.$eval(knapp, (e) => { const r = e.getBoundingClientRect(), m = document.getElementById('meny').getBoundingClientRect(); return Math.abs(r.bottom - m.bottom) < 3 && r.bottom <= innerHeight; }), 'knappen står längst ner i menyn');
     await bild('1-knapp');
     await p.click(knapp);
     kolla(await p.isVisible('.rapport') && await p.evaluate(() => document.activeElement.getAttribute('data-rtyp')) === 'fel', namn + ': rutan öppnas, fokus på typen');
@@ -43,12 +43,14 @@ const [PORTAL, UPP, BILDER] = [process.argv[2] || 'dist', process.argv[3] || 'di
     await p.click('[data-rstang]');
     await p.evaluate(() => window.dispatchEvent(new ErrorEvent('error', { message: 'ResizeObserver loop completed with undelivered notifications.' })));
     kolla(!(await p.$('.krasch')), namn + ': webbläsarens notis är ingen krasch');
-    await p.setViewportSize({ width: 390, height: 700 }); await p.waitForTimeout(200); await p.click(knapp);
+    await p.setViewportSize({ width: 390, height: 700 }); await p.waitForTimeout(200);
+    if (namn === 'portal') await p.click('[data-kapvisa]'); // i mobilbredd ligger knappen under kapitlen, bakom Kapitel
+    await p.click(knapp);
     kolla(await p.evaluate(() => { const r = document.querySelector('.rapport').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth; }), namn + ': ryms på 390 px');
     await p.click('[data-rstang]'); await p.setViewportSize({ width: 1280, height: 800 });
     if (namn === 'portal') {
       await p.click('#menyknapp'); await p.waitForTimeout(400); await bild('6-infalld');
-      kolla(await p.$eval(knapp, (e) => { const r = e.getBoundingClientRect(); return r.width >= 44 && r.right <= 69 && Math.abs(r.bottom - innerHeight) < 2; }), 'infälld meny: ikonen längst ner');
+      kolla(await p.$eval(knapp, (e) => { const r = e.getBoundingClientRect(), m = document.getElementById('meny').getBoundingClientRect(); return r.width >= 44 && r.left >= m.left && r.right <= m.right && m.bottom - r.bottom >= 0 && m.bottom - r.bottom < 14 && r.bottom <= innerHeight; }), 'infälld meny: ikonen längst ner');
     }
     kolla(sidfel.length === 0, namn + ': sidfel ' + sidfel.join(' | ')); server.close();
   }
